@@ -7,6 +7,7 @@ import { GameOver } from '../scenes/GameOver';
 import { LevelComplete } from '../scenes/LevelComplete';
 import { Pause } from '../scenes/Pause';
 import { Preload } from '../scenes/Preload';
+import { River } from '../scenes/River';
 import { Title } from '../scenes/Title';
 
 export const gameConfig: Phaser.Types.Core.GameConfig = {
@@ -24,5 +25,5 @@ export const gameConfig: Phaser.Types.Core.GameConfig = {
         default: 'arcade',
         arcade: { gravity: { x: 0, y: PHYSICS.gravity }, debug: false }
     },
-    scene: [Boot, Preload, Title, Game, Hud, Pause, LevelComplete, GameOver]
+    scene: [Boot, Preload, Title, Game, River, Hud, Pause, LevelComplete, GameOver]
 };

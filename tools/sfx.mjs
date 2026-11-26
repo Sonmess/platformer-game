@@ -153,6 +153,69 @@ const SFX = {
         note({ wave: 'triangle', from: E4 / 2, to: E4 / 2 * 0.97, at: 0.88, dur: 0.9, vol: 0.4, decay: 1.4, vibrato: [5, 0.01] }),
         note({ from: E4, at: 0.88, dur: 0.9, vol: 0.14, duty: 0.25, decay: 1.4, vibrato: [5, 0.01] })
     ],
+    // ── The boat ride (level 4) ──
+    // The boat hops: water swishing off the hull as it lifts, with a little upward chirp.
+    hop: [
+        note({ wave: 'noise', from: 900, to: 2600, dur: 0.16, vol: 0.28, attack: 0.01, decay: 1.4 }),
+        note({ wave: 'triangle', from: 300, to: 520, dur: 0.12, vol: 0.25, decay: 1.4 })
+    ],
+    // Back on the water: a splash (bright noise falling) and a hollow plop under it.
+    splash: [
+        note({ wave: 'noise', from: 3200, to: 600, dur: 0.3, vol: 0.4, attack: 0.005, decay: 1.6 }),
+        note({ wave: 'triangle', from: 180, to: 90, dur: 0.18, vol: 0.45, decay: 1.8 })
+    ],
+    // Into a rock or log: a hollow wooden knock, a crunch, and the water slapping after it.
+    crash: [
+        note({ from: 150, to: 70, dur: 0.12, vol: 0.4, duty: 0.25, decay: 1.6 }),
+        note({ wave: 'triangle', from: 110, to: 55, dur: 0.22, vol: 0.5, decay: 1.4 }),
+        note({ wave: 'noise', from: 1400, to: 300, dur: 0.16, vol: 0.4, decay: 1.8 }),
+        note({ wave: 'noise', from: 2600, to: 700, at: 0.1, dur: 0.35, vol: 0.3, decay: 1.4 })
+    ],
+    // Cast off: the old rope snaps with a twang and the water slaps the hull.
+    snap: [
+        note({ from: 900, to: 180, dur: 0.16, vol: 0.32, duty: 0.25, decay: 1.4 }),
+        note({ wave: 'noise', from: 5000, to: 2000, dur: 0.05, vol: 0.35, decay: 2 }),
+        note({ wave: 'noise', from: 1800, to: 600, at: 0.12, dur: 0.22, vol: 0.22, decay: 1.6 })
+    ],
+    // A hedgehog at the water: three quick snuffles.
+    sniff: [0, 0.1, 0.2].map(at => note({ wave: 'noise', from: 2600, to: 1800, at, dur: 0.05, vol: 0.25, attack: 0.005, decay: 2 })),
+    // A beaver on the bank gnawing a branch: dry little crunches.
+    gnaw: [0, 0.08, 0.15, 0.27, 0.34].map(at => note({ wave: 'noise', from: 4200, to: 3000, at, dur: 0.03, vol: 0.28, attack: 0.002, decay: 2.5 })),
+    // A deer drinking: soft laps at the water.
+    drink: [0, 0.22, 0.44].map(at => note({ wave: 'triangle', from: 620, to: 380, at, dur: 0.08, vol: 0.22, attack: 0.005, decay: 2 })),
+    // An owl on the bank: "hoo-hoo", low and soft, with a wobble (like the owl in the evening music).
+    hoot: [
+        note({ wave: 'triangle', from: 392, to: 370, dur: 0.3, vol: 0.4, attack: 0.04, decay: 1, vibrato: [5, 0.01] }),
+        note({ wave: 'triangle', from: 330, to: 294, at: 0.38, dur: 0.5, vol: 0.36, attack: 0.04, decay: 1.2, vibrato: [5, 0.012] })
+    ],
+    // The beaver surfaces: a quick chatter of little squeaks.
+    beaver: [0, 0.07, 0.14, 0.26].map((at, i) => note({ from: 1600 + i * 120, to: 1300, at, dur: 0.05, vol: 0.18, duty: 0.25, decay: 1.6 })),
+    // A meow sends it under: the slap of its tail on the water and a gulp.
+    dive: [
+        note({ wave: 'noise', from: 3000, to: 900, dur: 0.12, vol: 0.45, attack: 0.002, decay: 2 }),
+        note({ wave: 'triangle', from: 300, to: 120, at: 0.08, dur: 0.18, vol: 0.4, decay: 1.6 })
+    ],
+    // Caught by a whirlpool: a low bubbling gurgle that sinks.
+    whirl: [0, 0.09, 0.17, 0.27, 0.36].map((at, i) => note({ wave: 'triangle', from: 260 - i * 25, to: 180 - i * 20, at, dur: 0.1, vol: 0.32, decay: 1.4, vibrato: [18, 0.05] })),
+    // Over the brink of the waterfall: a falling whistle over the roar of the water.
+    fall: [
+        note({ wave: 'triangle', from: 880, to: 220, dur: 0.6, vol: 0.3, attack: 0.01, decay: 0.6 }),
+        note({ wave: 'noise', from: 700, to: 1400, dur: 0.65, vol: 0.3, attack: 0.15, decay: 0.5 })
+    ],
+    // Down at the foot: a big, long splash with a deep boom under it.
+    plunge: [
+        note({ wave: 'triangle', from: 120, to: 45, dur: 0.45, vol: 0.6, decay: 1.2 }),
+        note({ wave: 'noise', from: 4000, to: 500, dur: 0.7, vol: 0.5, attack: 0.005, decay: 1.1 }),
+        note({ wave: 'noise', from: 2400, to: 900, at: 0.25, dur: 0.6, vol: 0.25, decay: 1.4 })
+    ],
+    // Passing a buoy: its little bell rings twice and the lantern lights.
+    buoy: [
+        ...[0, 0.32].flatMap(at => [
+            note({ wave: 'triangle', from: G5, at, dur: 0.6, vol: 0.4, attack: 0.003, decay: 1.6 }),
+            note({ wave: 'triangle', from: G5 * 2.76, at, dur: 0.3, vol: 0.12, attack: 0.003, decay: 2.2 }),
+            note({ from: G6, at, dur: 0.05, vol: 0.08, duty: 0.125, decay: 3 })
+        ])
+    ],
     // The level is done: the same little fanfare as before (C–E–G, then a held high C over a chord), but every note is
     // sung as a happy meow — three quick "mňau"s up the arpeggio and a long, wobbly "mňaaau" on top.
     goal: [

@@ -49,7 +49,20 @@ export class SoundEffects
             [EV.SECRET_REVEAL, () => this.play(AUDIO.SFX.SECRET)],
             [EV.TREASURE_COLLECT, () => this.play(AUDIO.SFX.TREASURE)],
             [EV.CRUMBLE_SHAKE, () => this.play(AUDIO.SFX.CRACK)],
-            [EV.CRUMBLE_FALL, () => this.play(AUDIO.SFX.CRUMBLE)]
+            [EV.CRUMBLE_FALL, () => this.play(AUDIO.SFX.CRUMBLE)],
+            [EV.BOAT_HOP, () => this.play(AUDIO.SFX.HOP)],
+            [EV.BOAT_LAND, () => this.play(AUDIO.SFX.SPLASH)],
+            [EV.BOAT_CRASH, () => this.play(AUDIO.SFX.CRASH)],
+            [EV.BUOY_PASS, () => this.play(AUDIO.SFX.BUOY)],
+            [EV.BOAT_FALL, () => this.play(AUDIO.SFX.FALL)],
+            [EV.BOAT_PLUNGE, () => this.play(AUDIO.SFX.PLUNGE)],
+            [EV.BEAVER_DIVE, () => this.play(AUDIO.SFX.DIVE)],
+            [EV.BEAVER_SURFACE, () => this.play(AUDIO.SFX.BEAVER)],
+            [EV.WHIRL_ENTER, () => this.play(AUDIO.SFX.WHIRL)],
+            [EV.BOAT_CAST_OFF, () => this.play(AUDIO.SFX.SNAP)],
+            [EV.SHORE_ACT, ({ animal }: { animal: string }) => this.play(animal === 'beaver' ? AUDIO.SFX.GNAW : animal === 'deer' ? AUDIO.SFX.DRINK : AUDIO.SFX.SNIFF)],
+            [EV.SHORE_SPLASH, () => this.play(AUDIO.SFX.DIVE)],
+            [EV.OWL_HOOT, () => this.play(AUDIO.SFX.HOOT)]
         ];
         for (const [name, fn] of this.handlers) events.on(name, fn, this);
         scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {

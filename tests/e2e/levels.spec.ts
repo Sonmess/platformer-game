@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { GAME_OVER, LEVELS, LIVES, PLAYER, RESULTS, TILE } from '../../src/config/constants';
+import { GAME_OVER, LEVELS, LIVES, PLATFORM_LEVELS, PLAYER, RESULTS, TILE } from '../../src/config/constants';
 import { landmarks } from './landmarks';
 
 // Every level in LEVELS (constants.ts) loads from its own Tiled map; "?play=N" (dev only) starts level N.
@@ -10,7 +10,7 @@ const playing = (page: Page) => page.waitForFunction(() => {
     return s?.scene === 'Game' && s.hud !== null && s.player?.onGround === true && Math.abs(s.player.vy) < 1;
 });
 
-for (const [i, def] of LEVELS.entries()) {
+for (const [i, def] of PLATFORM_LEVELS.entries()) {
     const n = i + 1;
     test(`level ${n} (${def.map}) loads from its own map`, async ({ page }) => {
         await page.goto(`/?play=${n}`);
@@ -99,6 +99,49 @@ test('restarting level 3 from its results 10× yields an identical initial state
     }
 });
 
+test('restarting level 4 (the boat ride) from its results 10× yields an identical start: moored, everything back in place', async ({ page }) => {
+    test.setTimeout(300_000);
+    const snapshot = async () => {
+        const s = await state(page);
+        const r = s.river!;
+        return { levelNumber: s.levelNumber, deaths: s.deaths, lives: s.lives, coins: s.coins, coinsTotal: s.coinsTotal, points: s.points,
+            coinsLeft: s.coinsLeft, yarnsLeft: s.yarnsLeft, checkpoint: s.checkpoint, hud: s.hud,
+            river: { x: r.x, z: r.z, big: r.big, level: r.level, moored: r.moored, falling: r.falling, crashing: r.crashing,
+                beavers: r.beavers.map(b => b.diving), shore: r.shore.map(a => a.phase), owls: r.owls.map(o => o.hooted) },
+            music: { track: s.music.track, instances: s.music.instances }, listeners: s.listeners };
+    };
+    await page.goto('/?play=4');
+    await page.waitForFunction(() => window.__game?.getState().river != null && window.__game!.getState().hud !== null);
+    const first = await snapshot();
+    expect(first.river).toMatchObject({ moored: true, z: 0 });
+    for (let i = 0; i < 10; i++) {
+        // Dirty the ride: a feather, the yarn ball, a meow at a beaver, a crash, a hedgehog and an owl woken, over the
+        // waterfall, then to the landing and R.
+        await page.evaluate(async () => {
+            const g = window.__game!, r = g.getState().river!;
+            const at = async (x: number, z: number, ms: number) => { g.teleport(x, z); await g.wait(ms); };
+            const first = r.things.find(t => t.type === 'feather')!;
+            await at(first.x, first.z - 15, 300);
+            const yarn = r.things.find(t => t.type === 'yarn')!;
+            await at(yarn.x, yarn.z - 15, 300);
+            const beaver = r.beavers[0];
+            g.teleport(0, beaver.z - 200);
+            await g.press(['meow'], 50);
+            const rock = r.things.find(t => t.type === 'rock' && t.z > yarn.z)!;
+            await at(rock.x, rock.z - 30, 600);                               // a crash (the big cat only shrinks)
+            await at(0, r.shore[0].z - 200, 800);                             // a hedgehog comes out
+            await at(0, r.owls[0].z - 250, 300);                              // an owl hoots
+            await at(0, r.fallsZ! - 30, 1200);                                // over the waterfall
+            g.teleport(0, r.length - 10);
+        });
+        await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
+        await page.evaluate(d => window.__game!.wait(d), RESULTS.INPUT_DELAY_MS);
+        await page.evaluate(() => window.__game!.press(['replay'], 100));
+        await page.waitForFunction(() => window.__game!.getState().scene === 'River' && window.__game!.getState().hud !== null);
+        expect(await snapshot(), `after restart ${i + 1}`).toEqual(first);
+    }
+});
+
 test('going from level 2 to the title and into level 1 leaks no listeners', async ({ page }) => {
     await page.goto('/?play');
     await playing(page);
@@ -175,11 +218,13 @@ test('game over in level 2 starts level 2 again with three lives, keeping the po
     expect(await state(page)).toMatchObject({ levelNumber: 2, lives: LIVES.START, runPoints: 1, points: 0, deaths: 0 });
 });
 
-test('after the last level the final screen; Enter there starts a new game from level 1', async ({ page }) => {
+test('after the last level (the boat ride) the final screen; Enter there starts a new game from level 1', async ({ page }) => {
+    expect(LEVELS[LEVELS.length - 1].kind).toBe('river');
     await page.goto(`/?play=${LEVELS.length}`);
-    await playing(page);
-    await dieInPit(page, LEVELS.length);
-    await toGoal(page, LEVELS.length);
+    await page.waitForFunction(() => window.__game?.getState().river != null);
+    await page.evaluate(() => window.__game!.teleport(0, window.__game!.getState().river!.length - 10));     // at the landing
+    await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
+    await page.evaluate(d => window.__game!.wait(d), RESULTS.INPUT_DELAY_MS);
     const s = await state(page);
     expect(s.finalScreen).toBe(true);
 
@@ -189,14 +234,14 @@ test('after the last level the final screen; Enter there starts a new game from 
 });
 
 test('the cave has its own background: its layers scroll at their own speeds and the sky is dark', async ({ page }) => {
-    const cave = LEVELS[1];
+    const cave = PLATFORM_LEVELS[1];
     await page.goto('/?play=2');
     await playing(page);
     await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [44 * TILE, 15 * TILE - PLAYER.HEIGHT / 2]);
     await page.evaluate(() => window.__game!.wait(1500));                     // the camera catches up
     const s = await state(page);
     expect(s.parallax.map(l => l.key)).toEqual(cave.parallax.map(l => l.key));
-    expect(s.parallax.some(l => LEVELS[0].parallax.some(f => f.key === l.key))).toBe(false);   // nothing of the forest
+    expect(s.parallax.some(l => PLATFORM_LEVELS[0].parallax.some(f => f.key === l.key))).toBe(false);   // nothing of the forest
     const scrollX = s.camera!.scrollX;
     expect(scrollX).toBeGreaterThan(200);
     for (const layer of s.parallax) expect(Math.abs(layer.offsetX - scrollX * layer.factor)).toBeLessThanOrEqual(1);
@@ -233,7 +278,7 @@ test('the cave ends in a moonlit arch: running into its light finishes the level
 });
 
 test('the dusk forest has its own sky and tinted forest layers, none of the lime back layer', async ({ page }) => {
-    const dusk = LEVELS[2];
+    const dusk = PLATFORM_LEVELS[2];
     await page.goto('/?play=3');
     await playing(page);
     await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [28 * TILE, 15 * TILE - PLAYER.HEIGHT / 2]);

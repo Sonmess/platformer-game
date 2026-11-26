@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
-import { PROGRESS, levelDef } from './config/constants';
+import { PROGRESS, RIVER, levelDef } from './config/constants';
 import { browserStore, loadFound } from './core/progress';
 import { state } from './core/state';
 import type { Game } from './scenes/Game';
+import type { River } from './scenes/River';
 import type { Hud } from './scenes/Hud';
 import type { LevelComplete } from './scenes/LevelComplete';
 import type { Title } from './scenes/Title';
@@ -12,6 +13,7 @@ import { Bat } from './entities/Bat';
 import { sfxLog } from './systems/Audio';
 import { music } from './systems/Music';
 import type { ClawSwipe } from './core/claw';
+import { driftSpeed } from './core/river';
 import type { MeowWave } from './core/meow';
 import { virtualKeys, type VirtualKey } from './systems/Input';
 
@@ -105,6 +107,32 @@ export interface GameState {
     finalScreen: boolean;
     /** Event-bus subscriber counts; must not grow across restarts (listener leaks). */
     listeners: Record<string, number>;
+    /**
+     * The boat ride (River scene), null in other scenes: the boat across (`x`, 0 = the middle) and along the river
+     * (`z`), its speed across, the hop's height, and the route's length. `crashing`: stopped after hitting a rock or log;
+     * `invulnerable`: just back at a buoy (`checkpoint.y` = its distance); `things`: rocks, logs and buoys of the route.
+     */
+    river: { x: number; z: number; vx: number; height: number; airborne: boolean; length: number; width: number;
+        crashing: boolean; invulnerable: boolean; big: boolean;
+        /** The waterfall: going over it now, the boat's water level (0 above, -drop below), the drift speed, its distance. */
+        falling: boolean; level: number; speed: number; fallsZ: number | null;
+        /** How fast the water pushes the boat across now (currents, whirlpools; + = right), px/s. */
+        push: number;
+        /** The start: still tied to the mooring post (`moored`), or gathering speed after the rope snapped (`castingOff`). */
+        moored: boolean; castingOff: boolean;
+        /** The boat lantern's brightness now (it flickers between RIVER.LANTERN.MIN and 1). */
+        lantern: number;
+        /** Owls on the banks (route order): the frame shown (0 looking at the boat, 1 left, 2 right, 3 blinking, 4 hooting),
+         *  whether it hooted; and how many fireflies glow now. */
+        owls: { z: number; side: number; frame: number; hooted: boolean }[];
+        fireflies: number;
+        /** Animals on the banks in route order: which, which bank, where, what it is doing, how far from the water. */
+        shore: { animal: string; side: number; z: number; phase: string; offset: number }[];
+        /** Beavers in route order: across, distance, which way they swim, under water (after a meow), harmful. */
+        beavers: { x: number; z: number; dir: number; diving: boolean; surfacing: boolean; harmful: boolean }[]; things: { type: string; x: number; z: number; width: number; value: number }[];
+        /** The art: the boat's frame (0 straight, 1 leaning left, 2 right), shown (blinking), red (crash); bank decorations
+         *  drawn; per thing: drawn now, and a buoy's frame (1 = lantern lit). */
+        art: { boatFrame: number; boatVisible: boolean; boatTinted: boolean; banks: number; things: { visible: boolean; frame: number }[] } } | null;
 }
 
 export interface GameTestApi {
@@ -115,6 +143,7 @@ export interface GameTestApi {
     /** Hold virtual inputs until release() (for scripted runs that steer while polling the state). */
     hold(keys: VirtualKey[]): void;
     release(keys: VirtualKey[]): void;
+    /** Moves the cat (in the River scene: the boat, `x` across the river and `y` = the distance along it). */
     teleport(x: number, y: number): void;
     /** Resolve after `ms` of game time (robust when the machine or the tab runs slowly). */
     wait(ms: number): Promise<void>;
@@ -136,6 +165,7 @@ export function installTestApi (game: Phaser.Game): void
     const clawLog = { count: 0, last: null as ClawSwipe | null };
     events.on(EV.PLAYER_CLAW, (s: ClawSwipe) => { clawLog.count++; clawLog.last = { x: s.x, y: s.y, dir: s.dir, reach: s.reach, behind: s.behind, halfHeight: s.halfHeight }; });
     const gameScene = () => game.scene.getScene('Game') as Game;
+    const riverScene = () => game.scene.getScene('River') as River;
     // No fallback: while Preload is still loading no scene is running, and that must not read as 'Game'.
     const activeScene = () => game.scene.getScenes(true).find(s => s.scene.key !== 'Hud');
 
@@ -164,6 +194,8 @@ export function installTestApi (game: Phaser.Game): void
             const hud = game.scene.getScene('Hud') as Hud | null;
             const results = game.scene.getScene('LevelComplete') as LevelComplete | null;
             const title = game.scene.getScene('Title') as Title | null;
+            const rs = riverScene();
+            const r = rs?.sys.isActive() || rs?.sys.isPaused() ? rs : null;
             return {
                 scene: activeScene()?.scene.key ?? '',
                 fps: game.loop.actualFps,
@@ -191,10 +223,10 @@ export function installTestApi (game: Phaser.Game): void
                 pointsTotal: state.pointsTotal,
                 runPoints: state.runPoints,
                 totalPoints: state.totalPoints,
-                coinsLeft: g?.coins.countActive() ?? 0,
-                yarnsLeft: g?.yarns.countActive() ?? 0,
+                coinsLeft: g?.coins.countActive() ?? (r ? r.route.things.filter((t, i) => t.type === 'feather' && !r.collected.has(i)).length : 0),
+                yarnsLeft: g?.yarns.countActive() ?? (r ? r.route.things.filter((t, i) => t.type === 'yarn' && !r.collected.has(i)).length : 0),
                 hud: hud?.sys.isActive() || hud?.sys.isPaused() ? { coinsText: hud.coinsLabel, meowReady: hud.meowReady, livesShown: hud.livesShown } : null,
-                meow: { cooldownMs: p?.meowCooldown.remainingMs ?? 0, count: meowLog.count, last: meowLog.last },
+                meow: { cooldownMs: p?.meowCooldown.remainingMs ?? r?.meowCooldown.remainingMs ?? 0, count: meowLog.count, last: meowLog.last },
                 claw: { cooldownMs: p?.clawCooldown.remainingMs ?? 0, count: clawLog.count, last: clawLog.last },
                 checkpoint: { ...state.checkpoint },
                 enemies: g?.enemies.map(e => ({ kind: e.kind, x: e.x, y: e.y, dir: e.dir, scared: e.scared, scaredMs: e.scaredMs, harmful: e.harmful, anim: e.sprite.texture.key, gone: e.gone, spriteAlpha: e.sprite.alpha, phase: e instanceof Snake || e instanceof Bat ? e.phase : null, cloud: e instanceof Snake ? e.cloud : null })) ?? [],
@@ -213,11 +245,27 @@ export function installTestApi (game: Phaser.Game): void
                 effects: g && p ? { particles: g.effects.particles, catScaleX: p.sprite.scaleX, catScaleY: p.sprite.scaleY, shaking: cam!.shakeEffect.isRunning } : null,
                 sfx: [...sfxLog],
                 music: { ...music.state, instances: game.sound.getAll(music.state.track).length },
-                paused: gs?.sys.isPaused() ?? false,
+                paused: (gs?.sys.isPaused() || rs?.sys.isPaused()) ?? false,
                 title: title?.sys.isActive() ? { scrollX: title.scrollX, promptVisible: title.promptVisible, unlocked: title.unlocked, selected: title.selected } : null,
                 results: results?.sys.isActive() ? [...results.lines] : null,
                 finalScreen: results?.sys.isActive() ? results.final : false,
-                listeners: Object.fromEntries(Object.values(EV).map(e => [e, events.listenerCount(e)]))
+                listeners: Object.fromEntries(Object.values(EV).map(e => [e, events.listenerCount(e)])),
+                river: r ? { x: r.boat.x, z: r.boat.z, vx: r.boat.vx, height: r.hop.height, airborne: r.hop.airborne, length: r.route.length, width: RIVER.WIDTH,
+                    crashing: r.crashMs > 0, invulnerable: r.invulnerableMs > 0, big: r.big,
+                    owls: r.route.things.flatMap((t, i) => t.type === 'owl' ? [{ z: t.z, side: t.side, frame: Number((r.thingArt[i][0] as Phaser.GameObjects.Sprite).frame.name), hooted: r.owlHoots.has(i) }] : []),
+                    fireflies: r.firefliesLit,
+                    shore: [...r.shore.entries()].map(([i, v]) => { const t = r.route.things[i] as { animal: string; side: number }; return { animal: t.animal, side: t.side, z: v.z, phase: v.phase, offset: v.offset }; }),
+                    beavers: [...r.beavers.values()].map(b => ({ x: b.x, z: b.z, dir: b.dir, diving: b.diving, surfacing: b.surfacing, harmful: b.harmful })),
+                    push: r.push,
+                    lantern: r.flicker,
+                    moored: r.introMs <= RIVER.CAST_OFF.WAIT_MS,
+                    castingOff: r.introMs > RIVER.CAST_OFF.WAIT_MS && r.introMs <= RIVER.CAST_OFF.WAIT_MS + RIVER.CAST_OFF.EASE_MS,
+                    falling: r.plunge.active, level: r.boatLevel, fallsZ: r.route.falls?.z ?? null,
+                    speed: driftSpeed(r.boat.z, r.route.falls, RIVER.SPEED, RIVER.FALLS.SPEED_BELOW),
+                    things: r.route.things.map(t => ({ type: t.type, x: t.x, z: t.z, width: t.type === 'log' ? t.width : t.type === 'rock' ? RIVER.ROCK.WIDTH : t.type === 'feather' ? RIVER.FEATHER.WIDTH : RIVER.BUOY.WIDTH,
+                        value: t.type === 'feather' ? t.value : 0 })),
+                    art: { boatFrame: Number(r.boatSprite.frame.name), boatVisible: r.boatSprite.visible, boatTinted: r.boatSprite.isTinted, banks: r.banksShown,
+                        things: r.thingArt.map(a => { const o = a[0] as Phaser.GameObjects.Sprite | undefined; return { visible: o?.visible ?? false, frame: Number(o?.frame?.name) || 0 }; }) } } : null
             };
         },
         hold: keys => keys.forEach(k => virtualKeys.add(k)),
@@ -229,7 +277,11 @@ export function installTestApi (game: Phaser.Game): void
                 resolve();
             });
         }),
-        teleport: (x, y) => gameScene().player.teleport(x, y),
+        teleport: (x, y) => {
+            const rs = riverScene();
+            if (rs?.sys.isActive()) rs.teleport(x, y);
+            else gameScene().player.teleport(x, y);
+        },
         wait: ms => new Promise(resolve => {
             afterGameTime(ms, resolve);
         })

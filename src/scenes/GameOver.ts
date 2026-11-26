@@ -1,5 +1,5 @@
 import Phaser, { Scene } from 'phaser';
-import { GAME, GAME_OVER, HUD, RESULTS } from '../config/constants';
+import { GAME, GAME_OVER, HUD, RESULTS, levelScene } from '../config/constants';
 import { state } from '../core/state';
 import { Input } from '../systems/Input';
 import { music } from '../systems/Music';
@@ -46,7 +46,7 @@ export class GameOver extends Scene
         const input = this.controls.read();
         music.handleKeys(input);
         if (this.shownMs < GAME_OVER.INPUT_DELAY_MS) return;
-        if (input.confirmPressed) this.scene.start('Game', { level: state.level, entry: 'retry' });
+        if (input.confirmPressed) this.scene.start(levelScene(state.level), { level: state.level, entry: 'retry' });
         else if (input.backPressed) this.scene.start('Title');
     }
 }

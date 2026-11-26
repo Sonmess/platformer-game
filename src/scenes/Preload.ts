@@ -1,5 +1,5 @@
 import { Scene } from 'phaser';
-import { ANIM, ASSETS, AUDIO, FEATHER_SHEET, FEATHERS, LEVELS, TREASURE } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, FEATHER_SHEET, FEATHERS, LEVELS, PLATFORM_LEVELS, RIVER, TREASURE, levelScene } from '../config/constants';
 import { LEVEL_MAPS } from '../levels';
 import { bakeEffectTextures } from '../systems/Effects';
 import { allParallaxLayers, bakeParallaxTextures, parallaxSourceKey } from '../systems/Parallax';
@@ -14,7 +14,7 @@ export class Preload extends Scene
     preload ()
     {
         const { CAT, CAMPFIRE } = ASSETS;
-        for (const level of LEVELS) {
+        for (const level of PLATFORM_LEVELS) {
             this.load.tilemapTiledJSON(level.map, LEVEL_MAPS[level.map]);
             this.load.image(level.tiles.key, level.tiles.url);
             this.load.image(level.crumble.key, level.crumble.url);
@@ -63,6 +63,13 @@ export class Preload extends Scene
         this.load.spritesheet(SNAKE.warn.key, SNAKE.warn.url, { frameWidth: SNAKE.frameWidth, frameHeight: SNAKE.frameHeight });
         this.load.image(SNAKE.spray.key, SNAKE.spray.url);
         this.load.font(ASSETS.FONT.key, ASSETS.FONT.url);
+        // The boat ride (tools/river.mjs).
+        const { ART } = RIVER;
+        this.load.spritesheet(ART.BOAT.key, ART.BOAT.url, { frameWidth: ART.BOAT.frameWidth, frameHeight: ART.BOAT.frameHeight });
+        this.load.spritesheet(ART.BUOY.key, ART.BUOY.url, { frameWidth: ART.BUOY.frameWidth, frameHeight: ART.BUOY.frameHeight });
+        for (const s of [ART.SHORE_BEAVER, ART.DEER, ART.OWL]) this.load.spritesheet(s.key, s.url, { frameWidth: s.frameWidth, frameHeight: s.frameHeight });
+        this.load.spritesheet(ART.BEAVER.key, ART.BEAVER.url, { frameWidth: ART.BEAVER.frameWidth, frameHeight: ART.BEAVER.frameHeight });
+        for (const img of [ART.ROCK, ART.LOG_MIDDLE, ART.LOG_END, ART.JETTY, ART.POST, ...ART.DECOR]) this.load.image(img.key, img.url);
         for (const sfx of Object.values(AUDIO.SFX)) this.load.audio(sfx.key, sfx.url);
         for (const track of new Set(LEVELS.map(l => l.music))) this.load.audio(track.key, track.url);
     }
@@ -72,9 +79,10 @@ export class Preload extends Scene
         this.createAnimations();
         bakeParallaxTextures(this.textures);
         bakeEffectTextures(this);
-        // Dev only: "?play" skips the title screen (e2e tests start in the level); "?play=2" starts level 2.
+        // Dev only: "?play" skips the title screen (e2e tests start in the level); "?play=2" starts level 2 (in its scene).
         const play = import.meta.env.DEV ? new URLSearchParams(location.search).get('play') : null;
-        if (play !== null) this.scene.start('Game', { level: Number(play) || 1, entry: 'new' });
+        const level = Number(play) || 1;
+        if (play !== null) this.scene.start(levelScene(level), { level, entry: 'new' });
         else this.scene.start('Title');
     }
 

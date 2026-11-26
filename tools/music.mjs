@@ -1,4 +1,5 @@
-// Project-owned 8-bit music. Run: `node tools/music.mjs` → public/assets/own/music/forest.wav, cave.wav, dusk.wav.
+// Project-owned 8-bit music. Run: `node tools/music.mjs` → public/assets/own/music/forest.wav, cave.wav, dusk.wav,
+// river.wav.
 // Forest: a calm loop, 12 bars at 96 BPM (30 s) over Am–F–C–G. Bars 1–4 are bass + arpeggio only,
 // bars 5–8 add the melody, bars 9–12 vary it and end on G, which leads back into the Am of bar 1.
 // Cave: slower and darker (see caveTrack below).
@@ -164,9 +165,49 @@ function duskTrack ()
     return { notes: out, length: bars * bar };
 }
 
+/**
+ * The boat ride at night: a boat song (barcarolle) in 6/8, 12 bars at 52 dotted-quarter beats (~28 s) in D major,
+ * D–Bm–G–A. Rolling triangle arpeggios like water lapping at the hull, a soft low bass on each beat, a slow lullaby
+ * melody, the water itself (gentle noise swells, twice a bar), and now and then a frog.
+ */
+function riverTrack ()
+{
+    const eighth = 60 / 52 / 3, bar = 6 * eighth, bars = 12;
+    const chords = [{ notes: [50, 54, 57], bass: 38 }, { notes: [47, 50, 54], bass: 35 }, { notes: [43, 47, 50], bass: 31 }, { notes: [45, 49, 52], bass: 33 }];
+    // Lullaby: [midi, eighths] per bar (0 = rest); the second half answers the first an octave-ish higher.
+    const line = [
+        [[66, 3], [69, 2], [66, 1]], [[64, 3], [62, 3]], [[67, 2], [66, 1], [64, 3]], [[61, 3], [0, 3]],
+        [[66, 3], [69, 2], [71, 1]], [[74, 3], [71, 3]], [[71, 2], [69, 1], [67, 3]], [[69, 6]],
+        [[0, 3], [74, 2], [73, 1]], [[71, 3], [69, 3]], [[67, 2], [66, 1], [64, 3]], [[62, 6]]
+    ];
+    const out = [];
+    for (let b = 0; b < bars; b++) {
+        const t0 = b * bar, c = chords[b % chords.length];
+        // Bass on both beats, then the chord rolling up and down in eighths.
+        for (const beat of [0, 3]) out.push(note({ wave: 'triangle', from: hz(c.bass), at: t0 + beat * eighth, dur: 3 * eighth * 0.95, vol: 0.38, attack: 0.03, decay: 0.9 }));
+        const roll = [c.notes[0], c.notes[1], c.notes[2], c.notes[0] + 12, c.notes[2], c.notes[1]];
+        roll.forEach((m, k) => out.push(note({ wave: 'triangle', from: hz(m + 12), at: t0 + k * eighth, dur: eighth * 1.6, vol: 0.09, attack: 0.01, decay: 1.6 })));
+        let at = t0;
+        for (const [midi, len] of line[b]) {
+            if (midi) {
+                out.push(note({ wave: 'triangle', from: hz(midi + 12), at, dur: len * eighth * 0.95, vol: 0.2, attack: 0.02, decay: 0.9, vibrato: [5, 0.006] }));
+                out.push(note({ from: hz(midi + 12), at, dur: len * eighth * 0.9, vol: 0.035, duty: 0.25, attack: 0.03, decay: 1 }));
+            }
+            at += len * eighth;
+        }
+        // The water: a soft swell of low noise on each beat.
+        for (const beat of [0, 3]) out.push(note({ wave: 'noise', from: 500, to: 380, at: t0 + beat * eighth + 0.05, dur: 2.6 * eighth, vol: 0.05, attack: 0.35, decay: 0.8 }));
+        // A frog now and then: two low croaks.
+        if (b === 3 || b === 9) {
+            for (const k of [0, 1]) out.push(note({ from: 140, to: 120, at: t0 + 4 * eighth + k * 0.16, dur: 0.1, vol: 0.12, duty: 0.25, decay: 1.2, vibrato: [30, 0.04] }));
+        }
+    }
+    return { notes: out, length: bars * bar };
+}
+
 const OUT = 'public/assets/own/music';
 mkdirSync(OUT, { recursive: true });
-for (const [name, track] of [['forest', { notes, length: BARS * BAR }], ['cave', caveTrack()], ['dusk', duskTrack()]]) {
+for (const [name, track] of [['forest', { notes, length: BARS * BAR }], ['cave', caveTrack()], ['dusk', duskTrack()], ['river', riverTrack()]]) {
     const file = `${OUT}/${name}.wav`;
     const bytes = wav(render(track.notes, { length: track.length, loop: true }));
     writeFileSync(file, bytes);

@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
-import { DEPTH, LEVELS, type ParallaxLayerDef } from '../config/constants';
+import { DEPTH, PLATFORM_LEVELS, type ParallaxLayerDef } from '../config/constants';
 
 /** Loaded image for a layer; Preload bakes it into the layer's own texture (`def.key`). */
 export const parallaxSourceKey = (def: ParallaxLayerDef) => `${def.key}-src`;
 
 /** Every level's layers, each once (levels may share layers). */
 export const allParallaxLayers = (): ParallaxLayerDef[] =>
-    [...new Map(LEVELS.flatMap(l => l.parallax).map(d => [d.key, d])).values()];
+    [...new Map(PLATFORM_LEVELS.flatMap(l => l.parallax).map(d => [d.key, d])).values()];
 
 /** Bakes each layer's texture: the source image plus `gap` empty px, mirrored when `flip` is set. */
 export function bakeParallaxTextures (textures: Phaser.Textures.TextureManager): void

@@ -1,5 +1,5 @@
 import Phaser, { Scene } from 'phaser';
-import { ASSETS, COIN, DEATH, DEPTH, GROUND_TILES, HAZARD, LEVEL, LEVELS, PLATFORM, PLAYER, PROGRESS, SECRET, STALACTITE, TILE, TITLE, levelDef, levelNumber, type LevelDef } from '../config/constants';
+import { ASSETS, COIN, DEATH, DEPTH, GROUND_TILES, HAZARD, LEVEL, LEVELS, PLATFORM, PLAYER, PROGRESS, SECRET, STALACTITE, TILE, TITLE, levelDef, levelNumber, type PlatformLevelDef } from '../config/constants';
 import { EV, events, type DeathCause } from '../core/events';
 import { clawHits, clawOutcome, type ClawSwipe } from '../core/claw';
 import { inMeowRange, type MeowWave } from '../core/meow';
@@ -52,7 +52,7 @@ export class Game extends Scene
     yarns: Phaser.Physics.Arcade.StaticGroup;
     /** The level being played (1-based) and its definition. */
     level = 1;
-    private def: LevelDef;
+    private def: PlatformLevelDef;
     private completed = false;
     /** Time left of the death animation before the cat reappears at the checkpoint (0 = not dying). */
     private respawnInMs = 0;
@@ -66,7 +66,9 @@ export class Game extends Scene
     {
         this.level = levelNumber(data?.level ?? 1);
         state.enter(data?.entry ?? 'new');
-        this.def = levelDef(this.level);
+        const def = levelDef(this.level);
+        if (def.kind !== 'platform') throw new Error(`level ${this.level} is not a platformer level: start it with levelScene()`);
+        this.def = def;
         this.completed = false;
         this.respawnInMs = 0;
     }

@@ -21,6 +21,7 @@ declare global {
             runRight (toX: number, opts?: { jumps?: number[]; jumpMs?: number; meow?: boolean; careful?: boolean; timeoutMs?: number }): Promise<void>;
             jumpRight (releaseAtX: number, jumpMs?: number, meow?: boolean): Promise<void>;
             clawSnake (index: number): Promise<void>;
+            sail (toZ: number, timeoutMs?: number): Promise<void>;
         };
     }
 }
@@ -124,6 +125,63 @@ function installBot ()
                 g().release(['right']);
             }
             try { await this.until(`s.enemies[${index}].gone`, 2000); } catch { const e = g().getState().enemies[index]; throw new Error(`bot: claw missed the snake at ${(e.x / 16).toFixed(1)} (cat at ${(g().getState().player!.x / 16).toFixed(1)},${(g().getState().player!.y / 16).toFixed(1)}, phase ${e.phase})`); }
+        },
+        /**
+         * The boat ride: sails until the boat is `toZ` along the river (or the level is done). Each step it picks the lane
+         * across that is clearest of rocks, harmful beavers and whirlpool eyes ahead (nearer ones weigh more), steers to it,
+         * hops logs in its lane and meows at beavers in reach.
+         */
+        async sail (toZ, timeoutMs = 60000)
+        {
+            const start = g().getState().deaths;
+            const BOAT_W = 44, HALF = 140 - BOAT_W / 2;
+            let held: 'left' | 'right' | null = null;
+            const steer = (k: 'left' | 'right' | null) => {
+                if (k === held) return;
+                if (held) g().release([held]);
+                if (k) g().hold([k]);
+                held = k;
+            };
+            try {
+                for (let t = 0; ; t += 16) {
+                    const s = g().getState(), r = s.river;
+                    if (s.deaths !== start) throw new Error(`bot: crashed at z=${Math.round(r?.z ?? -1)}, x=${Math.round(r?.x ?? 0)}`);
+                    if (!r || r.z >= toZ) return;
+                    if (t > timeoutMs) throw new Error(`bot: sail timed out at z=${Math.round(r.z)}`);
+                    if (r.falling || r.crashing) { steer(null); await g().wait(16); continue; }
+                    const look = r.speed * 1.8;
+                    // Beavers in reach: meow.
+                    if (s.meow.cooldownMs === 0 && r.beavers.some(b => b.harmful && b.z - r.z > -10 && b.z - r.z < 300)) g().press(['meow'], 50);
+                    // Logs in the lane: hop just before.
+                    for (const l of r.things) {
+                        if (l.type !== 'log' || r.airborne) continue;
+                        const dz = l.z - r.z;
+                        if (dz > 16 && dz < 30 && Math.abs(r.x - l.x) < (BOAT_W + l.width) / 2 + 4) g().press(['jump'], 150);
+                    }
+                    // The clearest lane.
+                    const hazards: { x: number; z: number; clear: number; weight: number }[] = [];
+                    for (const o of r.things) {
+                        if (o.type === 'rock') hazards.push({ x: o.x, z: o.z, clear: (BOAT_W + o.width) / 2 + 7, weight: 1000 });
+                        if (o.type === 'whirlpool') hazards.push({ x: o.x, z: o.z, clear: 85, weight: 900 });
+                    }
+                    for (const b of r.beavers) if (b.harmful && s.meow.cooldownMs > 0) hazards.push({ x: b.x, z: b.z, clear: (BOAT_W + 38) / 2 + 10, weight: 800 });
+                    let best = r.x, bestCost = Infinity;
+                    for (let lane = -HALF; lane <= HALF; lane += 4) {
+                        let cost = Math.abs(lane - r.x) * 0.02;
+                        for (const h of hazards) {
+                            const dz = h.z - r.z;
+                            if (dz < -20 || dz > look) continue;
+                            if (Math.abs(lane - h.x) < h.clear) cost += h.weight / Math.max(dz + 40, 20) * (1.2 - Math.abs(lane - h.x) / h.clear * 0.4);
+                        }
+                        if (cost < bestCost) { bestCost = cost; best = lane; }
+                    }
+                    const err = best - r.x;
+                    steer(err > 3 ? 'right' : err < -3 ? 'left' : null);
+                    await g().wait(16);
+                }
+            } finally {
+                steer(null);
+            }
         }
     };
 }
@@ -498,6 +556,64 @@ test.describe('level 3 (the dusk forest)', () => {
         await page.evaluate(() => window.__game!.release(['right']));
         const s = await state(page);
         expect(s.deaths).toBe(0);
-        expect(s.finalScreen).toBe(true);                                      // the last level so far
+        expect(s.finalScreen).toBe(false);                                     // the boat ride comes next
+    });
+});
+
+test.describe('level 4 (the river)', () => {
+    test.beforeEach(async ({ page }) => {
+        await page.goto('/?play=4');
+        await page.waitForFunction(() => window.__game?.getState().river != null && window.__game.getState().hud !== null);
+    });
+
+    const sail = (page: Page, toZ: number, timeoutMs?: number) => page.evaluate(([z, t]) => window.__bot.sail(z, t), [toZ, timeoutMs] as const);
+    const buoys = async (page: Page) => (await state(page)).river!.things.filter(t => t.type === 'buoy').map(t => t.z).sort((a, b) => a - b);
+    /** From a buoy (or the start) to the next one without a crash. */
+    const stretch = async (page: Page, from: number | null, to: number) => {
+        if (from !== null) {
+            await page.evaluate(z => window.__game!.teleport(0, z), from);
+            await page.waitForFunction(z => window.__game!.getState().checkpoint.y === z, from);
+        }
+        await sail(page, to + 5);
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.checkpoint.y).toBe(to);
+    };
+
+    test('1: rocks, one at a time, then a pair', async ({ page }) => {
+        const b = await buoys(page);
+        await stretch(page, null, b[0]);
+    });
+
+    test('2: logs across the river (hop) and half logs beside rocks', async ({ page }) => {
+        const b = await buoys(page);
+        await stretch(page, b[0], b[1]);
+    });
+
+    test('3: currents, the first beaver, over the waterfall', async ({ page }) => {
+        const b = await buoys(page);
+        await stretch(page, b[1], b[2]);
+        expect((await state(page)).river!.level).toBeLessThan(0);              // below the waterfall
+    });
+
+    test('4: fast water: the yarn ball, beavers, a current toward a rock', async ({ page }) => {
+        const b = await buoys(page);
+        await stretch(page, b[2], b[3]);
+        expect((await state(page)).river!.big).toBe(true);
+    });
+
+    test('5: whirlpools', async ({ page }) => {
+        const b = await buoys(page);
+        await stretch(page, b[3], b[4]);
+    });
+
+    test('6: the finale, then the jetty: the last level is done', async ({ page }) => {
+        const b = await buoys(page);
+        await page.evaluate(z => window.__game!.teleport(0, z), b[4]);
+        await sail(page, Infinity);
+        await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.finalScreen).toBe(true);
     });
 });

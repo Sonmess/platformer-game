@@ -5,9 +5,9 @@ import { test, expect } from '@playwright/test';
 // FPS also depends on whatever else the machine is doing, so a dip gets a retry before it fails.
 test.describe.configure({ retries: 2 });
 
-for (const level of [1, 2, 3]) test(`holds ~60 FPS while running and jumping through level ${level}`, async ({ page }) => {
+for (const level of [1, 2, 3, 4]) test(`holds ~60 FPS while running and jumping through level ${level}`, async ({ page }) => {
     await page.goto(`/?play=${level}`);      // straight into the level
-    await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
+    await page.waitForFunction(() => window.__game?.getState().player?.onGround === true || window.__game?.getState().river != null);
 
     const fps = await page.evaluate(async () => {
         const g = window.__game!;

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { LEVELS, TILE } from '../../src/config/constants';
+import { LEVELS, TILE, type PlatformLevelDef } from '../../src/config/constants';
 
 // Positions of level objects read straight from src/levels/<map>.json, so specs follow a level when it changes.
 // Arrays are in level order, which is also the order of the matching arrays in getState().
@@ -11,7 +11,7 @@ const box = (o: TiledObject) => ({ x: o.x, y: o.y, width: o.width, height: o.hei
 /** Landmarks of level `n` (1-based). */
 export function landmarks (n = 1)
 {
-    const level = JSON.parse(readFileSync(`src/levels/${LEVELS[n - 1].map}.json`, 'utf8')) as {
+    const level = JSON.parse(readFileSync(`src/levels/${(LEVELS[n - 1] as PlatformLevelDef).map}.json`, 'utf8')) as {
         width: number; height: number;
         layers: { name: string; objects?: TiledObject[] }[];
     };

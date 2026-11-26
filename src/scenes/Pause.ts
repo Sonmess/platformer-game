@@ -4,16 +4,23 @@ import { Input } from '../systems/Input';
 import { music } from '../systems/Music';
 
 /**
- * Overlay launched by Game, which pauses itself underneath (physics, timers, tweens, animations and
- * particles all stop with it). Esc/P resumes, Q leaves to the title screen.
+ * Overlay launched by the level's scene (Game or River, passed as `level`), which pauses itself underneath (physics,
+ * timers, tweens, animations and particles all stop with it). Esc/P resumes, Q leaves to the title screen.
  */
 export class Pause extends Scene
 {
     private controls: Input;
+    /** The paused scene underneath. */
+    private level = 'Game';
 
     constructor ()
     {
         super('Pause');
+    }
+
+    init (data?: { level?: string })
+    {
+        this.level = data?.level ?? 'Game';
     }
 
     create ()
@@ -39,12 +46,12 @@ export class Pause extends Scene
         const input = this.controls.read();
         music.handleKeys(input);
         if (input.pausePressed) {
-            this.scene.resume('Game');
+            this.scene.resume(this.level);
             this.scene.resume('Hud');
             this.scene.stop();
         } else if (input.quitPressed) {
             this.scene.stop('Hud');
-            this.scene.stop('Game');
+            this.scene.stop(this.level);
             this.scene.start('Title');
         }
     }

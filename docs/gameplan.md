@@ -438,6 +438,192 @@ screenshot a tvoj playtest; každá novinka prináša vlastnú grafiku, zvuky a 
 - Zlatá rybička je len v leveli 3 (skrytá inak ako v jaskyni, napr. vchodom hore cez lianu — z backlogu).
 - Životy a body sa prenášajú ako doteraz; uložený postup odomkne level 3 po dokončení jaskyne.
 
+## Milestone 6 — „Plavba po rieke“
+
+> Stav: **HOTOVÉ** (2026-11-26), schválené 2026-11-24. Rozsah: [ADR 0012](decisions/0012-rozsah-m6.md).
+
+Mačka odpláva v lodičke z jazera nočnou riekou za mesiaca. Level 4 je iný typ hry: pohľad zozadu za mačkou (pseudo-3D),
+lodička sa plaví sama, ← → kormidlujú a skokom sa preskočí kmeň. Na rieke sú kamene, kmene, pierka, bobry a víry.
+Plavba končí pristátím pri brehu; hra pokračuje ďalej (ďalší level príde neskôr). Postup ako doteraz: po každom kroku
+testy, screenshot a tvoj playtest; každá novinka prináša vlastnú grafiku, zvuky a efekty.
+
+### Fáza A — rámec plavby
+
+- [x] **1. Scéna rieky (greybox)** — `LevelDef` dostane druh levelu (`platform` / `river`); level 4 spustí novú scénu
+  `River` s HUD, pauzou, výsledkami a hudbou ako doteraz. Perspektíva v čistej funkcii (`src/core/river.ts`: poloha na
+  rieke → miesto a mierka na obrazovke, unit testy). Greybox: rieka zbiehajúca sa k obzoru, pásy na vode, ktoré
+  ubiehajú, obdĺžnik lodičky, ← → kormidlujú plynulo (zrýchlenie, dobeh, okraje rieky), skok (lodička nadskočí). Trasa
+  ako dáta (`src/levels/level4.json`, zatiaľ krátka) a cieľ = breh na konci. `?play=4` spustí plavbu.
+  Test: level 4 sa spustí v scéne River, lodička sa kormidluje a nevyjde z rieky, plaví sa vpred, na konci výsledky;
+  projekcia (unit testy).
+  Stav: `LevelDef` je `PlatformLevelDef | RiverLevelDef` (`kind`), `levelScene(n)` vyberie scénu (úvod, výsledky,
+  game over, `?play=4`), pauza vie, ktorú scénu pozastavila. `src/core/river.ts`: `project()` (poloha na rieke →
+  obrazovka, mierka 1 pri lodičke), `depthAtRow()`, `steer()` (plynulé zrýchlenie / dobeh), `keepOnRiver()`, `Hop`
+  (skok odvodený z výšky a času do vrcholu). Scéna `River` kreslí každý snímok tvarmi: obzor, pásy vody a brehov, ktoré
+  ubiehajú, okraje vody, stĺpiky na brehoch, breh na konci trasy, lodička s mačkou (tieň pri skoku). Ladenie: `RIVER`
+  v konštantách (rýchlosť 120 px/s, šírka rieky 280 px, kormidlovanie 160 px/s, skok 26 px). Trasa `level4.json` má
+  zatiaľ len dĺžku (2400 px ≈ 20 s). Udalosti `boat:hop`, `boat:land`. Hudba zatiaľ večerná z levelu 3. Test API
+  `river` (x, z, vx, výška skoku) a `teleport(x, z)` v plavbe; `tests/e2e/river.spec.ts`, `tests/unit/river.test.ts`.
+  Po leveli 3 už nie je záverečná obrazovka — tá je po plavbe. Pocit z kormidlovania: čaká na playtest.
+- [x] **2. Prekážky a zásah** — kamene a plávajúce kmene z dát trasy; kolízia v súradniciach rieky (čistá logika,
+  unit testy): kameň treba obísť, kmeň obísť alebo preskočiť. Náraz = život (veľká mačka sa len zmenší), krátka
+  animácia, plavba pokračuje od poslednej bóje s lampášom (checkpoint), chvíľu bez zásahu. Game over a výsledky ako
+  v plošinovkách.
+  Test: náraz do kameňa vezme život, kmeň sa dá preskočiť, bója je checkpoint, game over, reštart 10× bez únikov.
+  Stav: trasa `level4.json` má `things`: `rock` (x, z), `log` (x, z, width) a `buoy` (x, z). `src/core/river.ts`:
+  `obstacleBox()`, `crashes()` (prekrytie naprieč aj pozdĺž, skok preletí len nad tým, čo je nižšie ako lodička nad
+  vodou: kmeň 8 px áno, kameň 40 px nikdy), `lastBuoy()`. Náraz: život (veľká mačka sa len zmenší), lodička na 1 s
+  zastane, sčervenie a trochu klesne, potom sa vráti doprostred rieky pri poslednej bóji (na začiatku pred prvou), 1,6 s
+  bliká a je nezraniteľná. Prejdená bója rozsvieti lampáš a je checkpoint. Bez životov game over (Enter = plavba odznova).
+  Zatiaľ greybox: sivé kamene, hnedé kmene, červené bóje. Trasa zatiaľ len skúšobná (kamene, dva kmene cez celú rieku,
+  jedna bója). `river.spec` (11 testov), unit testy zrážok. Pocit: čaká na playtest.
+
+### Fáza B — vzhľad a zvuk
+
+- [x] **3. Vzhľad rieky** — vlastná grafika (`tools/`): noc za mesiaca v štýle súmraku (obloha z levelu 3, hviezdy,
+  mesiac s odrazom), voda s ubiehajúcimi vlnkami, brehy so stromami a trstinou, ktoré sa zväčšujú s blížením, lodička
+  s mačkou zozadu (kormidlovanie = náklon, skok, zásah), kamene, kmene, bóje s lampášom, breh na konci. Pixel art sa
+  zväčšuje po celých krokoch, aby ostal ostrý.
+  Vzhľad: overené playtestom.
+  Stav: `tools/river.mjs` kreslí do `public/assets/own/river/`: lodičku s mačkou zozadu (3 snímky: rovno, náklon doľava,
+  doprava; lampáš na tyči), kameň s machom a penou, kmeň (stredný diel + čelo s letokruhmi), bóju (lampáš zhasnutý /
+  rozsvietený), smrek, listnatý strom, ker, trstinu a mólo s lampášmi na pristátí. Obloha je súmraková obloha z levelu 3
+  posunutá tak, aby bol jej obzor so stromami na obzore rieky a mesiac nad odrazom na vode. Voda má ubiehajúce vlnky
+  a prerušovaný stĺpec mesačných odleskov; brehy majú stromy, kríky a trstinu, každá rieka rovnako (výber podľa hashu).
+  Sprity sa zmenšujú po krokoch 1/8 (`pixelScale()`), bližšie sú vpredu. Lodička sa pri kormidlovaní nakloní, pri
+  skoku ostane tieň na vode, pri náraze sčervenie a klesne, potom bliká. FPS pri plavbe ~60. Test API `river.art`.
+  Playtest (2026-11-25): odraz mesiaca rušil → je jemný (pár slabých odleskov, najsilnejšie ďaleko, pomaly blikajú,
+  `RIVER.MOON_REFLECTION`), mesiac bližšie k stredu. Trasa predĺžená na 7600 px (~63 s, viac ako 3×): päť úsekov
+  oddelených štyrmi bójami (štart, slalom, medzery medzi dvojicami kameňov, hustejší úsek, posledný úsek pred mólom).
+  Skutočný návrh levelu ostáva krok 8.
+- [x] **4. Zvuky a hudba plavby** — šplechot vesla / vĺn, náraz, skok a dopad do vody, bója; nová pokojná nočná slučka
+  v `tools/music.mjs` (prelínanie z levelu 3 ako doteraz).
+  Test: v leveli 4 hrá nová slučka, vždy jedna inštancia; zvuky v zázname `sfx`. Kvalita: overené playtestom.
+  Stav: zvuky v `tools/sfx.mjs`: `hop` (šuchot vody pri vzlete + cvrknutie), `splash` (šplechnutie a dutý žblnk pri
+  dopade), `crash` (dutý úder do dreva, chrupnutie, voda; pri strate života k tomu mačacie zasyčanie ako doteraz), `buoy`
+  (dvakrát zvonček bóje). Udalosti `boat:crash`, `buoy:pass` (bója už nehrá zvuk ohniska). Hudba `river.wav` v
+  `tools/music.mjs`: lodná pieseň (barkarola) v 6/8, D dur, 12 taktov (~28 s): kolísavé arpeggiá ako voda pri boku
+  lodičky, nízky bas, pomalá uspávanková melódia, tiché vlny šumu a občas žaba. Z levelu 3 sa prelne. Kvalita: čaká na
+  playtest.
+
+### Fáza C — obsah rieky a level
+
+- [x] **5. Pierka na vode** — plávajúce pierka (1/5/10 bodov) s rovnakým bodovaním a životmi ako doteraz; HUD
+  a výsledky „Pierka: body/spolu“.
+  Test: zbieranie, body, život každých 50 bodov.
+  Stav: v trase `{ type: "feather", x, z, value }`; `reaches()` v `src/core/river.ts` (prekrytie naprieč aj pozdĺž,
+  v akejkoľvek výške skoku). Pierko pláva nad vodou a pohupuje sa, pri zbere vyskočí hore a zmizne; zostáva zobraté aj po
+  náraze. Body, HUD, životy každých 50 bodov a výsledky „Pierka: body/spolu“ fungujú rovnako ako v plošinovkách (tie isté
+  udalosti `coin:collect`, `life:gain`). Skúšobná trasa má 26 pierok za 86 bodov (rady modrých v bezpečných dráhach,
+  strieborné v medzerách medzi kameňmi, zlaté nad kmeňmi a na odvážnejších miestach). Ladenie `RIVER.FEATHER`.
+- [x] **5b. Vodopád** (pridané po playteste 2026-11-25, aby bola plavba akčnejšia) — v polovici trasy sa rieka zlomí:
+  lodička prepadne cez hranu vodopádu, kamera sa s ňou na chvíľu prepadne, dole veľké šplechnutie a otras, potom pokračuje
+  1,5× rýchlejšie až k mólu. Počas pádu sa neriadi a nič nehrozí. Hrana s penou a hmlou, zvuk pádu a dopadu. Logika
+  v `src/core/river.ts` (unit testy).
+  Test: lodička spadne, dole ide 1,5× rýchlejšie; náraz pred vodopádom vráti nad neho, za ním pod neho.
+  Stav: v trase `falls: { z, drop }` (z 3550, 60 px). `src/core/river.ts`: `waterLevel()`, `driftSpeed()`, `Plunge` (pád o
+  výšku za `FALL_MS` 0,65 s). Voda za hranou je nižšie, preto sa kreslí od diaľky k lodičke a pri pohľade zhora vidno
+  schod a za ním nižšiu rieku; na hrane pena, nad ňu stúpa hmla. Pri páde sa neriadi, neskáče a nič nehrozí; kamera ide
+  za lodičkou s oneskorením (vidno pád), dole otras a rozstrek vody. Zvuky `fall` (padajúci hvizd a hukot) a `plunge`
+  (veľké šplechnutie s dunením), udalosti `boat:fall`, `boat:plunge`. Pod vodopádom 1,5× rýchlejšie (180 px/s). Trasa
+  predĺžená na 9000 px so šiestym úsekom (~60 s: ~30 s hore, ~30 s dole), 30 pierok za 94 bodov. Test API
+  `river.falling`, `level`, `speed`, `fallsZ`. Pocit: čaká na playtest.
+- [x] **6. Bobor** — preplaváva cez rieku naprieč cestou; dotyk = zásah. Mňauknutie ho vyplaší: ponorí sa a chvíľu
+  je neškodný. Vlastný sprite a zvuky, logika v `src/core/` (unit testy).
+  Test: pláva naprieč, zásah, mňauknutie ho ponorí.
+  Stav: v trase `{ type: "beaver", x, z, span? }` (stred a šírka plávania, predvolene 220 px). `src/core/beaver.ts`:
+  `Beaver` (tam a späť naprieč cez `pingPong()`, každý v inej fáze; ponor cez `Scare`, vynorí sa na tom istom mieste, až
+  keď nad ním nie je lodička) a `meowReaches()`. Dotyk = náraz (ako kameň; skokom sa dá preskočiť ako kmeň). Mňau (X)
+  v plavbe: dosah 320 px dopredu, nabíjanie ako v plošinovkách (lišta v HUD), oblúky vlny nad mačkou; bobor v dosahu
+  šplechne chvostom a zmizne pod vodou, pred vynorením bublinky, potom zaštebotá. Sprite (2 snímky plávania, ponor,
+  bublinky) v `tools/river.mjs`, zvuky `beaver`, `dive` v `tools/sfx.mjs`, udalosti `beaver:dive`, `beaver:surface` (zvuk
+  len keď je pred lodičkou). Na trase 4 bobry (prvý na voľnej vode pred bójou, ďalšie pod vodopádom). Test API
+  `river.beavers`. Pocit: čaká na playtest.
+- [x] **7. Víry a prúdy** — miesta na vode, ktoré lodičku sťahujú nabok (prúd jedným smerom, vír k svojmu stredu);
+  treba proti nim kormidlovať. Viditeľné na vode (krúžiace vlnky, pruhy).
+  Test: prúd posunie lodičku nabok, kormidlovaním sa dá ubrániť.
+  Stav: v trase `{ type: "current", z, length, dir }` (cez celú šírku rieky) a `{ type: "whirlpool", x, z, radius? }`.
+  `waterPush()` a `inWhirlEye()` v `src/core/river.ts`: prúd tlačí 85 px/s nabok, vír ťahá k oku (120 px/s pri oku, menej
+  na okraji); kormidlovanie (160 px/s) vždy vyhrá. Oko víru = náraz. Vo vzduchu (skok) voda netlačí. Prúd je vidno ako
+  svetlé pásiky plávajúce jeho smerom, vír ako lámané krúžky točiace sa okolo tmavého oka (sploštené perspektívou).
+  Zvuk `whirl` (bublavé žblnkanie), keď vír lodičku chytí; udalosť `whirl:enter`. Na trase 3 prúdy (prvý na voľnej
+  vode za prvou bójou) a 2 víry pod vodopádom. Test API `river.push`. Pocit: čaká na playtest.
+- [x] **8. Level 4 „Plavba“** — ~2 minúty plavby, 4–5 bójí, prvky predstavené postupne (kamene → kmene a skok →
+  prúdy → bobor → víry), pierka (~80–90 bodov), klbko, pristátie pri brehu. Pokračovanie z levelu 3 (lodička vypláva
+  z jazera), uložené odomknutie, výber na úvodnej obrazovke.
+  Test: `route.spec` preplaví level 4 po úsekoch malým botom (bez nárazu). Férovosť a obtiažnosť: overené playtestom.
+  Stav: trasa 15 000 px (~100 s: ~50 s nad vodopádom, ~50 s pod ním), vodopád v z 6000, 5 bójí (1800, 4000, 6300 hneď
+  pod vodopádom, 9500, 12500), 42 pierok = 93 bodov, jedno klbko (6550, hneď pod vodopádom). Úseky: 1 kamene (jeden po
+  druhom, potom dvojica s medzerou); 2 kmene cez celú rieku (skok) a polovičné kmene vedľa kameňov; 3 prúdy, prvý bobor
+  na voľnej vode, pokojná voda pred vodopádom; 4 rýchla voda: klbko, bobry, prúd smerom ku kameňu; 5 víry (prvý na
+  voľnej vode), vír za prúdom, bobor; 6 finále so všetkým a pokojná voda k mólu. Klbko na vode (`yarn`): mačka narastie
+  (lodička väčšia), náraz ju len zmenší. `route.spec` „level 4“: bot `sail()` vyberá dráhu najďalej od kameňov, vírov
+  a bobrov pred sebou, skáče cez kmene vo svojej dráhe a mňauká na bobry; prejde všetkých 6 úsekov bez nárazu. Návrh
+  trasy je skript (`level4.json` je jeho výstup).
+  Playtest (2026-11-25): bobry boli vidno neskoro → kreslené 1,6× väčšie (aj ich hitbox 38×18 px), pribudol prvý bobor
+  skôr, medzi kmeňmi (z 2560), 43 pierok = 97 bodov. Nový úvod: lodička je priviazaná k stĺpiku s lampášom pri móle na
+  brehu jazera, po 1,3 s povraz praskne (zvuk `snap`, udalosť `boat:cast-off`), uvoľnený koniec švihne späť k stĺpiku
+  a lodička sa za 1,4 s rozbehne (`castOffFactor()`); kým je priviazaná, neriadi sa. Ladenie `RIVER.CAST_OFF`, test API
+  `river.moored`, `castingOff`. Inak playtest v poriadku; detaily jednotlivých úrovní doladíme po dokončení hry (backlog).
+  Ďalší playtest (2026-11-25): bobry plávajú o tretinu rýchlejšie (73 px/s) a sú pod vodou 3,2 s (mňauknutie na plný
+  dosah vždy stačí, aby lodička prešla, kým sa vynorí); víry ťahajú silnejšie a z väčšej diaľky (150 px/s, polomer
+  105 px; kormidlovanie 160 px/s z nich stále vyvezie, pri oku už len tesne). Vyskúšané tri iné lodičky (veslica,
+  plachetnica, kanoe) — ostáva pôvodná; jej lampáš bliká ako plamienok (`RIVER.LANTERN`: nový jas každých 80 ms medzi
+  0,45 a 1, jemná žiara okolo, test API `river.lantern`).
+
+### Fáza C2 — živé brehy (pridané po playteste 2026-11-25)
+
+Zvieratká sú len ozdoba (lodičke nič neurobia) a sú pevne zapísané v trase levelu, takže každá plavba je rovnaká.
+
+- [x] **8b. Hustý les** — pri vode ostane voľný pruh s trstinou a krami, za ním súvislý les v dvoch-troch radoch
+  (stromy hustejšie a väčšie ďalej od vody), aby brehy pôsobili ako les, nie ako park.
+  Test: viac stromov na brehoch, FPS ~60.
+  Stav: pri vode pruh s trstinou, krami a občas listnatým stromčekom (do 30 px od vody), za ním 3 rady lesa
+  (`RIVER.FOREST`: 52, 96 a 148 px od vody, strom každých 46 px, posunuté rady, vonkajšie väčšie 1,15× a 1,3× a za
+  vnútornými). `forestTree()` (hash, rovnaké pri každej plavbe, unit test). Na obrazovke ~380 obrázkov brehov, FPS 60.
+- [x] **8c. Ježkovia na brehu** — rámec pre zvieratká na brehu (`{ type: "shore", animal, side, z }` v trase): keď sa
+  lodička priblíži, zvieratko vybehne z lesa k vode, niečo spraví a vráti sa. Ježko pribehne, oňuchá vodu, zvinie sa
+  a odkotúľa späť. Logika v `src/core/` (unit testy).
+  Test: zvieratko sa objaví pri priblížení, dobehne k vode a odíde; lodičke neublíži.
+  Stav: `src/core/shore.ts` `ShoreVisit` (skrytý → beží k vode → pri vode → späť do lesa → preč; ak sa lodička po náraze
+  vráti pred neho, začne odznova). Vybehne 3,3 s plavby pred príchodom lodičky (aj pod vodopádom), takže je pri vode, keď
+  lodička prechádza. Ježko (sprite z levelu 1, 1,8×) dobehne k vode tvárou k nej, oňuchá ju (poskakuje, zvuk `sniff`,
+  udalosť `shore:act`), zvinie sa a odkotúľa späť. Na trase 7 ježkov, striedavo na ľavom a pravom brehu. Test API
+  `river.shore`. Ladenie `RIVER.SHORE.HEDGEHOG`.
+- [x] **8d. Bobry na brehu a srnka** — bobor vyjde k vode, chvíľu hryzie konár a skočí do vody; srnka pribehne,
+  napije sa a odskáče. Vlastné sprity a zvuky.
+  Stav: `tools/river.mjs`: bobor na brehu (chôdza 2 snímky, sedí a hryzie konár 2 snímky s trieskami, skok) a srnka
+  (chôdza 2 snímky, pije, skok). Bobor sa nevracia do lesa, ale oblúkom skočí do vody (`LEAVE_TO` pod 0, udalosť
+  `shore:splash`, zvuk ponoru); srnka príde z hlbšieho lesa, pije (zvuk `drink`) a odskáče späť. Zvuk `gnaw` pri
+  hryzení. Na trase 4 bobry na brehu a 4 srnky (spolu so 7 ježkami 15 zvieratiek). Ladenie `RIVER.SHORE.BEAVER`,
+  `RIVER.SHORE.DEER`.
+- [x] **8e. Sova a svetlušky** — sova na konári pri brehu otočí hlavu za lodičkou a zahúka; nad brehmi blikajú
+  svetlušky (častejšie v tichých úsekoch).
+  Stav: sova na zlomenom pníku pri vode (`tools/river.mjs`: pozerá na lodičku, hlava doľava, doprava, žmurknutie,
+  húkanie). Keď je lodička 320 px od nej, raz zahúka (`hoot`, udalosť `owl:hoot`); keď ide okolo, otočí hlavu k rieke
+  (`owlLook()`, unit test), občas žmurkne. Na trase 4 sovy. Svetlušky nad oboma brehmi (`RIVER.FIREFLIES`): miesto
+  každých 34 px, v tichých úsekoch (žiadny kameň, kmeň, vír ani bobor do 220 px) 75 % šanca, inde 30 %; každá sa vznáša
+  a bliká vlastným rytmom, so žiarou. FPS 60. Test API `river.owls`, `river.fireflies`.
+
+### Fáza D — záver
+
+- [x] **9. Finálna kontrola M6** — všetky testy, FPS ~60 vo všetkých štyroch leveloch (so zapojenou nabíjačkou),
+  reštart 10× v leveli 4, playtest celej hry, aktualizácia dokumentov.
+  Stav (2026-11-26): unit testy (123) a všetky e2e testy (216) prechádzajú, build je v poriadku. `performance.spec` meria
+  FPS aj v plavbe (> 55 vo všetkých štyroch leveloch, so zapojenou nabíjačkou). `levels.spec`: reštart plavby z výsledkov
+  10× (pierko, klbko, mňau na bobra, náraz, ježko, sova, vodopád, mólo) dáva vždy rovnaký začiatok — lodička priviazaná,
+  bobry, zvieratká a sovy ako na začiatku, žiadne úniky poslucháčov. Bot `route.spec` preplaví celý level 4 bez nárazu.
+  README opisuje štyri levely a ovládanie lodičky. Playtest celej hry v poriadku; M6 uzavretý 2026-11-26.
+
+### Predvolené rozhodnutia M6 (zmeníme, ak pri playteste nebudú sedieť)
+
+- Rieka je rovná, bez zákrut (zákruty → backlog); lodička ide stálou rýchlosťou (bez brzdy a zrýchlenia).
+- Je noc za mesiaca — nadväzuje na súmrak levelu 3.
+- Pazúriky sa na lodičke nepoužívajú; mňau áno (na bobra).
+- Klbko funguje ako doteraz: veľká mačka pri náraze len zmenší.
+- Zlatá rybička v leveli 4 nie je (zostáva v leveli 2 a 3).
+- Po leveli 4 sa ukáže záverečná obrazovka, kým nepríde ďalší level; chalúpka ostáva v backlogu.
+
 ## Rozhodnutia
 
 | # | Téma | Rozhodnutie | ADR |
@@ -458,6 +644,7 @@ screenshot a tvoj playtest; každá novinka prináša vlastnú grafiku, zvuky a 
 | 14 | Terén | Vlastné dlaždice „tráva a tmavá hlina“ s variantmi (`tools/tiles.mjs`); murivo a skala pripravené pre ďalšie levely | [0009](decisions/0009-vlastne-dlazdice-terenu.md) |
 | 15 | Rozsah M4 | Jeden nový level „Jaskyňa“ (vlastný terén, pozadie, hudba), padajúce stalaktity, levely ako dáta, lineárny postup s uloženým odomknutím; súmrak v lese neskôr | [0010](decisions/0010-rozsah-m4.md) |
 | 16 | Rozsah M5 | Jeden nový level „Les za súmraku“ (prefarbený les + vlastná obloha s mesiacom, tmavší terén, večerná hudba), netopier, zlatá rybička len v leveli 3 | [0011](decisions/0011-rozsah-m5.md) |
+| 17 | Rozsah M6 | Jeden nový level „Plavba po rieke“: pseudo-3D pohľad za mačkou, kormidlovanie a skok, kamene, kmene, pierka, bobor, víry a prúdy; pristátie pri brehu, chalúpka neskôr | [0012](decisions/0012-rozsah-m6.md) |
 
 ## Mimo rozsahu M1
 

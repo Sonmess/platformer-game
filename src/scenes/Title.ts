@@ -1,5 +1,5 @@
 import Phaser, { Scene } from 'phaser';
-import { ANIM, ASSETS, GAME, GROUND_TILES, HUD, LEVELS, PROGRESS, TILE, TITLE, levelDef } from '../config/constants';
+import { ANIM, ASSETS, GAME, GROUND_TILES, HUD, LEVELS, PLATFORM_LEVELS, PROGRESS, TILE, TITLE, levelDef, levelScene } from '../config/constants';
 import { tileVariant } from '../core/tiles';
 import { browserStore, loadUnlocked, stepLevel } from '../core/progress';
 import { Input } from '../systems/Input';
@@ -44,7 +44,7 @@ export class Title extends Scene
 
     create ()
     {
-        this.parallax = new Parallax(this, LEVELS[0].parallax, LEVELS[0].skyColor);
+        this.parallax = new Parallax(this, PLATFORM_LEVELS[0].parallax, PLATFORM_LEVELS[0].skyColor);
         this.ground = this.createGround();
 
         this.add.sprite(TITLE.CAT_X, TITLE.GROUND_ROW * TILE, ASSETS.CAT.run.key)
@@ -96,7 +96,7 @@ export class Title extends Scene
         if (input.confirmPressed && this.shownMs >= TITLE.INPUT_DELAY_MS && !this.starting) {
             this.starting = true;
             const camera = this.cameras.main;
-            camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Game', { level: this.selected, entry: 'new' }));
+            camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(levelScene(this.selected), { level: this.selected, entry: 'new' }));
             camera.fadeOut(TITLE.FADE_MS);
         }
     }
@@ -128,7 +128,7 @@ export class Title extends Scene
         const { TOP, FILL } = TITLE.GROUND_TILES;
         const data = Array.from({ length: rows }, (_, r) => Array(cols).fill(r === 0 ? TOP : FILL));
         const map = this.make.tilemap({ data, tileWidth: TILE, tileHeight: TILE });
-        const tileset = map.addTilesetImage(LEVELS[0].map, LEVELS[0].tiles.key, TILE, TILE, 0, 0, 1)!;
+        const tileset = map.addTilesetImage(PLATFORM_LEVELS[0].map, PLATFORM_LEVELS[0].tiles.key, TILE, TILE, 0, 0, 1)!;
         return (map.createLayer(0, tileset, 0, TITLE.GROUND_ROW * TILE) as Phaser.Tilemaps.TilemapLayer).setScrollFactor(0);
     }
 }

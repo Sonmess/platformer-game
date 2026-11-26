@@ -36,6 +36,13 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - Level 3 „Les za súmraku“: prefarbený les s vlastnou oblohou (mesiac, hviezdy), tmavší terén, večerná hudba, netopier,
   zlatá rybička v tajnej miestnosti (ADR 0011, 2026-11-20)
 
+## Hotové v M6 (pozri `docs/gameplan.md`)
+
+- Level 4 „Plavba po rieke“: pseudo-3D pohľad za mačkou, kormidlovanie a skok, kamene, kmene, pierka a klbko na vode,
+  bobry, víry a prúdy, vodopád v polovici (potom rýchlejšie), odrazenie od móla na začiatku, pristátie pri móle
+  (ADR 0012, 2026-11-26)
+- Živé brehy: hustý les, ježkovia, bobry a srnky pri vode, sovy, svetlušky; blikajúci lampáš na lodičke (2026-11-26)
+
 ## Ďalšie míľniky
 
 - [ ] Ďalšie levely; terén môže použiť pripravené štýly „kamenné murivo“ a „vrstvená skala“ z `tools/tiles.mjs`
@@ -50,11 +57,15 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 
 ## Neskôr
 
+- [ ] **Doladenie detailov úrovní** po dokončení celej hry: prejsť levely 1–4 jeden po druhom a vyladiť obtiažnosť,
+  rozmiestnenie a drobnosti (playtest 2026-11-25) (2026-11-25)
+
 - [ ] Obchodník (v niektorom leveli): mačka vymení nájdené poklady (zlaté rybičky) za kozmetiku (2026-11-20)
 - [ ] Ďalšie spôsoby skrytia tajných miestností: vchod nad stropom cez koreň, stena rozbitá pazúrikmi (2026-11-20)
 
 - [ ] Doladiť plynulosť vodorovnej pohyblivej plošiny — po oprave v kroku 7 M2 ostalo jemné chvenie
   (fyzika beží po 60 Hz krokoch bez interpolácie, kamera sa hýbe inak ako plošina) (2026-11-19)
+- [ ] Rieka so zákrutami a zmenou rýchlosti (plavba v M6 je zatiaľ rovná) (2026-11-24)
 - [ ] Dvojskok / wall jump — rozšírenie pohybu
 - [ ] Dotykové ovládanie pre mobil + gamepad
 - [ ] Adaptívna hudba

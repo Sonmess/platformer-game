@@ -85,12 +85,27 @@ export const AUDIO = {
         SHATTER: { key: 'sfx-shatter', url: 'assets/own/sfx/shatter.wav', volume: 0.45, detune: 100 },
         BAT: { key: 'sfx-bat', url: 'assets/own/sfx/bat.wav', volume: 0.4, detune: 120 },
         SECRET: { key: 'sfx-secret', url: 'assets/own/sfx/secret.wav', volume: 0.45, detune: 0 },
-        TREASURE: { key: 'sfx-treasure', url: 'assets/own/sfx/treasure.wav', volume: 0.5, detune: 0 }
+        TREASURE: { key: 'sfx-treasure', url: 'assets/own/sfx/treasure.wav', volume: 0.5, detune: 0 },
+        HOP: { key: 'sfx-hop', url: 'assets/own/sfx/hop.wav', volume: 0.45, detune: 80 },
+        SPLASH: { key: 'sfx-splash', url: 'assets/own/sfx/splash.wav', volume: 0.45, detune: 100 },
+        CRASH: { key: 'sfx-crash', url: 'assets/own/sfx/crash.wav', volume: 0.55, detune: 60 },
+        BUOY: { key: 'sfx-buoy', url: 'assets/own/sfx/buoy.wav', volume: 0.45, detune: 0 },
+        FALL: { key: 'sfx-fall', url: 'assets/own/sfx/fall.wav', volume: 0.45, detune: 0 },
+        PLUNGE: { key: 'sfx-plunge', url: 'assets/own/sfx/plunge.wav', volume: 0.6, detune: 0 },
+        BEAVER: { key: 'sfx-beaver', url: 'assets/own/sfx/beaver.wav', volume: 0.4, detune: 120 },
+        DIVE: { key: 'sfx-dive', url: 'assets/own/sfx/dive.wav', volume: 0.5, detune: 80 },
+        WHIRL: { key: 'sfx-whirl', url: 'assets/own/sfx/whirl.wav', volume: 0.45, detune: 60 },
+        SNAP: { key: 'sfx-snap', url: 'assets/own/sfx/snap.wav', volume: 0.5, detune: 0 },
+        SNIFF: { key: 'sfx-sniff', url: 'assets/own/sfx/sniff.wav', volume: 0.35, detune: 120 },
+        GNAW: { key: 'sfx-gnaw', url: 'assets/own/sfx/gnaw.wav', volume: 0.35, detune: 120 },
+        DRINK: { key: 'sfx-drink', url: 'assets/own/sfx/drink.wav', volume: 0.35, detune: 80 },
+        HOOT: { key: 'sfx-hoot', url: 'assets/own/sfx/hoot.wav', volume: 0.45, detune: 40 }
     },
     // Background loops from tools/music.mjs, one per level (LevelDef.music); one instance each for the whole game.
     MUSIC: { key: 'music-forest', url: 'assets/own/music/forest.wav', volume: 0.4, pausedVolume: 0.12 } as MusicTrack,
     CAVE_MUSIC: { key: 'music-cave', url: 'assets/own/music/cave.wav', volume: 0.45, pausedVolume: 0.12 } as MusicTrack,
     DUSK_MUSIC: { key: 'music-dusk', url: 'assets/own/music/dusk.wav', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
+    RIVER_MUSIC: { key: 'music-river', url: 'assets/own/music/river.wav', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
     MUSIC_FADE_MS: 1200,        // a different level's track crossfades over this long
     // Coins picked up in quick succession climb in pitch (a combo).
     COIN_COMBO: { windowMs: 700, stepCents: 100, maxSteps: 5 },
@@ -424,8 +439,10 @@ export const LEVEL = {
  * (tools/tiles.mjs), the background and the sky colour. The game plays them in order; `Game` gets the level number
  * (1-based) in `init`, and every per-level look is baked under the map key, so levels never share a texture by mistake.
  */
-export interface LevelDef
+/** A side-scrolling platformer level (a Tiled map), played in the Game scene. */
+export interface PlatformLevelDef
 {
+    kind: 'platform';
     name: string;               // shown to the player (Slovak)
     map: string;                // tilemap cache key = key in LEVEL_MAPS
     tiles: { key: string; url: string };
@@ -442,8 +459,21 @@ export interface LevelDef
     entrance?: { key: string; url: string };
 }
 
+/** A boat ride seen from behind the cat (pseudo-3D), played in the River scene; its route is data (RIVER_ROUTES). */
+export interface RiverLevelDef
+{
+    kind: 'river';
+    name: string;
+    route: string;              // key in RIVER_ROUTES (src/levels/index.ts)
+    skyColor: string;
+    music: MusicTrack;
+}
+
+export type LevelDef = PlatformLevelDef | RiverLevelDef;
+
 export const LEVELS: readonly LevelDef[] = [
     {
+        kind: 'platform',
         name: 'Les',
         map: 'level1',
         tiles: { key: 'tiles-grass', url: 'assets/own/tiles/grass.png' },
@@ -454,6 +484,7 @@ export const LEVELS: readonly LevelDef[] = [
     },
     {
         // Cave terrain (floors: top + middle rows; ceilings: middle + bottom rows, which hang stalactites), cave background.
+        kind: 'platform',
         name: 'Jaskyňa',
         map: 'level2',
         tiles: { key: 'tiles-cave', url: 'assets/own/tiles/cave.png' },
@@ -466,6 +497,7 @@ export const LEVELS: readonly LevelDef[] = [
     {
         // The forest at dusk: moonlit grass, cool planks, the dusk sky and tinted forest; it starts at the cave's mouth
         // and ends at a lake, where a boat waits.
+        kind: 'platform',
         name: 'Les za súmraku',
         map: 'level3',
         tiles: { key: 'tiles-dusk', url: 'assets/own/tiles/dusk.png' },
@@ -475,6 +507,14 @@ export const LEVELS: readonly LevelDef[] = [
         music: AUDIO.DUSK_MUSIC,
         entrance: { key: 'entrance-cave', url: 'assets/own/exit/exit-caveMouth.png' },
         exit: { key: 'exit-lake', url: 'assets/own/exit/exit-lake.png', at: 'mapEnd' }
+    },
+    {
+        // The boat ride down the river at night (M6): its own scene, route, art (tools/river.mjs) and boat song.
+        kind: 'river',
+        name: 'Plavba po rieke',
+        route: 'level4',
+        skyColor: '#0f0f2a',
+        music: AUDIO.RIVER_MUSIC
     }
 ];
 
@@ -482,6 +522,154 @@ export const LEVELS: readonly LevelDef[] = [
 export const levelNumber = (n: number): number => Math.min(Math.max(Math.round(n) || 1, 1), LEVELS.length);
 /** The definition of level `n` (1-based, clamped). */
 export const levelDef = (n: number): LevelDef => LEVELS[levelNumber(n) - 1];
+/** The platformer levels (each has a Tiled map, tiles and parallax layers). */
+export const PLATFORM_LEVELS: readonly PlatformLevelDef[] = LEVELS.filter((l): l is PlatformLevelDef => l.kind === 'platform');
+/** The scene that plays level `n`. */
+export const levelScene = (n: number): 'Game' | 'River' => levelDef(n).kind === 'river' ? 'River' : 'Game';
+
+/**
+ * The boat ride (M6, src/scenes/River.ts). Seen from behind and above the cat: the river runs to the horizon and things
+ * grow as they come closer (projection in src/core/river.ts). Positions on the river: `x` across (0 = the middle, px at
+ * the boat's distance), `z` along it (px from the start). Designer-facing feel; physics derived in src/core/river.ts.
+ */
+export const RIVER = {
+    HORIZON_Y: 78,              // screen y of the horizon (the river's vanishing point)
+    BOAT_Y: 246,                // screen y of the boat's waterline
+    CAM_DIST: 140,              // px from the eye to the boat along the river: smaller = stronger perspective
+    DRAW_DISTANCE: 2600,        // how far ahead the river is drawn, px
+    WIDTH: 280,                 // the river's width, px (at the boat's distance)
+    SPEED: 120,                 // the boat drifts forward, px/s
+    STEER: { MAX_SPEED: 160, ACCEL_TIME: 0.16, DECEL_TIME: 0.24 },    // px/s across; s to full speed / to a stop
+    HOP: { HEIGHT_PX: 26, TIME_TO_APEX: 0.3, FALL_MULT: 1.5 },        // the boat's hop over a log
+    BOAT: { WIDTH: 44, HEIGHT: 12, LENGTH: 24 },    // its hull at scale 1; WIDTH across and LENGTH along = its hitbox
+    BOAT_LEAN_SPEED: 50,        // steering faster than this (px/s) leans the boat and the cat into the turn
+    STRIPE_PX: 48,              // length of a water / bank stripe: they stream past and show the speed
+    // Things on the river (route JSON). Sizes at scale 1: across (a rock's WIDTH; a log's width comes from the route),
+    // along the river (DEPTH) and up (HEIGHT: a hop clears what is lower than the boat's height off the water).
+    ROCK: { WIDTH: 30, DEPTH: 16, HEIGHT: 40 },
+    LOG: { DEPTH: 10, HEIGHT: 8 },
+    BUOY: { WIDTH: 6 },
+    // Feathers floating on the water: the pickup box (across, along), how high they float, their bob, and the pop when
+    // picked up (rising and fading).
+    FEATHER: { WIDTH: 18, DEPTH: 18, FLOAT_PX: 4, BOB_PX: 2, BOB_MS: 900, POP_MS: 380, POP_RISE_PX: 20 },
+    // The beaver (route thing `beaver`: x = the middle of its swim, z, optional span): swims back and forth across at
+    // SPEED; its box like a log's (a hop clears it). A meow (X) reaches MEOW_RANGE px ahead: it dives for DIVE_MS
+    // (bubbles for the last WARN_MS) and comes up where it went down. FRAME_MS: its paddling.
+    // DRAW_SCALE: drawn bigger than its art (playtest 2026-11-25: it was seen too late); its box grows with it.
+    BEAVER: { SPEED: 73, DIVE_MS: 3200, WARN_MS: 700, WIDTH: 38, DEPTH: 18, HEIGHT: 10, SPAN: 220, FRAME_MS: 220, SPLASH_MS: 300, DRAW_SCALE: 1.6 },
+    // Currents and whirlpools: a current pushes CURRENT px/s across (steering, MAX_SPEED, can hold against it); a
+    // whirlpool pulls toward its eye (WHIRL_PULL px/s at the eye, less at the rim) and its eye (WHIRL_EYE px) is a crash.
+    // Playtest 2026-11-25: whirlpools were too easy to avoid → a stronger pull from farther away (still below steering).
+    FLOW: { CURRENT: 85, WHIRL_PULL: 150, WHIRL_RADIUS: 105, WHIRL_EYE: 14, STREAK_MS: 900, STREAKS: 7, WHIRL_TURN_MS: 1600, RINGS: 3 },
+    // The start (playtest 2026-11-25): the boat is moored to a post by the jetty at the lake; after WAIT_MS the rope
+    // snaps and the boat gathers speed over EASE_MS (no steering until it snaps). POST: where the post stands (x across,
+    // z along), BOAT_X: where the boat starts across; JETTY: the jetty on the bank beside it.
+    CAST_OFF: { WAIT_MS: 1300, EASE_MS: 1400, RECOIL_MS: 350, POST: { x: -80, z: 26 }, BOAT_X: -30, JETTY: { x: -215, z: 40 }, ROPE: 0xcfc4a4 },
+    // The boat's lantern flickers like a flame (playtest 2026-11-25): a new brightness every FLICKER_MS, between MIN
+    // and 1, with a soft glow of GLOW_PX around it. AT: the lantern's centre from the boat's waterline point (frame 0).
+    LANTERN: { FLICKER_MS: 80, MIN: 0.45, GLOW_PX: 10, AT: { x: 16, y: -31 }, CORE: { w: 3, h: 4 }, COLORS: [0xffd27a, 0xffe9a8, 0xffb35a] as const },
+    // Animals on the banks (decoration, route things `shore`; src/core/shore.ts). A hedgehog trots out to the water,
+    // sniffs it (the first CURL_AT of its stay), curls up, and rolls back into the forest. It sets off TRIGGER_S seconds
+    // of the ride before the boat gets there (so below the waterfall too it is at the water as the boat passes).
+    SHORE: {
+        HEDGEHOG: { TRIGGER_S: 3.3, FAR: 70, NEAR: 4, SPEED: 62, ACT_MS: 1700, LEAVE_SPEED: 90, CURL_AT: 0.55, ROLL_DEG_PER_PX: 9, SCALE: 1.8, FRAME_MS: 140 },
+        // A beaver waddles out, sits up gnawing a branch, then leaps into the water (LEAVE_TO below 0) with a splash.
+        BEAVER: { TRIGGER_S: 3.3, FAR: 60, NEAR: 4, SPEED: 48, ACT_MS: 1800, LEAVE_SPEED: 80, LEAVE_TO: -40, JUMP_PX: 12, SCALE: 1.6, FRAME_MS: 170, GNAW_MS: 160 },
+        // A deer comes down to the water from deeper in the forest, drinks, and bounds away.
+        DEER: { TRIGGER_S: 3.6, FAR: 110, NEAR: 6, SPEED: 80, ACT_MS: 2000, LEAVE_SPEED: 150, BOUND_PX: 7, SCALE: 1.5, FRAME_MS: 120 }
+    },
+    // The owl on its stump (route thing `owl`): OFFSET px from the water's edge; it turns its head toward the river while
+    // the boat is within NEAR px of it, hoots once when the boat is HOOT_AT px away (the hoot frame for HOOT_MS) and
+    // blinks now and then.
+    OWL: { OFFSET: 18, SCALE: 1.5, NEAR: 170, BEHIND: 60, HOOT_AT: 320, HOOT_MS: 800, BLINK_EVERY_MS: 2600, BLINK_MS: 160 },
+    // Fireflies over the banks: one may hover at each slot (EVERY_PX along each bank), CHANCE of it, QUIET_CHANCE where no
+    // rock, log, whirlpool or beaver is within QUIET_PX; they drift and blink, each on its own rhythm.
+    FIREFLIES: { EVERY_PX: 34, CHANCE: 0.3, QUIET_CHANCE: 0.75, QUIET_PX: 220, ACROSS: [-20, 90], HEIGHT: [6, 46], DRIFT_PX: 7,
+        DRIFT_MS: 1500, BLINK_MS: 1700, COLOR: 0xeaff8a, GLOW: 0xd8ff6a, GLOW_PX: 7, GLOW_ALPHA: 0.4, DOT_PX: 2.4 },
+    // The big cat (yarn ball): the boat with the cat drawn this much bigger.
+    BIG_SCALE: 1.18,
+    MEOW_RANGE: 320,
+    MEOW_BEHIND: 20,
+    MEOW_WAVE: { MS: 450, ARCS: 3, SPACING_PX: 9, RADIUS_PX: 10 },
+    // The waterfall (route `falls`: z, drop): the boat goes over it in FALL_MS (no steering, nothing hurts), the camera
+    // follows its level with a lag (CAM_FOLLOW per s), a shake on the plunge, then SPEED_BELOW× faster to the landing.
+    // The brink has a line of foam, the foot of it foam and mist puffs rising.
+    FALLS: { FALL_MS: 650, SPEED_BELOW: 1.5, CAM_FOLLOW: 5, SHAKE_MS: 260, SHAKE: 0.012, FOAM: 0xd8e0ff, MIST: 0xc4ccf4, MIST_PUFFS: 16, MIST_RISE_PX: 80, MIST_MS: 1800,
+        SPLASH: { MS: 520, DROPS: 18, HEIGHT_PX: 34, SPREAD_PX: 46 } },
+    // A crash: the boat stops and sinks a little for CRASH_MS, then comes back at the last buoy, untouchable a while.
+    CRASH_MS: 1000,
+    INVULNERABLE_MS: 1600,
+    BLINK_MS: 100,
+    SINK_PX: 8,
+    // Pixel art keeps its pixels square-ish: scales below 1 snap to 1/SCALE_STEPS, above 1 to halves.
+    SCALE_STEPS: 8,
+    MIN_SCALE: 1 / 16,
+    // Trees, bushes and reeds along both banks: one every BANK_EVERY_PX on each side, picked and placed by a hash of
+    // its index (the same every ride). Distance from the water's edge per kind, px at scale 1.
+    // The strip by the water keeps reeds and bushes (and a lone tree now and then), so the shore animals can be seen.
+    BANK_EVERY_PX: 70,
+    BANK_DECOR: [
+        { key: 'river-reeds', share: 0.45, near: 2, far: 14 },
+        { key: 'river-bush', share: 0.4, near: 6, far: 26 },
+        { key: 'river-round-tree', share: 0.15, near: 20, far: 30 }
+    ],
+    // Behind the strip, the forest (playtest 2026-11-25: denser): rows of trees, one every EVERY_PX along each row
+    // (some skipped), `offset` px from the water's edge (± jitter), drawn `scale` × their art (bigger farther out).
+    FOREST: {
+        EVERY_PX: 46,
+        ROWS: [
+            { offset: 52, jitter: 12, scale: 1, skip: 0.2 },
+            { offset: 96, jitter: 16, scale: 1.15, skip: 0.12 },
+            { offset: 148, jitter: 20, scale: 1.3, skip: 0.05 }
+        ],
+        KINDS: [
+            { key: 'river-pine', share: 0.55, near: 0, far: 0 },
+            { key: 'river-round-tree', share: 0.45, near: 0, far: 0 }
+        ]
+    },
+    BANK_POOL: 520,             // images kept for the banks and the forest (enough for DRAW_DISTANCE)
+    // The moon's reflection: a broken column of light on the water under the moon of the sky (x on screen).
+    MOON_X: 266,
+    // Kept faint (playtest 2026-11-25: a bright column was distracting): a few short glints, strongest far away, fading
+    // toward the boat, flickering slowly in time rather than with the stripes.
+    MOON_REFLECTION: { GLINTS: 16, REACH: 0.75, ALPHA_FAR: 0.3, ALPHA_NEAR: 0.06, MAX_WIDTH: 5, FLICKER_MS: 380 },
+    // The night sky: the dusk sky of level 3 (480×272) with its far treeline (row TREELINE_Y) on the horizon, shifted
+    // sideways so its moon (column MOON_COL) stands above MOON_X.
+    SKY: { KEY: 'dusk-sky', TREELINE_Y: 162, MOON_COL: 150 },
+    ART: {
+        BOAT: { key: 'river-boat', url: 'assets/own/river/boat.png', frameWidth: 52, frameHeight: 40, waterline: 36 },
+        ROCK: { key: 'river-rock', url: 'assets/own/river/rock.png', waterline: 25 },
+        LOG_MIDDLE: { key: 'river-log-middle', url: 'assets/own/river/log-middle.png', waterline: 11 },
+        LOG_END: { key: 'river-log-end', url: 'assets/own/river/log-end.png' },
+        BUOY: { key: 'river-buoy', url: 'assets/own/river/buoy.png', frameWidth: 12, frameHeight: 32, waterline: 30 },
+        JETTY: { key: 'river-jetty', url: 'assets/own/river/jetty.png', waterline: 42 },
+        SHORE_BEAVER: { key: 'river-shore-beaver', url: 'assets/own/river/shore-beaver.png', frameWidth: 30, frameHeight: 20, frames: { walk: [0, 1], gnaw: [2, 3], jump: 4 } },
+        DEER: { key: 'river-deer', url: 'assets/own/river/deer.png', frameWidth: 36, frameHeight: 32, frames: { walk: [0, 1], drink: 2, leap: 3 } },
+        OWL: { key: 'river-owl', url: 'assets/own/river/owl.png', frameWidth: 26, frameHeight: 44, frames: { front: 0, left: 1, right: 2, blink: 3, hoot: 4 } },
+        POST: { key: 'river-mooring-post', url: 'assets/own/river/mooring-post.png', waterline: 50, ropeY: 23 },
+        BEAVER: { key: 'river-beaver', url: 'assets/own/river/beaver.png', frameWidth: 30, frameHeight: 16, waterline: 11, frames: { swim: [0, 1], dive: 2, bubbles: 3 } },
+        DECOR: [
+            { key: 'river-pine', url: 'assets/own/river/pine.png' },
+            { key: 'river-round-tree', url: 'assets/own/river/round-tree.png' },
+            { key: 'river-bush', url: 'assets/own/river/bush.png' },
+            { key: 'river-reeds', url: 'assets/own/river/reeds.png' }
+        ]
+    },
+    COLORS: {
+        WATER: [0x232a58, 0x262e60] as const,
+        BANK: [0x172624, 0x1a2b28] as const,
+        EDGE: 0x8a98d0,         // the water's edge (foam)
+        RIPPLE: 0x5562a0,
+        MOON: 0xe8e2bc,
+        SHORE: 0x223a30,
+        SHADOW: 0x0b0d1e,
+        CRASH: 0xff6a5a,
+        STREAK: 0x8a98d0,       // a current's streaks
+        WHIRL: 0x9aa6e0,        // a whirlpool's rings
+        WHIRL_EYE: 0x12142e
+    }
+} as const;
+
 
 // The cave's way out (src/entities/CaveExit.ts, art from tools/exit.mjs): fireflies drift in the moonlight in front of
 // the opening. AREA is measured from the exit's bottom-right corner (px to the left / up).

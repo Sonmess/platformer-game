@@ -32,9 +32,22 @@ export const EV = {
     SECRET_REVEAL: 'secret:reveal',     // { x, y } (the cat stepped into a secret room for the first time this life of the level)
     TREASURE_COLLECT: 'treasure:collect', // { x, y, id, firstTime } (a golden fish; firstTime = never found before)
     CRUMBLE_SHAKE: 'crumble:shake',     // { x, y, width } (top-left corner)
-    CRUMBLE_FALL: 'crumble:fall'        // { x, y, width }
+    CRUMBLE_FALL: 'crumble:fall',       // { x, y, width }
+    BOAT_HOP: 'boat:hop',               // { x, z } (the boat jumps, e.g. over a log; x across, z along the river)
+    BOAT_LAND: 'boat:land',             // { x, z } (back on the water)
+    BOAT_CRASH: 'boat:crash',           // { x, z } (into a rock or log; followed by player:die or player:shrink)
+    BUOY_PASS: 'buoy:pass',             // { x, z } (a buoy passed: its lantern lights, it is the new checkpoint)
+    BOAT_FALL: 'boat:fall',             // { x, z } (over the brink of the waterfall)
+    BOAT_PLUNGE: 'boat:plunge',         // { x, z } (down at its foot: a big splash, then the faster water)
+    BEAVER_DIVE: 'beaver:dive',         // { x, z } (a meow sent it under)
+    BEAVER_SURFACE: 'beaver:surface',   // { x, z } (up again, chattering)
+    WHIRL_ENTER: 'whirl:enter',         // { x, z } (the boat is caught in a whirlpool's pull)
+    BOAT_CAST_OFF: 'boat:cast-off',     // { x, z } (the rope to the mooring post snaps: the ride begins)
+    SHORE_ACT: 'shore:act',             // { animal, side, z } (an animal on the bank reached the water: sniffs, drinks…)
+    SHORE_SPLASH: 'shore:splash',       // { animal, side, z } (a beaver from the bank leapt into the water)
+    OWL_HOOT: 'owl:hoot'                // { side, z } (an owl on the bank hoots as the boat comes)
 } as const;
 
-export type DeathCause = 'pit' | 'spikes' | 'enemy' | 'poison' | 'stalactite';
+export type DeathCause = 'pit' | 'spikes' | 'enemy' | 'poison' | 'stalactite' | 'crash';
 
 export const events = new Phaser.Events.EventEmitter();
