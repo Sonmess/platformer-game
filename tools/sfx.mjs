@@ -103,6 +103,18 @@ const SFX = {
         note({ wave: 'triangle', from: 160, to: 70, dur: 0.18, vol: 0.4, decay: 1.5 }),
         ...[0, 1, 2].map(i => note({ wave: 'noise', from: 9000 - i * 1200, to: 6000, at: 0.08 + i * 0.06, dur: 0.03, vol: 0.18 - i * 0.04, decay: 3 }))
     ],
+    // Home: the cottage door swings open — a slow creak of the hinge rising and wobbling, and a soft knock as it stops.
+    door: [
+        note({ wave: 'triangle', from: 210, to: 340, dur: 0.42, vol: 0.32, attack: 0.03, decay: 0.6, vibrato: [22, 0.06] }),
+        note({ from: 420, to: 690, dur: 0.38, vol: 0.06, duty: 0.125, attack: 0.04, decay: 0.8, vibrato: [22, 0.04] }),
+        note({ wave: 'noise', from: 900, to: 400, at: 0.42, dur: 0.06, vol: 0.25, decay: 2.5 })
+    ],
+    // …and shuts behind the cat: a wooden thud and the latch's click.
+    'door-shut': [
+        note({ wave: 'triangle', from: 140, to: 60, dur: 0.16, vol: 0.55, decay: 1.6 }),
+        note({ wave: 'noise', from: 1400, to: 500, dur: 0.08, vol: 0.3, decay: 2 }),
+        note({ from: 2400, at: 0.12, dur: 0.025, vol: 0.12, duty: 0.25, decay: 3 })
+    ],
     // A secret found: the hidden wall turns see-through — a soft, mysterious rising run on a triangle.
     secret: [
         ...[C5, E5 * 1.06, G5, B5].map((f, i) => note({ wave: 'triangle', from: f, at: i * 0.09, dur: 0.22, vol: 0.4, decay: 1.2, vibrato: [6, 0.01] }))
@@ -176,6 +188,11 @@ const SFX = {
         note({ from: 900, to: 180, dur: 0.16, vol: 0.32, duty: 0.25, decay: 1.4 }),
         note({ wave: 'noise', from: 5000, to: 2000, dur: 0.05, vol: 0.35, decay: 2 }),
         note({ wave: 'noise', from: 1800, to: 600, at: 0.12, dur: 0.22, vol: 0.22, decay: 1.6 })
+    ],
+    // The watch owl swoops: a falling screech with a rush of wings.
+    screech: [
+        note({ from: 1800, to: 900, dur: 0.22, vol: 0.28, duty: 0.25, decay: 1.4, vibrato: [24, 0.03] }),
+        note({ wave: 'noise', from: 2200, to: 900, at: 0.05, dur: 0.35, vol: 0.22, attack: 0.05, decay: 1.2 })
     ],
     // A hedgehog at the water: three quick snuffles.
     sniff: [0, 0.1, 0.2].map(at => note({ wave: 'noise', from: 2600, to: 1800, at, dur: 0.05, vol: 0.25, attack: 0.005, decay: 2 })),

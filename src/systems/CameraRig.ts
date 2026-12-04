@@ -3,10 +3,13 @@ import { CAMERA } from '../config/constants';
 import { approach } from '../core/math';
 import type { Player } from '../entities/Player';
 
-/** Follows the player with a deadzone, level bounds and a smoothed look-ahead. */
+/** Follows the player with a deadzone, level bounds and a smoothed look-ahead; can lock onto an arena (the boss fight). */
 export class CameraRig
 {
-    constructor (private readonly camera: Phaser.Cameras.Scene2D.Camera, private readonly player: Player, bounds: { width: number; height: number })
+    /** Locked onto an arena (the view stays on it while the cat moves inside). */
+    locked = false;
+
+    constructor (private readonly camera: Phaser.Cameras.Scene2D.Camera, private readonly player: Player, private readonly bounds: { width: number; height: number })
     {
         camera.setBounds(0, 0, bounds.width, bounds.height);
         camera.startFollow(player, true, CAMERA.lerpX, CAMERA.lerpY);
@@ -34,6 +37,28 @@ export class CameraRig
         const offset = this.camera.followOffset;
         offset.x = -this.player.facing * CAMERA.lookAhead;
         this.camera.centerOn(this.player.x - offset.x, this.player.y - offset.y);
+    }
+
+    /** Glide onto `area` (as wide as the view) over `ms`, then keep the view on it until `unlock()`. */
+    lock (area: { x: number; y: number; width: number; height: number }, ms: number): void
+    {
+        this.locked = true;
+        this.camera.stopFollow();
+        this.camera.pan(area.x + area.width / 2, this.camera.midPoint.y, ms, 'Sine.easeInOut', true, (_cam: Phaser.Cameras.Scene2D.Camera, progress: number) => {
+            if (progress < 1 || !this.locked) return;
+            this.camera.setBounds(area.x, 0, area.width, this.bounds.height);
+            this.resume();
+        });
+    }
+
+    /** The whole level again, following the cat. */
+    unlock (): void
+    {
+        if (!this.locked) return;
+        this.locked = false;
+        this.camera.panEffect.reset();
+        this.camera.setBounds(0, 0, this.bounds.width, this.bounds.height);
+        this.camera.startFollow(this.player, true, CAMERA.lerpX, CAMERA.lerpY, this.camera.followOffset.x, this.camera.followOffset.y);
     }
 
     update (deltaMs: number): void

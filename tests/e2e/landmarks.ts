@@ -46,7 +46,14 @@ export function landmarks (n = 1)
         /** Index of the i-th snake in getState().enemies (hedgehogs, then crows, then snakes, then bats). */
         snakeIndex: (i = 0) => hedgehogs.length + crows.length + i,
         /** Index of the i-th bat in getState().enemies (after the snakes). */
-        batIndex: (i = 0) => hedgehogs.length + crows.length + ofType('snake').length + i
+        batIndex: (i = 0) => hedgehogs.length + crows.length + ofType('snake').length + i,
+        /** Yarn balls (where each floats), in level order. */
+        YARNS: ofType('yarn').map(o => ({ x: o.x, y: o.y })),
+        /** Boulders closing hidden rooms, in level order. */
+        BOULDERS: ofType('boulder').map(box),
+        /** The owl boss's arena (one screen wide) and where the owl waits; null in levels without one. */
+        ARENA: ofType('arena').map(box)[0] ?? null,
+        OWL_BOSS: ofType('owlBoss').map(o => ({ x: o.x, y: o.y }))[0] ?? null
     };
 }
 

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { PLAYER, TILE } from '../../src/config/constants';
+import { CLAW, LEVELS, PLAYER, TILE } from '../../src/config/constants';
 import { CROWS, PLATFORMS, SNAKES, TRUNKS, VINES, landmarks, snakeIndex } from './landmarks';
 
 // The whole of src/levels/level1.json played through section by section, like a player: hold right, jump at the
@@ -607,13 +607,161 @@ test.describe('level 4 (the river)', () => {
         await stretch(page, b[3], b[4]);
     });
 
-    test('6: the finale, then the jetty: the last level is done', async ({ page }) => {
+    test('6: the finale, then the jetty: on to the last level', async ({ page }) => {
         const b = await buoys(page);
         await page.evaluate(z => window.__game!.teleport(0, z), b[4]);
         await sail(page, Infinity);
         await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
         const s = await state(page);
         expect(s.deaths).toBe(0);
-        expect(s.finalScreen).toBe(true);
+        expect(s.finalScreen).toBe(false);                                     // the dawn comes next
+    });
+});
+
+test.describe('level 5 (the dawn)', () => {
+    const N = LEVELS.findIndex(l => l.kind === 'platform' && l.sun) + 1;
+    const L5 = landmarks(N);
+    const lift = L5.PLATFORMS.findIndex(p => p.vertical);
+    const raft = L5.PLATFORMS.findIndex(p => !p.vertical);
+    const boulder = L5.BOULDERS[0];
+    const arena = L5.ARENA!;
+    /** The hedgehog patrolling a column. */
+    const hedgehogAt = (col: number) => L5.HEDGEHOGS.findIndex(h => h.col <= col && col < h.col + h.width / TILE);
+
+    /** Walks to `x` (the cat's centre) and stops there. */
+    const walkTo = (page: Page, x: number) => page.evaluate(async tx => {
+        const g = window.__game!;
+        const right = tx > g.getState().player!.x;
+        g.hold([right ? 'right' : 'left']);
+        try {
+            for (let t = 0; right ? g.getState().player!.x < tx - 3 : g.getState().player!.x > tx + 3; t += 16) {
+                if (t > 8000 || g.getState().player!.dying) throw new Error(`bot: walkTo ${(tx / 16).toFixed(1)} stuck at ${(g.getState().player!.x / 16).toFixed(1)}`);
+                await g.wait(16);
+            }
+        } finally { g.release([right ? 'right' : 'left']); }
+        await g.wait(120);
+    }, x);
+
+    /**
+     * The owl boss, like a player: wait for the marked spot, run out of its way, and when its talons stick in the ground
+     * walk up to it and claw; until it flees.
+     */
+    const fightOwl = (page: Page) => page.evaluate(async () => {
+        const g = window.__game!;
+        const boss = () => g.getState().boss!;
+        const deaths = g.getState().deaths;
+        const until = async (pred: () => boolean, ms: number, what: string) => {
+            for (let t = 0; !pred(); t += 16) {
+                if (g.getState().deaths !== deaths) throw new Error(`bot: the owl got the cat (${what})`);
+                if (t > ms) throw new Error(`bot: owl fight timed out ${what} (owl ${boss().phase}, cat ${(g.getState().player!.x / 16).toFixed(1)})`);
+                await g.wait(16);
+            }
+        };
+        for (let dives = 0; boss().hp > 0; dives++) {
+            if (dives > 12) throw new Error('bot: the owl fight goes on and on');
+            await until(() => boss().phase === 'locked', 15000, 'waiting for the mark');
+            const b = boss(), away = b.target.x > b.arena.x + b.arena.width / 2 ? 'left' : 'right';
+            g.hold([away]);
+            try { await until(() => Math.abs(g.getState().player!.x - b.target.x) > 3 * 16, 2000, 'running off the mark'); } finally { g.release([away]); }
+            await until(() => boss().phase !== 'locked' && boss().phase !== 'diving', 3000, 'waiting for the dive');
+            if (boss().phase !== 'stuck') continue;                                  // the first of two dives rebounds
+            const toward = boss().x > g.getState().player!.x ? 'right' : 'left';
+            g.hold([toward]);
+            try { await until(() => Math.abs(boss().x - g.getState().player!.x) < 24, 2000, 'walking to the owl'); } finally { g.release([toward]); }
+            const hp = boss().hp;
+            await g.press(['claw'], 50);
+            await until(() => boss().hp < hp, 1000, 'clawing');
+        }
+    });
+
+    test.beforeEach(async ({ page }) => {
+        test.setTimeout(90_000);
+        await page.goto(`/?play=${N}`);
+        await page.waitForFunction(n => window.__game?.getState().player?.onGround === true && window.__game.getState().levelNumber === n, N);
+    });
+
+    test('off the jetty, past the hedgehog on the shore, over the pit', async ({ page }) => {
+        await runRight(page, at(39), { meow: true, careful: true, jumps: [33.4 * TILE] });
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.checkpoint.x).toBe(at(38));
+    });
+
+    test('the hedgehog, the pit, the crow before the lift, up the cliff', async ({ page }) => {
+        const L = L5.PLATFORMS[lift];
+        await startAt(page, 38, 15);
+        await runRight(page, 47.5 * TILE, { meow: true, careful: true });
+        await until(page, `s.enemies[${hedgehogAt(45)}].gone`);                  // clawed away
+        await until(page, 's.meow.cooldownMs === 0');                             // a meow ready for the crow
+        await runRight(page, L.x - 1.5 * TILE, { meow: true, jumps: [50.6 * TILE], jumpMs: 450 });
+        const down = L.y + L.height - TILE;
+        await until(page, `s.platforms[${lift}].y >= ${down - 1}`, 8000);       // the lift is down
+        await jumpRight(page, L.x + 12, 200);
+        await until(page, `s.platforms[${lift}].y <= ${L.y + 1}`, 6000);        // up
+        await runRight(page, at(75));
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.checkpoint.x).toBe(at(74));
+    });
+
+    test('down the crumbling planks, past the hedgehog, the boulder broken for the golden fish, over the mound', async ({ page }) => {
+        await startAt(page, 74, 15 - 6);
+        await runRight(page, 79.8 * TILE);
+        for (const c of L5.CRUMBLES) await jumpRight(page, c.x + 0.5 * TILE, 250);
+        await jumpRight(page, 91.5 * TILE, 200);
+        await runRight(page, boulder.x - 14, { meow: true, careful: true });
+        await until(page, `s.enemies[${hedgehogAt(95)}].gone`, 4000);
+        for (let i = 0; i < 3; i++) {                                            // claw it to pieces
+            await page.evaluate(() => window.__game!.press(['claw'], 50));
+            await page.evaluate(ms => window.__game!.wait(ms), CLAW.COOLDOWN_MS + 50);
+        }
+        expect((await state(page)).boulders[0].broken).toBe(true);
+        await hold(page, ['right']);
+        await until(page, 's.treasures.found === 1', 3000);
+        await release(page, ['right']);
+        await walkTo(page, boulder.x - 14);                                      // out of the room
+        await jumpRight(page, boulder.x + 2 * TILE, 350);                        // onto the mound
+        await runRight(page, at(113));
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.treasures.found).toBe(1);
+        expect(s.checkpoint.x).toBe(at(112));
+    });
+
+    test('claw the snake, the yarn ball, the raft across the pit, past the crow', async ({ page }) => {
+        const R = L5.PLATFORMS[raft];
+        await startAt(page, 112, 15);
+        await clawSnake(page, L5.snakeIndex(0));
+        await runRight(page, R.x - 3 * TILE);                                    // the yarn ball on the way; back from the edge
+        expect((await state(page)).player!.big).toBe(true);
+        await until(page, `s.platforms[${raft}].x <= ${R.x + 4}`, 8000);
+        await jumpRight(page, R.x + 1.5 * TILE, 250);
+        await until(page, `s.platforms[${raft}].x >= ${R.x + R.width - 3 * TILE - 2}`, 4000);
+        await jumpRight(page, R.x + R.width + TILE, 250);                         // off onto the far side
+        await runRight(page, at(150), { meow: true });
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.checkpoint.x).toBe(at(149));
+    });
+
+    test('claw the snake, past the hedgehog under the crow, over the pit', async ({ page }) => {
+        await startAt(page, 149, 15);
+        await clawSnake(page, L5.snakeIndex(1));
+        await runRight(page, at(178), { meow: true, careful: true, jumps: [172.5 * TILE], jumpMs: 350 });
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.checkpoint.x).toBe(at(177));
+    });
+
+    test('the owl boss: the arena locks, dodge its dives, claw it three times; then up the hill and home', async ({ page }) => {
+        await startAt(page, 177, 15);
+        await runRight(page, arena.x + 4 * TILE);
+        await until(page, 's.boss.closed');
+        await fightOwl(page);
+        await until(page, '!s.boss.closed');
+        await runRight(page, arena.x + arena.width + 1.5 * TILE, { jumps: [arena.x + arena.width - 1.6 * TILE], jumpMs: 300 });     // onto the step
+        await runRight(page, L5.GOAL.x - TILE, { jumps: [arena.x + arena.width + 2.2 * TILE], jumpMs: 300 });                       // up the hill
+        await page.waitForFunction(() => window.__game!.getState().scene === 'Ending');
+        expect((await state(page)).deaths).toBe(0);
     });
 });

@@ -332,6 +332,22 @@ CRUMBLE_STYLES.dusk = {
     C: { wood: '#7a6680', light: '#ab98b4', dark: '#4a3c54', gap: '#1c1526', grain: '#634f6a', nail: '#c9ccd6', rope: '#cfc4a4', ropeD: '#877c66' }
 };
 
+// ── Dawn (level 5): the same grass and planks in the first morning light ────────────────────────────────────────
+// Fresh, dewy grass with sunlit tips over warm reddish earth (lighter than the dusk), white dew-drop daisies and peach
+// flowers; the stones warm grey.
+STYLES.dawn = {
+    ...STYLES.grass,
+    name: 'Tráva za svitania',
+    C: { soil: '#5a3e38', soilD: '#40292a', soilL: '#74524a', stone: '#a8988c', stoneL: '#d8c8b8', stoneD: '#7a6a60',
+        root: '#8a6a4a', g1: '#c8f080', g2: '#88cc58', g3: '#4c9a44', g4: '#2e6a3a', flower: '#ffffff', flower2: '#ffc8a0', cave: '#2a1c20' }
+};
+// Planks in the morning sun: warm honey wood, a pale rope.
+CRUMBLE_STYLES.dawn = {
+    ...CRUMBLE_STYLES.planks,
+    name: 'Dosky za svitania',
+    C: { wood: '#b88452', light: '#e8bc80', dark: '#7a5030', gap: '#3a2418', grain: '#9a6a3c', nail: '#e0e0e8', rope: '#f0dca0', ropeD: '#a8905a' }
+};
+
 // ── Layout ───────────────────────────────────────────────────────────────────────────────────
 const BLOCK = { top: 36, mid: 43, bottom: 50 };       // left index of each autotile row; +1 centre, +2 right
 const CAVE = 40;

@@ -21,13 +21,14 @@ export class Secret
     alpha = 1;
     private revealed = false;
 
-    constructor (scene: Phaser.Scene, rect: { x: number; y: number; width: number; height: number }, ground: Phaser.Tilemaps.TilemapLayer, entrance: 'left' | 'right', tight = false)
+    constructor (scene: Phaser.Scene, rect: { x: number; y: number; width: number; height: number }, ground: Phaser.Tilemaps.TilemapLayer, entrance: 'left' | 'right', tight = false, hint = true)
     {
         this.rect = new Phaser.Geom.Rectangle(rect.x, rect.y, rect.width, rect.height);
         this.tiles = ground.getTilesWithinWorldXY(rect.x, rect.y, rect.width, rect.height).filter(t => t.index > 0);
         for (const t of this.tiles) t.setCollision(false, false, false, false, true);   // neighbours get their faces back
         const doorX = entrance === 'right' ? rect.x + rect.width - TILE : rect.x;
-        this.crack = scene.add.image(doorX, rect.y + rect.height, ASSETS.SECRET_CRACK.key).setOrigin(0, 1).setDepth(1);     // on the floor
+        this.crack = scene.add.image(doorX, rect.y + rect.height, ASSETS.SECRET_CRACK.key).setOrigin(0, 1).setDepth(1)     // on the floor
+            .setVisible(hint);     // no crack where something else is the hint (the boulder of level 5)
         const D = SECRET.DUST, bottom = rect.y + rect.height, out = entrance === 'right' ? 1 : -1;
         this.dust = scene.add.particles(0, 0, JUICE.DUST.key, {
             emitZone: { type: 'random', source: { getRandomPoint: p => {
@@ -43,6 +44,7 @@ export class Secret
             alpha: { start: 0.9, end: 0 },
             tint: [...D.TINT]
         }).setDepth(DEPTH.EFFECTS);
+        if (!hint) this.dust.stop();
         this.barrier = tight ? scene.add.zone(doorX, rect.y, TILE, rect.height).setOrigin(0) : null;
         if (this.barrier) scene.physics.add.existing(this.barrier, true);
     }

@@ -1,16 +1,20 @@
 import Phaser, { Scene } from 'phaser';
-import { ASSETS, COIN, DEATH, DEPTH, GROUND_TILES, HAZARD, LEVEL, LEVELS, PLATFORM, PLAYER, PROGRESS, SECRET, STALACTITE, TILE, TITLE, levelDef, levelNumber, type PlatformLevelDef } from '../config/constants';
+import { ASSETS, AUDIO, COIN, DEATH, DEPTH, GROUND_TILES, HAZARD, HOME, LEVEL, LEVELS, OWL_BOSS, PLATFORM, PLAYER, PROGRESS, SECRET, STALACTITE, TILE, TITLE, levelDef, levelNumber, type PlatformLevelDef } from '../config/constants';
 import { EV, events, type DeathCause } from '../core/events';
 import { clawHits, clawOutcome, type ClawSwipe } from '../core/claw';
 import { inMeowRange, type MeowWave } from '../core/meow';
 import { state, type LevelEntry } from '../core/state';
 import { browserStore, loadFound, saveFound, unlockLevel } from '../core/progress';
 import { tileVariant } from '../core/tiles';
+import { Homecoming } from '../core/homecoming';
 import { CaveExit } from '../entities/CaveExit';
 import { Checkpoint } from '../entities/Checkpoint';
 import { Climbable } from '../entities/Climbable';
 import { Coin } from '../entities/Coin';
+import { Cottage } from '../entities/Cottage';
 import { Bat } from '../entities/Bat';
+import { OwlBossEntity } from '../entities/OwlBoss';
+import { Boulder } from '../entities/Boulder';
 import { Crow } from '../entities/Crow';
 import { CrumblePlatform, bakeCrumbleTextures, crumbleTexturePrefix } from '../entities/CrumblePlatform';
 import type { Enemy } from '../entities/Enemy';
@@ -26,7 +30,7 @@ import { Player } from '../entities/Player';
 import { SoundEffects } from '../systems/Audio';
 import { CameraRig } from '../systems/CameraRig';
 import { Effects } from '../systems/Effects';
-import { Input } from '../systems/Input';
+import { IDLE_INPUT, Input, type InputSnapshot } from '../systems/Input';
 import { music } from '../systems/Music';
 import { Parallax } from '../systems/Parallax';
 
@@ -45,9 +49,18 @@ export class Game extends Scene
     climbables: Climbable[] = [];
     stalactites: Stalactite[] = [];
     secrets: Secret[] = [];
+    boulders: Boulder[] = [];
     treasures: Phaser.Physics.Arcade.StaticGroup;
     /** The level's way out drawn around the goal, if it has one (the cave). */
     exit: CaveExit | null = null;
+    /** The cottage at the goal of the last level (`def.home`). */
+    cottage: Cottage | null = null;
+    /** The owl boss and its arena (level 5); null in levels without one. The walls close the arena during the fight. */
+    boss: OwlBossEntity | null = null;
+    arena: { x: number; y: number; width: number; height: number } | null = null;
+    private arenaWalls: Phaser.Physics.Arcade.Collider | null = null;
+    /** The cat walking home through the cottage door (the goal of the last level touched); null otherwise. */
+    homecoming: Homecoming | null = null;
     coins: Phaser.Physics.Arcade.StaticGroup;
     yarns: Phaser.Physics.Arcade.StaticGroup;
     /** The level being played (1-based) and its definition. */
@@ -71,12 +84,13 @@ export class Game extends Scene
         this.def = def;
         this.completed = false;
         this.respawnInMs = 0;
+        this.homecoming = null;
     }
 
     create ()
     {
         const def = this.def;
-        this.parallax = new Parallax(this, def.parallax, def.skyColor);
+        this.parallax = new Parallax(this, def.parallax, def.skyColor, def.sun);
 
         this.map = this.make.tilemap({ key: def.map });
         const tileset = this.map.addTilesetImage(this.map.tilesets[0].name, def.tiles.key)!;
@@ -95,8 +109,9 @@ export class Game extends Scene
         this.physics.world.setBoundsCollision(true, true, true, false);    // open bottom: pits kill
 
         const spawn = this.map.findObject(LEVEL.OBJECT_LAYER, o => o.name === LEVEL.SPAWN_OBJECT)!;
-        // Where the level starts (decoration): on the floor at the left edge, behind the cat.
-        if (def.entrance) this.add.image(0, spawn.y!, def.entrance.key).setOrigin(0, 1).setDepth(DEPTH.CLIMBABLES);
+        // Where the level starts (decoration, behind the cat): on the floor at the left edge, or on the level's bottom-left
+        // corner (the jetty: it covers the tiles the cat stands on over the water).
+        if (def.entrance) this.add.image(0, def.entrance.at === 'mapStart' ? h : spawn.y!, def.entrance.key).setOrigin(0, 1).setDepth(DEPTH.CLIMBABLES);
         const coinObjects = this.objectsOfType(LEVEL.COIN_TYPE);
         const valueOf = (o: Phaser.Types.Tilemaps.TiledObject) =>
             (o.properties as { name: string; value: number }[] | undefined)?.find(p => p.name === COIN.VALUE_PROPERTY)?.value ?? 1;
@@ -112,7 +127,9 @@ export class Game extends Scene
 
         this.player = new Player(this, spawn.x!, spawn.y! - PLAYER.HEIGHT / 2);
         this.player.climbables = this.climbables;
+        this.boulders = this.objectsOfType(LEVEL.BOULDER_TYPE).map(o => new Boulder(this, rect(o)));
         this.physics.add.collider(this.player, ground);
+        this.physics.add.collider(this.player, this.boulders.map(b => b.zone));
         this.platforms = this.objectsOfType(LEVEL.PLATFORM_TYPE).map(o => new MovingPlatform(this, { x: o.x!, y: o.y!, width: o.width!, height: o.height! },
             (o.properties as { name: string; value: number }[] | undefined)?.find(p => p.name === PLATFORM.TILES_PROPERTY)?.value ?? PLATFORM.DEFAULT_TILES, platformPrefix));
         this.physics.add.collider(this.player, this.platforms, (_p, platform) => this.player.standOnPlatform(platform as MovingPlatform));
@@ -134,7 +151,8 @@ export class Game extends Scene
             const props = (o.properties ?? []) as { name: string; value: unknown }[];
             const prop = (name: string) => props.find(p => p.name === name)?.value;
             return new Secret(this, { x: o.x!, y: o.y!, width: o.width!, height: o.height! }, ground,
-                prop(SECRET.ENTRANCE_PROPERTY) === 'left' ? 'left' : 'right', prop(SECRET.TIGHT_PROPERTY) === true);
+                prop(SECRET.ENTRANCE_PROPERTY) === 'left' ? 'left' : 'right', prop(SECRET.TIGHT_PROPERTY) === true,
+                prop(SECRET.HINT_PROPERTY) !== false);
         });
         this.physics.add.collider(this.player, this.secrets.flatMap(s => s.barrier ? [s.barrier] : []), undefined, () => this.player.big);
         const found = loadFound(browserStore(), PROGRESS.TREASURES_KEY);
@@ -150,9 +168,10 @@ export class Game extends Scene
         const crows = this.objectsOfType(LEVEL.CROW_TYPE).map(o => new Crow(this, rect(o)));
         const snakes = this.objectsOfType(LEVEL.SNAKE_TYPE).map(o => new Snake(this, rect(o), ground));
         const bats = this.objectsOfType(LEVEL.BAT_TYPE).map(o => new Bat(this, o.x!, o.y!));
-        this.enemies = [...hedgehogs, ...crows, ...snakes, ...bats];     // bats last: specs index snakes after crows
+        this.enemies = [...hedgehogs, ...crows, ...snakes, ...bats];     // specs index snakes after crows, then bats
         this.physics.add.collider([...hedgehogs, ...snakes], ground);     // crows fly a fixed path
         this.physics.add.overlap(this.player, this.enemies, (_p, e) => { if ((e as Enemy).harmful) this.killPlayer('enemy'); });
+        this.createBoss(rect, h);
         // A meow scares every enemy within its reach (enemies never read the player directly).
         const onMeow = (wave: MeowWave) => this.enemies.forEach(e => { if (!e.gone && inMeowRange(wave, e.body.center)) e.scare(); });
         events.on(EV.PLAYER_MEOW, onMeow);
@@ -167,6 +186,7 @@ export class Game extends Scene
         this.effects = new Effects(this, this.player);
         this.controls = new Input(this);
         music.start(this, def.music);     // crossfades when the level's track differs
+        if (def.sun || def.parallax.some(l => l.tintTo !== undefined || l.fadeIn)) this.parallax.setProgressRange(w - this.cameras.main.width);
         this.cameraRig = new CameraRig(this.cameras.main, this.player, { width: w, height: h });
         this.cameraRig.snap();     // the camera survives scene restarts; never start from the old scroll
         this.cameras.main.fadeIn(TITLE.FADE_MS);
@@ -181,9 +201,17 @@ export class Game extends Scene
 
     update (_time: number, delta: number)
     {
-        if (this.completed) return;
-        const input = this.controls.read();
-        music.handleKeys(input);
+        if (this.completed && !this.homecoming) return;
+        const keys = this.controls.read();
+        music.handleKeys(keys);
+        if (this.homecoming) {
+            // On the way home the keys do nothing: the cat walks to the door by itself; nothing can hurt it.
+            this.player.update(this.walkHome(delta), delta);
+            this.cameraRig.update(delta);
+            for (const enemy of this.enemies) enemy.update(delta, this.player.getBounds());
+            return;
+        }
+        const input = keys;
         if (input.pausePressed) {
             this.scene.launch('Pause');
             this.scene.pause();     // freezes physics, timers, tweens, animations and particles
@@ -210,6 +238,75 @@ export class Game extends Scene
         if (this.stalactites.some(s => s.hurts(playerBounds))) this.killPlayer('stalactite');
         for (const enemy of this.enemies) enemy.update(delta, playerBounds);
         if (this.enemies.some(e => e.poisons(playerBounds))) this.killPlayer('poison');
+        this.updateBoss(delta);
+    }
+
+    /** The owl boss: Tiled rectangle `arena` + point `owlBoss` (where it waits, its feet). Walls at both sides, off for now. */
+    private createBoss (rect: (o: Phaser.Types.Tilemaps.TiledObject) => { x: number; y: number; width: number; height: number }, levelHeight: number): void
+    {
+        this.boss = null;
+        this.arena = null;
+        this.arenaWalls = null;
+        const area = this.objectsOfType(LEVEL.ARENA_TYPE)[0], spot = this.objectsOfType(LEVEL.OWL_BOSS_TYPE)[0];
+        if (!area || !spot) return;
+        const a = this.arena = rect(area);
+        const home = { x: spot.x!, y: spot.y! - OWL_BOSS.FEET };
+        this.boss = new OwlBossEntity(this, { left: a.x, right: a.x + a.width, cruiseY: home.y }, home);
+        this.physics.add.overlap(this.player, this.boss, () => { if (this.boss!.harmful) this.killPlayer('enemy'); });
+        const W = OWL_BOSS.WALL_PX;
+        const walls = [a.x - W / 2, a.x + a.width + W / 2].map(x => {
+            const wall = this.add.zone(x, levelHeight / 2, W, levelHeight);
+            this.physics.add.existing(wall, true);
+            return wall;
+        });
+        this.arenaWalls = this.physics.add.collider(this.player, walls);
+        this.arenaWalls.active = false;
+    }
+
+    /** Starts the fight when the cat is well inside the arena; opens it again once the owl flees. */
+    private updateBoss (delta: number): void
+    {
+        const boss = this.boss, a = this.arena;
+        if (!boss || !a) return;
+        const cat = this.player.body;
+        if (boss.phase === 'waiting' && !this.player.dying && cat.center.x > a.x + OWL_BOSS.START_INSET_PX && cat.center.x < a.x + a.width) {
+            boss.start();
+            music.start(this, AUDIO.BOSS_MUSIC);         // crossfades from the level's track
+            this.arenaWalls!.active = true;
+            this.cameraRig.lock(a, OWL_BOSS.LOCK_PAN_MS);
+        }
+        boss.update(delta, { x: cat.center.x, y: this.surfaceBelow(cat.center.x, cat.bottom) - OWL_BOSS.FEET });
+        if (this.arenaWalls!.active && (boss.phase === 'fleeing' || boss.phase === 'defeated')) this.openArena();
+    }
+
+    /** The arena's walls are up (the fight is on); exposed to the test API. */
+    get arenaClosed (): boolean
+    {
+        return this.arenaWalls?.active ?? false;
+    }
+
+    get cameraLocked (): boolean
+    {
+        return this.cameraRig.locked;
+    }
+
+    /** The fight is over (won, or the cat died): the walls go and the level's own music comes back. */
+    private openArena (): void
+    {
+        if (this.arenaWalls) this.arenaWalls.active = false;
+        music.start(this, this.def.music);
+        this.cameraRig.unlock();
+    }
+
+    /** The top of the first solid tile at or below `fromY` in column `x` (the level's bottom over a pit). */
+    private surfaceBelow (x: number, fromY: number): number
+    {
+        const ground = this.map.getLayer(LEVEL.GROUND_LAYER)!.tilemapLayer;
+        for (let y = Math.floor((fromY - 1) / TILE) * TILE + TILE / 2; y < this.map.heightInPixels; y += TILE) {
+            const tile = ground.getTileAtWorldXY(x, y);
+            if (tile?.collides && tile.pixelY >= fromY - 2) return tile.pixelY;
+        }
+        return this.map.heightInPixels;
     }
 
     /** Pixels from `tipY` down to the top of the first colliding ground tile in column `x`; past the level over a pit. */
@@ -266,6 +363,8 @@ export class Game extends Scene
         const last = goals[goals.length - 1];
         const exit = this.def.exit;
         const atMapEnd = exit?.at === 'mapEnd';
+        // The cottage: its door on the goal's centre, standing on the goal's bottom.
+        this.cottage = this.def.home && last ? new Cottage(this, last.x! + last.width! / 2, last.y! + last.height!) : null;
         this.exit = exit && last ? new CaveExit(this, exit.key,
             atMapEnd ? this.map.widthInPixels : last.x! + last.width!, atMapEnd ? this.map.heightInPixels : last.y! + last.height!) : null;
         return goals.map(o => new Goal(this, o.x!, o.y!, o.width!, o.height!));
@@ -286,8 +385,41 @@ export class Game extends Scene
         this.completed = true;
         unlockLevel(browserStore(), PROGRESS.STORAGE_KEY, this.level + 1, LEVELS.length);     // saved for the title screen
         events.emit(EV.LEVEL_COMPLETE, { coins: state.coins, coinsTotal: state.coinsTotal, deaths: state.deaths, timeMs: state.timeMs });
+        if (this.cottage) {
+            // The last level: the cat walks home through the cottage door (walkHome), then the Ending scene.
+            this.homecoming = new Homecoming(this.cottage.doorX, HOME);
+            this.player.awaitingRelease = false;
+            return;
+        }
         this.scene.stop('Hud');
         this.scene.start('LevelComplete');
+    }
+
+    /** One step of the way home: opens the door, lets the cat in, shuts it, fades out. Returns the cat's "keys". */
+    private walkHome (delta: number): InputSnapshot
+    {
+        const home = this.homecoming!, cottage = this.cottage!, sprite = this.player.sprite;
+        const { walk, entered } = home.update(delta, this.player.body.center.x);
+        const at = { x: cottage.doorX, y: cottage.bottom };
+        if (entered === 'opening') {
+            cottage.setOpen(true);
+            events.emit(EV.HOME_DOOR_OPEN, at);
+        } else if (entered === 'entering') {
+            this.tweens.killTweensOf(sprite);           // no squash or blink left running
+            this.tweens.add({ targets: sprite, alpha: 0, scale: this.player.baseScale * HOME.ENTER_SCALE, duration: HOME.ENTER_MS, ease: 'Quad.easeIn' });
+        } else if (entered === 'closing') {
+            // The fade runs on the tween clock, the phases on delta: they can end a frame apart. Inside means gone.
+            this.tweens.killTweensOf(sprite);
+            sprite.setAlpha(0).setScale(this.player.baseScale * HOME.ENTER_SCALE);
+            cottage.setOpen(false);
+            events.emit(EV.HOME_DOOR_SHUT, at);
+        } else if (entered === 'home') {
+            this.scene.stop('Hud');
+            const camera = this.cameras.main;
+            camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Ending'));
+            camera.fadeOut(HOME.FADE_MS);
+        }
+        return { ...IDLE_INPUT, left: walk < 0, right: walk > 0 };
     }
 
     private collectCoin (coin: Coin): void
@@ -326,6 +458,8 @@ export class Game extends Scene
     /** A claw swipe: every enemy it reaches flees, except an unscared hedgehog, whose spines prick the cat. */
     private onClaw (swipe: ClawSwipe): void
     {
+        for (const b of this.boulders) if (!b.broken && clawHits(swipe, b.box)) b.hit();
+        if (this.boss && clawHits(swipe, this.boss.body)) this.boss.hit();
         let pricked = false;
         for (const e of this.enemies) {
             if (e.gone || !clawHits(swipe, e.body)) continue;
@@ -337,8 +471,8 @@ export class Game extends Scene
 
     private killPlayer (cause: DeathCause): void
     {
-        // Already down (several hazards in one step count once), or just respawned (a pit still counts).
-        if (this.player.dying || (this.player.invulnerable && cause !== 'pit')) return;
+        // Already down (several hazards in one step count once), or just respawned (a pit still counts). Home: safe.
+        if (this.completed || this.player.dying || (this.player.invulnerable && cause !== 'pit')) return;
         // Big (yarn): a hit only shrinks the cat. A pit is always the end.
         if (this.player.big && cause !== 'pit') {
             this.player.shrink();
@@ -361,6 +495,10 @@ export class Game extends Scene
         this.player.respawn(x, y);
         this.crumbles.forEach(c => c.reset());
         this.stalactites.forEach(s => s.reset());
+        if (this.boss?.logic.fighting) {        // the fight starts over when the cat comes back
+            this.boss.reset();
+            this.openArena();
+        }
         this.cameraRig.resume();
         this.controls.reset();      // a key still held from before the death is not a new press
         events.emit(EV.PLAYER_RESPAWN, { x, y });

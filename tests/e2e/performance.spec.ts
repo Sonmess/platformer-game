@@ -1,11 +1,13 @@
 import { test, expect } from '@playwright/test';
+import { LEVELS, PLAYER, TILE } from '../../src/config/constants';
+import { landmarks } from './landmarks';
 
 // references/qa.md: steady ~60 FPS; flag drops below ~55 after a few seconds of play.
 // Runs the busiest case: running and jumping (camera, all parallax layers and dust moving).
 // FPS also depends on whatever else the machine is doing, so a dip gets a retry before it fails.
 test.describe.configure({ retries: 2 });
 
-for (const level of [1, 2, 3, 4]) test(`holds ~60 FPS while running and jumping through level ${level}`, async ({ page }) => {
+for (const level of [1, 2, 3, 4, 5]) test(`holds ~60 FPS while running and jumping through level ${level}`, async ({ page }) => {
     await page.goto(`/?play=${level}`);      // straight into the level
     await page.waitForFunction(() => window.__game?.getState().player?.onGround === true || window.__game?.getState().river != null);
 
@@ -20,5 +22,28 @@ for (const level of [1, 2, 3, 4]) test(`holds ~60 FPS while running and jumping 
         }
         return samples.slice(4);        // after the first ~2 s (actualFps is a running average)
     });
+    expect(Math.min(...fps)).toBeGreaterThan(55);
+});
+
+// The owl boss fight (level 5): the owl, its mark, landing clods and feathers on top of the moving parallax.
+test('holds ~60 FPS during the owl boss fight', async ({ page }) => {
+    const n = LEVELS.length;
+    const arena = landmarks(n).ARENA!;
+    await page.goto(`/?play=${n}`);
+    await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [arena.x + 4 * TILE, 15 * TILE - PLAYER.HEIGHT / 2]);
+    await page.waitForFunction(() => window.__game!.getState().boss?.phase !== 'waiting');
+    const { fps, phases } = await page.evaluate(async () => {
+        const g = window.__game!;
+        const samples: number[] = [], seen = new Set<string>();
+        for (let i = 0; i < 12; i++) {
+            g.press([i % 4 < 2 ? 'right' : 'left'], 400);                         // keep moving: dodge its dives
+            if (i % 2 === 0) g.press(['jump'], 200);
+            for (let t = 0; t < 500; t += 50) { seen.add(g.getState().boss!.phase); await g.wait(50); }
+            samples.push(g.game.loop.actualFps);
+        }
+        return { fps: samples.slice(4), phases: [...seen] };
+    });
+    expect(phases).toContain('diving');                                         // the fight really ran (a hit on the cat may reset it)
     expect(Math.min(...fps)).toBeGreaterThan(55);
 });

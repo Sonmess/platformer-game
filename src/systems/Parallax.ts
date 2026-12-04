@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { DEPTH, PLATFORM_LEVELS, type ParallaxLayerDef } from '../config/constants';
+import { DEPTH, PLATFORM_LEVELS, type ParallaxLayerDef, type SunDef } from '../config/constants';
+import { lerpColor, levelProgress, smoothstep, sunY } from '../core/dawn';
 
 /** Loaded image for a layer; Preload bakes it into the layer's own texture (`def.key`). */
 export const parallaxSourceKey = (def: ParallaxLayerDef) => `${def.key}-src`;
@@ -32,10 +33,17 @@ export function bakeParallaxTextures (textures: Phaser.Textures.TextureManager):
  */
 export class Parallax
 {
-    readonly layers: { sprite: Phaser.GameObjects.TileSprite; def: ParallaxLayerDef }[] = [];
+    readonly layers: { sprite: Phaser.GameObjects.TileSprite; def: ParallaxLayerDef; fill?: Phaser.GameObjects.Rectangle }[] = [];
+    /** How far through the level the camera is (0..1), for the dawn; 0 when nothing depends on it. */
+    progress = 0;
+    /** The camera scroll at the end of the level (set by the level scene); 0 = no progress. */
+    private maxScroll = 0;
+    private sun: Phaser.GameObjects.Image | null = null;
+    private readonly sunDef: SunDef | null;
 
-    constructor (scene: Phaser.Scene, layers: readonly ParallaxLayerDef[], skyColor: string)
+    constructor (scene: Phaser.Scene, layers: readonly ParallaxLayerDef[], skyColor: string, sun?: SunDef)
     {
+        this.sunDef = sun ?? null;
         const { width, height } = scene.scale;
         const camera = scene.cameras.main;
         camera.setBackgroundColor(skyColor);
@@ -46,12 +54,16 @@ export class Parallax
             const sprite = scene.add.tileSprite(0, 0, width, texHeight, def.key)
                 .setOrigin(0).setScrollFactor(0).setDepth(depth);
             if (def.tint !== undefined) sprite.setTint(def.tint);
+            let fill: Phaser.GameObjects.Rectangle | undefined;
             if (def.fillBelow !== undefined && texHeight < height) {
-                scene.add.rectangle(0, texHeight, width, height - texHeight, def.fillBelow)
+                fill = scene.add.rectangle(0, texHeight, width, height - texHeight, def.fillBelow)
                     .setOrigin(0).setScrollFactor(0).setDepth(depth + 1);
             }
-            this.layers.push({ sprite, def });
+            this.layers.push({ sprite, def, fill });
+            // The sun rises between the skies (depth 0, 1) and the forest layers.
+            if (sun && i === 1) this.sun = scene.add.image(sun.x, sun.fromY, sun.key).setScrollFactor(0).setDepth(depth + 1);
         });
+        this.applyProgress(0);
 
         this.scrollTo(camera.scrollX);
         camera.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.onFollow, this);
@@ -60,9 +72,35 @@ export class Parallax
         });
     }
 
+    /** The level's camera scroll at its end: from then on the dawn follows the camera through the level. */
+    setProgressRange (maxScroll: number): void
+    {
+        this.maxScroll = maxScroll;
+    }
+
+    /** Tints, the fading-in sky and the sun for `p` (0..1) of the way through the level. */
+    applyProgress (p: number): void
+    {
+        this.progress = p;
+        const eased = smoothstep(p);
+        for (const { sprite, def, fill } of this.layers) {
+            if (def.tintTo !== undefined && def.tint !== undefined) sprite.setTint(lerpColor(def.tint, def.tintTo, eased));
+            if (def.fadeIn) sprite.setAlpha(eased);
+            if (fill && def.fillBelowTo !== undefined && def.fillBelow !== undefined) fill.setFillStyle(lerpColor(def.fillBelow, def.fillBelowTo, eased));
+        }
+        if (this.sun && this.sunDef) this.sun.setY(Math.round(sunY(p, this.sunDef.fromY, this.sunDef.toY, this.sunDef.start)));
+    }
+
+    /** The sun's screen y (null without a sun); for the test API. */
+    get sunY (): number | null
+    {
+        return this.sun?.y ?? null;
+    }
+
     /** Places the layers as if the camera were at `scrollX` (scenes without a follow camera drive this). */
     scrollTo (scrollX: number): void
     {
+        if (this.maxScroll > 0) this.applyProgress(levelProgress(scrollX, this.maxScroll));
         // Whole pixels only: fractional offsets make pixel art shimmer.
         for (const { sprite, def } of this.layers) {
             sprite.tilePositionX = Math.round(scrollX * def.factor);

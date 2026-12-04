@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { GAME_OVER, LEVELS, LIVES, PLATFORM_LEVELS, PLAYER, RESULTS, TILE } from '../../src/config/constants';
+import { ENDING, GAME_OVER, LEVELS, LIVES, PLATFORM_LEVELS, PLAYER, RESULTS, TILE, type PlatformLevelDef } from '../../src/config/constants';
 import { landmarks } from './landmarks';
 
 // Every level in LEVELS (constants.ts) loads from its own Tiled map; "?play=N" (dev only) starts level N.
@@ -10,8 +10,8 @@ const playing = (page: Page) => page.waitForFunction(() => {
     return s?.scene === 'Game' && s.hud !== null && s.player?.onGround === true && Math.abs(s.player.vy) < 1;
 });
 
-for (const [i, def] of PLATFORM_LEVELS.entries()) {
-    const n = i + 1;
+for (const def of PLATFORM_LEVELS) {
+    const n = LEVELS.indexOf(def) + 1;
     test(`level ${n} (${def.map}) loads from its own map`, async ({ page }) => {
         await page.goto(`/?play=${n}`);
         await playing(page);
@@ -218,19 +218,18 @@ test('game over in level 2 starts level 2 again with three lives, keeping the po
     expect(await state(page)).toMatchObject({ levelNumber: 2, lives: LIVES.START, runPoints: 1, points: 0, deaths: 0 });
 });
 
-test('after the last level (the boat ride) the final screen; Enter there starts a new game from level 1', async ({ page }) => {
-    expect(LEVELS[LEVELS.length - 1].kind).toBe('river');
+test('after the last level (the dawn) the cat walks home and the journey ends; Enter there goes to the title', async ({ page }) => {
+    expect(LEVELS[LEVELS.length - 1]).toMatchObject({ kind: 'platform', home: true });
     await page.goto(`/?play=${LEVELS.length}`);
-    await page.waitForFunction(() => window.__game?.getState().river != null);
-    await page.evaluate(() => window.__game!.teleport(0, window.__game!.getState().river!.length - 10));     // at the landing
-    await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
-    await page.evaluate(d => window.__game!.wait(d), RESULTS.INPUT_DELAY_MS);
-    const s = await state(page);
-    expect(s.finalScreen).toBe(true);
-
-    await page.evaluate(() => window.__game!.press(['confirm'], 100));
     await playing(page);
-    expect(await state(page)).toMatchObject({ levelNumber: 1, lives: LIVES.START, runPoints: 0, totalPoints: 0, deaths: 0 });
+    const { GOAL } = landmarks(LEVELS.length);
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [GOAL.x, GOAL.y]);
+    await page.waitForFunction(() => window.__game!.getState().scene === 'Ending');
+    expect((await state(page)).finalScreen).toBe(false);          // no results screen after the last level
+
+    await page.evaluate(d => window.__game!.wait(d), ENDING.INPUT_DELAY_MS);
+    await page.evaluate(() => window.__game!.press(['confirm'], 100));
+    await page.waitForFunction(() => window.__game!.getState().scene === 'Title');
 });
 
 test('the cave has its own background: its layers scroll at their own speeds and the sky is dark', async ({ page }) => {
@@ -317,4 +316,126 @@ test('the dusk forest starts at the cave mouth and ends at the lake, where jumpi
     await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
     await page.evaluate(() => window.__game!.release(['right']));
     expect((await state(page)).deaths).toBe(0);
+});
+
+test('restarting level 5 10× (game over, then Enter) yields an identical start: the boulder whole, the fish back, the owl waiting', async ({ page }) => {
+    test.setTimeout(480_000);
+    const n = LEVELS.length;
+    const L = landmarks(n);
+    const snapshot = async () => {
+        const s = await state(page);
+        return { levelNumber: s.levelNumber, player: s.player, deaths: s.deaths, lives: s.lives, coins: s.coins, coinsTotal: s.coinsTotal,
+            points: s.points, totalPoints: s.totalPoints, coinsLeft: s.coinsLeft, yarnsLeft: s.yarnsLeft, hud: s.hud,
+            checkpoint: s.checkpoint, campfiresLit: s.campfiresLit, crumbles: s.crumbles, platforms: s.platforms.length,
+            enemies: s.enemies.map(e => ({ kind: e.kind, phase: e.phase, scared: e.scared, harmful: e.harmful, gone: e.gone })),
+            boulders: s.boulders, secrets: s.secrets.map(r => r.inside), treasures: { found: s.treasures.found, left: s.treasures.left },
+            boss: s.boss && { phase: s.boss.phase, hp: s.boss.hp, x: s.boss.x, y: s.boss.y, closed: s.boss.closed, cameraLocked: s.boss.cameraLocked, markVisible: s.boss.markVisible },
+            home: s.home, dawn: s.dawn, music: { track: s.music.track, instances: s.music.instances }, listeners: s.listeners, parallax: s.parallax };
+    };
+    await page.goto(`/?play=${n}`);
+    await playing(page);
+    await page.evaluate(() => window.__game!.wait(300));
+    const first = await snapshot();
+    expect(first.boss).toMatchObject({ phase: 'waiting', closed: false, cameraLocked: false });
+    const ground = 15 * TILE - PLAYER.HEIGHT / 2;
+    const boulder = L.BOULDERS[0], arena = L.ARENA!, feather = L.FEATHERS[0], yarn = L.YARNS[0];
+    const pit = [52.5 * TILE, 14 * TILE];                                         // cols 51-53
+    for (let i = 0; i < 10; i++) {
+        // Dirty the run: break the boulder for the fish, take a feather and the yarn ball, start the owl fight and claw
+        // it once, then fall into the first pit until the game is over; Enter plays the level again.
+        await page.evaluate(async ([bx, gy]) => {
+            const g = window.__game!;
+            g.teleport(bx - 10, gy);
+            await g.wait(200);
+            await g.press(['right'], 60);
+            for (let k = 0; k < 3; k++) { await g.press(['claw'], 50); await g.wait(450); }
+            g.hold(['right']);
+            for (let t = 0; g.getState().treasures.found === 0; t += 16) { if (t > 3000) throw new Error('no fish'); await g.wait(16); }
+            g.release(['right']);
+        }, [boulder.x, ground]);
+        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [feather.x, feather.y]);
+        await page.waitForFunction(() => window.__game!.getState().coins === 1);
+        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [yarn.x, yarn.y]);
+        await page.waitForFunction(() => window.__game!.getState().player!.big);
+        await page.evaluate(([ax, gy]) => window.__game!.teleport(ax - 2 * 16, gy), [arena.x, ground]);
+        await page.evaluate(() => window.__game!.wait(300));
+        await page.evaluate(async () => {                                        // into the arena, dodge one dive, claw the owl
+            const g = window.__game!, boss = () => g.getState().boss!;
+            const until = async (p: () => boolean, ms: number, what: string) => { for (let t = 0; !p(); t += 16) { if (t > ms) throw new Error(what); await g.wait(16); } };
+            g.hold(['right']);
+            await until(() => boss().phase !== 'waiting', 3000, 'the fight never started');
+            g.release(['right']);
+            await until(() => boss().phase === 'locked', 10000, 'no mark');
+            const b = boss(), away = b.target.x > b.arena.x + b.arena.width / 2 ? 'left' : 'right';
+            g.hold([away]);
+            await until(() => Math.abs(g.getState().player!.x - b.target.x) > 48, 2000, 'could not dodge');
+            g.release([away]);
+            await until(() => boss().phase === 'stuck', 3000, 'it did not stick');
+            const toward = boss().x > g.getState().player!.x ? 'right' : 'left';
+            g.hold([toward]);
+            await until(() => Math.abs(boss().x - g.getState().player!.x) < 24, 2000, 'could not reach it');
+            g.release([toward]);
+            await g.press(['claw'], 50);
+            await until(() => boss().hp < 3, 1000, 'the claw missed');
+        });
+        for (let d = 0; d < 3; d++) {
+            const deaths = (await state(page)).deaths;
+            await page.evaluate(([x, y]) => window.__game!.teleport(x, y), pit);
+            if (d < 2) await page.waitForFunction(k => window.__game!.getState().deaths > k && !window.__game!.getState().player!.dying, deaths);
+        }
+        await page.waitForFunction(() => window.__game!.getState().scene === 'GameOver');
+        await page.evaluate(ms => window.__game!.wait(ms), GAME_OVER.INPUT_DELAY_MS);
+        await page.evaluate(() => window.__game!.press(['confirm'], 100));
+        await playing(page);
+        await page.evaluate(() => window.__game!.wait(300));
+        expect(await snapshot(), `after restart ${i + 1}`).toEqual(first);
+    }
+});
+
+test('the dawn starts on the jetty where the boat is moored: its art fills the bottom-left corner, the cat stands on its planks', async ({ page }) => {
+    const n = LEVELS.findIndex(l => l.kind === 'platform' && l.sun) + 1;
+    const def = LEVELS[n - 1] as PlatformLevelDef;
+    expect(def.entrance).toMatchObject({ at: 'mapStart' });
+    await page.goto(`/?play=${n}`);
+    await playing(page);
+    const L = landmarks(n);
+    const entrance = await page.evaluate(key => {
+        const g = window.__game!.game.scene.getScene('Game') as unknown as { children: { list: { texture?: { key: string }; x: number; y: number; displayWidth: number }[] } };
+        const img = g.children.list.find(o => o.texture?.key === key);
+        return img ? { x: img.x, y: img.y, width: img.displayWidth } : null;
+    }, def.entrance!.key);
+    expect(entrance).toMatchObject({ x: 0, y: L.LEVEL.height });
+    const s = await state(page);
+    expect(s.player!.x).toBeLessThan(entrance!.width);                          // on the jetty, not yet on the bank
+    expect(s.player!.y).toBeCloseTo(15 * TILE - PLAYER.HEIGHT / 2, 0);
+});
+
+test('the dawn: the sky brightens, the forest warms and the sun rises as the cat gets through level 5', async ({ page }) => {
+    const dawn = PLATFORM_LEVELS.find(l => l.sun)!;
+    const n = LEVELS.indexOf(dawn) + 1;
+    await page.goto(`/?play=${n}`);
+    await playing(page);
+    let s = await state(page);
+    expect(s.dawn).toMatchObject({ progress: 0, sunY: dawn.sun!.fromY });
+    const day = s.parallax.find(l => l.key === 'dawn-sky-day')!, far = s.parallax.find(l => l.key === 'bg-far')!;
+    expect(day.alpha).toBe(0);
+    expect(far.tint).toBe(dawn.parallax.find(l => l.key === 'bg-far')!.tint);
+
+    // Halfway (at the middle campfire, out of the owls' sight): in between.
+    const L = landmarks(n);
+    const mid = L.CHECKPOINTS[Math.floor(L.CHECKPOINTS.length / 2)];
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [mid.x + mid.width / 2, mid.y + mid.height - PLAYER.HEIGHT / 2]);
+    await page.evaluate(() => window.__game!.wait(1500));
+    s = await state(page);
+    expect(s.dawn!.progress).toBeGreaterThan(0.3);
+    expect(s.dawn!.progress).toBeLessThan(0.7);
+    expect(s.dawn!.sunY!).toBeLessThan(dawn.sun!.fromY);
+
+    // At the end (on the hill, a few steps before the cottage): the sunrise sky, the warm forest, the sun up.
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [L.GOAL.x - 4 * TILE, L.GOAL.y - PLAYER.HEIGHT / 2]);
+    await page.evaluate(() => window.__game!.wait(1500));
+    s = await state(page);
+    expect(s.dawn).toMatchObject({ progress: 1, sunY: dawn.sun!.toY });
+    expect(s.parallax.find(l => l.key === 'dawn-sky-day')!.alpha).toBe(1);
+    expect(s.parallax.find(l => l.key === 'bg-far')!.tint).toBe(dawn.parallax.find(l => l.key === 'bg-far')!.tintTo);
 });

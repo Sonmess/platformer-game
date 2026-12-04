@@ -125,7 +125,19 @@ export class Effects
             [EV.ENEMY_FLEE, this.onEnemyFlee],
             [EV.SNAKE_WARN, this.onSnakeWarn],
             [EV.SNAKE_SPRAY, this.onSnakeSpray],
-            [EV.CRUMBLE_FALL, this.onCrumbleFall]
+            [EV.CRUMBLE_FALL, this.onCrumbleFall],
+            [EV.BOSS_LAND, ({ x, y, stuck }: { x: number; y: number; stuck: boolean }) => {
+                this.stoneBits.explode(stuck ? JUICE.OWL_BOSS.LAND_BITS : JUICE.OWL_BOSS.LAND_BITS / 2, x, y);
+                this.shake(JUICE.OWL_BOSS.LAND_SHAKE_MS, JUICE.OWL_BOSS.LAND_SHAKE);
+            }],
+            [EV.BOSS_HIT, ({ x, y }: { x: number; y: number }) => {
+                this.furPuff.explode(JUICE.OWL_BOSS.HIT_FEATHERS, x, y);
+                this.shake(JUICE.OWL_BOSS.HIT_SHAKE_MS, JUICE.OWL_BOSS.HIT_SHAKE);
+            }],
+            [EV.BOSS_DEFEAT, ({ x, y }: { x: number; y: number }) => {
+                this.furPuff.explode(JUICE.OWL_BOSS.HIT_FEATHERS * 2, x, y);
+                this.shake(JUICE.OWL_BOSS.HIT_SHAKE_MS, JUICE.OWL_BOSS.HIT_SHAKE);
+            }]
         ];
         for (const [name, fn] of this.handlers) events.on(name, fn, this);
         scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {

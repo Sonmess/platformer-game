@@ -62,7 +62,16 @@ export class SoundEffects
             [EV.BOAT_CAST_OFF, () => this.play(AUDIO.SFX.SNAP)],
             [EV.SHORE_ACT, ({ animal }: { animal: string }) => this.play(animal === 'beaver' ? AUDIO.SFX.GNAW : animal === 'deer' ? AUDIO.SFX.DRINK : AUDIO.SFX.SNIFF)],
             [EV.SHORE_SPLASH, () => this.play(AUDIO.SFX.DIVE)],
-            [EV.OWL_HOOT, () => this.play(AUDIO.SFX.HOOT)]
+            [EV.OWL_HOOT, () => this.play(AUDIO.SFX.HOOT)],
+            [EV.BOULDER_HIT, () => this.play(AUDIO.SFX.CRACK)],
+            [EV.BOSS_LOCK, () => this.play(AUDIO.SFX.HOOT)],
+            [EV.BOSS_DIVE, () => this.play(AUDIO.SFX.SCREECH)],
+            [EV.BOSS_LAND, () => this.play(AUDIO.SFX.RUMBLE)],
+            [EV.BOSS_HIT, () => this.play(AUDIO.SFX.SCARE)],
+            [EV.BOSS_DEFEAT, () => { this.play(AUDIO.SFX.SCARE); this.play(AUDIO.SFX.HOOT); }],
+            [EV.BOULDER_BREAK, () => this.play(AUDIO.SFX.SHATTER)],
+            [EV.HOME_DOOR_OPEN, () => this.play(AUDIO.SFX.DOOR)],
+            [EV.HOME_DOOR_SHUT, () => this.play(AUDIO.SFX.DOOR_SHUT)]
         ];
         for (const [name, fn] of this.handlers) events.on(name, fn, this);
         scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {

@@ -1,5 +1,5 @@
 import { Scene } from 'phaser';
-import { ANIM, ASSETS, AUDIO, FEATHER_SHEET, FEATHERS, LEVELS, PLATFORM_LEVELS, RIVER, TREASURE, levelScene } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, BOULDER, FEATHER_SHEET, FEATHERS, HOME, LEVELS, PLATFORM_LEVELS, RIVER, TREASURE, levelScene } from '../config/constants';
 import { LEVEL_MAPS } from '../levels';
 import { bakeEffectTextures } from '../systems/Effects';
 import { allParallaxLayers, bakeParallaxTextures, parallaxSourceKey } from '../systems/Parallax';
@@ -20,6 +20,7 @@ export class Preload extends Scene
             this.load.image(level.crumble.key, level.crumble.url);
             if (level.exit) this.load.image(level.exit.key, level.exit.url);
             if (level.entrance) this.load.image(level.entrance.key, level.entrance.url);
+            if (level.sun) this.load.image(level.sun.key, level.sun.url);
         }
 
         const cat = { frameWidth: CAT.frameWidth, frameHeight: CAT.frameHeight };
@@ -63,6 +64,10 @@ export class Preload extends Scene
         this.load.spritesheet(SNAKE.warn.key, SNAKE.warn.url, { frameWidth: SNAKE.frameWidth, frameHeight: SNAKE.frameHeight });
         this.load.image(SNAKE.spray.key, SNAKE.spray.url);
         this.load.font(ASSETS.FONT.key, ASSETS.FONT.url);
+        this.load.spritesheet(HOME.COTTAGE.key, HOME.COTTAGE.url, { frameWidth: HOME.COTTAGE.frameWidth, frameHeight: HOME.COTTAGE.frameHeight });
+        this.load.image(HOME.FENCE.key, HOME.FENCE.url);
+        this.load.spritesheet(BOULDER.ART.key, BOULDER.ART.url, { frameWidth: BOULDER.ART.frameWidth, frameHeight: BOULDER.ART.frameHeight });
+        this.load.spritesheet(ASSETS.OWL.key, ASSETS.OWL.url, { frameWidth: ASSETS.OWL.frameWidth, frameHeight: ASSETS.OWL.frameHeight });
         // The boat ride (tools/river.mjs).
         const { ART } = RIVER;
         this.load.spritesheet(ART.BOAT.key, ART.BOAT.url, { frameWidth: ART.BOAT.frameWidth, frameHeight: ART.BOAT.frameHeight });
@@ -71,7 +76,7 @@ export class Preload extends Scene
         this.load.spritesheet(ART.BEAVER.key, ART.BEAVER.url, { frameWidth: ART.BEAVER.frameWidth, frameHeight: ART.BEAVER.frameHeight });
         for (const img of [ART.ROCK, ART.LOG_MIDDLE, ART.LOG_END, ART.JETTY, ART.POST, ...ART.DECOR]) this.load.image(img.key, img.url);
         for (const sfx of Object.values(AUDIO.SFX)) this.load.audio(sfx.key, sfx.url);
-        for (const track of new Set(LEVELS.map(l => l.music))) this.load.audio(track.key, track.url);
+        for (const track of new Set([...LEVELS.map(l => l.music), AUDIO.BOSS_MUSIC])) this.load.audio(track.key, track.url);
     }
 
     create ()

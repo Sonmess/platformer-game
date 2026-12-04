@@ -36,6 +36,13 @@ export interface InputSnapshot {
     rightPressed: boolean;
 }
 
+/** No key held or pressed: the cat stands still (e.g. on its way home, when it walks by itself). */
+export const IDLE_INPUT: Readonly<InputSnapshot> = {
+    left: false, right: false, down: false, up: false, jumpHeld: false, jumpPressed: false, jumpReleased: false, jumpButtonPressed: false,
+    confirmPressed: false, backPressed: false, pausePressed: false, quitPressed: false, mutePressed: false, meowPressed: false,
+    clawPressed: false, replayPressed: false, leftPressed: false, rightPressed: false
+};
+
 /** Keys held by the dev test API; merged with the keyboard so they behave like real keys. */
 export const virtualKeys = new Set<VirtualKey>();
 

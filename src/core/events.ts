@@ -45,7 +45,18 @@ export const EV = {
     BOAT_CAST_OFF: 'boat:cast-off',     // { x, z } (the rope to the mooring post snaps: the ride begins)
     SHORE_ACT: 'shore:act',             // { animal, side, z } (an animal on the bank reached the water: sniffs, drinks…)
     SHORE_SPLASH: 'shore:splash',       // { animal, side, z } (a beaver from the bank leapt into the water)
-    OWL_HOOT: 'owl:hoot'                // { side, z } (an owl on the bank hoots as the boat comes)
+    OWL_HOOT: 'owl:hoot',               // { side, z } (an owl on the bank hoots as the boat comes)
+    BOSS_START: 'boss:start',           // { hp } (the cat walked into the arena: the screen locks, the fight is on)
+    BOSS_LOCK: 'boss:lock',             // { x, y } (it marks the spot it will dive at: a hoot)
+    BOSS_DIVE: 'boss:dive',             // { x, y }
+    BOSS_LAND: 'boss:land',             // { x, y, stuck } (it hits the ground; stuck = its talons stay in, the claw can hurt it)
+    BOSS_HIT: 'boss:hit',               // { x, y, hp } (a claw hit it; hp = lives left)
+    BOSS_DEFEAT: 'boss:defeat',         // { x, y } (its last life: it flees, the walls open)
+    BOSS_RESET: 'boss:reset',           // { hp } (the cat died: the fight starts over when it comes back)
+    BOULDER_HIT: 'boulder:hit',         // { x, y, hits } (a claw cracked it more)
+    BOULDER_BREAK: 'boulder:break',     // { x, y } (the last hit: it bursts and the hidden room is open)
+    HOME_DOOR_OPEN: 'home:door-open',   // { x, y } (the cat is at the cottage door: it opens)
+    HOME_DOOR_SHUT: 'home:door-shut'    // { x, y } (the cat is inside: the door shuts, the game ends)
 } as const;
 
 export type DeathCause = 'pit' | 'spikes' | 'enemy' | 'poison' | 'stalactite' | 'crash';

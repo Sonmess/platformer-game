@@ -151,3 +151,18 @@ test('going on from the dusk forest to the boat ride crossfades to the boat song
     expect(await music(page)).toMatchObject({ track: RIVER_MUSIC.key, fading: false, volume: RIVER_MUSIC.volume, instances: 1 });
     expect(await isPlaying(page, DUSK_MUSIC.key)).toBe(false);
 });
+
+test('going on from the boat ride to the dawn crossfades to the morning loop, and the boat song stops', async ({ page }) => {
+    const { RIVER_MUSIC, DAWN_MUSIC } = AUDIO;
+    await page.goto('/?play=4');
+    await page.waitForFunction(() => window.__game?.getState().river != null);
+    await page.evaluate(() => window.__game!.teleport(0, window.__game!.getState().river!.length - 10));
+    await waitForScene(page, 'LevelComplete');
+    await wait(page, RESULTS.INPUT_DELAY_MS);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.__game!.getState().levelNumber === 5 && window.__game!.getState().scene === 'Game');
+    expect(await music(page)).toMatchObject({ track: DAWN_MUSIC.key, playing: true, instances: 1 });
+    await wait(page, AUDIO.MUSIC_FADE_MS + 300);
+    expect(await music(page)).toMatchObject({ track: DAWN_MUSIC.key, fading: false, volume: DAWN_MUSIC.volume, instances: 1 });
+    expect(await isPlaying(page, RIVER_MUSIC.key)).toBe(false);
+});

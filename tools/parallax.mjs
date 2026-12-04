@@ -204,8 +204,93 @@ function duskSky ()
     return c;
 }
 
+// ── Dawn (level 5) ───────────────────────────────────────────────────────────────────────────
+/** A banded sky from colour stops (t = 0 top … 1 bottom), 4 steps between stops, like the dusk sky. */
+function bandedSky (c, stops)
+{
+    const band = y => {
+        const t = y / H;
+        for (let i = 1; i < stops.length; i++) {
+            if (t <= stops[i][0]) {
+                const [t0, c0] = stops[i - 1], [t1, c1] = stops[i];
+                return mixHex(c0, c1, Math.round(((t - t0) / (t1 - t0)) * 4) / 4);
+            }
+        }
+        return stops[stops.length - 1][1];
+    };
+    for (let y = 0; y < H; y++) for (let x = 0; x < c.w; x++) c.put(x, y, band(y));
+}
+
+/** The far line of tree tops and the forest floor under it (as in the dusk sky). */
+function treeline (c, crest, floor, seed)
+{
+    for (let x = 0; x < c.w; x++) {
+        const top = 150 + Math.round(noise(x, 0, 32, seed, c.w) * 18 + Math.abs(Math.sin(x / 7)) * 6);
+        for (let y = top; y < H; y++) c.put(x, y, y < top + 2 ? crest : floor);
+    }
+}
+
+/**
+ * Before dawn: still night-blue at the top, a cold lavender-teal paling at the horizon where the sun will come up,
+ * the last stars fading, a thin old moon setting. The level starts under this sky.
+ */
+function dawnSkyNight ()
+{
+    const c = canvas(480);
+    bandedSky(c, [[0, '#121a3a'], [0.3, '#1e2a52'], [0.5, '#34406c'], [0.64, '#58628c'], [0.74, '#8a8cb0'], [0.8, '#a8a8c4']]);
+    for (let i = 0; i < 40; i++) {
+        const x = Math.floor(hash(i, 81) * c.w), y = Math.floor(Math.pow(hash(i, 82), 2) * 120);
+        c.put(x, y, '#c8d0f4', hash(i, 83) < 0.4 ? 0.9 : 0.45);
+    }
+    // A thin old moon low in the west (the left), about to set.
+    const mx = 70, my = 120, r = 7;
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+        const d = Math.hypot(x, y);
+        if (d <= r && Math.hypot(x + r * 0.6, y) >= r * 0.9) c.put(mx + x, my + y, '#e8e2c8', 0.85);
+    }
+    treeline(c, '#3a4268', '#232a48', 61);
+    return c;
+}
+
+/** Sunrise: pale blue overhead through peach to a gold glow at the horizon, a few pink-lit clouds. */
+function dawnSkyDay ()
+{
+    const c = canvas(480);
+    bandedSky(c, [[0, '#6a8ccc'], [0.28, '#94a8d8'], [0.46, '#d0b0c8'], [0.6, '#f0b8a0'], [0.7, '#f8cc8a'], [0.8, '#ffe0a0']]);
+    // Long thin clouds lit pink from below.
+    for (let k = 0; k < 6; k++) {
+        const cx = Math.floor(hash(k, 91) * c.w), cy = 30 + Math.floor(hash(k, 92) * 80), len = 40 + Math.floor(hash(k, 93) * 60);
+        for (let x = -len / 2; x < len / 2; x++) {
+            const thick = Math.max(1, Math.round(3 * Math.cos(x / len * Math.PI)));
+            for (let y = 0; y < thick; y++) c.put(cx + x, cy + y, y === thick - 1 ? '#f4a8a0' : '#fbe0d8', 0.85);
+        }
+    }
+    treeline(c, '#8a5a5a', '#5a3e48', 61);
+    return c;
+}
+
+/** The sun (48×48): a warm disc with a soft halo; placed and raised by the game as the level goes on. */
+function dawnSun ()
+{
+    const S = 48, c = { w: S, data: Buffer.alloc(S * S * 4) };
+    const put = (x, y, hex, alpha) => {
+        if (x < 0 || y < 0 || x >= S || y >= S) return;
+        const i = (y * S + x) * 4, [r, g, b] = rgb(hex), a0 = c.data[i + 3] / 255, a = alpha + a0 * (1 - alpha);
+        c.data[i] = Math.round((r * alpha + c.data[i] * a0 * (1 - alpha)) / a);
+        c.data[i + 1] = Math.round((g * alpha + c.data[i + 1] * a0 * (1 - alpha)) / a);
+        c.data[i + 2] = Math.round((b * alpha + c.data[i + 2] * a0 * (1 - alpha)) / a);
+        c.data[i + 3] = Math.round(a * 255);
+    };
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const d = Math.hypot(x - 23.5, y - 23.5);
+        if (d <= 10) put(x, y, d > 8.8 ? '#ffd27a' : d > 6 ? '#ffe9a8' : '#fff6d8', 1);
+        else if (d <= 23 && (x + y) % 2 === 0) put(x, y, '#ffe0a0', 0.35 * (1 - (d - 10) / 13));
+    }
+    return { ...c, h: S };
+}
+
 // ── PNG ──────────────────────────────────────────────────────────────────────────────────────
-function png ({ w, data })
+function png ({ w, data, h = H })
 {
     const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
     const crc = buf => { let c = 0xffffffff; for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -216,16 +301,16 @@ function png ({ w, data })
         return Buffer.concat([len, td, c]);
     };
     const ihdr = Buffer.alloc(13);
-    ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(H, 4); ihdr[8] = 8; ihdr[9] = 6;
-    const raw = Buffer.alloc((w * 4 + 1) * H);
-    for (let y = 0; y < H; y++) data.copy(raw, y * (w * 4 + 1) + 1, y * w * 4, (y + 1) * w * 4);
+    ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 6;
+    const raw = Buffer.alloc((w * 4 + 1) * h);
+    for (let y = 0; y < h; y++) data.copy(raw, y * (w * 4 + 1) + 1, y * w * 4, (y + 1) * w * 4);
     return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
 const OUT = process.argv[2] ?? 'public/assets/own/parallax';
 mkdirSync(OUT, { recursive: true });
-for (const [name, draw] of [['cave-back', back], ['cave-far', far], ['cave-mid', mid], ['cave-near', near], ['dusk-sky', duskSky]]) {
+for (const [name, draw] of [['cave-back', back], ['cave-far', far], ['cave-mid', mid], ['cave-near', near], ['dusk-sky', duskSky], ['dawn-sky-night', dawnSkyNight], ['dawn-sky-day', dawnSkyDay], ['dawn-sun', dawnSun]]) {
     const layer = draw();
     writeFileSync(`${OUT}/${name}.png`, png(layer));
-    console.log(`${OUT}/${name}.png  ${layer.w}×${H}`);
+    console.log(`${OUT}/${name}.png  ${layer.w}×${layer.h ?? H}`);
 }

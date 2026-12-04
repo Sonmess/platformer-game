@@ -51,6 +51,7 @@ export const DEPTH = {
     CLIMBABLES: 2,          // vines and tree trunks, above the tilemap (roots over the ground), behind platforms
     PLATFORMS: 5,           // moving platforms, above the tilemap
     PLAYER: 10,
+    FOREGROUND: 15,         // bushes the cat hides in: in front of it
     EFFECTS: 20
 } as const;
 
@@ -84,6 +85,9 @@ export const AUDIO = {
         RUMBLE: { key: 'sfx-rumble', url: 'assets/own/sfx/rumble.wav', volume: 0.45, detune: 80 },
         SHATTER: { key: 'sfx-shatter', url: 'assets/own/sfx/shatter.wav', volume: 0.45, detune: 100 },
         BAT: { key: 'sfx-bat', url: 'assets/own/sfx/bat.wav', volume: 0.4, detune: 120 },
+        SCREECH: { key: 'sfx-screech', url: 'assets/own/sfx/screech.wav', volume: 0.45, detune: 80 },
+        DOOR: { key: 'sfx-door', url: 'assets/own/sfx/door.wav', volume: 0.5, detune: 0 },
+        DOOR_SHUT: { key: 'sfx-door-shut', url: 'assets/own/sfx/door-shut.wav', volume: 0.5, detune: 0 },
         SECRET: { key: 'sfx-secret', url: 'assets/own/sfx/secret.wav', volume: 0.45, detune: 0 },
         TREASURE: { key: 'sfx-treasure', url: 'assets/own/sfx/treasure.wav', volume: 0.5, detune: 0 },
         HOP: { key: 'sfx-hop', url: 'assets/own/sfx/hop.wav', volume: 0.45, detune: 80 },
@@ -106,6 +110,9 @@ export const AUDIO = {
     CAVE_MUSIC: { key: 'music-cave', url: 'assets/own/music/cave.wav', volume: 0.45, pausedVolume: 0.12 } as MusicTrack,
     DUSK_MUSIC: { key: 'music-dusk', url: 'assets/own/music/dusk.wav', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
     RIVER_MUSIC: { key: 'music-river', url: 'assets/own/music/river.wav', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
+    DAWN_MUSIC: { key: 'music-dawn', url: 'assets/own/music/dawn.wav', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
+    // The owl boss fight (level 5): a tense loop while the arena is closed; the level's track comes back after it.
+    BOSS_MUSIC: { key: 'music-boss', url: 'assets/own/music/boss.wav', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
     MUSIC_FADE_MS: 1200,        // a different level's track crossfades over this long
     // Coins picked up in quick succession climb in pitch (a combo).
     COIN_COMBO: { windowMs: 700, stepCents: 100, maxSteps: 5 },
@@ -169,7 +176,9 @@ export const JUICE = {
     TREASURE: { sparks: 24, tint: [0xffffff, 0xfff3a6, 0xffcf3a, 0xc98a12] },
     // Stalactites: pebbles trickle down while one shakes; it bursts into pieces where it lands.
     STALACTITE: { PEBBLES: 2, PEBBLE_EVERY_MS: 90, BITS: 16, TINT: [0xb3aec8, 0x7e7996, 0x57536b], SHAKE_MS: 90, SHAKE_INTENSITY: 0.003 },
-    RESPAWN: { fromScale: 0.5, ms: 220, blinkMs: 90, blinkAlpha: 0.35 }     // blinks while invulnerable
+    RESPAWN: { fromScale: 0.5, ms: 220, blinkMs: 90, blinkAlpha: 0.35 },    // blinks while invulnerable
+    // The owl boss hits the ground (clods fly, the screen shakes); a claw hit and its flight puff feathers.
+    OWL_BOSS: { LAND_BITS: 14, LAND_SHAKE_MS: 120, LAND_SHAKE: 0.004, HIT_FEATHERS: 10, HIT_SHAKE_MS: 90, HIT_SHAKE: 0.003 }
 } as const;
 
 /**
@@ -220,7 +229,140 @@ export interface ParallaxLayerDef
     gap?: number;
     flip?: boolean;
     tint?: number;
+    /** The dawn (level 5): the tint (and the fill below) blend toward these as the level goes on. */
+    tintTo?: number;
+    fillBelowTo?: number;
+    /** Shown more and more as the level goes on (alpha 0 → 1): the sunrise sky over the night sky. */
+    fadeIn?: boolean;
 }
+
+/**
+ * The last level at dawn (M7, ADR 0013): the night-blue sky before dawn gives way to the sunrise sky (fadeIn), and the
+ * forest layers of level 1 go from cold blue-grey to warm as the camera gets through the level (src/core/dawn.ts). The
+ * sun rises from behind the treeline. Skies from `node tools/parallax.mjs`.
+ */
+export const DAWN_PARALLAX = {
+    SKY_COLOR: '#121a3a',
+    LAYERS: [
+        { key: 'dawn-sky-night', url: 'assets/own/parallax/dawn-sky-night.png', factor: 0.05 },
+        { key: 'dawn-sky-day', url: 'assets/own/parallax/dawn-sky-day.png', factor: 0.05, fadeIn: true },
+        { key: 'bg-far', url: 'assets/tall-forest/far.png', factor: 0.3, fillBelow: 0x1c2238, fillBelowTo: 0x5a4038, tint: 0x56628c, tintTo: 0xffd2b4 },
+        { key: 'bg-middle', url: 'assets/tall-forest/middle.png', factor: 0.5, gap: 128, tint: 0x46527e, tintTo: 0xe8bc9c },
+        { key: 'bg-near', url: 'assets/tall-forest/middle.png', factor: 0.75, gap: 352, flip: true, tint: 0x2c3658, tintTo: 0xa88470 }
+    ] as ParallaxLayerDef[],
+    SUN: { key: 'dawn-sun', url: 'assets/own/parallax/dawn-sun.png', x: 360, fromY: 190, toY: 58, start: 0.2 } as SunDef
+} as const;
+
+/**
+ * A boulder with a crack closing a hidden room (M7, level 5; src/entities/Boulder.ts): a Tiled rectangle of type
+ * `boulder`. HITS claw hits break it (frames from `node tools/dawn.mjs`: a thin crack, wider, split); the last bursts
+ * it into chunks. It stays broken until the level restarts.
+ */
+export const BOULDER = {
+    ART: { key: 'dawn-boulder', url: 'assets/own/dawn/boulder.png', frameWidth: 32, frameHeight: 32 },
+    HITS: 3,
+    SHAKE: { MS: 160, PX: 2 },
+    BURST: { CHUNKS: 10, SPREAD_PX: 26, FALL_PX: 14, MS: 650, COLORS: [0xa89888, 0x887868, 0xc8b8a8, 0x6a5a4e] }
+} as const;
+
+/**
+ * The owl boss before the cottage (M7, level 5; src/core/owlBoss.ts, src/entities/OwlBoss.ts): a Tiled rectangle `arena`
+ * (one screen wide) and a point `owlBoss` in it (where it waits, its feet; also the height it circles at). When the cat is
+ * START_INSET_PX inside the arena the camera pans to it and locks, invisible walls close both sides and the fight starts.
+ * The owl circles, hovers over the cat, marks the spot (a hoot and a mark on the ground) and dives at it; its talons then
+ * stick in the ground for STUCK_MS, the only time the claw hurts it. Three lives (HUD icons); circling gets shorter with
+ * each lost one, the last life dives twice in a row. A meow does nothing to it. Beaten, it flees and the walls open; if the
+ * cat dies, the fight starts over (full lives) when it comes back. The sprite is the side owl × SCALE.
+ */
+export const OWL_BOSS = {
+    HP: 3,
+    CIRCLE_MS: [700, 1100, 1600] as readonly number[],     // by lives left: 1, 2, 3
+    CIRCLE_SPEED: 70,
+    AIM_MS: 900,
+    AIM_SPEED: 110,
+    LOCK_MS: 550,
+    DIVE_MS: 420,
+    STUCK_MS: 1600,
+    HURT_MS: 700,
+    RISE_SPEED: 90,
+    FLEE_MS: 1200,
+    LAST_DIVES: 2,
+    MARGIN: 24,
+    FEET: 10,                   // half the hitbox: it stands on the ground with its feet
+    FLEE: { dx: 320, dy: -240 },
+    WIDTH: 26, HEIGHT: 20,      // hitbox
+    SCALE: 2,
+    START_INSET_PX: 48,         // the cat this far into the arena starts the fight
+    WALL_PX: 16,
+    LOCK_PAN_MS: 500,           // the camera glides onto the arena, then locks there
+    MARK: { COLOR: 0xff6a2a, ALPHA: 0.85, WIDTH: 36, HEIGHT: 7, PULSE_MS: 160 },
+    HURT_BLINK_MS: 70,
+    FLAP_MS: 120,
+    HUD_GAP: 2
+};
+
+/**
+ * The way home (M7 step 7): the cottage at the end of the last level (`PlatformLevelDef.home`, art from tools/dawn.mjs),
+ * its door's centre on the goal's centre, its bottom on the goal's bottom, a fence on both sides and smoke from the
+ * chimney. Touching the goal (src/core/homecoming.ts): the controls go off, the cat walks to the door, the door opens
+ * (warm light), the cat steps in (fades and shrinks a little), the door shuts, the screen fades to the Ending scene.
+ */
+export const HOME = {
+    COTTAGE: { key: 'dawn-cottage', url: 'assets/own/dawn/cottage.png', frameWidth: 112, frameHeight: 104, DOOR_X: 56, SHUT: 0, OPEN: 1 },
+    FENCE: { key: 'dawn-fence', url: 'assets/own/dawn/fence.png', WIDTH: 32, LEFT: 3, RIGHT: 1, OVERLAP_PX: 6 },
+    // Chimney smoke, from the chimney's top in the cottage image; drifts with the morning breeze.
+    SMOKE: { X: 88, Y: 3, EVERY_MS: 300, LIFESPAN: 2800, SPEED_X: { min: 3, max: 9 }, SPEED_Y: { min: -20, max: -12 },
+        SCALE: { start: 2, end: 4 }, ALPHA: { start: 0.55, end: 0 }, TINT: [0xd8d4cc, 0xbcb6ae, 0xeae6de] },
+    ARRIVE_PX: 3,               // close enough to the door's centre
+    MAX_WALK_MS: 4000,          // never walks longer (if something blocks the way, the door opens anyway)
+    OPEN_MS: 500,               // the door stands open before the cat steps in
+    ENTER_MS: 700,              // the cat fades into the light
+    ENTER_SCALE: 0.8,           // × its scale: a step further away, inside
+    CLOSE_MS: 600,              // the door shut, before the fade
+    FADE_MS: 900
+} as const;
+
+// "Mačka je doma!" (src/scenes/Ending.ts): the cottage at sunrise with the cat in the lit window, the whole journey's
+// summary on the right, then short credits rising into its place. Enter or Esc = the title screen.
+export const ENDING = {
+    INPUT_DELAY_MS: 1500,
+    FADE_MS: 600,
+    DOOR_X: 112,                // the cottage's door centre on screen
+    GROUND_ROW: 15,             // feet at row 15, as in the levels
+    SUN_X: 84,                  // the risen sun over the cottage, left of the text
+    CAT_IN_WINDOW: { X: 30, Y: 77 },    // in the cottage image: the head peeks over the sill, in the middle of the window
+    COLUMN_X: 340,              // centre of the text column (right of the cottage)
+    COLUMN_WIDTH: 260,
+    TITLE_Y: 30,
+    LINES_Y: 74,
+    LINE_SPACING: 26,
+    TITLE_SIZE: '32px',
+    LINE_SIZE: '24px',          // capitals with carons (Č, Ž) need 24px
+    SMALL_SIZE: '16px',
+    HINT_Y: 250,
+    SUMMARY_MS: 7000,           // the summary stays this long, then the credits rise into its place
+    SWAP_MS: 500,               // the summary fades out
+    CREDITS_RISE_MS: 3500,
+    CREDITS_SPACING: 6,         // px between credit lines
+    TEXT: {
+        TITLE: 'Mačka je doma!',
+        COINS: 'Pierka',
+        TREASURES: 'Zlaté rybičky',
+        LIVES: 'Životy',
+        TIME: 'Čas cesty',
+        BACK: 'Enter = úvodná obrazovka',
+        // Matches public/assets/CREDITS.md. The first line is the game's name (24px); the rest 16px, so no capitals with
+        // carons, and "cc0" in lowercase (a capital C reads as "0" in this font). Each fits the column on one line.
+        CREDITS: [
+            'Lost Cat',
+            'grafika, zvuky a hudba: vlastné',
+            'les a bodáky: Luis Zuno, cc0',
+            'písmo: Stefie Justprince, OFL',
+            'engine: Phaser 4',
+            'ďakujeme za hranie!'
+        ]
+    }
+} as const;
 
 // Meow (X): scares enemies in front of the cat (see src/core/meow.ts).
 export const MEOW = {
@@ -321,6 +463,7 @@ export const STALACTITE = {
 // Bats (src/core/bat.ts, level 3): hang from a branch (Tiled point "bat" = where the feet grip). When the cat comes below
 // one, it wakes (the warning), swoops in an arc to where the cat was and climbs back, then rests. A cat that keeps running
 // is gone by the time it arrives; one that stands still is hit. A meow sends it back to its branch, harmless for a while.
+
 export const BAT = {
     WIDTH: 12,                  // hitbox; the sprite is 18×14
     HEIGHT: 8,
@@ -425,12 +568,15 @@ export const LEVEL = {
     CROW_TYPE: 'crow',              // rectangle = flight path: wider than tall = back and forth, else up and down
     SNAKE_TYPE: 'snake',            // rectangle = patrol range, bottom edge = the ground it slithers on
     YARN_TYPE: 'yarn',              // point = a yarn ball power-up
+    BOULDER_TYPE: 'boulder',        // rectangle = a boulder the claw breaks (3 hits), closing a hidden room
+    ARENA_TYPE: 'arena',            // rectangle = the owl boss's arena (one screen wide; the camera locks to it)
+    OWL_BOSS_TYPE: 'owlBoss',       // point = where the boss owl waits (its feet), inside the arena
     VINE_TYPE: 'vine',              // rectangle = the climbable vine (drawn centred, hanging from its top)
-    TRUNK_TYPE: 'trunk',
-    STALACTITE_TYPE: 'stalactite',
+    TRUNK_TYPE: 'trunk',            // rectangle = the climbable trunk, bottom edge on the ground; a crown on top
+    STALACTITE_TYPE: 'stalactite',  // point = where it hangs (top centre), falls straight down
     BAT_TYPE: 'bat',                // point = where a bat hangs (its feet, under a branch stub)
     SECRET_TYPE: 'secret',          // rectangle = rock that is not really there (a secret room behind a wall)
-    TREASURE_TYPE: 'treasure',      // point = a golden fish  // point = where it hangs (top centre), falls straight down            // rectangle = the climbable trunk, bottom edge on the ground; a crown on top
+    TREASURE_TYPE: 'treasure',      // point = a golden fish
     GOAL_TYPE: 'goal'
 } as const;
 
@@ -440,6 +586,17 @@ export const LEVEL = {
  * (1-based) in `init`, and every per-level look is baked under the map key, so levels never share a texture by mistake.
  */
 /** A side-scrolling platformer level (a Tiled map), played in the Game scene. */
+/** A sun that rises over the level as it goes on (the dawn of level 5); screen position, below the horizon at first. */
+export interface SunDef
+{
+    key: string;
+    url: string;
+    x: number;          // screen x of its centre
+    fromY: number;      // screen y at the start (hidden behind the treeline)
+    toY: number;        // screen y at the end of the level
+    start: number;      // progress (0..1) at which it starts to rise
+}
+
 export interface PlatformLevelDef
 {
     kind: 'platform';
@@ -455,8 +612,15 @@ export interface PlatformLevelDef
      * the default) or on the level's bottom-right corner (`'mapEnd'`, e.g. the lake with the boat). Fireflies drift by it.
      */
     exit?: { key: string; url: string; at?: 'goal' | 'mapEnd' };
-    /** Art at the level's start, standing on the floor at its left edge (e.g. the cave the cat just came out of). */
-    entrance?: { key: string; url: string };
+    /**
+     * Art at the level's start: standing on the floor at its left edge (`at: 'spawn'`, the default, e.g. the cave the cat
+     * just came out of) or on the level's bottom-left corner (`'mapStart'`, e.g. the jetty with the boat over the water).
+     */
+    entrance?: { key: string; url: string; at?: 'spawn' | 'mapStart' };
+    /** A sun rising as the level goes on (with `tintTo` / `fadeIn` layers: the dawn). */
+    sun?: SunDef;
+    /** The cottage at the goal (HOME): reaching it ends the game with the homecoming and the Ending scene. */
+    home?: boolean;
 }
 
 /** A boat ride seen from behind the cat (pseudo-3D), played in the River scene; its route is data (RIVER_ROUTES). */
@@ -515,6 +679,21 @@ export const LEVELS: readonly LevelDef[] = [
         route: 'level4',
         skyColor: '#0f0f2a',
         music: AUDIO.RIVER_MUSIC
+    },
+    {
+        // The last level (M7): the forest at dawn (dewy grass, honey planks), from the jetty where the boat landed to the
+        // cottage on the hill.
+        kind: 'platform',
+        name: 'Svitanie',
+        map: 'level5',
+        tiles: { key: 'tiles-dawn', url: 'assets/own/tiles/dawn.png' },
+        crumble: { key: 'crumble-strip-dawn', url: 'assets/own/tiles/crumble-dawn.png' },
+        parallax: DAWN_PARALLAX.LAYERS,
+        skyColor: DAWN_PARALLAX.SKY_COLOR,
+        music: AUDIO.DAWN_MUSIC,
+        sun: DAWN_PARALLAX.SUN,
+        entrance: { key: 'entrance-jetty', url: 'assets/own/exit/exit-jetty.png', at: 'mapStart' },
+        home: true
     }
 ];
 
@@ -813,7 +992,7 @@ export const TITLE = {
             'skok: medzerník alebo W (podrž = vyššie)',     // Z is a jump key too, but reads as "2" in this font
             'mňau: X, pazúry: c, pauza: Esc alebo P, hudba: M',     // a capital C reads as "0" in this font
             'šplhanie: W a S pri liane alebo kmeni',
-            'cieľ: dobehni do jaskyne, zbieraj pierka'
+            'cieľ: priveď mačku domov, zbieraj pierka'
         ],
         PROMPT: 'Enter = hrať',
         CONTINUE: 'Enter = pokračovať',     // the highest unlocked level is chosen
@@ -837,6 +1016,7 @@ export const SECRET = {
     FADE_PER_S: 4,              // alpha change per second (in and out)
     ENTRANCE_PROPERTY: 'entrance',
     TIGHT_PROPERTY: 'tight',   // bool: the crack is too narrow for a big cat (only a small one squeezes in)
+    HINT_PROPERTY: 'hint',     // bool, default true: false = no crack and no dust (something else hints at it, e.g. a boulder)
     // A second hint: now and then a little dust drifts out of the crack, as if a draught came from behind the wall.
     DUST: { EVERY_MS: 700, COUNT: 3, SPEED_OUT: { min: 6, max: 20 }, SPEED_Y: { min: -8, max: 2 }, LIFESPAN: { min: 1000, max: 1700 },
         TINT: [0xb3aec8, 0x8c88a3, 0x6a6680], CRACK_HEIGHT: 40 }
@@ -869,6 +1049,8 @@ export const ASSETS = {
     },
     YARN: { key: 'yarn', url: 'assets/own/yarn.png' },
     STALACTITE: { key: 'stalactite', url: 'assets/own/stalactite.png' },
+    OWL: { key: 'dawn-owl', url: 'assets/own/dawn/owl.png', frameWidth: 24, frameHeight: 24, feet: 23,      // the boss, from the side
+        frames: { sit: 0, turn: 1, spot: 2, fly: [3, 4], scared: 5, stuck: 6, hurt: 7 } },
     BAT: {
         frameWidth: 18, frameHeight: 14,
         hang: { key: 'bat-hang', url: 'assets/own/bat-hang.png' },

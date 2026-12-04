@@ -9,7 +9,8 @@ A professional-looking 2D side-scrolling platformer for the browser, with parall
 **Status:** Milestones 1 (2026-11-05), 2 (2026-11-19, ADR 0007), 3 (2026-11-19, game improvements,
 ADR 0008), 4 (2026-11-20, level 2 "Jaskyňa", ADR 0010) and 5 (2026-11-24, level 3 "Les za súmraku", ADR 0011) complete
 and playtested; 6 (2026-11-26, level 4 "Plavba po rieke", a pseudo-3D boat ride, ADR 0012) complete and playtested too.
-Next ideas (the cottage ending, river bends, polishing each level) are in `docs/backlog.md`. Checklists in
+Milestone 7 (2026-12-04, level 5 "Svitanie": the last level, dawn, the owl boss, the cottage ending; ADR 0013 — the watch
+owls and bushes of steps 4–5 were dropped after playtest) complete and playtested: the game is playable start to end. Other ideas are in `docs/backlog.md`. Checklists in
 `docs/gameplan.md`.
 
 ## Stack
@@ -197,7 +198,7 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   `public/assets/own/` (outline is added automatically). The repo is public: never add assets whose license forbids
   redistribution. Sound works the same way: `tools/synth.mjs` (tiny synth: square/triangle/noise notes → WAV) is
   used by `tools/sfx.mjs` (→ `public/assets/own/sfx/`, played on gameplay events by `src/systems/Audio.ts`) and
-  `tools/music.mjs` (→ `public/assets/own/music/forest.wav`, `cave.wav`, `dusk.wav` and `river.wav`, ~30 s loops rendered with wrap-around so
+  `tools/music.mjs` (→ `public/assets/own/music/forest.wav`, `cave.wav`, `dusk.wav`, `river.wav`, `dawn.wav` and `boss.wav`, ~30 s loops rendered with wrap-around so
   the seam is clean). `src/systems/Music.ts` keeps one loop per track in the game-wide sound manager: every scene calls
   `music.start(scene, track)` (idempotent; the level's `LevelDef.music`, the title plays the forest) and
   `music.handleKeys()` (M = mute); the pause ducks it. A different track crossfades over `AUDIO.MUSIC_FADE_MS`,
@@ -214,7 +215,7 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   applies a frame late. Particle `x`/`y` ops are ignored when `explode(n, x, y)` gets a position; spread with an
   `emitZone`. For screenshots of effects freeze with `game.loop.sleep()` (a paused scene's camera keeps following).
 - Ground tiles are project-owned too (ADR 0009): `node tools/tiles.mjs` draws the styles (grass = level 1, cave = level 2,
-  dusk = level 3 = re-coloured grass, bricks and rock spare)
+  dusk = level 3 = re-coloured grass, dawn = level 5 = grass in morning light, bricks and rock spare)
   into `public/assets/own/tiles/`, keeping the Tall Forest gid layout plus variant rows; `Game` (and the Title strip)
   swap plain centre tiles for variants by position (`tileVariant()` in `src/core/tiles.ts`, `GROUND_TILES` in constants;
   a unit test checks the gids against the generator's JSON). Swap `tile.index` after the collision setup: the tile keeps
@@ -264,6 +265,36 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   `placeShore()`, `shore:act`; test API `river.shore`. Animals: hedgehog, beaver (`LEAVE_TO` < 0: leaps into the
   water, `shore:splash`), deer (`RIVER.SHORE.*`). Owls (route `owl`, `owlLook()`, `owl:hoot`) and fireflies
   (`drawFireflies()`, denser where `busyZ` has nothing near) — step 8e.
+- Level 5 `src/levels/level5.json` "Svitanie" (M7, ADR 0013), the last level, 230 cols, `dawn` tile style. Built by a
+  generator script kept outside the repo (the JSON is the source of truth). Starts on the jetty (`entrance.at:
+  'mapStart'`: `exit-jetty.png` from `tools/exit.mjs`, anchored at the map's bottom-left, covers the one-row tiles at
+  cols 0–7 the cat stands on over the water). 0–37 hedgehog 20–28, pit 34–35; 38–73 hedgehog 41–49, pit 51–53, a crow up
+  and down at col 58, lift cols 63–64 (rows 8–14) up the cliff 65–80 (row 9); 74–111 three crumbles down (82, 85, 88),
+  hedgehog 93–97, the boulder (cols 100–101 rows 13–14) in the mound 100–108 (row 12) with its room 102–105; 112–148 snake
+  115–118, yarn 121.5, raft over pit 128–134, crow 140–146; 149–176 snake 151–154, hedgehog 165–171 under a crow, pit
+  173–175; 180–209 the owl boss's arena (ledges 183–186 and 203–206 row 12, 192–197 row 9); a step 210–212 and the hill
+  (row 11) with the cottage (goal 221–223). Checkpoints 38, 74 (on the cliff), 112, 149, 177. 90 feather points.
+  `route.spec.ts` "level 5" (six tests; the last fights the owl with `fightOwl()` and walks home). The dawn: layers with
+  `tintTo` / `fadeIn` and the level's `sun` follow the camera's progress through the level
+  (`Parallax.setProgressRange()`, `applyProgress()`, `src/core/dawn.ts`); test API `dawn`. Props of level 5 are drawn by
+  `node tools/dawn.mjs` (→ `public/assets/own/dawn/`). Boulder (step 6): Tiled `boulder` → `src/entities/Boulder.ts` (a
+  static zone collider; `Game.onClaw` hits it, `BOULDER.HITS` breaks it; stays broken through deaths), usually in front of
+  a `secret` with `hint` false (no crack, no dust).
+  Owl boss (step 8b): Tiled rectangle `arena` (one screen wide) + point `owlBoss` (feet; its circling height) →
+  `src/entities/OwlBoss.ts` (`OwlBossEntity`: invisible body, side-owl sprite × `OWL_BOSS.SCALE`, pulsing ground mark) over
+  `OwlBoss` in `src/core/owlBoss.ts` (pure, unit-tested: waiting → circling → aiming → locked → diving → stuck/rising;
+  hurt; fleeing → defeated). Not in `enemies` (no meow, its own overlap). `Game.updateBoss()` starts it when the cat is
+  `START_INSET_PX` inside the arena: walls (zones + a collider toggled with `active`) and `CameraRig.lock()` (pan, then
+  bounds = arena); `surfaceBelow()` gives the dive's strike point; `onClaw` calls `boss.hit()` (only while stuck). The cat
+  dying mid-fight resets it (`boss.reset()`, arena opens); a won fight stays won. Events `boss:start|lock|dive|land|hit|
+  defeat|reset`; the fight plays `AUDIO.BOSS_MUSIC` (crossfade at the start, the level's track back in `openArena()`); Hud shows its lives (owl icons, `hud.bossShown`); test API `boss` (phase, hp, target, `closed`,
+  `cameraLocked`); landmarks `ARENA`, `OWL_BOSS`; `tests/e2e/boss.spec.ts`.
+  Home (step 7): `PlatformLevelDef.home` (level 5) puts `src/entities/Cottage.ts` (art `tools/dawn.mjs`, `HOME`) with its
+  door on the goal's centre; touching the goal starts `Homecoming` (`src/core/homecoming.ts`: walking → opening → entering
+  → closing → home; Game feeds the Player `IDLE_INPUT` + left/right, `killPlayer` ignores everything once `completed`),
+  events `home:door-open` / `home:door-shut`, then the `Ending` scene ("Mačka je doma!": run totals via
+  `src/core/journey.ts` + `state.totalTimeMs`, credits after `ENDING.SUMMARY_MS`, Enter/Esc = title). No results screen
+  after the last level any more. Test API `home`, `ending`; `tests/e2e/home.spec.ts`.
 - Level 3 `src/levels/level3.json` "Les za súmraku" (ADR 0011): 200 cols, `dusk` tile style; starts at the cave mouth
   (`LevelDef.entrance`: an image on the floor at the left edge), 0–33 first bat (under a low ledge, row 12, cols 14–18), 34–67
   hedgehog + trunk (col 50) to a high ledge (yarn ball, a bat under it) + pit 60–63, 68–107 marsh (platform over pit

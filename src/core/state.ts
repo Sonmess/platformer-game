@@ -29,15 +29,23 @@ export const state = {
     lives: LIVES.START as number,
     /** Game time spent in the level, ms. */
     timeMs: 0,
+    /** Game time of the levels finished earlier in this run, ms (the journey time on the final screen). */
+    runTimeMs: 0,
     /** Respawn point at the player's feet. */
     checkpoint: { x: 0, y: 0 },
     /** Lives and run points as the current level started (a replay goes back to them). */
-    levelStart: { lives: LIVES.START as number, runPoints: 0 },
+    levelStart: { lives: LIVES.START as number, runPoints: 0, runTimeMs: 0 },
 
     /** Points of the whole run so far (earlier levels + this one); the HUD shows them, extra lives count them. */
     get totalPoints (): number
     {
         return this.runPoints + this.points;
+    },
+
+    /** Game time of the whole run so far (earlier levels + this one). */
+    get totalTimeMs (): number
+    {
+        return this.runTimeMs + this.timeMs;
     },
 
     /** Called before a level starts: what carries over depends on how it is entered. */
@@ -47,17 +55,21 @@ export const state = {
         case 'new':
             this.lives = LIVES.START;
             this.runPoints = 0;
+            this.runTimeMs = 0;
             break;
         case 'next':
             this.runPoints += this.points;
+            this.runTimeMs += this.timeMs;
             break;
         case 'replay':
             this.lives = this.levelStart.lives;
             this.runPoints = this.levelStart.runPoints;
+            this.runTimeMs = this.levelStart.runTimeMs;
             break;
         case 'retry':
             this.lives = LIVES.START;
             this.runPoints = this.levelStart.runPoints;
+            this.runTimeMs = this.levelStart.runTimeMs;
             break;
         }
         this.points = 0;
@@ -76,7 +88,7 @@ export const state = {
         this.deaths = 0;
         this.timeMs = 0;
         this.checkpoint = { ...spawn };
-        this.levelStart = { lives: this.lives, runPoints: this.runPoints };
+        this.levelStart = { lives: this.lives, runPoints: this.runPoints, runTimeMs: this.runTimeMs };
     },
 
     /**

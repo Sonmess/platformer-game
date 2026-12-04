@@ -2,13 +2,15 @@
 
 2D plošinovka do webového prehliadača s parallax scrollovacím pozadím. Cieľom je hra, ktorá sa hrá plynulo a vyzerá profesionálne.
 
-**Stav:** Milestone 6 je hotový — hra **Lost Cat** má štyri levely: dlhý **les** (~8 obrazoviek, 6 checkpointov)
+**Stav:** Milestone 7 je hotový a hra je dohraná od začiatku do konca — **Lost Cat** má päť levelov: dlhý **les** (~8 obrazoviek, 6 checkpointov)
 s ježkami, vranami a hadíkmi, pohyblivými a prepadávacími plošinami, lianami a stromami na šplhanie, **jaskyňu**
 (~7 obrazoviek, 4 checkpointy) s vlastným terénom, pozadím a hudbou, padajúcimi stalaktitmi, tajnou miestnosťou so zlatou
 rybičkou a východom do mesačnej noci, a **les za súmraku** (~7 obrazoviek, 5 checkpointov) s mesiacom a hviezdami,
 večernou hudbou, netopiermi a jazerom, kde mačka skočí do lodičky, a **plavbu po rieke** (~100 s, 5 bójí) — iný typ
 hry: pohľad zozadu za lodičkou, kormidlovanie medzi kameňmi, kmeňmi, bobrami, prúdmi a vírmi, vodopád v polovici a
-živé brehy so zvieratkami. Hra si pamätá odomknuté levely, úvodná obrazovka ponúkne pokračovať alebo vybrať level. Mačka začína
+živé brehy so zvieratkami, a nakoniec **svitanie** (~8 obrazoviek, 5 checkpointov): od móla, kde lodička pristála,
+lesom, ktorý sa postupne rozjasňuje do ranného slnka, s balvanom, za ktorým je zlatá rybička, výťahom na útes a súbojom
+so sovou pred chalúpkou, kde mačka býva. Hra končí obrazovkou „Mačka je doma!“ so súhrnom celej cesty. Hra si pamätá odomknuté levely, úvodná obrazovka ponúkne pokračovať alebo vybrať level. Mačka začína
 s 3 životmi (pierkami si môže nazbierať až 9), má mňaukanie, pazúriky a klbko vlny ako power-up; životy a body sa
 prenášajú do ďalšieho levelu. Postup a rozhodnutia: [`docs/gameplan.md`](docs/gameplan.md).
 
@@ -27,10 +29,12 @@ prenášajú do ďalšieho levelu. Postup a rozhodnutia: [`docs/gameplan.md`](do
 | Enter | hrať / pokračovať od posledného odomknutého levelu (na úvodnej obrazovke) |
 | ← → | výber z odomknutých levelov (na úvodnej obrazovke) |
 | Enter / R / Esc | ďalší level / ten istý level znova / úvodná obrazovka (na obrazovke s výsledkami) |
+| Enter alebo Esc | úvodná obrazovka (na záverečnej obrazovke „Mačka je doma!“) |
 
 Na lodičke (level 4): ← → kormidlujú, medzerník / ↑ / W / Z = skok lodičky (cez kmeň), X = mňau (bobor sa ponorí).
 
-Cieľom je dobehnúť do jaskyne na konci lesa, jaskyňou až k východu a lesom za súmraku k jazeru, kde čaká lodička. Cestou zbieraj pierka (modré 1 bod, strieborné 5, zlaté 10; každých 50 bodov pridá život, až do 9), ohniská sú checkpointy. Ježka a vranu
+Cieľom je priviesť mačku domov: dobehnúť do jaskyne na konci lesa, jaskyňou až k východu, lesom za súmraku k jazeru,
+kde čaká lodička, po rieke k mólu a za svitania až k chalúpke. Cestou zbieraj pierka (modré 1 bod, strieborné 5, zlaté 10; každých 50 bodov pridá život, až do 9), ohniská sú checkpointy. Ježka a vranu
 sa nedá zašliapnuť — mňauknutie ich na pár sekúnd vystraší a vtedy sa dá cez ne prejsť. Pazúrikmi (C) sa dá vrana hneď vyhnať z levelu; ježko
 utečie, len keď je zvinutý od strachu — nevystrašený mačku popichá. Hadík mňaukania sa nebojí: v pravidelnom cykle
 sa zastaví, nafúkne kapucňu a vystrekne okolo seba fialový oblak jedu — pazúrikmi ho treba vyhnať v chvíľke pokoja
@@ -48,6 +52,13 @@ preskočiť, na bobry mňauknúť (ponoria sa), proti prúdom kormidlovať a ví
 vodu. Náraz stojí život, plavba pokračuje od poslednej bóje s lampášom. V polovici lodička spadne z vodopádu a ďalej
 ide rýchlejšie. Na vode plávajú pierka a klbko; na brehoch pobehujú ježkovia, bobry a srnky, húkajú sovy a blikajú
 svetlušky. Plavba končí pri móle.
+
+Za svitania mačka vystúpi na mólo a lesom, ktorý sa s každým krokom rozjasňuje, ide domov. Cestou je balvan s puklinou —
+tri údery pazúrikmi ho rozbijú a za ním je zlatá rybička. Pred chalúpkou čaká **sova**: keď mačka vojde na jej
+čistinku, obrazovka sa zastaví a začne súboj. Sova krúži vysoko, zahúka a na zemi sa ukáže oranžová značka — o chvíľu
+tam strmhlav zletí, treba uskočiť. Keď mačku minie, zasekne pazúry do zeme a vtedy ju pazúriky zrania. Po troch zásahoch
+odletí (s každým zásahom je rýchlejšia, s posledným životom zlieta dvakrát po sebe) a cesta k chalúpke je voľná. Mačka
+dôjde k dverám, vojde dnu — a je doma.
 
 ## Technológie
 
@@ -75,9 +86,9 @@ npm run test:e2e                  # len Playwright scenáre
 | `docs/backlog.md` | Nápady a úlohy na neskôr |
 | `docs/decisions/` | Rozhodnutia (ADR) |
 | `src/` | Hra: `config` (ladiace konštanty), `core` (eventy, stav), `scenes`, `entities`, `systems` (vstup, kamera, parallax, efekty, zvuk) |
-| `src/levels/level1.json`, `level2.json`, `level3.json` | Levely (Tiled JSON); `level4.json` = trasa plavby |
+| `src/levels/level1.json`, `level2.json`, `level3.json`, `level5.json` | Levely (Tiled JSON); `level4.json` = trasa plavby |
 | `public/assets/` | Grafika, písmo a zvuky; zdroje a licencie v `CREDITS.md` |
-| `tools/` | Generátory vlastnej grafiky (`sprites.mjs`), dlaždíc terénu (`tiles.mjs`), pozadia jaskyne a oblohy za súmraku (`parallax.mjs`), východu z jaskyne a jazera (`exit.mjs`), grafiky plavby (`river.mjs`), zvukov (`sfx.mjs`) a hudby (`music.mjs`); spoločný syntetizátor `synth.mjs` |
+| `tools/` | Generátory vlastnej grafiky (`sprites.mjs`), dlaždíc terénu (`tiles.mjs`), pozadia jaskyne a oblohy za súmraku a za svitania (`parallax.mjs`), východu z jaskyne, jazera a móla (`exit.mjs`), grafiky plavby (`river.mjs`), rekvizít svitania — sova, balvan, chalúpka (`dawn.mjs`), zvukov (`sfx.mjs`) a hudby (`music.mjs`); spoločný syntetizátor `synth.mjs` |
 | `tests/` | Unit (Vitest) a e2e (Playwright) testy |
 | `CLAUDE.md` | Pravidlá projektu pre Claude |
 | `.claude/skills/phaser-platformer/` | Claude skill: pocit zo skoku, parallax, efekty, architektúra, testovanie |

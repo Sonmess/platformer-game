@@ -29,7 +29,7 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - Doladenie jaskyne: východ s mesačným svetlom, tajná miestnosť so zlatou rybičkou, dvaja ježkovia pred východom,
   víťazná znelka ako mňaukanie; prvý checkpoint a prvé klbko odstránené (2026-11-20)
 - [ ] Korene v jaskyni s vlastným vzhľadom (zatiaľ vyzerajú ako zelené liany) (2026-11-20)
-- [ ] Úvodná obrazovka: riadok „cieľ“ spomína len jaskyňu na konci lesa (2026-11-20)
+- [x] Úvodná obrazovka: riadok „cieľ“ spomína len jaskyňu na konci lesa (2026-11-20) — v M7 kroku 7: „priveď mačku domov“
 
 ## Naplánované v M5 (pozri `docs/gameplan.md`)
 
@@ -43,25 +43,35 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   (ADR 0012, 2026-11-26)
 - Živé brehy: hustý les, ježkovia, bobry a srnky pri vode, sovy, svetlušky; blikajúci lampáš na lodičke (2026-11-26)
 
+## Hotové v M7 (pozri `docs/gameplan.md`)
+
+- Level 5 „Svitanie“: postupujúce svitanie, mólo s lodičkou, balvan rozbitý pazúrikmi so zlatou rybičkou, súboj so
+  sovou (boss) s vlastnou hudbou, chalúpka a záverečná scéna „Mačka je doma!“ (ADR 0013, 2026-11-26). Sovy strážkyne
+  a skrývanie v kríkoch boli po playteste zrušené (2026-11-26)
+- Koniec hry: chalúpka a „Mačka je doma!“ namiesto „Hra dokončená!“ (2026-11-26)
+- Stena rozbitá pazúrikmi ako ďalší spôsob skrytia tajnej miestnosti (balvan v leveli 5, 2026-11-26)
+
 ## Ďalšie míľniky
 
+- [ ] **Hudba pre úvodnú a záverečnú obrazovku** — úvod má vlastnú slučku (teraz hrá lesná z levelu 1), záverečná
+  obrazovka „Mačka je doma!“ veselú melódiu (teraz ranná z levelu 5); vlastné, z `tools/music.mjs` (2026-12-04)
+- [ ] **Nočný level so svetluškami** — tma, svetlušky ako svetlo a cesta (nadväzuje na „svetlušky a tma“) (2026-12-04)
+- [ ] **Útek pred zverou** — level z inej perspektívy: mačka uteká smerom „do obrazovky“ / k hráčovi, za ňou vlk
+  alebo medveď; uhýbanie doľava a doprava, preskakovanie prekážok. Vlastný nápad v štýle naháňačiek z akčných
+  plošinoviek; môže využiť pseudo-3D z plavby (`src/core/river.ts`) (2026-12-04)
+- Rozhodnutie: boss iba jeden, na konci hry (sova) — viac bossov by ho znehodnotilo (2026-12-04)
 - [ ] Ďalšie levely; terén môže použiť pripravené štýly „kamenné murivo“ a „vrstvená skala“ z `tools/tiles.mjs`
   a prepadávacie plošiny „popraskaná tráva“ / „červenkastá skala“ (2026-11-05, upravené 2026-11-20)
-- [ ] Prvky „vietor“, „gejzír“ a „svetlušky a tma“ pre ďalšie levely (2026-11-20)
+- [ ] Prvky „vietor“ a „gejzír“ pre ďalšie levely („svetlušky a tma“ → nočný level vyššie) (2026-11-20)
 - [ ] Zlaté rybičky aj v leveli 1 a 2 (2026-11-20)
-- [ ] **Level na lodičke** (nadväzuje na koniec levelu 3, kde mačka skočí do lodičky): iný typ hry — mačka sa plaví
-  na lodičke a uhýba prekážkam doľava a doprava, kamera je za ňou (pohľad zozadu, akoby do hĺbky). Treba vlastný
-  rámec scény (nie plošinovka), vlastnú grafiku vody a prekážok; vhodné ako samostatný míľnik (2026-11-23)
-- [ ] **Koniec hry: chalúpka** — na konci poslednej úrovne chalúpka so svietiacim oknom (mačka je doma) a záverečná
-  obrazovka „Mačka je doma!“ namiesto „Hra dokončená!“ (2026-11-23)
 
 ## Neskôr
 
-- [ ] **Doladenie detailov úrovní** po dokončení celej hry: prejsť levely 1–4 jeden po druhom a vyladiť obtiažnosť,
+- [ ] **Doladenie detailov úrovní** po dokončení celej hry: prejsť levely 1–5 (aj súboj so sovou) jeden po druhom a vyladiť obtiažnosť,
   rozmiestnenie a drobnosti (playtest 2026-11-25) (2026-11-25)
 
 - [ ] Obchodník (v niektorom leveli): mačka vymení nájdené poklady (zlaté rybičky) za kozmetiku (2026-11-20)
-- [ ] Ďalšie spôsoby skrytia tajných miestností: vchod nad stropom cez koreň, stena rozbitá pazúrikmi (2026-11-20)
+- [ ] Ďalšie spôsoby skrytia tajných miestností: vchod nad stropom cez koreň (2026-11-20)
 
 - [ ] Doladiť plynulosť vodorovnej pohyblivej plošiny — po oprave v kroku 7 M2 ostalo jemné chvenie
   (fyzika beží po 60 Hz krokoch bez interpolácie, kamera sa hýbe inak ako plošina) (2026-11-19)

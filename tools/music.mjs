@@ -1,5 +1,5 @@
 // Project-owned 8-bit music. Run: `node tools/music.mjs` → public/assets/own/music/forest.wav, cave.wav, dusk.wav,
-// river.wav.
+// river.wav, dawn.wav, boss.wav.
 // Forest: a calm loop, 12 bars at 96 BPM (30 s) over Am–F–C–G. Bars 1–4 are bass + arpeggio only,
 // bars 5–8 add the melody, bars 9–12 vary it and end on G, which leads back into the Am of bar 1.
 // Cave: slower and darker (see caveTrack below).
@@ -205,9 +205,100 @@ function riverTrack ()
     return { notes: out, length: bars * bar };
 }
 
+/**
+ * The last level at dawn: 10 bars at 84 BPM (~29 s) in G major, G–Em–C–D. The forest waking up: soft pads swelling in,
+ * a gentle melody that climbs a little higher every two bars (the sun coming up), a light plucked bass, and birdsong —
+ * short rising chirps and little trills here and there, more of them as the loop goes on.
+ */
+function dawnTrack ()
+{
+    const bpm = 84, beat = 60 / bpm, bar = 4 * beat, bars = 10;
+    const chords = [{ notes: [55, 59, 62], bass: 43 }, { notes: [52, 55, 59], bass: 40 }, { notes: [48, 52, 55], bass: 36 }, { notes: [50, 54, 57], bass: 38 }];
+    // The melody: [midi, beats] per bar (0 = rest); each pair of bars a step higher.
+    const line = [
+        [[67, 1], [71, 1], [74, 2]], [[72, 2], [71, 1], [69, 1]],
+        [[69, 1], [72, 1], [76, 2]], [[74, 2], [72, 1], [71, 1]],
+        [[71, 1], [74, 1], [79, 2]], [[76, 2], [74, 1], [72, 1]],
+        [[74, 1], [78, 1], [81, 2]], [[79, 3], [0, 1]],
+        [[79, 1], [76, 1], [74, 1], [71, 1]], [[67, 3], [0, 1]]
+    ];
+    const out = [];
+    for (let b = 0; b < bars; b++) {
+        const t0 = b * bar, c = chords[b % chords.length];
+        for (const m of c.notes) out.push(note({ wave: 'triangle', from: hz(m), at: t0, dur: bar * 0.98, vol: 0.12, attack: 0.5, decay: 0.4 }));
+        for (const k of [0, 2]) out.push(note({ wave: 'triangle', from: hz(c.bass), at: t0 + k * beat, dur: beat * 1.4, vol: 0.32, attack: 0.01, decay: 1.6 }));
+        let at = t0;
+        for (const [midi, beats] of line[b]) {
+            if (midi) {
+                out.push(note({ wave: 'triangle', from: hz(midi), at, dur: beats * beat * 0.92, vol: 0.2, attack: 0.02, decay: 0.8, vibrato: [5, 0.005] }));
+                out.push(note({ from: hz(midi + 12), at, dur: 0.07, vol: 0.04, duty: 0.125, decay: 3 }));
+            }
+            at += beats * beat;
+        }
+        // Birdsong: a rising chirp or two per bar, and a little trill every other bar; a bit more as the morning goes on.
+        const chirps = 1 + Math.floor(b / 4);
+        for (let k = 0; k < chirps; k++) {
+            const when = t0 + ((b * 7 + k * 5) % 13) / 13 * bar, f = 2600 + ((b * 3 + k) % 5) * 220;
+            out.push(note({ from: f, to: f * 1.35, at: when, dur: 0.07, vol: 0.05, duty: 0.25, decay: 1.6 }));
+            out.push(note({ from: f * 1.1, to: f * 1.5, at: when + 0.09, dur: 0.06, vol: 0.04, duty: 0.25, decay: 1.8 }));
+        }
+        if (b % 2 === 1) for (let k = 0; k < 5; k++) out.push(note({ from: 3800, to: 3500, at: t0 + 2.6 * beat + k * 0.045, dur: 0.03, vol: 0.035, duty: 0.25, decay: 1.5 }));
+    }
+    return { notes: out, length: bars * bar };
+}
+
+const kick = (at, vol = 0.5) => note({ wave: 'triangle', from: 150, to: 45, at, dur: 0.12, vol, decay: 2 });
+/** A melody line: [midi, length] pairs (0 = rest) starting at `t0`, `unit` s per length step. */
+function line (out, t0, unit, notes, make)
+{
+    let at = t0;
+    for (const [m, len] of notes) {
+        if (m) out.push(...[].concat(make(m, at, len * unit)));
+        at += len * unit;
+    }
+}
+
+/**
+ * The owl boss fight (level 5), "Temný les" (the dark wood): 112 BPM, D minor with the dark half step of the Phrygian mode (D–Eb), 12 bars
+ * (25.7 s). A low pulsing ostinato in sixteenths, a heartbeat kick, shivering high tremolo, and stabs that answer
+ * each other; a slow, wide melody only in the second half — less a march, more being hunted.
+ */
+function bossTrack ()
+{
+    const bpm = 112, beat = 60 / bpm, bar = 4 * beat, bars = 12, s16 = beat / 4;
+    const roots = [38, 38, 39, 38, 38, 38, 36, 37, 38, 39, 41, 37];             // D D Eb D | D D C C# | D Eb F C#
+    const tremolo = [[62, 65], [62, 65], [63, 67], [62, 65], [62, 65], [62, 66], [60, 64], [61, 64], [62, 65], [63, 67], [65, 69], [61, 64]];
+    const melody = {
+        6: [[74, 6], [75, 2], [74, 4], [72, 4]], 7: [[73, 12], [0, 4]],
+        8: [[77, 6], [75, 2], [74, 4], [70, 4]], 9: [[75, 8], [74, 4], [72, 4]],
+        10: [[77, 4], [79, 4], [81, 8]], 11: [[80, 8], [76, 4], [73, 4]]
+    };
+    const out = [];
+    for (let b = 0; b < bars; b++) {
+        const t0 = b * bar, r = roots[b];
+        for (let k = 0; k < 16; k++) {                                          // the ostinato: root with the octave on the off-beats
+            const m = r + (k % 4 === 2 ? 12 : 0) + (k % 8 === 7 ? 1 : 0);
+            out.push(note({ wave: 'triangle', from: hz(m), at: t0 + k * s16, dur: s16 * 0.8, vol: k % 4 === 0 ? 0.42 : 0.28, decay: 1.6 }));
+        }
+        for (const q of [0, 0.35, 2, 2.35]) out.push(kick(t0 + q * beat, q % 1 ? 0.3 : 0.48));     // a heartbeat: lub-dub
+        for (let k = 0; k < 32; k++) {                                          // the shiver: a fast tremolo, swelling through the bar
+            const m = tremolo[b][k % 2];
+            out.push(note({ from: hz(m + 12), at: t0 + k * s16 / 2, dur: s16 * 0.45, vol: 0.02 + 0.03 * (k / 32), duty: 0.125, decay: 2 }));
+        }
+        out.push(note({ from: hz(r + 24), at: t0 + 3 * beat + 2 * s16, dur: s16 * 1.5, vol: 0.12, duty: 0.25, decay: 1.4 }));   // stabs
+        out.push(note({ from: hz(r + 31), at: t0 + 3 * beat + 2 * s16, dur: s16 * 1.5, vol: 0.08, duty: 0.25, decay: 1.4 }));
+        if (b % 2 === 1) out.push(note({ wave: 'noise', from: 1200, to: 5000, at: t0 + 2 * beat, dur: 2 * beat, vol: 0.06, attack: 1.6, decay: 0.3 }));   // a rising rush
+        if (melody[b]) line(out, t0, s16, melody[b], (m, at, d) => [
+            note({ wave: 'triangle', from: hz(m), at, dur: d * 0.95, vol: 0.2, attack: 0.04, decay: 0.5, vibrato: [5, 0.01] }),
+            note({ from: hz(m), at, dur: d * 0.9, vol: 0.05, duty: 0.25, attack: 0.06, decay: 0.6 })
+        ]);
+    }
+    return { notes: out, length: bars * bar };
+}
+
 const OUT = 'public/assets/own/music';
 mkdirSync(OUT, { recursive: true });
-for (const [name, track] of [['forest', { notes, length: BARS * BAR }], ['cave', caveTrack()], ['dusk', duskTrack()], ['river', riverTrack()]]) {
+for (const [name, track] of [['forest', { notes, length: BARS * BAR }], ['cave', caveTrack()], ['dusk', duskTrack()], ['river', riverTrack()], ['dawn', dawnTrack()], ['boss', bossTrack()]]) {
     const file = `${OUT}/${name}.wav`;
     const bytes = wav(render(track.notes, { length: track.length, loop: true }));
     writeFileSync(file, bytes);

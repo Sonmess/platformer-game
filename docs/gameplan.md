@@ -624,6 +624,159 @@ Zvieratká sú len ozdoba (lodičke nič neurobia) a sú pevne zapísané v tras
 - Zlatá rybička v leveli 4 nie je (zostáva v leveli 2 a 3).
 - Po leveli 4 sa ukáže záverečná obrazovka, kým nepríde ďalší level; chalúpka ostáva v backlogu.
 
+## Milestone 7 — „Svitanie“
+
+> Stav: **HOTOVÉ** (2026-12-04), schválené 2026-11-26. Rozsah: [ADR 0013](decisions/0013-rozsah-m7.md).
+
+Posledný level: mačka vystúpi z lodičky pri móle a lesom za svitania dôjde domov k chalúpke. Svitanie postupuje — na
+začiatku je ešte modrá tma, pri chalúpke vychádza slnko. Novým prvkom je skrývanie v kríkoch a sova strážkyňa, ktorá
+strieži zem pod sebou. V leveli je zlatá rybička za balvanom, ktorý treba rozbiť pazúrikmi. Hra končí scénou pri
+chalúpke a obrazovkou „Mačka je doma!“. Postup ako doteraz: po každom kroku testy, screenshot a tvoj playtest.
+
+### Fáza A — vzhľad svitania
+
+- [x] **1. Postupujúce svitanie** — vlastná obloha (`tools/parallax.mjs`: predúsvitná modrá → ružová → zlatá, slnko,
+  ktoré stúpa nad obzor) a lesné vrstvy z levelu 1 tónované podľa postupu levelom (poloha kamery 0 → 1): na začiatku
+  modrosivé, na konci teplé. Prechod plynulý, bez skokov. Level 5 dostane zástupnú mapu (greybox), aby sa dal spustiť.
+  Test: farba oblohy a tónovanie vrstiev sa menia s postupom, na začiatku a na konci sú tie zo zadania.
+  Stav: `tools/parallax.mjs`: `dawn-sky-night` (nočná modrá, bledne k obzoru, posledné hviezdy, zapadajúci tenký mesiac)
+  a `dawn-sky-day` (bledomodrá → broskyňová → zlatá pri obzore, ružovo nasvietené oblaky), obe s líniou stromov, a
+  slnko `dawn-sun`. `DAWN_PARALLAX`: denná obloha sa podľa postupu prelína cez nočnú (`fadeIn`), lesné vrstvy z levelu 1
+  idú od studenej modrosivej k teplej (`tint` → `tintTo`, aj výplň pod vzdialenou vrstvou), slnko vychádza spoza
+  stromov od 20 % levelu (`sun`). Postup = posun kamery cez level (`src/core/dawn.ts`, unit testy), takže pri návrate na
+  checkpoint sa vráti aj obloha. Level 5 je zatiaľ greybox (120 stĺpcov, jama, checkpoint, cieľ) s trávou z levelu 1
+  a lesnou hudbou; plavba už nie je posledný level. Test API `dawn` (postup, poloha slnka), `parallax[].tint`, `alpha`.
+  Vzhľad: čaká na playtest.
+- [x] **2. Terén a plošiny za svitania** — nový štýl v `tools/tiles.mjs`: rosná tráva a teplá hlina (svetlejšia ako
+  v leveli 3), varianty; vlastný vzhľad prepadávacích plošín.
+  Stav: štýl `dawn` v `tools/tiles.mjs` = tráva z levelu 1 prefarbená do rána: svieža rosná tráva so slnkom ožiarenými
+  špičkami, teplá červenohnedá hlina (svetlejšia ako v leveli 3), teplosivé kamene, biele sedmokrásky a broskyňové kvety;
+  prepadávacie plošiny `crumble-dawn` = dosky z medovo-teplého dreva. Level 5 ich používa. Vzhľad: čaká na playtest.
+- [x] **3. Ranná hudba** — nová slučka v `tools/music.mjs`: pokojná, prebúdzajúca sa (spev vtákov, melódia, ktorá
+  stúpa); prelínanie z plavby.
+  Stav: `dawn.wav` v `tools/music.mjs`: 10 taktov, 84 BPM (~29 s), G dur (G–Em–C–D): mäkké akordy, ktoré sa nadúvajú,
+  melódia, ktorá každé dva takty vystúpi o kúsok vyššie (vychádzajúce slnko), ľahký brnkaný bas a spev vtákov (stúpajúce
+  čvirikanie a trilky, ku koncu slučky ich pribúda). Z plavby sa prelne. Kvalita: čaká na playtest.
+
+### Fáza B — kríky a sova strážkyňa
+
+> Po playteste kroku 8 zrušené (krok 8a): sovy bežiacu mačku nikdy netrafia a kríky nič neprinášajú. Sova sa vracia
+> ako záverečný boss (krok 8b).
+
+- [x] **4. Skrývanie v kríkoch** — Tiled obdĺžnik `bush` (hustý ker v popredí). V kríku ↓ mačku schová: prikrčí sa,
+  ker ju prekryje (trochu priehľadný, aby bolo vidno, kde je), nehýbe sa; šípka do strany alebo skok ju vyvedie von.
+  Vlastná grafika kríka (zašuchoce, keď do neho mačka vojde). Logika v `src/core/` (unit testy).
+  Test: v kríku ↓ = skrytá, pohybom von; mimo kríka ↓ nič nerobí.
+  Stav: Tiled obdĺžnik `bush` (spodná hrana = zem), `src/entities/Bush.ts` kreslí krík (`tools/dawn.mjs`: hustý ker
+  s rosou, nasvietený ranným slnkom) pred mačkou. `src/core/hide.ts`: `bushAt()` (stred mačky aspoň 6 px vnútri, nohy
+  pri zemi kríka) a `hideStep()` (unit testy). ↓ na zemi v kríku = skrytá: prikrčí sa (širšia a nižšia), nehýbe sa,
+  môže mňaukať; šípka do strany, skok alebo zem pod nohami preč ju vyvedú von (skok pokračuje ako skok). Krík je pri
+  prechode trochu priehľadný (0,85), pri skrytej mačke viac (0,5), aby bolo vidno, kde je; pri skrytí a vylezení
+  zašuchoce (`rustle`, udalosti `player:hide` / `player:unhide`). Vstup ↓ má teraz aj hranu (`downPressed`). Zástupná
+  mapa levelu 5 má dva kríky. Test API `player.hidden`, `bushes`; `tests/e2e/hide.spec.ts`.
+- [x] **5. Sova strážkyňa** — Tiled bod `watchOwl` (kde sedí na konári, konárik si kreslí sama). Pozerá striedavo doľava
+  a doprava; pred otočením hlavy sa ohlási (žmurkne, štuchne hlavou). Pod sebou osvetľuje kúsok zeme v smere pohľadu
+  (svetlý kužeľ ako zorné pole). Ak je mačka v kuželi a nie je skrytá, zahúka a strmhlav zlietne oblúkom na miesto,
+  kde mačka bola (zásah), a vráti sa. Mňauknutie ju vyplaší späť na konár (chvíľu neškodná), pazúriky nedosiahnu.
+  Nový sprite z boku (sedí, otočená, letí, vystrašená), zvuky. Logika v `src/core/` (unit testy).
+  Test: vidí mačku v kuželi a zlietne; skrytú v kríku nevidí; mňauknutie ju vyplaší; otáča sa v rytme.
+  Stav: Tiled bod `watchOwl` (nohy na konáriku, vlastnosť `facing` left/right = kam pozerá najprv). `src/core/watchOwl.ts`
+  (`OwlWatch`, `inSight()`, unit testy): otočí hlavu každých 2,6 s, posledných 0,65 s pred otočením varuje (kužeľ bliká, sova
+  sa pozrie na nás); stráži zem 10–120 px pred sebou a do 150 px pod sebou. Mačku tam (nie skrytú v kríku) zbadá: zahúka,
+  kužeľ zoranžovie, po 0,38 s strmhlav zlietne oblúkom (ako netopier, 1 s, zvuk `screech`), potom 0,9 s odpočíva.
+  Svetlý kužeľ (`WATCH_OWL.CONE`) je za terénom, takže svieti len vzduch nad zemou. Mňauknutie ju pošle späť na konár,
+  na chvíľu neškodnú — sovu zasiahne aj o 40 px vyššie/nižšie ako iných nepriateľov, aby sa dala vyplašiť skôr, ako
+  udrie; pazúriky na ňu nedosiahnu. Sprite z boku (`tools/dawn.mjs`: sedí, otáča hlavu, zbadá, letí 2 snímky,
+  vyplašená), konárik z netopiera. Sovy sú v poli nepriateľov po netopieroch (`owlIndex()` v landmarks). Zástupná mapa
+  má sovu nad prvým kríkom. `tests/e2e/watchOwl.spec.ts`. Pocit: čaká na playtest.
+
+### Fáza C — rybička, chalúpka a level
+
+- [x] **6. Balvan s puklinou** — nový spôsob skrytia tajnej miestnosti: balvan, ktorý po troch úderoch pazúrikmi praskne
+  (každý úder viac puklín, triesky, zvuk) a za ním je miestnosť so zlatou rybičkou.
+  Test: tri údery balvan rozbijú, za ním je rybička; po smrti ostane rozbitý.
+  Stav: Tiled obdĺžnik `boulder` → `src/entities/Boulder.ts` (pevný, mačka ním neprejde ani ho nepreskočí, keď je
+  nad ním múrik). Prvý snímok už ukazuje tenkú prasklinu (nápoveda); každý úder pazúrikmi ju rozšíri (zatrasie sa, zvuk
+  `crack`), tretí ho rozbije na kúsky (zvuk `shatter`, udalosti `boulder:hit` / `boulder:break`). Rozbitý ostane aj
+  po smrti, až do reštartu levelu. Za ním je tajná miestnosť z falošnej skaly (ako v jaskyni) bez vlastnej prasklinky
+  a prachu (nová vlastnosť `hint` = false v Tiled), takže rybičku vidno až po vstupe dnu. Kresba balvanu (3 štádiá)
+  v `tools/dawn.mjs`. Zástupná mapa: múrik 90–97 s balvanom a miestnosťou. Test API `boulders`;
+  `tests/e2e/boulder.spec.ts`.
+- [x] **7. Chalúpka a koniec hry** — na konci levelu chalúpka so svietiacim oknom, dymom z komína a plôtikom (vlastná
+  grafika). Mačka dobehne k dverám: ovládanie sa vypne, mačka prejde k dverám, tie sa otvoria (svetlo zvnútra), vojde dnu,
+  dvere sa zatvoria. Potom obrazovka „Mačka je doma!“ so súhrnom celej cesty (pierka spolu, zlaté rybičky nájdené /
+  všetky, čas) a krátke titulky; Enter = úvodná obrazovka. Riadok „cieľ“ na úvodnej obrazovke doplnený (backlog).
+  Test: dvere ukončia level scénou, záverečná obrazovka ukáže súhrn, Enter vráti na úvod.
+  Stav: chalúpka (zrubová, červená strecha, komín s dymom, svietiace okno s kvetináčom, dvere zatvorené / otvorené so
+  svetlom) a plôtik v `tools/dawn.mjs` → `src/entities/Cottage.ts`; level s `home: true` (level 5) ju postaví dverami na
+  stred cieľa. Dotyk cieľa: `Homecoming` (`src/core/homecoming.ts`, čisté, unit test) — mačka sama dôjde k dverám
+  (klávesy nič nerobia, nič jej neublíži), dvere sa otvoria (zvuk `door`), mačka zmizne vo svetle, dvere sa zavrú
+  (`door-shut`), stmavne a nasleduje nová scéna `Ending`: chalúpka za svitania s mačkou v okne, „Mačka je doma!“,
+  súhrn celej cesty (pierka behu / všetky v hre, zlaté rybičky nájdené / všetky, životy, čas cesty — nové
+  `state.runTimeMs`), po 7 s titulky; Enter/Esc = úvodná obrazovka. Súčty všetkých levelov počíta
+  `src/core/journey.ts` (unit test) z máp a trasy rieky. Riadok „cieľ“ na úvode: „priveď mačku domov“. Cieľ v zástupnej
+  mape posunutý na stĺpec 112, aby sa chalúpka s plôtikom zmestila. Test API `home`, `ending`, `totalTimeMs`;
+  `tests/e2e/home.spec.ts`, `levels.spec.ts` (po poslednom leveli už nie je výsledková obrazovka).
+- [x] **8. Level 5 „Svitanie“ (prvá verzia)** — ~200 stĺpcov, začína pri móle (lodička uviazaná pri brehu), 4–5
+  checkpointov, pierka (~80–90 bodov), klbko, starí nepriatelia, kríky a sovy strážkyne, balvan s rybičkou, pohyblivé
+  a prepadávacie plošiny, na konci kopček s chalúpkou.
+  Stav: hotové (2026-11-26): 200 stĺpcov, mólo s lodičkou (`exit-jetty.png` z `tools/exit.mjs`, nová voľba
+  `entrance.at: 'mapStart'`), výťah na útes, tri prepadávacie dosky, balvan s rybičkou v kopčeku, plošina cez jamu,
+  kopec s chalúpkou, 5 sov a 6 kríkov, 89 bodov v pierkach. Playtest: **sovy ako mechanika nefungujú** — mačku, ktorá
+  stále beží, nikdy netrafia, a kríky tak nič neprinášajú. Rozhodnutie (ADR 0013, zmena): sovy strážkyne aj kríky
+  zmiznú, sova sa vráti ako záverečný boss (kroky 8a–8c).
+- [x] **8a. Preč so sovami strážkyňami a kríkmi** — kód (`WatchOwl`, `Bush`, `src/core/watchOwl.ts`, `hide.ts`, stav
+  „skrytá“ mačky, hrana ↓), konštanty, udalosti, zvuky šuchotu, grafika kríka, testy. Sprite sovy z boku ostane pre bossa.
+  Test: všetky testy prejdú bez nich; v leveli 5 nie sú sovy ani kríky.
+  Stav: odstránené (`WatchOwl`, `Bush`, `watchOwl.ts`, `hide.ts`, `hidden`, `downPressed`, `BUSH`, `WATCH_OWL`,
+  udalosti `player:hide/unhide`, `owl:swoop`, `rustle.wav`, `bush.png`, `hide.spec`, `watchOwl.spec` a ich unit testy).
+  Sprite sovy z boku ostal (`ASSETS.OWL`) a dostal dve snímky pre bossa.
+- [x] **8b. Sova — boss pred chalúpkou** — Tiled obdĺžnik `arena` (široký ako obrazovka) s bodom `owlBoss`. Keď mačka
+  vojde do arény, kamera sa zastaví a po stranách sú neviditeľné steny (mačka nemôže odísť). Sova krúži vysoko, potom
+  zastane nad mačkou, zahúka a na zemi sa ukáže značka, kam zletí; strmhlav zletí na to miesto (dotyk zraní, veľká mačka
+  sa len zmenší). Po zlete zasekne pazúry do zeme a chvíľu je zraniteľná — pazúriky ju zrania (zatrasie sa, zabliká,
+  vyletí hore, chvíľu nezraniteľná). Tri životy (v HUD tri ikony sovy). Po každom zásahu kratšia pauza medzi útokmi,
+  s posledným životom dva zlety po sebe. Po treťom zásahu odletí, steny zmiznú a cesta k chalúpke je voľná.
+  Mňauknutie na bossa neúčinkuje. Smrť v súboji: mačka na checkpointe pred arénou, sova znova s troma životmi.
+  Logika v `src/core/` (unit testy), vlastné snímky sovy (zaseknutá, zranená) v `tools/dawn.mjs`, zvuky.
+  Test: vstup zamkne obrazovku, zlet zraní mačku na značke, uhnutá mačka ju pazúrikmi zasiahne, tri zásahy = odlet
+  a voľná cesta, smrť vráti bossa na začiatok.
+  Stav: `src/core/owlBoss.ts` (čakanie → krúženie → mierenie nad mačku → značka a húknutie → strmhlavý zlet → zaseknutá
+  / odraz hore; zranená; útek), unit testy; `src/entities/OwlBoss.ts` (sova z boku × 2, pulzujúca oranžová značka na
+  zemi). Vstup 3 dlaždice do arény: kamera sa plynulo presunie na arénu a zamkne, neviditeľné steny po stranách. Kým je
+  sova zaseknutá (1,6 s), má nad hlavou hviezdičky a pazúriky ju zrania; zranená bliká a vyletí hore. Krúženie pred
+  útokom 1,6 / 1,1 / 0,7 s podľa životov, s posledným dva zlety (prvý sa odrazí rovno do ďalšieho mierenia). Životy sovy
+  v HUD (tri sovičky hore v strede). Zvuky: húknutie pri značke, škrek pri zlete, dunenie pri dopade, vyplašenie pri
+  zásahu; pri dopade hrudy hliny a trasenie, pri zásahu pierka. Po treťom zásahu odletí, steny zmiznú, kamera sa
+  odomkne. Hudba: počas súboja napätá slučka „Temný les“ (`boss.wav` z `tools/music.mjs`, 112 BPM, d mol s temným
+  poltónom D–Es: pulzujúci ostinato bas, kopák ako tlkot srdca, vysoké chvenie; vybraná z troch návrhov), na začiatku
+  sa do nej ranná hudba prelne a po súboji (výhra aj smrť mačky) sa vráti. Smrť v súboji: sova znova s troma životmi, aréna otvorená, kým mačka znova nevojde. `tests/e2e/boss.spec.ts`
+  (päť testov). Pocit a obtiažnosť: čaká na playtest.
+- [x] **8c. Level 5 bez sov, s arénou** — miesta po sovách doplnené starými nepriateľmi (ježkovia, vrany, hadíky);
+  pred chalúpkou aréna (~30 stĺpcov) s plošinkami v rôznych výškach, checkpoint tesne pred ňou; pierka okolo 80–90 bodov.
+  Test: `route.spec` prejde level 5 po úsekoch vrátane súboja so sovou. Férovosť a obtiažnosť: playtest.
+  Stav: level má 230 stĺpcov. Namiesto sov: ježko na brehu (20–28), vrana hore-dolu medzi jamou a výťahom (58), ježko pred
+  balvanom (93–97), vrana nad ježkom v úseku E (164–171). Aréna 180–209 (plošinky vľavo a vpravo vo výške 12, vysoká
+  v strede vo výške 9 so strieborným pierkom), za ňou schod 210–212 a kopec s chalúpkou (cieľ 221–223). Checkpoint 177
+  tesne pred arénou. 44 pierok, 90 bodov. `route.spec` „level 5“ (šesť testov, posledný bojuje so sovou a dôjde domov).
+
+### Fáza D — záver
+
+- [x] **9. Finálna kontrola M7** — všetky testy, FPS ~60 vo všetkých piatich leveloch, reštart 10× v leveli 5, playtest
+  celej hry od úvodnej obrazovky po „Mačka je doma!“, README a dokumenty.
+  Stav: hotové (2026-12-04). Unit 135/135, e2e 238/238, build OK. Nové testy: FPS v leveli 5 aj počas súboja so sovou
+  (`performance.spec`), reštart levelu 5 10× cez game over (`levels.spec`: rozbitý balvan, nájdená rybička, klbko,
+  pierko a zasiahnutá sova — po reštarte všetko ako na začiatku, bez únikov listenerov). Playtest celej hry: v poriadku,
+  drobnosti na doladenie neskôr (backlog „Doladenie detailov úrovní“). README opisuje všetkých päť levelov a koniec hry.
+
+### Predvolené rozhodnutia M7 (zmeníme, ak pri playteste nebudú sedieť)
+
+- Level 5 je posledný; po ňom už nie je „Hra dokončená“, ale záverečná scéna a „Mačka je doma!“.
+- Sova je len v leveli 5, ako záverečný boss; ostatné levely sa nemenia.
+- Súboj so sovou: aréna široká ako obrazovka s pevnými plošinkami v rôznych výškach, životy sovy ako tri ikony v HUD,
+  mňauknutie na ňu neúčinkuje, zlet ohlási húknutie a značka na zemi.
+- Svitanie závisí od polohy v leveli (nie od času), takže pri návrate na checkpoint sa nebo vráti tiež.
+
 ## Rozhodnutia
 
 | # | Téma | Rozhodnutie | ADR |
@@ -645,6 +798,7 @@ Zvieratká sú len ozdoba (lodičke nič neurobia) a sú pevne zapísané v tras
 | 15 | Rozsah M4 | Jeden nový level „Jaskyňa“ (vlastný terén, pozadie, hudba), padajúce stalaktity, levely ako dáta, lineárny postup s uloženým odomknutím; súmrak v lese neskôr | [0010](decisions/0010-rozsah-m4.md) |
 | 16 | Rozsah M5 | Jeden nový level „Les za súmraku“ (prefarbený les + vlastná obloha s mesiacom, tmavší terén, večerná hudba), netopier, zlatá rybička len v leveli 3 | [0011](decisions/0011-rozsah-m5.md) |
 | 17 | Rozsah M6 | Jeden nový level „Plavba po rieke“: pseudo-3D pohľad za mačkou, kormidlovanie a skok, kamene, kmene, pierka, bobor, víry a prúdy; pristátie pri brehu, chalúpka neskôr | [0012](decisions/0012-rozsah-m6.md) |
+| 18 | Rozsah M7 | Posledný level „Svitanie“: postupujúce svitanie, skrývanie v kríkoch, sova strážkyňa, balvan rozbitý pazúrikmi so zlatou rybičkou, chalúpka a záverečná scéna „Mačka je doma!“ | [0013](decisions/0013-rozsah-m7.md) |
 
 ## Mimo rozsahu M1
 

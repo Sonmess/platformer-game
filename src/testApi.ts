@@ -6,6 +6,7 @@ import type { Game } from './scenes/Game';
 import type { River } from './scenes/River';
 import type { Hud } from './scenes/Hud';
 import type { LevelComplete } from './scenes/LevelComplete';
+import type { Ending } from './scenes/Ending';
 import type { Title } from './scenes/Title';
 import { EV, events } from './core/events';
 import { Snake } from './entities/Snake';
@@ -55,7 +56,7 @@ export interface GameState {
     /** Yarn balls still in the level. */
     yarnsLeft: number;
     /** `livesShown`: cat heads in the top-right corner (one per life). */
-    hud: { coinsText: string; meowReady: boolean; livesShown: number } | null;
+    hud: { coinsText: string; meowReady: boolean; livesShown: number; bossShown: number } | null;
     /** Meow: cooldown left (ms), how many meows this page has seen, and the last one's reach. */
     meow: { cooldownMs: number; count: number; last: MeowWave | null };
     /** Claw (C): cooldown left (ms), how many swipes this page has seen, and the last one's reach. */
@@ -84,11 +85,24 @@ export interface GameState {
     secrets: { inside: boolean; alpha: number; dust: number }[];
     /** The level's way out around the goal (the cave): the image's bounds and live fireflies; null when there is none. */
     exit: { left: number; right: number; top: number; bottom: number; fireflies: number } | null;
+    /** Boulders closing hidden rooms (level order): claw hits taken, broken open. */
+    boulders: { hits: number; broken: boolean }[];
+    /**
+     * The owl boss (level 5; null elsewhere): its phase, lives, centre, where its dive strikes, whether touching it hurts /
+     * the claw can hurt it; the arena, whether its walls are closed and the camera is locked onto it.
+     */
+    boss: {
+        phase: string; hp: number; x: number; y: number; target: { x: number; y: number }; dir: number;
+        harmful: boolean; vulnerable: boolean; frame: number; markVisible: boolean;
+        arena: { x: number; y: number; width: number; height: number }; closed: boolean; cameraLocked: boolean;
+    } | null;
     /** Per checkpoint (level order): is its campfire burning? */
     campfiresLit: boolean[];
     timeMs: number;
     /** Background layers, far to near: texture offset in px (= camera scrollX × factor, rounded). */
-    parallax: { key: string; factor: number; offsetX: number }[];
+    parallax: { key: string; factor: number; offsetX: number; tint: number; alpha: number }[];
+    /** The dawn of level 5: how far through the level (0..1) the sky and forest are, and the sun's screen y. */
+    dawn: { progress: number; sunY: number | null } | null;
     /** Parallax FOLLOW_UPDATE listeners on the main camera; must stay 1 across restarts. */
     parallaxListeners: number;
     /** Juice: live particles, the visible cat's scale (squash & stretch), camera shake running. */
@@ -105,6 +119,15 @@ export interface GameState {
     /** Result lines while the LevelComplete screen is shown; `finalScreen` = after the last level. */
     results: string[] | null;
     finalScreen: boolean;
+    /**
+     * The last level's cottage (null in other levels): the door open, and the way home once the goal is touched
+     * (`phase`: walking / opening / entering / closing / home, null before).
+     */
+    home: { doorX: number; open: boolean; phase: string | null; catAlpha: number } | null;
+    /** "Mačka je doma!" (the Ending scene) while shown: the journey's summary lines, and whether the credits replaced it. */
+    ending: { lines: string[]; credits: boolean } | null;
+    /** Game time of the whole run (earlier levels + this one), ms. */
+    totalTimeMs: number;
     /** Event-bus subscriber counts; must not grow across restarts (listener leaks). */
     listeners: Record<string, number>;
     /**
@@ -193,6 +216,7 @@ export function installTestApi (game: Phaser.Game): void
             const cam = g?.cameras.main;
             const hud = game.scene.getScene('Hud') as Hud | null;
             const results = game.scene.getScene('LevelComplete') as LevelComplete | null;
+            const ending = game.scene.getScene('Ending') as Ending | null;
             const title = game.scene.getScene('Title') as Title | null;
             const rs = riverScene();
             const r = rs?.sys.isActive() || rs?.sys.isPaused() ? rs : null;
@@ -225,7 +249,7 @@ export function installTestApi (game: Phaser.Game): void
                 totalPoints: state.totalPoints,
                 coinsLeft: g?.coins.countActive() ?? (r ? r.route.things.filter((t, i) => t.type === 'feather' && !r.collected.has(i)).length : 0),
                 yarnsLeft: g?.yarns.countActive() ?? (r ? r.route.things.filter((t, i) => t.type === 'yarn' && !r.collected.has(i)).length : 0),
-                hud: hud?.sys.isActive() || hud?.sys.isPaused() ? { coinsText: hud.coinsLabel, meowReady: hud.meowReady, livesShown: hud.livesShown } : null,
+                hud: hud?.sys.isActive() || hud?.sys.isPaused() ? { coinsText: hud.coinsLabel, meowReady: hud.meowReady, livesShown: hud.livesShown, bossShown: hud.bossShown } : null,
                 meow: { cooldownMs: p?.meowCooldown.remainingMs ?? r?.meowCooldown.remainingMs ?? 0, count: meowLog.count, last: meowLog.last },
                 claw: { cooldownMs: p?.clawCooldown.remainingMs ?? 0, count: clawLog.count, last: clawLog.last },
                 checkpoint: { ...state.checkpoint },
@@ -239,8 +263,15 @@ export function installTestApi (game: Phaser.Game): void
                 secrets: g?.secrets.map(s => ({ inside: s.inside, alpha: s.alpha, dust: s.dust.getAliveParticleCount() })) ?? [],
                 exit: g?.exit ? (() => { const b = g.exit.image.getBounds(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, fireflies: g.exit.fireflies.getAliveParticleCount() }; })() : null,
                 campfiresLit: g?.checkpoints.map(c => c.lit) ?? [],
+                boulders: g?.boulders.map(b => ({ hits: b.hits, broken: b.broken })) ?? [],
+                boss: g?.boss && g.arena ? {
+                    phase: g.boss.phase, hp: g.boss.hp, x: g.boss.logic.x, y: g.boss.logic.y, target: { ...g.boss.logic.target }, dir: g.boss.logic.dir,
+                    harmful: g.boss.harmful, vulnerable: g.boss.logic.vulnerable, frame: Number(g.boss.sprite.frame.name), markVisible: g.boss.markVisible,
+                    arena: { ...g.arena }, closed: g.arenaClosed, cameraLocked: g.cameraLocked
+                } : null,
                 timeMs: state.timeMs,
-                parallax: g?.parallax.layers.map(({ sprite, def }) => ({ key: def.key, factor: def.factor, offsetX: sprite.tilePositionX })) ?? [],
+                parallax: g?.parallax.layers.map(({ sprite, def }) => ({ key: def.key, factor: def.factor, offsetX: sprite.tilePositionX, tint: sprite.tintTopLeft, alpha: sprite.alpha })) ?? [],
+                dawn: g && (g.parallax.sunY !== null) ? { progress: g.parallax.progress, sunY: g.parallax.sunY } : null,
                 parallaxListeners: cam?.listenerCount(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE) ?? 0,
                 effects: g && p ? { particles: g.effects.particles, catScaleX: p.sprite.scaleX, catScaleY: p.sprite.scaleY, shaking: cam!.shakeEffect.isRunning } : null,
                 sfx: [...sfxLog],
@@ -249,6 +280,9 @@ export function installTestApi (game: Phaser.Game): void
                 title: title?.sys.isActive() ? { scrollX: title.scrollX, promptVisible: title.promptVisible, unlocked: title.unlocked, selected: title.selected } : null,
                 results: results?.sys.isActive() ? [...results.lines] : null,
                 finalScreen: results?.sys.isActive() ? results.final : false,
+                home: g?.cottage ? { doorX: g.cottage.doorX, open: g.cottage.open, phase: g.homecoming?.phase ?? null, catAlpha: g.player.sprite.alpha } : null,
+                ending: ending?.sys.isActive() ? { lines: [...ending.lines], credits: ending.creditsShown } : null,
+                totalTimeMs: state.totalTimeMs,
                 listeners: Object.fromEntries(Object.values(EV).map(e => [e, events.listenerCount(e)])),
                 river: r ? { x: r.boat.x, z: r.boat.z, vx: r.boat.vx, height: r.hop.height, airborne: r.hop.airborne, length: r.route.length, width: RIVER.WIDTH,
                     crashing: r.crashMs > 0, invulnerable: r.invulnerableMs > 0, big: r.big,

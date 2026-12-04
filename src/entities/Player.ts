@@ -163,6 +163,7 @@ export class Player extends Phaser.GameObjects.Rectangle
         const steer = !this.awaitingRelease;
         const dir = steer ? (input.right ? 1 : 0) - (input.left ? 1 : 0) : 0;
 
+
         // Climbing: a vine or trunk within reach; up grabs it (and does not jump there), a trunk also catches a jump.
         const reachable = zoneAt(this.climbables, this.box, CLIMB.SIDE_MARGIN_PX, CLIMB.REACH_PX);
         if (reachable && !this.climbing && this.regrabMs === 0
@@ -201,13 +202,7 @@ export class Player extends Phaser.GameObjects.Rectangle
             body.setVelocityY(body.velocity.y * PLAYER_FEEL.jumpCutMult);
         }
 
-        // Meow: allowed on the ground and in the air; the open-mouth frame shows briefly.
-        this.meowCooldown.update(deltaMs);
-        this.meowPoseMs = Math.max(0, this.meowPoseMs - deltaMs);
-        if (input.meowPressed && this.meowCooldown.trigger()) {
-            this.meowPoseMs = MEOW.POSE_MS;
-            events.emit(EV.PLAYER_MEOW, { ...this.meowWave(), cooldownMs: MEOW.COOLDOWN_MS });
-        }
+        this.updateMeow(input, deltaMs);
 
         // Claw: a quick swipe, also in the air; Game decides what it hits.
         this.clawCooldown.update(deltaMs);
@@ -224,6 +219,17 @@ export class Player extends Phaser.GameObjects.Rectangle
         if (!this.wasOnGround && onGround && !this.climbing) events.emit(EV.PLAYER_LAND, { impact: this.lastVy });
         this.wasOnGround = onGround || this.climbing;     // climbing down onto the ground is no landing
         this.lastVy = body.velocity.y;
+    }
+
+    /** Meow: allowed on the ground and in the air; the open-mouth frame shows briefly. */
+    private updateMeow (input: InputSnapshot, deltaMs: number): void
+    {
+        this.meowCooldown.update(deltaMs);
+        this.meowPoseMs = Math.max(0, this.meowPoseMs - deltaMs);
+        if (input.meowPressed && this.meowCooldown.trigger()) {
+            this.meowPoseMs = MEOW.POSE_MS;
+            events.emit(EV.PLAYER_MEOW, { ...this.meowWave(), cooldownMs: MEOW.COOLDOWN_MS });
+        }
     }
 
     private get box (): Box

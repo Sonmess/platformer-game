@@ -258,6 +258,63 @@ VARIANTS.lake = () => {
     return c;
 };
 
+// The jetty where level 5 starts (136×96, anchored at the level's bottom-left corner): the boat from the river moored at
+// the left edge, a plank jetty to the bank (col 8), still water before dawn under both. The map has one row of tiles
+// under the boat and the jetty (cols 0-7, row 15) for the cat to stand on; this art covers them completely (opaque from
+// the deck down, x < 128). The deck's top is 64 px from the image top (the floor's height), the water 5 px lower.
+VARIANTS.jetty = () => {
+    const c = canvas(136, 96);
+    const deck = 64, surface = 69, bank = 128;
+    const WOOD = { lit: '#d9b27c', top: '#b48a5c', side: '#8a6440', dark: '#5a3f2a', edge: '#33241a' };
+    for (let y = deck; y < 96; y++) for (let x = 0; x < bank; x++) {                     // water before dawn, darker deeper
+        const t = (y - surface) / (96 - surface);
+        c.put(x, y, y < surface ? '#232a4e' : t < 0.15 ? '#3a4374' : t < 0.5 ? '#283058' : '#1a1f3e');
+        if (y > surface + 2 && hash(x, y, 91) < 0.04) c.put(x, y, '#4a5488');           // ripples
+    }
+    for (let x = 0; x < bank; x++) if ((x + Math.floor(x / 9)) % 3 !== 0) c.put(x, surface, '#6c78b0');   // the shine
+    for (let k = 0; k < 6; k++) {                                                       // the first pink of dawn on the water
+        const y = surface + 4 + k * 4, cx = 88 + (k % 2 ? 3 : -2), half = 7 - k;
+        for (let x = cx - half; x <= cx + half; x++) if ((x + k) % 3 !== 0) c.put(x, y, '#e0a8b8', 0.5 - k * 0.06);
+    }
+    // The boat (from the river), moored at the left edge, its stern cut by the edge: hull from the deck's height down
+    // into the water, a lit gunwale level with the jetty, the plank seat, the lantern on its pole still glowing.
+    // The gunwale sweeps up toward the bow (right) and the stern (cut by the edge); the hull is planked, darker below.
+    const bx1 = 44, keel = surface + 6;
+    const rim = x => deck - 4 - Math.round(Math.pow(Math.max(0, x - 30) / 14, 2) * 6) - (x < 4 ? 4 - x : 0);
+    const bowAt = y => bx1 - Math.round(Math.pow(Math.max(0, y - (deck - 2)) / (keel - deck + 2), 1.6) * 16);   // the stem curves in below
+    for (let y = deck - 10; y <= keel; y++) for (let x = 0; x <= bowAt(y); x++) {
+        if (y < rim(x)) continue;
+        const outline = x === bowAt(y) || y === keel || y === rim(x);
+        const strake = (y - deck) % 4 === 0;
+        c.put(x, y, outline ? WOOD.edge : y === rim(x) + 1 ? WOOD.lit : y > surface ? WOOD.dark : strake ? WOOD.dark : y < deck ? WOOD.top : WOOD.side);
+    }
+    for (let x = 0; x <= bx1; x++) if (x % 11 === 5 && rim(x) + 2 < surface) c.put(x, rim(x) + 2, WOOD.edge);     // rivets
+    for (let y = deck - 22; y < rim(6); y++) c.put(6, y, WOOD.dark);                      // the lantern pole at the stern
+    for (let y = deck - 26; y <= deck - 21; y++) for (let x = 4; x <= 8; x++) c.put(x, y, y === deck - 26 || x === 4 || x === 8 ? WOOD.edge : '#ffd27a');
+    for (let y = -9; y <= 9; y++) for (let x = -9; x <= 9; x++) {                         // its glow, fainter than at night
+        const d = Math.hypot(x, y);
+        if (d > 3 && d < 9 && (x + y) % 2 === 0) c.put(6 + x, deck - 23 + y, '#ffd27a', 0.14 * (1 - d / 9));
+    }
+    for (let x = 2; x < bx1 - 2; x++) if (x % 4 !== 0) c.put(x, keel + 2, '#6c78b0', 0.6);   // a ripple along the hull
+    // The jetty: planks from the boat to the bank, on posts in the water.
+    for (const px of [46, 84, 120]) for (let y = deck + 3; y < 92; y++) {
+        c.put(px, y, WOOD.dark); c.put(px + 1, y, WOOD.side); c.put(px + 2, y, WOOD.edge);
+        if (y === surface + 1) for (let x = px - 2; x <= px + 4; x++) c.put(x, y, '#8a96c8', 0.7);   // a ripple round the post
+    }
+    for (let x = 40; x < 134; x++) {
+        const seam = (x - 40) % 9 === 0;
+        c.put(x, deck, seam ? WOOD.side : WOOD.lit);
+        c.put(x, deck + 1, seam ? WOOD.dark : WOOD.top);
+        c.put(x, deck + 2, seam ? WOOD.dark : WOOD.side);
+        if (x < bank) c.put(x, deck + 3, WOOD.edge);                                    // its shadow on the water
+    }
+    // The mooring post on the jetty and the rope to the boat's bow.
+    for (let y = deck - 9; y < deck; y++) { c.put(50, y, WOOD.side); c.put(51, y, WOOD.top); c.put(52, y, WOOD.edge); }
+    c.put(50, deck - 10, WOOD.lit); c.put(51, deck - 10, WOOD.lit);
+    for (let x = 41; x < 50; x++) c.put(x, deck - 7 + Math.round(Math.sin((x - 41) / 9 * Math.PI) * 2), '#cfc4a4');
+    return c;
+};
+
 // ── PNG ──────────────────────────────────────────────────────────────────────────────────────
 function png ({ data, w: W = 96, h: H = 208 })
 {
@@ -279,7 +336,7 @@ function png ({ data, w: W = 96, h: H = 208 })
 const OUT = process.argv[2] ?? 'public/assets/own/exit';
 mkdirSync(OUT, { recursive: true });
 // The game uses 'arch' (chosen 2026-11-20); name others to render them too: node tools/exit.mjs <outDir> fullMoon crack
-const names = process.argv.slice(3).length ? process.argv.slice(3) : ['arch', 'caveMouth', 'lake'];
+const names = process.argv.slice(3).length ? process.argv.slice(3) : ['arch', 'caveMouth', 'lake', 'jetty'];
 for (const [name, draw] of Object.entries(VARIANTS).filter(([n]) => names.includes(n))) {
     const c = draw();
     writeFileSync(`${OUT}/exit-${name}.png`, png(c));

@@ -52,16 +52,23 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
   (`cat-climb`) — textový pixel art v `tools/sprites.mjs`, ako ostatné postavy.
 - **Obloha za súmraku** (`parallax/dusk-sky.png`) — vrstva kreslená procedurálne skriptom `tools/parallax.mjs`; v leveli 3
   ju dopĺňajú vrstvy lesa Tall Forest, len tónované. Bez cudzej licencie, patrí projektu.
+- **Rekvizity za svitania** (`dawn/`: sova z boku (boss), balvan s puklinou, chalúpka a plôtik) — kreslené procedurálne pre tento projekt skriptom
+  `tools/dawn.mjs`; bez cudzej licencie, patria projektu. Zvuky strmhlavého letu sovy a dverí chalúpky (`sfx/screech.wav`, `sfx/door.wav`, `sfx/door-shut.wav`) zo `tools/sfx.mjs`.
+- **Terén a dosky za svitania** (`tiles/dawn.png`, `tiles/crumble-dawn.png`) — prefarbené vlastné dlaždice, skript
+  `tools/tiles.mjs`; bez cudzej licencie, patria projektu.
+- **Obloha za svitania** (`parallax/dawn-sky-night.png`, `dawn-sky-day.png`, `dawn-sun.png`) — kreslené procedurálne pre
+  tento projekt skriptom `tools/parallax.mjs`; bez cudzej licencie, patria projektu.
 - **Pozadie jaskyne** (`parallax/cave-back.png`, `cave-far`, `cave-mid`, `cave-near`) — vrstvy kreslené procedurálne
   pre tento projekt skriptom `tools/parallax.mjs`; PNG generuje `node tools/parallax.mjs`. Bez cudzej licencie, patrí projektu.
 - **Plavba po rieke** (`river/`: lodička s mačkou, kameň, kmeň, bója, stromy, ker, trstina, mólo, bobor, stĺpik na priviazanie, bobor na brehu, srnka, sova) — kreslené
   procedurálne pre tento projekt skriptom `tools/river.mjs`; bez cudzej licencie, patria projektu.
 - **Východ z jaskyne** (`exit/exit-arch.png`), **ústie jaskyne** na začiatku levelu 3 (`exit/exit-caveMouth.png`) a
-  **jazero s lodičkou** na jeho konci (`exit/exit-lake.png`) — kreslené procedurálne pre tento projekt skriptom
+  **jazero s lodičkou** na jeho konci (`exit/exit-lake.png`) a **mólo s lodičkou** na začiatku levelu 5
+  (`exit/exit-jetty.png`) — kreslené procedurálne pre tento projekt skriptom
   `tools/exit.mjs` (ďalšie dva návrhy oblúka sa dajú vyrobiť tým istým skriptom); bez cudzej licencie, patria projektu.
 - **Zvukové efekty** (`sfx/`: skok, dopad, pierko, život späť, klbko (nafúknutie / zmenšenie), ohnisko, smrť, cieľ, mňau, švihnutie pazúrikmi, útek nepriateľa, syčanie a striekanie jedu hadíka, chytenie a šplhanie, uvoľnenie a rozbitie stalaktitu, objavenie tajnej miestnosti, zlatá rybička, pišťanie netopiera, vystrašenie, praskanie a zrútenie plošiny, koniec hry, skok a šplechnutie lodičky, náraz, zvonček bóje, pád z vodopádu a dopad, štebot a ponor bobra, žblnkanie víru, prasknutie povrazu, oňuchávanie ježka, hryzenie bobra, pitie srnky, húkanie sovy) — 8-bitové zvuky syntetizované pre tento
   projekt skriptom `tools/sfx.mjs`; WAV generuje `node tools/sfx.mjs`. Bez cudzej licencie, patrí projektu.
-- **Hudba** (`music/forest.wav`, `music/cave.wav`, `music/dusk.wav` a `music/river.wav`) — pokojné 8-bitové slučky (~30 s) skomponované pre tento projekt v
+- **Hudba** (`music/forest.wav`, `music/cave.wav`, `music/dusk.wav`, `music/river.wav`, `music/dawn.wav` a `music/boss.wav`) — pokojné 8-bitové slučky (~30 s) skomponované pre tento projekt v
   `tools/music.mjs`; WAV generuje `node tools/music.mjs`. Bez cudzej licencie, patrí projektu.
 
 Ďakujeme autorom — pri ansimuzovej grafike uvedenie mena nie je povinné, ale je vítané.
