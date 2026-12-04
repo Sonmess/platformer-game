@@ -5,8 +5,8 @@ import { playerSettings, type Language } from '../core/settings';
  * (`TITLE.TEXT`, `PAUSE.TEXT` …), level names through `LevelDef.name`, so they always get the language in force
  * (`playerSettings.language`). `en` has the type of `sk`: a missing or extra text is a build error.
  *
- * The font's quirks hold in both languages: a capital Z reads as "2", and capitals with carons need 24px (so the small
- * lines are lowercase).
+ * The font's quirks hold in both languages: a capital C reads as "0", and capitals with carons need 24px (so the small
+ * lines are lowercase). Z and Ž are our own (tools/digits.mjs), so a capital Z is fine now.
  */
 
 /** A row of the Controls screen (y = the row's top, in game px; the same layout in every language). */
@@ -57,7 +57,7 @@ const sk = {
         TIME: 'Čas',
         NEXT_BUTTON: 'Ďalej',              // the buttons on a touch screen
         NEW_GAME_BUTTON: 'Od začiatku',
-        REPLAY_BUTTON: 'Opakovať',         // not "Znova": a capital Z reads as 2 in this font
+        REPLAY_BUTTON: 'Znova',
         BACK_BUTTON: 'Úvod',
         NEXT: 'Enter = ďalší level, R = hrať znova',
         NEW_GAME: 'Enter = hrať od začiatku, R = level znova',
@@ -90,12 +90,11 @@ const sk = {
         HINT_TOUCH: 'ťukni na položku',
         BACK: 'Esc = späť',
         BACK_TOUCH: '< späť',
-        // The Controls screen, top to bottom. Z is a jump key too, but reads as "2" in this font, and a capital C reads
-        // as "0" (so the claw key is a lowercase c).
+        // The Controls screen, top to bottom. A capital C reads as "0" in this font (so the claw key is a lowercase c).
         CONTROLS: [
             { y: 38, label: 'pohyb' },
             { y: 58, icon: 'run', text: 'beh: šípky alebo A, D' },
-            { y: 86, icon: 'jump', text: 'skok: medzerník alebo W, podrž = vyššie' },
+            { y: 86, icon: 'jump', text: 'skok: medzerník, W alebo Z, podrž = vyššie' },
             { y: 112, icon: 'climb', text: 'šplhanie: W a S pri liane alebo kmeni' },
             { y: 138, label: 'schopnosti' },
             { y: 158, icon: 'meow', text: 'mňau: X, na chvíľu vyplaší nepriateľov' },
@@ -118,7 +117,7 @@ const sk = {
             { y: 248, label: 'cieľ:', text: 'priveď mačku domov a zbieraj pierka' }
         ] as readonly ControlRow[],
         // The Settings screen.
-        MUSIC_ROW: 'hudba',              // lowercase like the Controls rows (a capital Z reads as 2 in this font)
+        MUSIC_ROW: 'hudba',              // lowercase like the Controls rows
         SFX_ROW: 'zvuky',
         TOUCH_ROW: 'dotykové ovládanie',
         LANGUAGE_ROW: 'jazyk / language',     // both words: a foreign player finds it too
@@ -212,7 +211,7 @@ const en: Texts = {
         CONTROLS: [
             { y: 38, label: 'movement' },
             { y: 58, icon: 'run', text: 'run: arrows or A, D' },
-            { y: 86, icon: 'jump', text: 'jump: space or W, hold = higher' },
+            { y: 86, icon: 'jump', text: 'jump: space, W or Z, hold = higher' },
             { y: 112, icon: 'climb', text: 'climb: W and S at a vine or trunk' },
             { y: 138, label: 'abilities' },
             { y: 158, icon: 'meow', text: 'meow: X, scares enemies for a moment' },

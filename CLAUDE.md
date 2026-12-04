@@ -107,7 +107,8 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   `tests/prod/build.spec.ts` checks the raw HTML. README has an "In English" section (blurb for itch.io + controls).
 - Font: `HUD.FONT_FAMILY` = 'LostCatDigits, PixelifySans' — the digits 0–9 come from our own `fonts/LostCatDigits.otf`
   (`node tools/digits.mjs`, dev dependency opentype.js; loaded in Preload with `unicodeRange`), everything else from
-  Pixelify Sans, whose 5/0/2 read as S/O/Z. Its capital Z still looks like a 2 (keep such words lowercase on screens).
+  Pixelify Sans, whose 5/0/2 read as S/O/Z. The capitals Z and Ž are ours too (Pixelify's Z looked like a 2; fixed
+  2026-12-05, `unicodeRange` U+0030-0039, U+005A, U+017D), so words with a capital Z are fine. A capital C still reads as 0.
 - Title menu (M8): `TitleMenu` in `src/core/menu.ts` (pure, unit-tested; main menu Play/Continue · Controls · Settings,
   screens `controls` / `settings` drawn as containers in `Title`). `handle()` applies every key pressed in a frame in
   order (move, level, confirm). Input has `upPressed` / `downPressed` edges. Events `menu:move` / `menu:select` (sfx);
@@ -116,8 +117,8 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   (`SettingsMenu` in menu.ts: rows music · sfx · clear · back, a Yes/No question before clearing): `src/core/settings.ts`
   (pure; `playerSettings` = volume steps 0..`SETTINGS.STEPS`, loaded in `Preload`, saved under `SETTINGS.STORAGE_KEY`;
   `clearProgress()` removes the progress keys only). `Music.volume()` and `SoundEffects.play()` multiply by them
-  (`music.refresh()` after a change). Test API `settings`, `title.settings`. On the menu screens a capital Z reads as
-  "2" in the font, so their rows are lowercase. The title's background (step 4): a `Parallax` (`ownSky`) and a ground strip
+  (`music.refresh()` after a change). Test API `settings`, `title.settings`. The menu screens' rows are lowercase (carons on
+  16px capitals). The title's background (step 4): a `Parallax` (`ownSky`) and a ground strip
   per platform level, `backdropAt()` (src/core/backdrop.ts) picks the current one and the one fading in over it
   (`setDepthBase()` / `setOpacity()`, `TITLE.BACKDROP`); grounds sit below every text. Test API `title.backdrop`. Specs that use real keys wait
   ~60 ms between presses when the order matters. Play is the default item, so Enter on the title still starts the game.

@@ -45,7 +45,8 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
 
 - Číslice 0–9 nakreslené pre tento projekt (`tools/digits.mjs`, súbor písma zostavuje knižnica opentype.js, MIT,
   len vývojová závislosť) v mriežke Pixelify Sans, lebo v ňom „5“ vyzerá ako „S“, „0“ ako „O“ a „2“ ako „Z“. Nové sú
-  5, 2 a 0 (s bodkou), ostatné odkreslené podľa tvarov Pixelify. Hra ich použije len pre číslice
+  5, 2 a 0 (s bodkou), ostatné odkreslené podľa tvarov Pixelify. Od 2026-12-05 aj veľké Z a Ž (Z v Pixelify vyzerá ako
+  „2“; mäkčeň umiestnený ako pri ostatných veľkých písmenách Pixelify). Hra ich použije len pre tieto znaky
   (`unicode-range`), všetko ostatné píše Pixelify Sans. Bez cudzej licencie, patria projektu.
 
 ### Vlastná grafika projektu — `own/`

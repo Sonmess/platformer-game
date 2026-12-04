@@ -108,4 +108,4 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - [ ] Playtest M11: zvuk a hudba po prekódovaní (kvalita, švy slučiek, hlavne na iPhone, kde sa hrá MP3)
 - [ ] Playtest M10 v angličtine (znenie textov, či sa všetko zmestí aj na telefóne, prepínanie SK | EN)
 - [x] *(hotové v M11, ADR 0017)* Menší build: hudbu a zvuky z WAV prekódovať do OGG/MP3 (build má ~13 MB, väčšinu tvorí hudba) — rýchlejšie načítanie na mobile.
-- [ ] Vlastné veľké „Z“ do písma `LostCatDigits` (ako číslice, nakreslené v `tools/digits.mjs` a pridané do `unicodeRange`): v Pixelify vyzerá ako 2 — napr. „Luis Zuno“ v titulkoch číta ako „2uno“; potom by sa dali vrátiť aj slová ako „Znova“ a veľké Z v menu (teraz sú riadky malými písmenami). (pripomenuté 2026-12-04)
+- [x] *(hotové 2026-12-05)* Vlastné veľké „Z“ do písma `LostCatDigits` (ako číslice, nakreslené v `tools/digits.mjs` a pridané do `unicodeRange`): v Pixelify vyzerá ako 2 — napr. „Luis Zuno“ v titulkoch číta ako „2uno“; potom by sa dali vrátiť aj slová ako „Znova“ a veľké Z v menu (teraz sú riadky malými písmenami). (pripomenuté 2026-12-04)

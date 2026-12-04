@@ -1154,7 +1154,8 @@ export const ASSETS = {
     },
     FONT: { key: 'PixelifySans', url: 'assets/fonts/PixelifySans.ttf' },
     // Project-owned digits 0–9 on Pixelify's grid (node tools/digits.mjs), used for the digits only.
-    DIGITS: { key: 'LostCatDigits', url: 'assets/fonts/LostCatDigits.otf', unicodeRange: 'U+0030-0039' }
+    // Digits 0–9 and the capitals Z, Ž (tools/digits.mjs): the font is used only for these characters.
+    DIGITS: { key: 'LostCatDigits', url: 'assets/fonts/LostCatDigits.otf', unicodeRange: 'U+0030-0039, U+005A, U+017D' }
 } as const;
 
 /** Animation keys created in Preload. */
