@@ -88,6 +88,8 @@ export const AUDIO = {
         SCREECH: { key: 'sfx-screech', url: 'assets/own/sfx/screech.wav', volume: 0.45, detune: 80 },
         DOOR: { key: 'sfx-door', url: 'assets/own/sfx/door.wav', volume: 0.5, detune: 0 },
         DOOR_SHUT: { key: 'sfx-door-shut', url: 'assets/own/sfx/door-shut.wav', volume: 0.5, detune: 0 },
+        MENU_MOVE: { key: 'sfx-menu-move', url: 'assets/own/sfx/menu-move.wav', volume: 0.35, detune: 0 },
+        MENU_SELECT: { key: 'sfx-menu-select', url: 'assets/own/sfx/menu-select.wav', volume: 0.4, detune: 0 },
         SECRET: { key: 'sfx-secret', url: 'assets/own/sfx/secret.wav', volume: 0.45, detune: 0 },
         TREASURE: { key: 'sfx-treasure', url: 'assets/own/sfx/treasure.wav', volume: 0.5, detune: 0 },
         HOP: { key: 'sfx-hop', url: 'assets/own/sfx/hop.wav', volume: 0.45, detune: 80 },
@@ -900,7 +902,9 @@ export const FEATHER_SHEET = { frameWidth: 14, frameHeight: 16, frames: 4, frame
 export const HUD = {
     MARGIN: 8,
     ICON_GAP: 2,
-    FONT_FAMILY: 'PixelifySans',    // loaded in Preload (ASSETS.FONT)
+    // Loaded in Preload (ASSETS.FONT, ASSETS.DIGITS): the digits come from our own font (Pixelify draws 5 like S, 0 like
+    // O), every other character from Pixelify Sans.
+    FONT_FAMILY: 'LostCatDigits, PixelifySans',
     FONT_SIZE: '16px',
     // Phaser sizes text from this string; include Slovak capitals with carons or their marks get clipped.
     TEXT_METRICS: '|MÉqgyČŠŽĽŤĎŇ',
@@ -975,30 +979,82 @@ export const TITLE = {
     INPUT_DELAY_MS: 300,
     FADE_MS: 250,               // fade out of the title, fade into the level
     DRIFT_SPEED: 40,            // px/s of virtual camera scroll; the parallax layers follow with their factors
-    PROMPT_BLINK_MS: 550,
+    PROMPT_BLINK_MS: 550,       // the pointer at the chosen menu item blinks
     NAME_SIZE: '48px',
     LINE_SIZE: '16px',
-    PROMPT_SIZE: '24px',
+    ITEM_SIZE: '24px',
     NAME_Y: 40,
-    CONTROLS_Y: 68,
-    LINE_GAP: 2,                // extra px between the control lines
-    PROMPT_Y: 212,
-    LEVEL_Y: 184,               // the chosen level, between the controls and the prompt
-    PANEL: { COLOR: 0x0d1410, ALPHA: 0.55, PADDING: 8 },   // behind the controls, for contrast with the forest
-    CAT_X: 72,                  // the cat runs in place on the ground strip, left of the prompt
+    LINE_GAP: 2,                // extra px between lines on the Controls screen
+    // The main menu (M8): items centred under the name; the level choice sits under Play.
+    MENU: {
+        PLAY_Y: 96, LEVEL_Y: 118, CONTROLS_Y: 148, SETTINGS_Y: 174,
+        COLOR: '#ffffff', CHOSEN_COLOR: '#ffe27a', DIM_ALPHA: 0.75,
+        POINTER_GAP: 10,        // px between the pointer (a cat head) and the chosen item
+        HINT_Y: 256
+    },
+    // Controls and Settings: a dark panel over the background (the name, the menu and the running cat step aside), the
+    // screen's name on top, "back" at the top right.
+    SCREEN: { TOP: 4, BOTTOM: 268, WIDTH: 456, HEADING_Y: 8, BODY_Y: 44, BACK_INSET: 12, BACK_Y: 14 },
+    // The Controls screen: rows of keys in groups; beside the moves and abilities a small cat acts them out (on a loop,
+    // timed in ms: a hop, a meow, a swipe).
+    CONTROLS: {
+        LABEL_X: 32, ICON_X: 52, TEXT_X: 76, LABEL_GAP: 6,
+        HOP: { CYCLE_MS: 1100, AIR_MS: 650, HEIGHT_PX: 6 },
+        POSE: { CYCLE_MS: 1500, SHOW_MS: 450 },     // meow and claw: the pose shows this long each cycle
+        CLAW_DELAY_MS: 700                          // the claw a little after the meow, so they do not move together
+    },
+    // The Settings screen: two volume rows (a label, a bar of STEPS cells, the percentage), Clear progress, Back; the
+    // question before clearing (Yes on the left, No on the right) and a short "done" under the rows.
+    SETTINGS: {
+        LABEL_X: 112, BAR_X: 196, PERCENT_X: 352,
+        ROWS_Y: { music: 52, sfx: 80, clear: 116, back: 144 },
+        CELL: { W: 12, H: 10, GAP: 2, ON: 0xffe27a, OFF: 0x3a4a3e, EDGE: 0x000000 },
+        ASK_Y: 178, ASK_DETAIL_Y: 198, ANSWERS_Y: 224, ANSWER_DX: 44,
+        STATUS_Y: 188, STATUS_MS: 2500,
+        HINT_Y: 250
+    },
+    PANEL: { COLOR: 0x0d1410, ALPHA: 0.7, PADDING: 8 },
+    // The background (M8): the platform levels' backgrounds in turn (the boat ride has another view), each SHOW_MS, the
+    // last FADE_MS fading into the next; the one fading in is drawn over the other (FRONT_DEPTH), ground strip and all.
+    // Ground strips under every text (depth 0); the dawn shown just before full sunrise, so the sun sits beside the name.
+    BACKDROP: { SHOW_MS: 8000, FADE_MS: 1500, BACK_DEPTH: -100, FRONT_DEPTH: -60, GROUND_DEPTH: -2, FRONT_GROUND_DEPTH: -1, DAWN_PROGRESS: 0.75 },
+    CAT_X: 72,                  // the cat runs in place on the ground strip, left of the menu
     GROUND_ROW: 15,             // same ground line as the level (feet at row 15)
     GROUND_TILES: { TOP: 38, FILL: 45 },    // tileset gids, as in level1.json
     TEXT: {
         NAME: 'Lost Cat',
+        PLAY: 'Hrať',
+        CONTINUE: 'Pokračovať',     // the highest unlocked level is chosen
+        CONTROLS_ITEM: 'Ovládanie',
+        SETTINGS_ITEM: 'Nastavenia',
+        HINT: 'šípky = výber, Enter = potvrdiť',
+        BACK: 'Esc = späť',
+        // The Controls screen, top to bottom (y = the row's top). Z is a jump key too, but reads as "2" in this font, and
+        // a capital C reads as "0" (so the claw key is a lowercase c).
         CONTROLS: [
-            'beh: šípky alebo A, D',
-            'skok: medzerník alebo W (podrž = vyššie)',     // Z is a jump key too, but reads as "2" in this font
-            'mňau: X, pazúry: c, pauza: Esc alebo P, hudba: M',     // a capital C reads as "0" in this font
-            'šplhanie: W a S pri liane alebo kmeni',
-            'cieľ: priveď mačku domov, zbieraj pierka'
-        ],
-        PROMPT: 'Enter = hrať',
-        CONTINUE: 'Enter = pokračovať',     // the highest unlocked level is chosen
+            { y: 38, label: 'pohyb' },
+            { y: 58, icon: 'run', text: 'beh: šípky alebo A, D' },
+            { y: 86, icon: 'jump', text: 'skok: medzerník alebo W, podrž = vyššie' },
+            { y: 112, icon: 'climb', text: 'šplhanie: W a S pri liane alebo kmeni' },
+            { y: 138, label: 'schopnosti' },
+            { y: 158, icon: 'meow', text: 'mňau: X, na chvíľu vyplaší nepriateľov' },
+            { y: 184, icon: 'claw', text: 'pazúriky: c, vyženú nepriateľa z levelu' },
+            { y: 210, label: 'na lodičke:', text: 'šípky kormidlujú, medzerník skok, X mňau' },
+            { y: 229, label: 'ostatné:', text: 'pauza Esc alebo P, hudba M' },
+            { y: 248, label: 'cieľ:', text: 'priveď mačku domov a zbieraj pierka' }
+        ] as readonly { y: number; label?: string; icon?: 'run' | 'jump' | 'climb' | 'meow' | 'claw'; text?: string }[],
+        // The Settings screen.
+        MUSIC_ROW: 'hudba',              // lowercase like the Controls rows (a capital Z reads as 2 in this font)
+        SFX_ROW: 'zvuky',
+        CLEAR_ROW: 'vymazať postup',
+        BACK_ROW: 'späť',
+        ASK: 'Naozaj vymazať postup?',
+        ASK_DETAIL: 'odomknuté levely aj nájdené zlaté rybičky',
+        YES: 'Áno',
+        NO: 'Nie',
+        CLEARED: 'Postup je vymazaný.',
+        SETTINGS_HINT: 'hore a dole = výber, doľava a doprava = zmena',
+        percent: (step: number, steps: number) => `${Math.round(step / steps * 100)} %`,
         // Lowercase on purpose (16px). Arrows only where there is a level to step to.
         level: (n: number, name: string, left: boolean, right: boolean) => `${left ? '<  ' : ''}level ${n}: ${name}${right ? '  >' : ''}`
     }
@@ -1008,6 +1064,14 @@ export const TITLE = {
 export const PROGRESS = {
     STORAGE_KEY: 'lost-cat:unlocked-level',
     TREASURES_KEY: 'lost-cat:treasures'        // ids of the treasures (golden fish) ever found: "<map>:<n>"
+} as const;
+
+// The player's settings (M8, src/core/settings.ts), saved in the browser: music and sound volume in STEPS (10 % each;
+// full = the game's own mix). The Settings screen changes them; a change is heard at once (sound: a sample plays).
+export const SETTINGS = {
+    STORAGE_KEY: 'lost-cat:settings',
+    STEPS: 10,
+    DEFAULTS: { music: 10, sfx: 10 }
 } as const;
 
 // Secret rooms (src/entities/Secret.ts): a Tiled rectangle of type "secret" marks rock that is not really there. Its
@@ -1097,7 +1161,9 @@ export const ASSETS = {
         tip: { key: 'vine-tip', url: 'assets/own/vine-tip.png' },              // 14×10, below the bottom
         knot: { key: 'vine-knot', url: 'assets/own/vine-knot.png' }            // 18×8, where it hangs from (not at the level top)
     },
-    FONT: { key: 'PixelifySans', url: 'assets/fonts/PixelifySans.ttf' }
+    FONT: { key: 'PixelifySans', url: 'assets/fonts/PixelifySans.ttf' },
+    // Project-owned digits 0–9 on Pixelify's grid (node tools/digits.mjs), used for the digits only.
+    DIGITS: { key: 'LostCatDigits', url: 'assets/fonts/LostCatDigits.otf', unicodeRange: 'U+0030-0039' }
 } as const;
 
 /** Animation keys created in Preload. */

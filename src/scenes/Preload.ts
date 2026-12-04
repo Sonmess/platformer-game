@@ -1,5 +1,7 @@
 import { Scene } from 'phaser';
-import { ANIM, ASSETS, AUDIO, BOULDER, FEATHER_SHEET, FEATHERS, HOME, LEVELS, PLATFORM_LEVELS, RIVER, TREASURE, levelScene } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, BOULDER, FEATHER_SHEET, FEATHERS, HOME, LEVELS, PLATFORM_LEVELS, RIVER, SETTINGS, TREASURE, levelScene } from '../config/constants';
+import { browserStore } from '../core/progress';
+import { loadSettings, playerSettings } from '../core/settings';
 import { LEVEL_MAPS } from '../levels';
 import { bakeEffectTextures } from '../systems/Effects';
 import { allParallaxLayers, bakeParallaxTextures, parallaxSourceKey } from '../systems/Parallax';
@@ -64,6 +66,7 @@ export class Preload extends Scene
         this.load.spritesheet(SNAKE.warn.key, SNAKE.warn.url, { frameWidth: SNAKE.frameWidth, frameHeight: SNAKE.frameHeight });
         this.load.image(SNAKE.spray.key, SNAKE.spray.url);
         this.load.font(ASSETS.FONT.key, ASSETS.FONT.url);
+        this.load.font(ASSETS.DIGITS.key, ASSETS.DIGITS.url, 'opentype', { unicodeRange: ASSETS.DIGITS.unicodeRange });
         this.load.spritesheet(HOME.COTTAGE.key, HOME.COTTAGE.url, { frameWidth: HOME.COTTAGE.frameWidth, frameHeight: HOME.COTTAGE.frameHeight });
         this.load.image(HOME.FENCE.key, HOME.FENCE.url);
         this.load.spritesheet(BOULDER.ART.key, BOULDER.ART.url, { frameWidth: BOULDER.ART.frameWidth, frameHeight: BOULDER.ART.frameHeight });
@@ -81,6 +84,8 @@ export class Preload extends Scene
 
     create ()
     {
+        // The player's saved settings (volumes) are in force from the first sound on.
+        Object.assign(playerSettings, loadSettings(browserStore(), SETTINGS.STORAGE_KEY, SETTINGS.STEPS, SETTINGS.DEFAULTS));
         this.createAnimations();
         bakeParallaxTextures(this.textures);
         bakeEffectTextures(this);

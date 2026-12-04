@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { AUDIO, type MusicTrack } from '../config/constants';
+import { AUDIO, SETTINGS, type MusicTrack } from '../config/constants';
+import { playerSettings, volumeFactor } from '../core/settings';
 import type { InputSnapshot } from './Input';
 
 type LoopSound = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound;
@@ -8,7 +9,8 @@ type LoopSound = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound;
  * The background loop. It lives in the game-wide sound manager, so scene switches never restart
  * or duplicate it: every scene that wants music just calls `music.start(this, track)`. A different track crossfades
  * (the old one fades out while the new one fades in), driven by the game loop, so it carries on across scene switches.
- * Mute (M) affects the music only and lasts for the session; the pause overlay ducks it.
+ * Mute (M) affects the music only and lasts for the session; the pause overlay ducks it. Every volume is scaled by the
+ * player's music setting (`playerSettings.music`, the Settings screen).
  */
 class Music
 {
@@ -55,6 +57,12 @@ class Music
         }
     }
 
+    /** The music setting changed: heard at once. */
+    refresh (): void
+    {
+        this.apply();
+    }
+
     setDucked (ducked: boolean): void
     {
         this.ducked = ducked;
@@ -77,7 +85,7 @@ class Music
     private volume (track: MusicTrack): number
     {
         if (this.muted) return 0;
-        return this.ducked ? track.pausedVolume : track.volume;
+        return (this.ducked ? track.pausedVolume : track.volume) * volumeFactor(playerSettings.music, SETTINGS.STEPS);
     }
 
     private apply (): void

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { AUDIO, JUICE, PLAYER_FEEL, type FeatherKind } from '../config/constants';
+import { AUDIO, JUICE, PLAYER_FEEL, SETTINGS, type FeatherKind } from '../config/constants';
+import { playerSettings, volumeFactor } from '../core/settings';
 import { EV, events } from '../core/events';
 import { nearView } from './view';
 
@@ -64,6 +65,8 @@ export class SoundEffects
             [EV.SHORE_SPLASH, () => this.play(AUDIO.SFX.DIVE)],
             [EV.OWL_HOOT, () => this.play(AUDIO.SFX.HOOT)],
             [EV.BOULDER_HIT, () => this.play(AUDIO.SFX.CRACK)],
+            [EV.MENU_MOVE, () => this.play(AUDIO.SFX.MENU_MOVE)],
+            [EV.MENU_SELECT, () => this.play(AUDIO.SFX.MENU_SELECT)],
             [EV.BOSS_LOCK, () => this.play(AUDIO.SFX.HOOT)],
             [EV.BOSS_DIVE, () => this.play(AUDIO.SFX.SCREECH)],
             [EV.BOSS_LAND, () => this.play(AUDIO.SFX.RUMBLE)],
@@ -105,7 +108,8 @@ export class SoundEffects
     private play (sfx: Sfx, volumeScale = 1, detune = 0): void
     {
         const spread = sfx.detune ? Phaser.Math.Between(-sfx.detune, sfx.detune) : 0;
-        this.scene.sound.play(sfx.key, { volume: sfx.volume * volumeScale, detune: detune + spread });
+        const level = volumeFactor(playerSettings.sfx, SETTINGS.STEPS);         // the player's sound setting
+        if (level > 0) this.scene.sound.play(sfx.key, { volume: sfx.volume * volumeScale * level, detune: detune + spread });
         sfxLog.push(sfx.key);
         if (sfxLog.length > AUDIO.LOG_SIZE) sfxLog.shift();
     }

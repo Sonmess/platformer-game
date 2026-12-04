@@ -2,7 +2,7 @@
 
 2D plošinovka do webového prehliadača s parallax scrollovacím pozadím. Cieľom je hra, ktorá sa hrá plynulo a vyzerá profesionálne.
 
-**Stav:** Milestone 7 je hotový a hra je dohraná od začiatku do konca — **Lost Cat** má päť levelov: dlhý **les** (~8 obrazoviek, 6 checkpointov)
+**Stav:** Milestone 8 je hotový (úvodná obrazovka s menu, ovládaním a nastaveniami) a hra je dohraná od začiatku do konca — **Lost Cat** má päť levelov: dlhý **les** (~8 obrazoviek, 6 checkpointov)
 s ježkami, vranami a hadíkmi, pohyblivými a prepadávacími plošinami, lianami a stromami na šplhanie, **jaskyňu**
 (~7 obrazoviek, 4 checkpointy) s vlastným terénom, pozadím a hudbou, padajúcimi stalaktitmi, tajnou miestnosťou so zlatou
 rybičkou a východom do mesačnej noci, a **les za súmraku** (~7 obrazoviek, 5 checkpointov) s mesiacom a hviezdami,
@@ -10,7 +10,9 @@ večernou hudbou, netopiermi a jazerom, kde mačka skočí do lodičky, a **plav
 hry: pohľad zozadu za lodičkou, kormidlovanie medzi kameňmi, kmeňmi, bobrami, prúdmi a vírmi, vodopád v polovici a
 živé brehy so zvieratkami, a nakoniec **svitanie** (~8 obrazoviek, 5 checkpointov): od móla, kde lodička pristála,
 lesom, ktorý sa postupne rozjasňuje do ranného slnka, s balvanom, za ktorým je zlatá rybička, výťahom na útes a súbojom
-so sovou pred chalúpkou, kde mačka býva. Hra končí obrazovkou „Mačka je doma!“ so súhrnom celej cesty. Hra si pamätá odomknuté levely, úvodná obrazovka ponúkne pokračovať alebo vybrať level. Mačka začína
+so sovou pred chalúpkou, kde mačka býva. Hra končí obrazovkou „Mačka je doma!“ so súhrnom celej cesty. Úvodná obrazovka má menu **Hrať / Pokračovať** (s výberom odomknutého levelu), **Ovládanie** (klávesy v skupinách
+s malými animovanými mačkami) a **Nastavenia** (hlasitosť hudby a zvukov zvlášť, vymazanie postupu); v pozadí sa
+prelínajú lesy a jaskyňa zo všetkých plošinových levelov. Hra si pamätá odomknuté levely a nastavenia. Mačka začína
 s 3 životmi (pierkami si môže nazbierať až 9), má mňaukanie, pazúriky a klbko vlny ako power-up; životy a body sa
 prenášajú do ďalšieho levelu. Postup a rozhodnutia: [`docs/gameplan.md`](docs/gameplan.md).
 
@@ -26,8 +28,10 @@ prenášajú do ďalšieho levelu. Postup a rozhodnutia: [`docs/gameplan.md`](do
 | C | útok pazúrikmi (zasiahnutý nepriateľ utečie z levelu) |
 | Esc alebo P | pauza (v pauze Q = úvodná obrazovka) |
 | M | hudba zapnúť / vypnúť |
-| Enter | hrať / pokračovať od posledného odomknutého levelu (na úvodnej obrazovke) |
-| ← → | výber z odomknutých levelov (na úvodnej obrazovke) |
+| ↑ ↓ (W S) | výber položky v menu úvodnej obrazovky a v nastaveniach |
+| Enter | potvrdiť: hrať / pokračovať, otvoriť Ovládanie alebo Nastavenia (na úvodnej obrazovke) |
+| ← → | výber z odomknutých levelov (na riadku Hrať), hlasitosť a Áno / Nie (v nastaveniach) |
+| Esc | späť z Ovládania a Nastavení do menu |
 | Enter / R / Esc | ďalší level / ten istý level znova / úvodná obrazovka (na obrazovke s výsledkami) |
 | Enter alebo Esc | úvodná obrazovka (na záverečnej obrazovke „Mačka je doma!“) |
 
@@ -88,7 +92,7 @@ npm run test:e2e                  # len Playwright scenáre
 | `src/` | Hra: `config` (ladiace konštanty), `core` (eventy, stav), `scenes`, `entities`, `systems` (vstup, kamera, parallax, efekty, zvuk) |
 | `src/levels/level1.json`, `level2.json`, `level3.json`, `level5.json` | Levely (Tiled JSON); `level4.json` = trasa plavby |
 | `public/assets/` | Grafika, písmo a zvuky; zdroje a licencie v `CREDITS.md` |
-| `tools/` | Generátory vlastnej grafiky (`sprites.mjs`), dlaždíc terénu (`tiles.mjs`), pozadia jaskyne a oblohy za súmraku a za svitania (`parallax.mjs`), východu z jaskyne, jazera a móla (`exit.mjs`), grafiky plavby (`river.mjs`), rekvizít svitania — sova, balvan, chalúpka (`dawn.mjs`), zvukov (`sfx.mjs`) a hudby (`music.mjs`); spoločný syntetizátor `synth.mjs` |
+| `tools/` | Generátory vlastnej grafiky (`sprites.mjs`), číslic písma (`digits.mjs`), dlaždíc terénu (`tiles.mjs`), pozadia jaskyne a oblohy za súmraku a za svitania (`parallax.mjs`), východu z jaskyne, jazera a móla (`exit.mjs`), grafiky plavby (`river.mjs`), rekvizít svitania — sova, balvan, chalúpka (`dawn.mjs`), zvukov (`sfx.mjs`) a hudby (`music.mjs`); spoločný syntetizátor `synth.mjs` |
 | `tests/` | Unit (Vitest) a e2e (Playwright) testy |
 | `CLAUDE.md` | Pravidlá projektu pre Claude |
 | `.claude/skills/phaser-platformer/` | Claude skill: pocit zo skoku, parallax, efekty, architektúra, testovanie |

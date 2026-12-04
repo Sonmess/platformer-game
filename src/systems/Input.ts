@@ -34,13 +34,16 @@ export interface InputSnapshot {
     /** Arrow presses (also a tap shorter than a frame), for menus such as the level choice. */
     leftPressed: boolean;
     rightPressed: boolean;
+    /** Up / down presses (↑ W / ↓ S), for menus. */
+    upPressed: boolean;
+    downPressed: boolean;
 }
 
 /** No key held or pressed: the cat stands still (e.g. on its way home, when it walks by itself). */
 export const IDLE_INPUT: Readonly<InputSnapshot> = {
     left: false, right: false, down: false, up: false, jumpHeld: false, jumpPressed: false, jumpReleased: false, jumpButtonPressed: false,
     confirmPressed: false, backPressed: false, pausePressed: false, quitPressed: false, mutePressed: false, meowPressed: false,
-    clawPressed: false, replayPressed: false, leftPressed: false, rightPressed: false
+    clawPressed: false, replayPressed: false, leftPressed: false, rightPressed: false, upPressed: false, downPressed: false
 };
 
 /** Keys held by the dev test API; merged with the keyboard so they behave like real keys. */
@@ -49,8 +52,8 @@ export const virtualKeys = new Set<VirtualKey>();
 const K = Phaser.Input.Keyboard.KeyCodes;
 
 /** Actions read as edges (pressed/released), not only as held. */
-type EdgeAction = 'jump' | 'up' | 'confirm' | 'back' | 'pause' | 'quit' | 'mute' | 'meow' | 'claw' | 'replay' | 'left' | 'right';
-const EDGE_ACTIONS: EdgeAction[] = ['jump', 'up', 'confirm', 'back', 'pause', 'quit', 'mute', 'meow', 'claw', 'replay', 'left', 'right'];
+type EdgeAction = 'jump' | 'up' | 'confirm' | 'back' | 'pause' | 'quit' | 'mute' | 'meow' | 'claw' | 'replay' | 'left' | 'right' | 'down';
+const EDGE_ACTIONS: EdgeAction[] = ['jump', 'up', 'confirm', 'back', 'pause', 'quit', 'mute', 'meow', 'claw', 'replay', 'left', 'right', 'down'];
 
 /** One normalized snapshot per frame; the Player never reads devices directly. */
 export class Input
@@ -120,7 +123,7 @@ export class Input
 
     read (): InputSnapshot
     {
-        const [jump, up, confirm, back, pause, quit, mute, meow, claw, replay, left, right] = EDGE_ACTIONS.map(a => this.edges(a));
+        const [jump, up, confirm, back, pause, quit, mute, meow, claw, replay, left, right, down] = EDGE_ACTIONS.map(a => this.edges(a));
         const jumpHeld = jump.held || up.held;
         this.downSeen.clear();
         this.upSeen.clear();
@@ -142,7 +145,9 @@ export class Input
             clawPressed: claw.pressed,
             replayPressed: replay.pressed,
             leftPressed: left.pressed,
-            rightPressed: right.pressed
+            rightPressed: right.pressed,
+            upPressed: up.pressed,
+            downPressed: down.pressed
         };
     }
 }

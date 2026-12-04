@@ -40,13 +40,26 @@ export class Parallax
     private maxScroll = 0;
     private sun: Phaser.GameObjects.Image | null = null;
     private readonly sunDef: SunDef | null;
+    /** Its own sky (a screen-sized rectangle) when several backgrounds blend on one screen (the title). */
+    private sky: Phaser.GameObjects.Rectangle | null = null;
+    /** Every object with its depth relative to the background's base depth (to move the whole background). */
+    private readonly parts: { obj: Phaser.GameObjects.Components.Depth & Phaser.GameObjects.Components.AlphaSingle & Phaser.GameObjects.Components.Visible; rel: number }[] = [];
+    /** The whole background's opacity (1 = as drawn); a fading-in sky layer is scaled by it too. */
+    private opacity = 1;
 
-    constructor (scene: Phaser.Scene, layers: readonly ParallaxLayerDef[], skyColor: string, sun?: SunDef)
+    /** `ownSky`: draw the sky colour as its own rectangle instead of the camera's background (to blend backgrounds). */
+    constructor (scene: Phaser.Scene, layers: readonly ParallaxLayerDef[], skyColor: string, sun?: SunDef, opts: { ownSky?: boolean } = {})
     {
         this.sunDef = sun ?? null;
         const { width, height } = scene.scale;
         const camera = scene.cameras.main;
-        camera.setBackgroundColor(skyColor);
+        if (opts.ownSky) {
+            this.sky = scene.add.rectangle(0, 0, width, height, Phaser.Display.Color.HexStringToColor(skyColor).color)
+                .setOrigin(0).setScrollFactor(0).setDepth(DEPTH.PARALLAX - 1);
+            this.parts.push({ obj: this.sky, rel: -1 });
+        } else {
+            camera.setBackgroundColor(skyColor);
+        }
 
         layers.forEach((def, i) => {
             const depth = DEPTH.PARALLAX + i * 2;
@@ -60,8 +73,13 @@ export class Parallax
                     .setOrigin(0).setScrollFactor(0).setDepth(depth + 1);
             }
             this.layers.push({ sprite, def, fill });
+            this.parts.push({ obj: sprite, rel: i * 2 });
+            if (fill) this.parts.push({ obj: fill, rel: i * 2 + 1 });
             // The sun rises between the skies (depth 0, 1) and the forest layers.
-            if (sun && i === 1) this.sun = scene.add.image(sun.x, sun.fromY, sun.key).setScrollFactor(0).setDepth(depth + 1);
+            if (sun && i === 1) {
+                this.sun = scene.add.image(sun.x, sun.fromY, sun.key).setScrollFactor(0).setDepth(depth + 1);
+                this.parts.push({ obj: this.sun, rel: i * 2 + 1 });
+            }
         });
         this.applyProgress(0);
 
@@ -85,10 +103,31 @@ export class Parallax
         const eased = smoothstep(p);
         for (const { sprite, def, fill } of this.layers) {
             if (def.tintTo !== undefined && def.tint !== undefined) sprite.setTint(lerpColor(def.tint, def.tintTo, eased));
-            if (def.fadeIn) sprite.setAlpha(eased);
+            if (def.fadeIn) sprite.setAlpha(eased * this.opacity);
             if (fill && def.fillBelowTo !== undefined && def.fillBelow !== undefined) fill.setFillStyle(lerpColor(def.fillBelow, def.fillBelowTo, eased));
         }
         if (this.sun && this.sunDef) this.sun.setY(Math.round(sunY(p, this.sunDef.fromY, this.sunDef.toY, this.sunDef.start)));
+    }
+
+    /** Moves the whole background to draw from `base` up (the title puts the one fading in over the other). */
+    setDepthBase (base: number): this
+    {
+        for (const { obj, rel } of this.parts) obj.setDepth(base + rel);
+        return this;
+    }
+
+    /** The whole background's opacity (0..1); at 0 it is not drawn at all. */
+    setOpacity (a: number): this
+    {
+        this.opacity = a;
+        for (const { obj } of this.parts) obj.setVisible(a > 0).setAlpha(a);
+        this.applyProgress(this.progress);      // a fading-in sky layer keeps its own share
+        return this;
+    }
+
+    get alpha (): number
+    {
+        return this.opacity;
     }
 
     /** The sun's screen y (null without a sun); for the test API. */

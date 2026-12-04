@@ -1,24 +1,53 @@
 import Phaser, { Scene } from 'phaser';
-import { ANIM, ASSETS, AUDIO, GAME, GROUND_TILES, HUD, LEVELS, PLATFORM_LEVELS, PROGRESS, TILE, TITLE, levelDef, levelScene } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, GAME, GROUND_TILES, HUD, LEVELS, PLATFORM_LEVELS, PROGRESS, SETTINGS, TILE, TITLE, levelDef, levelScene, type PlatformLevelDef } from '../config/constants';
+import { EV, events } from '../core/events';
+import { SETTINGS_ROWS, TitleMenu, type SettingsRow, type TitleScreen } from '../core/menu';
+import { backdropAt } from '../core/backdrop';
+import { clearProgress, playerSettings, saveSettings, stepVolume } from '../core/settings';
 import { tileVariant } from '../core/tiles';
 import { browserStore, loadUnlocked, stepLevel } from '../core/progress';
+import { SoundEffects } from '../systems/Audio';
 import { Input } from '../systems/Input';
 import { music } from '../systems/Music';
 import { Parallax } from '../systems/Parallax';
 
 /**
- * Title screen: the forest drifts by while the cat runs in place on a strip of ground.
- * Confirm (Enter/R) fades into the level.
+ * Title screen: the platform levels' backgrounds drift by in turn, fading from one into the next (`backdropAt()` in
+ * src/core/backdrop.ts), while the cat runs in place on a strip of that level's ground. Under the name a small menu
+ * (M8, `TitleMenu` in src/core/menu.ts): Play / Continue (← → choose the level), Controls and Settings, each of the
+ * last two a screen of its own over the same background. Starting fades into the level.
  */
 export class Title extends Scene
 {
     private controls: Input;
-    private parallax: Parallax;
-    private ground: Phaser.Tilemaps.TilemapLayer;
+    /** One background and ground strip per platform level, in level order; exposed (level numbers) to the test API. */
+    private backdrops: { level: number; parallax: Parallax; ground: Phaser.Tilemaps.TilemapLayer }[] = [];
+    backdrop = { level: 1, next: 1, t: 0 };
     /** World column of the strip's first tile (the variants scroll along with the ground). */
     private groundCol = -1;
-    private prompt: Phaser.GameObjects.Text;
+    readonly menu = new TitleMenu();
+    private items: { play: Phaser.GameObjects.Text; controls: Phaser.GameObjects.Text; settings: Phaser.GameObjects.Text };
     private levelText: Phaser.GameObjects.Text;
+    private pointer: Phaser.GameObjects.Image;
+    private hint: Phaser.GameObjects.Text;
+    private nameText: Phaser.GameObjects.Text;
+    private runner: Phaser.GameObjects.Sprite;
+    /** The Settings screen's parts (built once, redrawn by renderSettings()). */
+    private set!: {
+        rows: Record<SettingsRow, Phaser.GameObjects.Text>;
+        cells: Record<'music' | 'sfx', Phaser.GameObjects.Rectangle[]>;
+        percent: Record<'music' | 'sfx', Phaser.GameObjects.Text>;
+        ask: Phaser.GameObjects.Text[];
+        yes: Phaser.GameObjects.Text;
+        no: Phaser.GameObjects.Text;
+        status: Phaser.GameObjects.Text;
+        pointer: Phaser.GameObjects.Image;
+    };
+    /** Until when (shownMs) "the progress is cleared" shows. */
+    private clearedUntil = 0;
+    /** The little cats on the Controls screen, by what they act out. */
+    private icons: Partial<Record<'run' | 'jump' | 'climb' | 'meow' | 'claw', Phaser.GameObjects.Sprite>> = {};
+    private screens: Record<Exclude<TitleScreen, 'menu'>, Phaser.GameObjects.Container>;
     /** Highest unlocked level (saved progress) and the one Enter starts; exposed to the test API. */
     unlocked = 1;
     selected = 1;
@@ -35,45 +64,55 @@ export class Title extends Scene
     init ()
     {
         this.shownMs = 0;
+        this.clearedUntil = 0;
         this.scrollX = 0;
         this.groundCol = -1;
         this.starting = false;
+        this.menu.screen = 'menu';
+        this.menu.selected = 0;
         this.unlocked = loadUnlocked(browserStore(), PROGRESS.STORAGE_KEY, LEVELS.length);
         this.selected = this.unlocked;      // continue where the player got to
     }
 
     create ()
     {
-        this.parallax = new Parallax(this, PLATFORM_LEVELS[0].parallax, PLATFORM_LEVELS[0].skyColor);
-        this.ground = this.createGround();
+        this.backdrops = PLATFORM_LEVELS.map(def => {
+            const parallax = new Parallax(this, def.parallax, def.skyColor, def.sun, { ownSky: true });
+            if (def.sun) parallax.applyProgress(TITLE.BACKDROP.DAWN_PROGRESS);     // the dawn, the sun up beside the name
+            return { level: LEVELS.indexOf(def) + 1, parallax, ground: this.createGround(def) };
+        });
+        this.showBackdrop();
 
-        this.add.sprite(TITLE.CAT_X, TITLE.GROUND_ROW * TILE, ASSETS.CAT.run.key)
+        this.runner = this.add.sprite(TITLE.CAT_X, TITLE.GROUND_ROW * TILE, ASSETS.CAT.run.key)
             .setOrigin(0.5, 1).play(ANIM.CAT_RUN);
 
-        const cx = GAME.WIDTH / 2;
-        const style = (fontSize: string, strokeThickness: number = HUD.TEXT_STROKE_WIDTH): Phaser.Types.GameObjects.Text.TextStyle => ({
-            fontFamily: HUD.FONT_FAMILY, fontSize, color: HUD.TEXT_COLOR, align: 'center',
-            stroke: HUD.TEXT_STROKE, strokeThickness, testString: HUD.TEXT_METRICS
-        });
-        this.add.text(cx, TITLE.NAME_Y, TITLE.TEXT.NAME, style(TITLE.NAME_SIZE, 2 * HUD.TEXT_STROKE_WIDTH)).setOrigin(0.5);
-        const controls = this.add.text(cx, TITLE.CONTROLS_Y, TITLE.TEXT.CONTROLS.join('\n'), { ...style(TITLE.LINE_SIZE), lineSpacing: TITLE.LINE_GAP })
-            .setOrigin(0.5, 0).setDepth(1);
-        const { COLOR, ALPHA, PADDING } = TITLE.PANEL;
-        this.add.rectangle(cx, controls.y + controls.height / 2, controls.width + 2 * PADDING, controls.height + 2 * PADDING, COLOR, ALPHA);
-        this.prompt = this.add.text(cx, TITLE.PROMPT_Y, TITLE.TEXT.PROMPT, style(TITLE.PROMPT_SIZE)).setOrigin(0.5);
-        this.levelText = this.add.text(cx, TITLE.LEVEL_Y, '', style(TITLE.LINE_SIZE)).setOrigin(0.5);
-        this.showLevel();
+        const cx = GAME.WIDTH / 2, M = TITLE.MENU;
+        this.nameText = this.add.text(cx, TITLE.NAME_Y, TITLE.TEXT.NAME, this.style(TITLE.NAME_SIZE, 2 * HUD.TEXT_STROKE_WIDTH)).setOrigin(0.5);
+        this.items = {
+            play: this.add.text(cx, M.PLAY_Y, '', this.style(TITLE.ITEM_SIZE)).setOrigin(0.5),
+            controls: this.add.text(cx, M.CONTROLS_Y, TITLE.TEXT.CONTROLS_ITEM, this.style(TITLE.ITEM_SIZE)).setOrigin(0.5),
+            settings: this.add.text(cx, M.SETTINGS_Y, TITLE.TEXT.SETTINGS_ITEM, this.style(TITLE.ITEM_SIZE)).setOrigin(0.5)
+        };
+        this.levelText = this.add.text(cx, M.LEVEL_Y, '', this.style(TITLE.LINE_SIZE)).setOrigin(0.5);
+        this.pointer = this.add.image(0, 0, ASSETS.CAT.head.key).setOrigin(1, 0.5);
+        this.hint = this.add.text(cx, M.HINT_Y, TITLE.TEXT.HINT, this.style(TITLE.LINE_SIZE)).setOrigin(0.5);
+        this.screens = {
+            controls: this.createControlsScreen(),
+            settings: this.createSettingsScreen()
+        };
+        this.showMenu();
 
         this.controls = new Input(this);
         this.controls.reset();      // a key still held from the previous screen is not a new press here
+        new SoundEffects(this);     // the menu's clicks (it only hears menu events here)
         music.start(this, AUDIO.TITLE_MUSIC);
         this.cameras.main.fadeIn(TITLE.FADE_MS);
     }
 
-    /** Exposed to the test API. */
+    /** The pointer at the chosen item is showing (it blinks); exposed to the test API. */
     get promptVisible (): boolean
     {
-        return this.prompt?.visible ?? false;
+        return this.pointer?.visible ?? false;
     }
 
     update (_time: number, delta: number)
@@ -81,54 +120,248 @@ export class Title extends Scene
         // Count from deltas: the scene clock's `now` is stale inside create() of a freshly started scene.
         this.shownMs += delta;
         this.scrollX += TITLE.DRIFT_SPEED * delta / 1000;
-        this.parallax.scrollTo(this.scrollX);
-        this.ground.x = -(Math.round(this.scrollX) % TILE);
+        for (const b of this.backdrops) {
+            b.parallax.scrollTo(this.scrollX);
+            b.ground.x = -(Math.round(this.scrollX) % TILE);
+        }
         this.paintGround(Math.floor(Math.round(this.scrollX) / TILE));
-        this.prompt.setVisible(Math.floor(this.shownMs / TITLE.PROMPT_BLINK_MS) % 2 === 0);
+        this.showBackdrop();
+        this.pointer.setVisible(this.menu.screen === 'menu' && Math.floor(this.shownMs / TITLE.PROMPT_BLINK_MS) % 2 === 0);
+        if (this.menu.screen === 'controls') this.actOut(this.shownMs);
+        if (this.menu.screen === 'settings') this.renderSettings();
 
         const input = this.controls.read();
         music.handleKeys(input);
-        const dir = (input.rightPressed ? 1 : 0) - (input.leftPressed ? 1 : 0);
-        if (dir !== 0 && !this.starting) {
-            this.selected = stepLevel(this.selected, dir, this.unlocked);
-            this.showLevel();
+        if (this.starting || this.shownMs < TITLE.INPUT_DELAY_MS) return;
+        const actions = this.menu.handle(input);
+        if (actions.length === 0) return;
+        for (const action of actions) switch (action.kind) {
+            case 'move':
+                events.emit(EV.MENU_MOVE, {});
+                break;
+            case 'level': {
+                const before = this.selected;
+                this.selected = stepLevel(this.selected, action.dir, this.unlocked);
+                if (this.selected !== before) events.emit(EV.MENU_MOVE, {});
+                break;
+            }
+            case 'start': {
+                this.starting = true;
+                events.emit(EV.MENU_SELECT, {});
+                const camera = this.cameras.main;
+                camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(levelScene(this.selected), { level: this.selected, entry: 'new' }));
+                camera.fadeOut(TITLE.FADE_MS);
+                break;
+            }
+            case 'open':
+            case 'close':
+            case 'ask':
+                events.emit(EV.MENU_SELECT, {});
+                break;
+            case 'cancel':
+                events.emit(EV.MENU_MOVE, {});
+                break;
+            case 'volume': {
+                const before = playerSettings[action.which];
+                playerSettings[action.which] = stepVolume(before, action.dir, SETTINGS.STEPS);
+                if (playerSettings[action.which] === before) break;
+                saveSettings(browserStore(), SETTINGS.STORAGE_KEY, playerSettings);
+                if (action.which === 'music') music.refresh();
+                events.emit(EV.MENU_MOVE, {});      // for the sounds this click is the sample, at the new volume
+                break;
+            }
+            case 'clear':
+                clearProgress(browserStore(), [PROGRESS.STORAGE_KEY, PROGRESS.TREASURES_KEY]);
+                this.unlocked = 1;
+                this.selected = 1;
+                this.clearedUntil = this.shownMs + TITLE.SETTINGS.STATUS_MS;
+                events.emit(EV.MENU_SELECT, {});
+                break;
         }
-        if (input.confirmPressed && this.shownMs >= TITLE.INPUT_DELAY_MS && !this.starting) {
-            this.starting = true;
-            const camera = this.cameras.main;
-            camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(levelScene(this.selected), { level: this.selected, entry: 'new' }));
-            camera.fadeOut(TITLE.FADE_MS);
-        }
+        this.showMenu();
     }
 
-    /** The chosen level's line (arrows where there is more to choose) and the prompt that goes with it. */
-    private showLevel (): void
+    private style (fontSize: string, strokeThickness: number = HUD.TEXT_STROKE_WIDTH): Phaser.Types.GameObjects.Text.TextStyle
     {
-        const n = this.selected;
-        this.levelText.setText(TITLE.TEXT.level(n, levelDef(n).name, n > 1, n < this.unlocked));
-        this.prompt.setText(this.unlocked > 1 && n === this.unlocked ? TITLE.TEXT.CONTINUE : TITLE.TEXT.PROMPT);
+        return {
+            fontFamily: HUD.FONT_FAMILY, fontSize, color: HUD.TEXT_COLOR, align: 'center',
+            stroke: HUD.TEXT_STROKE, strokeThickness, testString: HUD.TEXT_METRICS
+        };
     }
 
-    /** Tile variants for the strip starting at world column `col`, so stones and flowers move with the ground. */
+    /** The menu (or the open screen): the chosen item highlighted with the pointer, the level line under Play. */
+    private showMenu (): void
+    {
+        const M = TITLE.MENU, inMenu = this.menu.screen === 'menu';
+        const n = this.selected, onPlay = this.menu.item === 'play';
+        this.items.play.setText(this.unlocked > 1 && n === this.unlocked ? TITLE.TEXT.CONTINUE : TITLE.TEXT.PLAY);
+        this.levelText.setText(TITLE.TEXT.level(n, levelDef(n).name, onPlay && n > 1, onPlay && n < this.unlocked));
+        for (const [key, text] of Object.entries(this.items) as [keyof typeof this.items, Phaser.GameObjects.Text][]) {
+            const chosen = key === this.menu.item;
+            text.setVisible(inMenu).setColor(chosen ? M.CHOSEN_COLOR : M.COLOR).setAlpha(chosen ? 1 : M.DIM_ALPHA);
+        }
+        this.levelText.setVisible(inMenu).setAlpha(onPlay ? 1 : M.DIM_ALPHA);
+        this.hint.setVisible(inMenu);
+        this.nameText.setVisible(inMenu);
+        this.runner.setVisible(inMenu);
+        const at = this.items[this.menu.item];
+        this.pointer.setPosition(at.x - at.width / 2 - M.POINTER_GAP, at.y);
+        for (const [key, screen] of Object.entries(this.screens)) screen.setVisible(this.menu.screen === key);
+        if (this.menu.screen === 'settings') this.renderSettings();
+    }
+
+    /** Settings: Music and Sounds (a bar of steps and a percentage), Clear progress (asks first), Back. */
+    private createSettingsScreen (): Phaser.GameObjects.Container
+    {
+        const S = TITLE.SETTINGS, T = TITLE.TEXT, cx = GAME.WIDTH / 2;
+        const screen = this.createScreen(TITLE.TEXT.SETTINGS_ITEM, []);
+        const line = (x: number, y: number, text: string, originX = 0) => {
+            const t = this.add.text(x, y, text, this.style(TITLE.LINE_SIZE)).setOrigin(originX, 0.5);
+            screen.add(t);
+            return t;
+        };
+        const labels: Record<SettingsRow, string> = { music: T.MUSIC_ROW, sfx: T.SFX_ROW, clear: T.CLEAR_ROW, back: T.BACK_ROW };
+        const rows = Object.fromEntries(SETTINGS_ROWS.map(r => [r, line(S.LABEL_X, S.ROWS_Y[r], labels[r])])) as Record<SettingsRow, Phaser.GameObjects.Text>;
+        const C = S.CELL;
+        const bar = (y: number) => Array.from({ length: SETTINGS.STEPS }, (_, i) => {
+            const cell = this.add.rectangle(S.BAR_X + i * (C.W + C.GAP), y, C.W, C.H, C.OFF).setOrigin(0, 0.5).setStrokeStyle(1, C.EDGE);
+            screen.add(cell);
+            return cell;
+        });
+        const cells = { music: bar(S.ROWS_Y.music), sfx: bar(S.ROWS_Y.sfx) };
+        const percent = { music: line(S.PERCENT_X, S.ROWS_Y.music, ''), sfx: line(S.PERCENT_X, S.ROWS_Y.sfx, '') };
+        const ask = [line(cx, S.ASK_Y, T.ASK, 0.5), line(cx, S.ASK_DETAIL_Y, T.ASK_DETAIL, 0.5)];
+        const yes = line(cx - S.ANSWER_DX, S.ANSWERS_Y, T.YES, 0.5), no = line(cx + S.ANSWER_DX, S.ANSWERS_Y, T.NO, 0.5);
+        const status = line(cx, S.STATUS_Y, T.CLEARED, 0.5);
+        line(cx, S.HINT_Y, T.SETTINGS_HINT, 0.5);
+        const pointer = this.add.image(0, 0, ASSETS.CAT.head.key).setOrigin(1, 0.5);
+        screen.add(pointer);
+        this.set = { rows, cells, percent, ask, yes, no, status, pointer };
+        return screen;
+    }
+
+    /** The Settings screen as it stands: the chosen row (or answer) highlighted with the pointer, the volumes. */
+    private renderSettings (): void
+    {
+        const M = TITLE.MENU, S = TITLE.SETTINGS, st = this.menu.settings, v = this.set;
+        for (const r of SETTINGS_ROWS) {
+            const chosen = !st.asking && st.item === r;
+            v.rows[r].setColor(chosen ? M.CHOSEN_COLOR : M.COLOR).setAlpha(chosen || st.asking && r === 'clear' ? 1 : M.DIM_ALPHA);
+        }
+        for (const which of ['music', 'sfx'] as const) {
+            v.cells[which].forEach((cell, i) => cell.setFillStyle(i < playerSettings[which] ? S.CELL.ON : S.CELL.OFF));
+            v.percent[which].setText(TITLE.TEXT.percent(playerSettings[which], SETTINGS.STEPS));
+        }
+        for (const t of [...v.ask, v.yes, v.no]) t.setVisible(st.asking);
+        v.yes.setColor(st.yes ? M.CHOSEN_COLOR : M.COLOR).setAlpha(st.yes ? 1 : M.DIM_ALPHA);
+        v.no.setColor(st.yes ? M.COLOR : M.CHOSEN_COLOR).setAlpha(st.yes ? M.DIM_ALPHA : 1);
+        v.status.setVisible(!st.asking && this.shownMs < this.clearedUntil);
+        const at = st.asking ? (st.yes ? v.yes : v.no) : v.rows[st.item];
+        const left = at.x - at.width * at.originX;
+        v.pointer.setPosition(left - M.POINTER_GAP, at.y).setVisible(Math.floor(this.shownMs / TITLE.PROMPT_BLINK_MS) % 2 === 0);
+    }
+
+    /** The text lines of the open screen (top to bottom), or none in the main menu; exposed to the test API. */
+    get screenLines (): string[]
+    {
+        if (this.menu.screen === 'menu') return [];
+        return this.screens[this.menu.screen].list
+            .filter((o): o is Phaser.GameObjects.Text => o instanceof Phaser.GameObjects.Text)
+            .sort((a, b) => a.y - b.y || a.x - b.x)
+            .map(t => t.text);
+    }
+
+    /** Controls: groups of keys, each move and ability with a little cat acting it out. */
+    private createControlsScreen (): Phaser.GameObjects.Container
+    {
+        const C = TITLE.CONTROLS, chosen = TITLE.MENU.CHOSEN_COLOR;
+        const screen = this.createScreen(TITLE.TEXT.CONTROLS_ITEM, []);
+        for (const row of TITLE.TEXT.CONTROLS) {
+            let x = row.icon ? C.TEXT_X : C.LABEL_X;
+            if (row.label) {
+                const label = this.add.text(C.LABEL_X, row.y, row.label, this.style(TITLE.LINE_SIZE)).setColor(chosen);
+                screen.add(label);
+                x = C.LABEL_X + label.width + C.LABEL_GAP;
+            }
+            if (row.text) screen.add(this.add.text(x, row.y, row.text, this.style(TITLE.LINE_SIZE)));
+            if (row.icon) {
+                const cat = this.add.sprite(C.ICON_X, row.y + 16, ASSETS.CAT.idle.key, 0).setOrigin(0.5, 1);
+                if (row.icon === 'run') cat.play(ANIM.CAT_RUN);
+                if (row.icon === 'climb') cat.play(ANIM.CAT_CLIMB);
+                cat.setData('baseY', cat.y);
+                this.icons[row.icon] = cat;
+                screen.add(cat);
+            }
+        }
+        return screen;
+    }
+
+    /** The cats on the Controls screen at `ms`: one hops, one meows, one swipes (the runner and climber just play). */
+    private actOut (ms: number): void
+    {
+        const { HOP, POSE, CLAW_DELAY_MS } = TITLE.CONTROLS, A = ASSETS.CAT;
+        const jump = this.icons.jump;
+        if (jump) {
+            const t = ms % HOP.CYCLE_MS, base = jump.getData('baseY') as number;
+            if (t < HOP.AIR_MS) {
+                const k = t / HOP.AIR_MS;
+                jump.setTexture(A.jump.key, k < 0.5 ? 0 : 1).setY(Math.round(base - Math.sin(k * Math.PI) * HOP.HEIGHT_PX));
+            } else {
+                jump.setTexture(A.idle.key, 0).setY(base);
+            }
+        }
+        const pose = (cat: Phaser.GameObjects.Sprite | undefined, key: string, at: number) =>
+            cat?.setTexture((at % POSE.CYCLE_MS) < POSE.SHOW_MS ? key : A.idle.key, 0);
+        pose(this.icons.meow, A.meow.key, ms);
+        pose(this.icons.claw, A.claw.key, ms + POSE.CYCLE_MS - CLAW_DELAY_MS);
+    }
+
+    /** A screen over the background: a dark panel, its name, the lines, and how to go back. */
+    private createScreen (heading: string, lines: readonly string[]): Phaser.GameObjects.Container
+    {
+        const S = TITLE.SCREEN, cx = GAME.WIDTH / 2;
+        const panel = this.add.rectangle(cx, (S.TOP + S.BOTTOM) / 2, S.WIDTH, S.BOTTOM - S.TOP, TITLE.PANEL.COLOR, TITLE.PANEL.ALPHA);
+        const title = this.add.text(cx, S.HEADING_Y, heading, this.style(TITLE.ITEM_SIZE)).setOrigin(0.5, 0).setColor(TITLE.MENU.CHOSEN_COLOR);
+        const back = this.add.text(cx + S.WIDTH / 2 - S.BACK_INSET, S.BACK_Y, TITLE.TEXT.BACK, this.style(TITLE.LINE_SIZE)).setOrigin(1, 0);
+        const parts: Phaser.GameObjects.GameObject[] = [panel, title, back];
+        if (lines.length) parts.push(this.add.text(cx, S.BODY_Y, lines.join('\n'), { ...this.style(TITLE.LINE_SIZE), lineSpacing: TITLE.LINE_GAP }).setOrigin(0.5, 0));
+        return this.add.container(0, 0, parts).setVisible(false);
+    }
+
+    /** The background in turn, and the next one fading in over it (the rest are not drawn). */
+    private showBackdrop (): void
+    {
+        const B = TITLE.BACKDROP;
+        const m = backdropAt(this.shownMs, this.backdrops.length, B.SHOW_MS, B.FADE_MS);
+        this.backdrops.forEach((b, i) => {
+            const front = i === m.next && m.t > 0 && i !== m.current;
+            const a = i === m.current ? 1 : front ? m.t : 0;
+            b.parallax.setDepthBase(front ? B.FRONT_DEPTH : B.BACK_DEPTH).setOpacity(a);
+            b.ground.setDepth(front ? B.FRONT_GROUND_DEPTH : B.GROUND_DEPTH).setAlpha(a).setVisible(a > 0);
+        });
+        this.backdrop = { level: this.backdrops[m.current].level, next: this.backdrops[m.next].level, t: m.t };
+    }
+
+    /** Tile variants for the strips starting at world column `col`, so stones and flowers move with the ground. */
     private paintGround (col: number): void
     {
         if (col === this.groundCol) return;
         this.groundCol = col;
         const { TOP, FILL } = TITLE.GROUND_TILES;
-        this.ground.forEachTile(t => {
+        for (const { ground } of this.backdrops) ground.forEachTile(t => {
             t.index = tileVariant(t.y === 0 ? TOP : FILL, col + t.x, TITLE.GROUND_ROW + t.y, GROUND_TILES.VARIANTS, GROUND_TILES.PLAIN_SHARE);
         });
     }
 
-    /** One screen (plus a tile to scroll into) of the level's ground: grass top, earth below. */
-    private createGround (): Phaser.Tilemaps.TilemapLayer
+    /** One screen (plus a tile to scroll into) of a level's ground: its top row, earth below. */
+    private createGround (def: PlatformLevelDef): Phaser.Tilemaps.TilemapLayer
     {
         const cols = GAME.WIDTH / TILE + 1;
         const rows = Math.ceil(GAME.HEIGHT / TILE) - TITLE.GROUND_ROW;
         const { TOP, FILL } = TITLE.GROUND_TILES;
         const data = Array.from({ length: rows }, (_, r) => Array(cols).fill(r === 0 ? TOP : FILL));
         const map = this.make.tilemap({ data, tileWidth: TILE, tileHeight: TILE });
-        const tileset = map.addTilesetImage(PLATFORM_LEVELS[0].map, PLATFORM_LEVELS[0].tiles.key, TILE, TILE, 0, 0, 1)!;
+        const tileset = map.addTilesetImage(def.map, def.tiles.key, TILE, TILE, 0, 0, 1)!;
         return (map.createLayer(0, tileset, 0, TITLE.GROUND_ROW * TILE) as Phaser.Tilemaps.TilemapLayer).setScrollFactor(0);
     }
 }

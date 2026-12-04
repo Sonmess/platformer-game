@@ -53,6 +53,12 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - Hudba pre úvodnú obrazovku („Cesta domov“: téma hry, smutnejšia — mačka hľadá domov; `title.wav`) a pre záverečnú
   obrazovku („Ranné slnko“: hrejivá úľava; `ending.wav`), obe z `tools/music.mjs`, vybrané z návrhov (2026-12-04)
 
+## Hotové v M8 (pozri `docs/gameplan.md`)
+
+- Úvodná obrazovka: menu s obrazovkami Ovládanie a Nastavenia (hlasitosť hudby a zvukov zvlášť, vymazanie postupu),
+  pozadie prelínajúce sa cez plošinové levely (ADR 0014, 2026-12-04)
+- Čitateľné číslice: vlastné 0–9 k písmu Pixelify Sans (5 nevyzerá ako S, 0 ako O, 2 ako Z) (2026-12-04)
+
 ## Ďalšie míľniky
 
 - [ ] **Nočný level so svetluškami** — tma, svetlušky ako svetlo a cesta (nadväzuje na „svetlušky a tma“) (2026-12-04)
@@ -78,6 +84,7 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - [ ] Rieka so zákrutami a zmenou rýchlosti (plavba v M6 je zatiaľ rovná) (2026-11-24)
 - [ ] Dvojskok / wall jump — rozšírenie pohybu
 - [ ] Dotykové ovládanie pre mobil + gamepad
+- [ ] Obtiažnosť v nastaveniach (napríklad viac životov na začiatku) — menu z M8 ju ľahko pojme (2026-12-04)
 - [ ] Adaptívna hudba
 - [ ] Nastavenia: hlasitosť, reduce motion, ich ukladanie
 - [ ] Verejné nasadenie (GitHub Pages / itch.io)

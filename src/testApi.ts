@@ -12,6 +12,7 @@ import { EV, events } from './core/events';
 import { Snake } from './entities/Snake';
 import { Bat } from './entities/Bat';
 import { sfxLog } from './systems/Audio';
+import { playerSettings } from './core/settings';
 import { music } from './systems/Music';
 import type { ClawSwipe } from './core/claw';
 import { driftSpeed } from './core/river';
@@ -114,8 +115,17 @@ export interface GameState {
     sfx: string[];
     /** The level is frozen under the pause overlay. */
     paused: boolean;
-    /** While the title screen is shown: background scroll (px) and the blinking prompt. */
-    title: { scrollX: number; promptVisible: boolean; unlocked: number; selected: number } | null;
+    /**
+     * While the title screen is shown: background scroll (px), the blinking pointer at the chosen item, the levels
+     * unlocked / chosen, and the menu (M8): the screen shown and the chosen item.
+     */
+    title: { scrollX: number; promptVisible: boolean; unlocked: number; selected: number; menu: { screen: string; item: string }; screenLines: string[];
+        /** The Settings screen: the chosen row, and whether it asks "really clear the progress?" (with Yes chosen). */
+        settings: { row: string; asking: boolean; yes: boolean };
+        /** The background (M8): the level shown, the next one, and how far it has faded in (0..1). */
+        backdrop: { level: number; next: number; t: number } } | null;
+    /** The player's settings (M8): music and sound volume in steps (0..SETTINGS.STEPS). */
+    settings: { music: number; sfx: number };
     /** Result lines while the LevelComplete screen is shown; `finalScreen` = after the last level. */
     results: string[] | null;
     finalScreen: boolean;
@@ -277,7 +287,9 @@ export function installTestApi (game: Phaser.Game): void
                 sfx: [...sfxLog],
                 music: { ...music.state, instances: game.sound.getAll(music.state.track).length },
                 paused: (gs?.sys.isPaused() || rs?.sys.isPaused()) ?? false,
-                title: title?.sys.isActive() ? { scrollX: title.scrollX, promptVisible: title.promptVisible, unlocked: title.unlocked, selected: title.selected } : null,
+                title: title?.sys.isActive() ? { scrollX: title.scrollX, promptVisible: title.promptVisible, unlocked: title.unlocked, selected: title.selected, menu: { screen: title.menu.screen, item: title.menu.item }, screenLines: title.screenLines,
+                    settings: { row: title.menu.settings.item, asking: title.menu.settings.asking, yes: title.menu.settings.yes }, backdrop: { ...title.backdrop } } : null,
+                settings: { ...playerSettings },
                 results: results?.sys.isActive() ? [...results.lines] : null,
                 finalScreen: results?.sys.isActive() ? results.final : false,
                 home: g?.cottage ? { doorX: g.cottage.doorX, open: g.cottage.open, phase: g.homecoming?.phase ?? null, catAlpha: g.player.sprite.alpha } : null,

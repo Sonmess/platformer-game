@@ -189,7 +189,7 @@ const SFX = {
         note({ wave: 'noise', from: 5000, to: 2000, dur: 0.05, vol: 0.35, decay: 2 }),
         note({ wave: 'noise', from: 1800, to: 600, at: 0.12, dur: 0.22, vol: 0.22, decay: 1.6 })
     ],
-    // The watch owl swoops: a falling screech with a rush of wings.
+    // The owl boss dives: a falling screech with a rush of wings.
     screech: [
         note({ from: 1800, to: 900, dur: 0.22, vol: 0.28, duty: 0.25, decay: 1.4, vibrato: [24, 0.03] }),
         note({ wave: 'noise', from: 2200, to: 900, at: 0.05, dur: 0.35, vol: 0.22, attack: 0.05, decay: 1.2 })
@@ -232,6 +232,14 @@ const SFX = {
             note({ wave: 'triangle', from: G5 * 2.76, at, dur: 0.3, vol: 0.12, attack: 0.003, decay: 2.2 }),
             note({ from: G6, at, dur: 0.05, vol: 0.08, duty: 0.125, decay: 3 })
         ])
+    ],
+    // ── The title menu (M8) ──
+    // Moving between items: a soft, short blip.
+    'menu-move': [note({ from: 880, at: 0, dur: 0.04, vol: 0.25, duty: 0.25, decay: 2.5 })],
+    // Choosing one: two quick notes going up.
+    'menu-select': [
+        note({ from: 880, at: 0, dur: 0.05, vol: 0.28, duty: 0.25, decay: 2 }),
+        note({ from: 1320, at: 0.06, dur: 0.09, vol: 0.28, duty: 0.25, decay: 1.6 })
     ],
     // The level is done: the same little fanfare as before (C–E–G, then a held high C over a chord), but every note is
     // sung as a happy meow — three quick "mňau"s up the arpeggio and a long, wobbly "mňaaau" on top.

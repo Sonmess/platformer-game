@@ -777,6 +777,91 @@ chalúpke a obrazovkou „Mačka je doma!“. Postup ako doteraz: po každom kro
   mňauknutie na ňu neúčinkuje, zlet ohlási húknutie a značka na zemi.
 - Svitanie závisí od polohy v leveli (nie od času), takže pri návrate na checkpoint sa nebo vráti tiež.
 
+## Milestone 8 — „Úvodná obrazovka“
+
+> Stav: **HOTOVÉ** (2026-12-04), schválené 2026-12-04. Rozsah: [ADR 0014](decisions/0014-rozsah-m8.md).
+
+Úvodná obrazovka sa vyčistí: namiesto textu ovládania jednoduché menu (Hrať / Pokračovať, Ovládanie, Nastavenia),
+ovládanie a nastavenia na vlastných obrazovkách a pozadie, ktoré sa prelína cez všetky plošinové levely. Postup ako
+doteraz: po každom kroku testy, screenshot a tvoj playtest.
+
+### Fáza A — menu
+
+- [x] **1. Hlavné menu** — pod názvom „Lost Cat“ tri položky: **Hrať** (alebo **Pokračovať**, keď je odomknutý ďalší
+  level) s výberom levelu ← → priamo v riadku ako dnes, **Ovládanie**, **Nastavenia**. ↑ ↓ vyberá (zvýraznenie
+  a malý ukazovateľ pri vybranej položke, krátky zvuk), Enter potvrdí. Panel s ovládaním z úvodu zmizne. Logika menu
+  (vybraná položka, cyklenie, podobrazovky, návrat Esc) v `src/core/menu.ts` (unit testy).
+  Test: ↑ ↓ mení položku, Enter na Hrať spustí vybraný level, ← → mení level len na riadku Hrať, Enter na ostatných
+  otvorí podobrazovku a Esc ju zavrie.
+  Stav: pod názvom **Hrať** (alebo **Pokračovať**) s riadkom levelu, **Ovládanie** a **Nastavenia**; vybraná položka
+  je žltá a pred ňou bliká hlávka mačky, ostatné sú stlmené. ↑ ↓ (aj W / S) vyberá dookola, ← → mení level len na riadku
+  Hrať (šípky pri leveli sa ukážu len vtedy), Enter potvrdí; dole nápoveda „šípky = výber, Enter = potvrdiť“. Ovládanie
+  a Nastavenia sú vlastné obrazovky na tmavom paneli nad pozadím (názov hore, „Esc = späť“ dole; Enter alebo Esc =
+  späť do menu na tú istú položku). Ovládanie zatiaľ ukazuje doterajšie riadky (krok 2 ho prerobí), Nastavenia len
+  oznam, čo pribudne (krok 3). Esc v hlavnom menu nerobí nič. Klávesy stlačené v tom istom snímku sa rátajú všetky, po
+  poradí (← a Enter naraz = vyber level a spusti). Nové zvuky `menu-move` (krátke pípnutie) a `menu-select` (dve
+  stúpajúce noty) z `tools/sfx.mjs`, udalosti `menu:move` / `menu:select`. Logika `TitleMenu` v `src/core/menu.ts`
+  (unit testy), test API `title.menu`; `tests/e2e/title.spec.ts`. Vzhľad: čaká na playtest.
+- [x] **2. Ovládanie** — vlastná obrazovka nad tým istým pozadím: skupiny **pohyb** (beh, skok, šplhanie), **schopnosti**
+  (mňau, pazúriky), **na lodičke** (kormidlo, skok, mňau), **ostatné** (pauza, hudba) a jedna veta o cieli hry. Pri
+  skoku, mňaukaní, pazúrikoch a šplhaní malá animovaná mačka. Esc alebo Enter = späť do menu.
+  Test: obrazovka sa otvorí z menu, ukáže všetky skupiny, Esc vráti do menu na tú istú položku.
+  Stav: celoobrazovkový tmavý panel (názov hry, menu aj bežiaca mačka sa pri otvorenej obrazovke schovajú), nadpis
+  „Ovládanie“, „Esc = späť“ vpravo hore. Skupiny žltým: **pohyb** (beh, skok, šplhanie), **schopnosti** (mňau, pazúriky),
+  **na lodičke:**, **ostatné:**, **cieľ:**. Pri behu, skoku, šplhaní, mňaukaní a pazúrikoch malá mačka: beží, poskakuje,
+  šplhá, raz za čas mňaukne a švihne pazúrikmi (pazúriky o chvíľu po mňauknutí). Riadky a časovanie v `TITLE.CONTROLS` /
+  `TITLE.TEXT.CONTROLS`. Test API `title.screenLines`. Nastavenia zatiaľ len s oznamom (krok 3). Vzhľad: čaká na playtest.
+- [x] **3. Nastavenia** — **Hudba** a **Zvuky**: hlasitosť 0–100 % po 10 % (← →), zmena počuť hneď (hudba stíši /
+  zosilnie, pri zvukoch zaznie ukážka). **Vymazať postup**: Enter → otázka „Naozaj?“ (Áno / Nie); áno zmaže odomknuté
+  levely a nájdené zlaté rybičky, nastavenia zvuku ostanú. **Späť**. Nastavenia sa ukladajú v prehliadači
+  (`src/core/settings.ts`, čisté, úložisko podané zvonka ako pri postupe; unit testy) a čítajú pri štarte hry. `Music`
+  a `Audio` násobia hlasitosť nastavením; kláves M ďalej vypína hudbu.
+  Test: zmena hlasitosti sa prejaví v stave hudby a zvukov a prežije znovunačítanie stránky; vymazanie postupu
+  vráti úvod na level 1 a zlaté rybičky na 0; „Nie“ nič nezmaže.
+  Stav: riadky **hudba** a **zvuky** (pruh z 10 políčok a percentá), **vymazať postup**, **späť** (malými písmenami ako
+  riadky Ovládania — veľké „Z“ v tomto písme vyzerá ako „2“). ↑ ↓ vyberá dookola, ← → mení hlasitosť po 10 %: hudba sa
+  stíši hneď, pri zvukoch zaznie kliknutie už novou hlasitosťou. Vymazať postup: otázka „Naozaj vymazať postup?“
+  (odomknuté levely aj nájdené zlaté rybičky), **Áno** / **Nie** šípkami, na začiatku Nie; Áno vymaže a ukáže „Postup je
+  vymazaný.“, úvod sa vráti na level 1. Esc počas otázky ju len zruší, inak vráti do menu. Nastavenia sa ukladajú pod
+  `SETTINGS.STORAGE_KEY` a načítajú v `Preload`; `src/core/settings.ts` (čisté, unit testy) drží `playerSettings`,
+  `Music` a `SoundEffects` nimi násobia hlasitosť. Kláves M ďalej vypína hudbu. Test API `settings`,
+  `title.settings`; `tests/e2e/title.spec.ts`. Vzhľad a pocit: čaká na playtest.
+
+### Fáza B — pozadie
+
+- [x] **4. Prelínanie levelov na pozadí** — les → jaskyňa → les za súmraku → svitanie → les…: každé pozadie pár sekúnd,
+  potom plynulé prelínanie (parallax vrstvy, farba oblohy aj pás terénu pod mačkou; svitanie v plnom slnku). Plavba po
+  rieke vynechaná. Prelínanie beží samo, nezávisle od výberu levelu, aj na podobrazovkách. Hudba sa nemení.
+  Test: pozadie sa po čase zmení na ďalší level a po poslednom sa vráti na les; FPS na úvode ~60.
+  Stav: les → jaskyňa → les za súmraku → svitanie → les…, každé 8 s, posledných 1,5 s plynulé prelínanie (vyhladené).
+  Úvod drží pozadie a pás terénu každého plošinového levelu; nové pozadie sa kreslí nad staré a pomaly sa zjaví, aj s
+  vlastnou farbou oblohy (`Parallax` má na to voľbu `ownSky`, `setDepthBase()` a `setOpacity()`), ostatné sa nekreslia.
+  Pás zeme pod mačkou má dlaždice daného levelu. Svitanie je ukázané tesne pred plným východom (postup 0,75), aby slnko
+  nesedelo za názvom hry. Beží samo, nezávisle od výberu levelu, aj pod obrazovkami Ovládanie a Nastavenia. Časovanie
+  `backdropAt()` v `src/core/backdrop.ts` (unit testy), `TITLE.BACKDROP`; test API `title.backdrop`. FPS na úvode 60
+  (nový test v `performance.spec`). Vzhľad: čaká na playtest.
+
+- [x] **4b. Čitateľné číslice** (po playteste) — v písme Pixelify Sans vyzerá „5“ ako „S“, „0“ ako „O“ a „2“ ako „Z“.
+  Porovnaných 7 iných voľných pixelových písiem: žiadne nemá celú slovenčinu, preto Pixelify ostáva. Nové vlastné
+  číslice 0–9 v jeho mriežke 5 × 7 (`tools/digits.mjs` → `fonts/LostCatDigits.otf`; nové 5 s rovnou vrchnou čiarou,
+  2 so šikmou čiarou, 0 s bodkou, zvyšok podľa Pixelify), hra ich berie len pre číslice. Vybraná verzia B z troch.
+
+### Fáza C — záver
+
+- [x] **5. Finálna kontrola M8** — všetky testy, FPS ~60 na úvode aj v leveloch, prechody úvod ↔ level 10× bez únikov
+  listenerov, playtest menu a nastavení, README (ovládanie, nastavenia) a dokumenty.
+  Stav: hotové (2026-12-04). Typecheck, unit testy 156/156 a build OK. Celá e2e sada naposledy v kroku 3 (244/245, jediné
+  zlyhanie hadíka samostatne prešlo 3×); po krokoch 4 a 4b bežali len dotknuté testy (úvod, FPS na úvode 60, štart hry,
+  záverečná obrazovka). Finálnu e2e sadu sme podľa dohody vynechali — hru si prešiel celú v playteste, všetko fungovalo.
+  README opisuje menu, ovládanie a nastavenia.
+
+### Predvolené rozhodnutia M8 (zmeníme, ak pri playteste nebudú sedieť)
+
+- Menu ovláda len klávesnica; Esc v hlavnom menu nerobí nič.
+- Hlasitosti začínajú na 100 % (dnešná hlasitosť), krok 10 %; 0 % = ticho.
+- Vymazanie postupu nemaže nastavenia zvuku ani nevypína hudbu.
+- Každé pozadie na úvode ~8 s, prelínanie ~1,5 s; úvod začína lesom (level 1).
+
 ## Rozhodnutia
 
 | # | Téma | Rozhodnutie | ADR |
@@ -799,6 +884,7 @@ chalúpke a obrazovkou „Mačka je doma!“. Postup ako doteraz: po každom kro
 | 16 | Rozsah M5 | Jeden nový level „Les za súmraku“ (prefarbený les + vlastná obloha s mesiacom, tmavší terén, večerná hudba), netopier, zlatá rybička len v leveli 3 | [0011](decisions/0011-rozsah-m5.md) |
 | 17 | Rozsah M6 | Jeden nový level „Plavba po rieke“: pseudo-3D pohľad za mačkou, kormidlovanie a skok, kamene, kmene, pierka, bobor, víry a prúdy; pristátie pri brehu, chalúpka neskôr | [0012](decisions/0012-rozsah-m6.md) |
 | 18 | Rozsah M7 | Posledný level „Svitanie“: postupujúce svitanie, skrývanie v kríkoch, sova strážkyňa, balvan rozbitý pazúrikmi so zlatou rybičkou, chalúpka a záverečná scéna „Mačka je doma!“ | [0013](decisions/0013-rozsah-m7.md) |
+| 19 | Rozsah M8 | Úvodná obrazovka: menu (Hrať / Pokračovať, Ovládanie, Nastavenia), hlasitosť hudby a zvukov zvlášť, vymazanie postupu, pozadie prelínajúce sa cez plošinové levely | [0014](decisions/0014-rozsah-m8.md) |
 
 ## Mimo rozsahu M1
 

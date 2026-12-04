@@ -38,7 +38,15 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
 - **Licencia:** SIL Open Font License 1.1 — plný text v `fonts/PixelifySans-OFL.txt` (musí ostať pri fonte).
 - **Použité:** HUD a obrazovka výsledkov. Pokrýva slovenčinu (overené: á ä č ď é í ĺ ľ ň ó ô ŕ š ť ú ý ž aj veľké);
   mäkčeň na veľkých písmenách je čitateľný od 24 px.
-- *Vyskúšané a nepoužité:* Kenney Fonts (CC0) — nemajú znaky s mäkčeňom.
+- *Vyskúšané a nepoužité:* Kenney Fonts (CC0) — nemajú znaky s mäkčeňom. 2026-12-04 porovnané aj Silkscreen, Tiny5,
+  Jersey 10, VT323, Micro 5, Bytesized a Handjet (Google Fonts, OFL): žiadne nemá celú slovenčinu (Silkscreen len veľké).
+
+### Vlastné číslice — `fonts/LostCatDigits.otf`
+
+- Číslice 0–9 nakreslené pre tento projekt (`tools/digits.mjs`, súbor písma zostavuje knižnica opentype.js, MIT,
+  len vývojová závislosť) v mriežke Pixelify Sans, lebo v ňom „5“ vyzerá ako „S“, „0“ ako „O“ a „2“ ako „Z“. Nové sú
+  5, 2 a 0 (s bodkou), ostatné odkreslené podľa tvarov Pixelify. Hra ich použije len pre číslice
+  (`unicode-range`), všetko ostatné píše Pixelify Sans. Bez cudzej licencie, patria projektu.
 
 ### Vlastná grafika projektu — `own/`
 
@@ -66,7 +74,7 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
   **jazero s lodičkou** na jeho konci (`exit/exit-lake.png`) a **mólo s lodičkou** na začiatku levelu 5
   (`exit/exit-jetty.png`) — kreslené procedurálne pre tento projekt skriptom
   `tools/exit.mjs` (ďalšie dva návrhy oblúka sa dajú vyrobiť tým istým skriptom); bez cudzej licencie, patria projektu.
-- **Zvukové efekty** (`sfx/`: skok, dopad, pierko, život späť, klbko (nafúknutie / zmenšenie), ohnisko, smrť, cieľ, mňau, švihnutie pazúrikmi, útek nepriateľa, syčanie a striekanie jedu hadíka, chytenie a šplhanie, uvoľnenie a rozbitie stalaktitu, objavenie tajnej miestnosti, zlatá rybička, pišťanie netopiera, vystrašenie, praskanie a zrútenie plošiny, koniec hry, skok a šplechnutie lodičky, náraz, zvonček bóje, pád z vodopádu a dopad, štebot a ponor bobra, žblnkanie víru, prasknutie povrazu, oňuchávanie ježka, hryzenie bobra, pitie srnky, húkanie sovy) — 8-bitové zvuky syntetizované pre tento
+- **Zvukové efekty** (`sfx/`: skok, dopad, pierko, život späť, klbko (nafúknutie / zmenšenie), ohnisko, smrť, cieľ, mňau, švihnutie pazúrikmi, útek nepriateľa, syčanie a striekanie jedu hadíka, chytenie a šplhanie, uvoľnenie a rozbitie stalaktitu, objavenie tajnej miestnosti, zlatá rybička, pišťanie netopiera, vystrašenie, praskanie a zrútenie plošiny, koniec hry, skok a šplechnutie lodičky, náraz, zvonček bóje, pád z vodopádu a dopad, štebot a ponor bobra, žblnkanie víru, prasknutie povrazu, oňuchávanie ježka, hryzenie bobra, pitie srnky, húkanie sovy, kliknutia v menu) — 8-bitové zvuky syntetizované pre tento
   projekt skriptom `tools/sfx.mjs`; WAV generuje `node tools/sfx.mjs`. Bez cudzej licencie, patrí projektu.
 - **Hudba** (`music/forest.wav`, `music/cave.wav`, `music/dusk.wav`, `music/river.wav`, `music/dawn.wav`, `music/boss.wav`, `music/title.wav` a `music/ending.wav`) — pokojné 8-bitové slučky (~30 s) skomponované pre tento projekt v
   `tools/music.mjs`; WAV generuje `node tools/music.mjs`. Bez cudzej licencie, patrí projektu.

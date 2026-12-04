@@ -5,6 +5,7 @@ export interface KeyValueStore
 {
     getItem (key: string): string | null;
     setItem (key: string, value: string): void;
+    removeItem? (key: string): void;
 }
 
 /** localStorage if the browser lets the page use it; null when it is blocked (private mode, policy, no window). */

@@ -10,7 +10,8 @@ A professional-looking 2D side-scrolling platformer for the browser, with parall
 ADR 0008), 4 (2026-11-20, level 2 "Jaskyňa", ADR 0010) and 5 (2026-11-24, level 3 "Les za súmraku", ADR 0011) complete
 and playtested; 6 (2026-11-26, level 4 "Plavba po rieke", a pseudo-3D boat ride, ADR 0012) complete and playtested too.
 Milestone 7 (2026-12-04, level 5 "Svitanie": the last level, dawn, the owl boss, the cottage ending; ADR 0013 — the watch
-owls and bushes of steps 4–5 were dropped after playtest) complete and playtested: the game is playable start to end. Other ideas are in `docs/backlog.md`. Checklists in
+owls and bushes of steps 4–5 were dropped after playtest) complete and playtested: the game is playable start to end. Milestone 8 (2026-12-04, the title screen: a menu with Controls and Settings — music and sound volume, clearing progress —
+a background cycling through the platform levels, and our own digits for the font; ADR 0014) complete and playtested. Other ideas are in `docs/backlog.md`. Checklists in
 `docs/gameplan.md`.
 
 ## Stack
@@ -64,6 +65,22 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   claws; `runRight(..., { careful: true })` claws scared enemies in reach and backs off from an unscared one while the meow
   recharges): each section must be passable without dying. Jump points near hazards need margin: frames jitter by a few px. When
   editing the level, keep the cat's test spots clear of patrols and spikes, and keep every section passable.
+- Font: `HUD.FONT_FAMILY` = 'LostCatDigits, PixelifySans' — the digits 0–9 come from our own `fonts/LostCatDigits.otf`
+  (`node tools/digits.mjs`, dev dependency opentype.js; loaded in Preload with `unicodeRange`), everything else from
+  Pixelify Sans, whose 5/0/2 read as S/O/Z. Its capital Z still looks like a 2 (keep such words lowercase on screens).
+- Title menu (M8): `TitleMenu` in `src/core/menu.ts` (pure, unit-tested; main menu Play/Continue · Controls · Settings,
+  screens `controls` / `settings` drawn as containers in `Title`). `handle()` applies every key pressed in a frame in
+  order (move, level, confirm). Input has `upPressed` / `downPressed` edges. Events `menu:move` / `menu:select` (sfx);
+  test API `title.menu` ({ screen, item }), `title.screenLines` (texts of the open screen); `title.promptVisible` = the
+  blinking pointer. Controls rows and the cats acting them out: `TITLE.CONTROLS`, `TITLE.TEXT.CONTROLS`. Settings
+  (`SettingsMenu` in menu.ts: rows music · sfx · clear · back, a Yes/No question before clearing): `src/core/settings.ts`
+  (pure; `playerSettings` = volume steps 0..`SETTINGS.STEPS`, loaded in `Preload`, saved under `SETTINGS.STORAGE_KEY`;
+  `clearProgress()` removes the progress keys only). `Music.volume()` and `SoundEffects.play()` multiply by them
+  (`music.refresh()` after a change). Test API `settings`, `title.settings`. On the menu screens a capital Z reads as
+  "2" in the font, so their rows are lowercase. The title's background (step 4): a `Parallax` (`ownSky`) and a ground strip
+  per platform level, `backdropAt()` (src/core/backdrop.ts) picks the current one and the one fading in over it
+  (`setDepthBase()` / `setOpacity()`, `TITLE.BACKDROP`); grounds sit below every text. Test API `title.backdrop`. Specs that use real keys wait
+  ~60 ms between presses when the order matters. Play is the default item, so Enter on the title still starts the game.
 - The game boots into the `Title` scene; level specs open `/?play` (dev-only, handled in `Preload`) to start
   straight in `Game` (level 1; `/?play=2` = level 2). Only `boot.spec.ts` and `title.spec.ts` open `/`.
 - Levels are data (M4): `LEVELS` in constants (map key, ground tiles, crumble strip, parallax layers, sky colour, name),

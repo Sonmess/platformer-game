@@ -47,3 +47,16 @@ test('holds ~60 FPS during the owl boss fight', async ({ page }) => {
     expect(phases).toContain('diving');                                         // the fight really ran (a hit on the cat may reset it)
     expect(Math.min(...fps)).toBeGreaterThan(55);
 });
+
+// The title screen holds every platform level's background (M8): two drawn at once while one fades into the next.
+test('holds ~60 FPS on the title while the backgrounds fade from one level into the next', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForFunction(() => window.__game?.getState().scene === 'Title');
+    const fps = await page.evaluate(async () => {
+        const g = window.__game!;
+        const samples: number[] = [];
+        for (let i = 0; i < 18; i++) { await g.wait(500); samples.push(g.game.loop.actualFps); }
+        return samples.slice(4);                  // ~2–9 s: through the first fade
+    });
+    expect(Math.min(...fps)).toBeGreaterThan(55);
+});
