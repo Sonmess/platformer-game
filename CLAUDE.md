@@ -13,7 +13,9 @@ Milestone 7 (2026-12-04, level 5 "Svitanie": the last level, dawn, the owl boss,
 owls and bushes of steps 4–5 were dropped after playtest) complete and playtested: the game is playable start to end. Milestone 8 (2026-12-04, the title screen: a menu with Controls and Settings — music and sound volume, clearing progress —
 a background cycling through the platform levels, and our own digits for the font; ADR 0014) complete and playtested.
 Milestone 9 (2026-12-04, mobile: touch buttons, screens by tap, landscape only, fullscreen; ADR 0015) complete;
-deployed on Vercel at https://lost-cat-game.vercel.app/ (the real-phone playtest is still to come). Milestone 10 (2026-12-04, Slovak / English switch, ADR 0016) complete (the English playtest is still to come). Other ideas are in `docs/backlog.md`. Checklists in
+deployed on Vercel at https://lost-cat-game.vercel.app/ (the real-phone playtest is still to come). Milestone 10 (2026-12-04, Slovak / English switch, ADR 0016) complete (the English playtest is still to come).
+Milestone 11 (2026-12-04, a lighter build: OGG + MP3 instead of WAV, level music loaded in the background; ADR 0017) complete
+(the sound playtest, mainly loop seams on an iPhone, is still to come). Other ideas are in `docs/backlog.md`. Checklists in
 `docs/gameplan.md`.
 
 ## Stack
@@ -146,7 +148,7 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   blocked) keeps the highest unlocked level under `PROGRESS.STORAGE_KEY`; `Game.completeLevel` unlocks the next one.
   The title starts the highest unlocked level; ←/→ (`leftPressed`/`rightPressed` edges in `Input`) choose among the
   unlocked ones. Each Playwright test has a fresh context (empty storage), but a spec that finishes level 1 and then goes
-  through the title must pick level 1 again (press left) — the title continues at level 2. Each death plays a hurt cat (hiss + sad meow, `die.wav`).
+  through the title must pick level 1 again (press left) — the title continues at level 2. Each death plays a hurt cat (hiss + sad meow, `sfx/die`).
 - Feathers are the collectible ("coin" in code: `Coin`, `state.coins`, `coin:collect`). Tiled points of type
   `feather` with an int property `value` (1 blue, 5 silver, 10 gold; `FEATHERS` in constants). `state.collect(value)`
   adds `points`; every `COIN.LIFE_EVERY` (50) points give a lost life back (`life:gain`). The HUD shows points,
@@ -230,6 +232,8 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   should pass the same args (plus `--mute-audio`: all browsers in tests are muted). E2e runs with `workers: 2`: input is sampled per frame, so heavy parallel load
   stretches frames and the traversal/jump tests flake. `performance.spec.ts` (FPS > 55) has retries, because
   FPS also depends on whatever else the machine is running.
+- Phaser gotcha: `scene.start(key)` without data keeps the data of the scene's last start; a one-off flag in scene data
+  (e.g. Title's `settingsRow`) must be cleared in `init()` (`this.sys.settings.data = {}`).
 - Phaser gotcha: inside `create()` of a freshly started scene `this.time.now` is stale; time UI delays
   by summing `delta` in `update()`.
 - Feel/polish that can't be asserted is marked "verified by playtest" in the gameplan.
@@ -252,9 +256,24 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
 - Project-owned pixel art (cat, campfire) is text in `tools/sprites.mjs`; `node tools/sprites.mjs` writes the PNGs to
   `public/assets/own/` (outline is added automatically). The repo is public: never add assets whose license forbids
   redistribution. Sound works the same way: `tools/synth.mjs` (tiny synth: square/triangle/noise notes → WAV) is
-  used by `tools/sfx.mjs` (→ `public/assets/own/sfx/`, played on gameplay events by `src/systems/Audio.ts`) and
-  `tools/music.mjs` (→ `public/assets/own/music/forest.wav`, `cave.wav`, `dusk.wav`, `river.wav`, `dawn.wav`, `boss.wav`, `title.wav` and `ending.wav`, ~25–40 s loops rendered with wrap-around so
-  the seam is clean). `src/systems/Music.ts` keeps one loop per track in the game-wide sound manager: every scene calls
+  used by `tools/sfx.mjs` (sounds, played on gameplay events by `src/systems/Audio.ts`) and
+  `tools/music.mjs` (`forest`, `cave`, `dusk`, `river`, `dawn`, `boss`, `title` and `ending`, ~25–40 s loops rendered with wrap-around so
+  the seam is clean). Both render WAV into `tools/out/` (gitignored) and then call `tools/encode.mjs` (M11, ADR 0017;
+  dev dependency `wasm-media-encoders`), which writes `<name>.ogg` + `<name>.mp3` into `public/assets/own/sfx|music/`
+  (`QUALITY`; sounds get `TAIL_PAD` silence, or Vorbis drops their last samples; loops come out sample-exact in OGG, while
+  MP3 adds 1105 samples of encoder delay at the start plus padding). Types for the tests: `tools/encode.d.mts`.
+  In `AUDIO` every `url` is a path without extension; Preload loads `audioUrls(url)` ([.ogg, .mp3] by `AUDIO.FORMATS`) and
+  Phaser picks the first the browser plays. No WAV ships; `tests/prod/build.spec.ts` checks that and the download size.
+  MP3 loops (step 3): encode.mjs wraps each loop in `MP3_WRAP` samples of itself and writes every sound's window to
+  `src/config/audio-trim.json` (`rate`, `mp3Delay`, per url `samples`/`preroll`/`postroll`); after loading, Preload calls
+  `trimMp3Buffers()` (`src/systems/audioTrim.ts`), which cuts the exact sound out of each decoded MP3 (`mp3Start()` in
+  `src/core/audioTrim.ts` decides from the decoded length whether the decoder kept LAME's delay). Browsers decode at their
+  own rate (48 kHz), so windows are scaled. Dev `?audio=mp3|ogg` forces a format; test API `audio()`; `tests/e2e/codec.spec.ts`.
+  Background music (step 4): Preload loads the sounds and only `AUDIO.TITLE_MUSIC`; the `MusicLoad` scene (launched by
+  Preload, before Touch in the scene list) loads the rest (`allMusic()`), trims it and calls `music.loaded()`.
+  `music.start()` with a track not in the cache sets `music.state.waiting` and starts it when it arrives (fading in).
+  Specs that open `?play` and check the music at once must wait for `!music.waiting`; `audio().background` lists the
+  tracks in arrival order (downloads run side by side). `src/systems/Music.ts` keeps one loop per track in the game-wide sound manager: every scene calls
   `music.start(scene, track)` (idempotent; the level's `LevelDef.music`; the title plays `AUDIO.TITLE_MUSIC`, the game's wistful theme, and the Ending `AUDIO.ENDING_MUSIC`) and
   `music.handleKeys()` (M = mute); the pause ducks it. A different track crossfades over `AUDIO.MUSIC_FADE_MS`,
   stepped on the game's STEP event (not a scene clock). The test API's `music` has `track` and `fading`. Tuning: `AUDIO` in constants. Headless

@@ -60,68 +60,74 @@ export const DEPTH = {
 } as const;
 
 /**
- * Sound effects: project-owned 8-bit WAVs from tools/sfx.mjs (each normalised to full scale, so
+ * Sound effects: project-owned 8-bit sounds from tools/sfx.mjs (each normalised to full scale, so
  * loudness is balanced here). `detune` = random pitch spread in cents, so repeats don't drone.
+ * Every `url` (sounds and music) is a path without extension: `audioUrls()` gives the files in `FORMATS` order
+ * and Phaser loads the first one the browser can play (M11: tools/encode.mjs writes .ogg + .mp3, no WAV ships).
  */
 export const AUDIO = {
     MASTER_VOLUME: 0.6,
+    /** OGG first (sample-exact loops); MP3 for browsers without Vorbis (older Safari / iPhone). */
+    FORMATS: ['ogg', 'mp3'],
+    /** A decoded MP3 this close to its sound's length (+ wrap) counts as already trimmed by the decoder (src/core/audioTrim.ts). */
+    TRIM_TOLERANCE_SAMPLES: 64,
     SFX: {
-        JUMP: { key: 'sfx-jump', url: 'assets/own/sfx/jump.wav', volume: 0.35, detune: 60 },
-        LAND: { key: 'sfx-land', url: 'assets/own/sfx/land.wav', volume: 0.5, detune: 80 },    // × impact strength
-        COIN: { key: 'sfx-coin', url: 'assets/own/sfx/coin.wav', volume: 0.45, detune: 0 },
-        LIFE: { key: 'sfx-life', url: 'assets/own/sfx/life.wav', volume: 0.5, detune: 0 },
-        GROW: { key: 'sfx-grow', url: 'assets/own/sfx/grow.wav', volume: 0.5, detune: 0 },
-        SHRINK: { key: 'sfx-shrink', url: 'assets/own/sfx/shrink.wav', volume: 0.5, detune: 0 },
-        CHECKPOINT: { key: 'sfx-checkpoint', url: 'assets/own/sfx/checkpoint.wav', volume: 0.5, detune: 0 },
-        DIE: { key: 'sfx-die', url: 'assets/own/sfx/die.wav', volume: 0.5, detune: 0 },
-        GOAL: { key: 'sfx-goal', url: 'assets/own/sfx/goal.wav', volume: 0.55, detune: 0 },
-        GAME_OVER: { key: 'sfx-gameover', url: 'assets/own/sfx/gameover.wav', volume: 0.55, detune: 0 },
-        SCARE: { key: 'sfx-scare', url: 'assets/own/sfx/scare.wav', volume: 0.45, detune: 80 },
-        CRACK: { key: 'sfx-crack', url: 'assets/own/sfx/crack.wav', volume: 0.4, detune: 60 },
-        CRUMBLE: { key: 'sfx-crumble', url: 'assets/own/sfx/crumble.wav', volume: 0.45, detune: 60 },
-        MEOW: { key: 'sfx-meow', url: 'assets/own/sfx/meow.wav', volume: 0.5, detune: 70 },
-        CLAW: { key: 'sfx-claw', url: 'assets/own/sfx/claw.wav', volume: 0.4, detune: 120 },
-        FLEE: { key: 'sfx-flee', url: 'assets/own/sfx/flee.wav', volume: 0.45, detune: 80 },
-        HISS: { key: 'sfx-hiss', url: 'assets/own/sfx/hiss.wav', volume: 0.4, detune: 60 },
-        SPRAY: { key: 'sfx-spray', url: 'assets/own/sfx/spray.wav', volume: 0.45, detune: 60 },
-        GRAB: { key: 'sfx-grab', url: 'assets/own/sfx/grab.wav', volume: 0.4, detune: 80 },
-        CLIMB: { key: 'sfx-climb', url: 'assets/own/sfx/climb.wav', volume: 0.25, detune: 150 },
-        RUMBLE: { key: 'sfx-rumble', url: 'assets/own/sfx/rumble.wav', volume: 0.45, detune: 80 },
-        SHATTER: { key: 'sfx-shatter', url: 'assets/own/sfx/shatter.wav', volume: 0.45, detune: 100 },
-        BAT: { key: 'sfx-bat', url: 'assets/own/sfx/bat.wav', volume: 0.4, detune: 120 },
-        SCREECH: { key: 'sfx-screech', url: 'assets/own/sfx/screech.wav', volume: 0.45, detune: 80 },
-        DOOR: { key: 'sfx-door', url: 'assets/own/sfx/door.wav', volume: 0.5, detune: 0 },
-        DOOR_SHUT: { key: 'sfx-door-shut', url: 'assets/own/sfx/door-shut.wav', volume: 0.5, detune: 0 },
-        MENU_MOVE: { key: 'sfx-menu-move', url: 'assets/own/sfx/menu-move.wav', volume: 0.35, detune: 0 },
-        MENU_SELECT: { key: 'sfx-menu-select', url: 'assets/own/sfx/menu-select.wav', volume: 0.4, detune: 0 },
-        SECRET: { key: 'sfx-secret', url: 'assets/own/sfx/secret.wav', volume: 0.45, detune: 0 },
-        TREASURE: { key: 'sfx-treasure', url: 'assets/own/sfx/treasure.wav', volume: 0.5, detune: 0 },
-        HOP: { key: 'sfx-hop', url: 'assets/own/sfx/hop.wav', volume: 0.45, detune: 80 },
-        SPLASH: { key: 'sfx-splash', url: 'assets/own/sfx/splash.wav', volume: 0.45, detune: 100 },
-        CRASH: { key: 'sfx-crash', url: 'assets/own/sfx/crash.wav', volume: 0.55, detune: 60 },
-        BUOY: { key: 'sfx-buoy', url: 'assets/own/sfx/buoy.wav', volume: 0.45, detune: 0 },
-        FALL: { key: 'sfx-fall', url: 'assets/own/sfx/fall.wav', volume: 0.45, detune: 0 },
-        PLUNGE: { key: 'sfx-plunge', url: 'assets/own/sfx/plunge.wav', volume: 0.6, detune: 0 },
-        BEAVER: { key: 'sfx-beaver', url: 'assets/own/sfx/beaver.wav', volume: 0.4, detune: 120 },
-        DIVE: { key: 'sfx-dive', url: 'assets/own/sfx/dive.wav', volume: 0.5, detune: 80 },
-        WHIRL: { key: 'sfx-whirl', url: 'assets/own/sfx/whirl.wav', volume: 0.45, detune: 60 },
-        SNAP: { key: 'sfx-snap', url: 'assets/own/sfx/snap.wav', volume: 0.5, detune: 0 },
-        SNIFF: { key: 'sfx-sniff', url: 'assets/own/sfx/sniff.wav', volume: 0.35, detune: 120 },
-        GNAW: { key: 'sfx-gnaw', url: 'assets/own/sfx/gnaw.wav', volume: 0.35, detune: 120 },
-        DRINK: { key: 'sfx-drink', url: 'assets/own/sfx/drink.wav', volume: 0.35, detune: 80 },
-        HOOT: { key: 'sfx-hoot', url: 'assets/own/sfx/hoot.wav', volume: 0.45, detune: 40 }
+        JUMP: { key: 'sfx-jump', url: 'assets/own/sfx/jump', volume: 0.35, detune: 60 },
+        LAND: { key: 'sfx-land', url: 'assets/own/sfx/land', volume: 0.5, detune: 80 },    // × impact strength
+        COIN: { key: 'sfx-coin', url: 'assets/own/sfx/coin', volume: 0.45, detune: 0 },
+        LIFE: { key: 'sfx-life', url: 'assets/own/sfx/life', volume: 0.5, detune: 0 },
+        GROW: { key: 'sfx-grow', url: 'assets/own/sfx/grow', volume: 0.5, detune: 0 },
+        SHRINK: { key: 'sfx-shrink', url: 'assets/own/sfx/shrink', volume: 0.5, detune: 0 },
+        CHECKPOINT: { key: 'sfx-checkpoint', url: 'assets/own/sfx/checkpoint', volume: 0.5, detune: 0 },
+        DIE: { key: 'sfx-die', url: 'assets/own/sfx/die', volume: 0.5, detune: 0 },
+        GOAL: { key: 'sfx-goal', url: 'assets/own/sfx/goal', volume: 0.55, detune: 0 },
+        GAME_OVER: { key: 'sfx-gameover', url: 'assets/own/sfx/gameover', volume: 0.55, detune: 0 },
+        SCARE: { key: 'sfx-scare', url: 'assets/own/sfx/scare', volume: 0.45, detune: 80 },
+        CRACK: { key: 'sfx-crack', url: 'assets/own/sfx/crack', volume: 0.4, detune: 60 },
+        CRUMBLE: { key: 'sfx-crumble', url: 'assets/own/sfx/crumble', volume: 0.45, detune: 60 },
+        MEOW: { key: 'sfx-meow', url: 'assets/own/sfx/meow', volume: 0.5, detune: 70 },
+        CLAW: { key: 'sfx-claw', url: 'assets/own/sfx/claw', volume: 0.4, detune: 120 },
+        FLEE: { key: 'sfx-flee', url: 'assets/own/sfx/flee', volume: 0.45, detune: 80 },
+        HISS: { key: 'sfx-hiss', url: 'assets/own/sfx/hiss', volume: 0.4, detune: 60 },
+        SPRAY: { key: 'sfx-spray', url: 'assets/own/sfx/spray', volume: 0.45, detune: 60 },
+        GRAB: { key: 'sfx-grab', url: 'assets/own/sfx/grab', volume: 0.4, detune: 80 },
+        CLIMB: { key: 'sfx-climb', url: 'assets/own/sfx/climb', volume: 0.25, detune: 150 },
+        RUMBLE: { key: 'sfx-rumble', url: 'assets/own/sfx/rumble', volume: 0.45, detune: 80 },
+        SHATTER: { key: 'sfx-shatter', url: 'assets/own/sfx/shatter', volume: 0.45, detune: 100 },
+        BAT: { key: 'sfx-bat', url: 'assets/own/sfx/bat', volume: 0.4, detune: 120 },
+        SCREECH: { key: 'sfx-screech', url: 'assets/own/sfx/screech', volume: 0.45, detune: 80 },
+        DOOR: { key: 'sfx-door', url: 'assets/own/sfx/door', volume: 0.5, detune: 0 },
+        DOOR_SHUT: { key: 'sfx-door-shut', url: 'assets/own/sfx/door-shut', volume: 0.5, detune: 0 },
+        MENU_MOVE: { key: 'sfx-menu-move', url: 'assets/own/sfx/menu-move', volume: 0.35, detune: 0 },
+        MENU_SELECT: { key: 'sfx-menu-select', url: 'assets/own/sfx/menu-select', volume: 0.4, detune: 0 },
+        SECRET: { key: 'sfx-secret', url: 'assets/own/sfx/secret', volume: 0.45, detune: 0 },
+        TREASURE: { key: 'sfx-treasure', url: 'assets/own/sfx/treasure', volume: 0.5, detune: 0 },
+        HOP: { key: 'sfx-hop', url: 'assets/own/sfx/hop', volume: 0.45, detune: 80 },
+        SPLASH: { key: 'sfx-splash', url: 'assets/own/sfx/splash', volume: 0.45, detune: 100 },
+        CRASH: { key: 'sfx-crash', url: 'assets/own/sfx/crash', volume: 0.55, detune: 60 },
+        BUOY: { key: 'sfx-buoy', url: 'assets/own/sfx/buoy', volume: 0.45, detune: 0 },
+        FALL: { key: 'sfx-fall', url: 'assets/own/sfx/fall', volume: 0.45, detune: 0 },
+        PLUNGE: { key: 'sfx-plunge', url: 'assets/own/sfx/plunge', volume: 0.6, detune: 0 },
+        BEAVER: { key: 'sfx-beaver', url: 'assets/own/sfx/beaver', volume: 0.4, detune: 120 },
+        DIVE: { key: 'sfx-dive', url: 'assets/own/sfx/dive', volume: 0.5, detune: 80 },
+        WHIRL: { key: 'sfx-whirl', url: 'assets/own/sfx/whirl', volume: 0.45, detune: 60 },
+        SNAP: { key: 'sfx-snap', url: 'assets/own/sfx/snap', volume: 0.5, detune: 0 },
+        SNIFF: { key: 'sfx-sniff', url: 'assets/own/sfx/sniff', volume: 0.35, detune: 120 },
+        GNAW: { key: 'sfx-gnaw', url: 'assets/own/sfx/gnaw', volume: 0.35, detune: 120 },
+        DRINK: { key: 'sfx-drink', url: 'assets/own/sfx/drink', volume: 0.35, detune: 80 },
+        HOOT: { key: 'sfx-hoot', url: 'assets/own/sfx/hoot', volume: 0.45, detune: 40 }
     },
     // Background loops from tools/music.mjs, one per level (LevelDef.music); one instance each for the whole game.
-    MUSIC: { key: 'music-forest', url: 'assets/own/music/forest.wav', volume: 0.4, pausedVolume: 0.12 } as MusicTrack,
-    CAVE_MUSIC: { key: 'music-cave', url: 'assets/own/music/cave.wav', volume: 0.45, pausedVolume: 0.12 } as MusicTrack,
-    DUSK_MUSIC: { key: 'music-dusk', url: 'assets/own/music/dusk.wav', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
-    RIVER_MUSIC: { key: 'music-river', url: 'assets/own/music/river.wav', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
-    DAWN_MUSIC: { key: 'music-dawn', url: 'assets/own/music/dawn.wav', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
+    MUSIC: { key: 'music-forest', url: 'assets/own/music/forest', volume: 0.4, pausedVolume: 0.12 } as MusicTrack,
+    CAVE_MUSIC: { key: 'music-cave', url: 'assets/own/music/cave', volume: 0.45, pausedVolume: 0.12 } as MusicTrack,
+    DUSK_MUSIC: { key: 'music-dusk', url: 'assets/own/music/dusk', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
+    RIVER_MUSIC: { key: 'music-river', url: 'assets/own/music/river', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
+    DAWN_MUSIC: { key: 'music-dawn', url: 'assets/own/music/dawn', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
     // The owl boss fight (level 5): a tense loop while the arena is closed; the level's track comes back after it.
-    BOSS_MUSIC: { key: 'music-boss', url: 'assets/own/music/boss.wav', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
+    BOSS_MUSIC: { key: 'music-boss', url: 'assets/own/music/boss', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
     // The title screen: the game's theme, wistful (a lost cat looking for home). The ending screen: warm and relieved.
-    TITLE_MUSIC: { key: 'music-title', url: 'assets/own/music/title.wav', volume: 0.45, pausedVolume: 0.12 } as MusicTrack,
-    ENDING_MUSIC: { key: 'music-ending', url: 'assets/own/music/ending.wav', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
+    TITLE_MUSIC: { key: 'music-title', url: 'assets/own/music/title', volume: 0.45, pausedVolume: 0.12 } as MusicTrack,
+    ENDING_MUSIC: { key: 'music-ending', url: 'assets/own/music/ending', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
     MUSIC_FADE_MS: 1200,        // a different level's track crossfades over this long
     // Coins picked up in quick succession climb in pitch (a combo).
     COIN_COMBO: { windowMs: 700, stepCents: 100, maxSteps: 5 },
@@ -130,10 +136,16 @@ export const AUDIO = {
     LOG_SIZE: 20            // recently played keys kept for the test API
 } as const;
 
+/** The files to load for an audio `url` (a path without extension), one per format, in `formats` order. */
+export function audioUrls (url: string, formats: readonly string[] = AUDIO.FORMATS): string[]
+{
+    return formats.map(f => `${url}.${f}`);
+}
+
 export interface MusicTrack
 {
     key: string;
-    url: string;
+    url: string;                // without extension, see audioUrls()
     volume: number;
     pausedVolume: number;       // ducked under the pause overlay
 }

@@ -1,11 +1,13 @@
-// Project-owned 8-bit music. Run: `node tools/music.mjs` → public/assets/own/music/forest.wav, cave.wav, dusk.wav,
-// river.wav, dawn.wav, boss.wav, title.wav, ending.wav.
+// Project-owned 8-bit music. Run: `node tools/music.mjs` → tools/out/music/forest.wav, cave.wav, dusk.wav, river.wav,
+// dawn.wav, boss.wav, title.wav, ending.wav (not in git), then tools/encode.mjs makes the .ogg + .mp3 the game loads
+// (public/assets/own/music/).
 // Forest: a calm loop, 12 bars at 96 BPM (30 s) over Am–F–C–G. Bars 1–4 are bass + arpeggio only,
 // bars 5–8 add the melody, bars 9–12 vary it and end on G, which leads back into the Am of bar 1.
 // Cave: slower and darker (see caveTrack below).
 // Rendered with `loop`, so notes ringing past the end wrap to the start: no click at the seam.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { note, render, wav } from './synth.mjs';
+import { WAV_DIR, encodeGroup } from './encode.mjs';
 
 const BPM = 96;
 const BEAT = 60 / BPM;
@@ -363,7 +365,7 @@ function endingTrack ()
     return { notes: out, length: bars * bar };
 }
 
-const OUT = 'public/assets/own/music';
+const OUT = `${WAV_DIR}/music`;
 mkdirSync(OUT, { recursive: true });
 for (const [name, track] of [['forest', { notes, length: BARS * BAR }], ['cave', caveTrack()], ['dusk', duskTrack()], ['river', riverTrack()], ['dawn', dawnTrack()], ['boss', bossTrack()], ['title', titleTrack()], ['ending', endingTrack()]]) {
     const file = `${OUT}/${name}.wav`;
@@ -371,3 +373,4 @@ for (const [name, track] of [['forest', { notes, length: BARS * BAR }], ['cave',
     writeFileSync(file, bytes);
     console.log(file, `${(bytes.length / 1024).toFixed(0)} KB, ${track.length.toFixed(1)} s`);
 }
+await encodeGroup('music');

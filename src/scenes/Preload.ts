@@ -1,11 +1,16 @@
 import { Scene } from 'phaser';
-import { ANIM, ASSETS, AUDIO, BOULDER, FEATHER_SHEET, FEATHERS, HOME, LEVELS, PLATFORM_LEVELS, RIVER, SETTINGS, TREASURE, levelScene } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, BOULDER, audioUrls, FEATHER_SHEET, FEATHERS, HOME, PLATFORM_LEVELS, RIVER, SETTINGS, TREASURE, levelScene } from '../config/constants';
+import { audioFormats, chooseFormat, trimMp3Buffers } from '../systems/audioTrim';
 import { browserStore } from '../core/progress';
 import { loadSettings, playerSettings } from '../core/settings';
 import { syncPage } from '../systems/language';
 import { LEVEL_MAPS } from '../levels';
 import { bakeEffectTextures } from '../systems/Effects';
 import { allParallaxLayers, bakeParallaxTextures, parallaxSourceKey } from '../systems/Parallax';
+
+/** What Preload loads before the title: every sound and the title's theme; the rest of the music loads in the background
+ *  (the `MusicLoad` scene, M11 step 4). */
+const firstSounds = () => [...Object.values(AUDIO.SFX), AUDIO.TITLE_MUSIC];
 
 export class Preload extends Scene
 {
@@ -79,8 +84,9 @@ export class Preload extends Scene
         for (const s of [ART.SHORE_BEAVER, ART.DEER, ART.OWL]) this.load.spritesheet(s.key, s.url, { frameWidth: s.frameWidth, frameHeight: s.frameHeight });
         this.load.spritesheet(ART.BEAVER.key, ART.BEAVER.url, { frameWidth: ART.BEAVER.frameWidth, frameHeight: ART.BEAVER.frameHeight });
         for (const img of [ART.ROCK, ART.LOG_MIDDLE, ART.LOG_END, ART.JETTY, ART.POST, ...ART.DECOR]) this.load.image(img.key, img.url);
-        for (const sfx of Object.values(AUDIO.SFX)) this.load.audio(sfx.key, sfx.url);
-        for (const track of new Set([...LEVELS.map(l => l.music), AUDIO.BOSS_MUSIC, AUDIO.TITLE_MUSIC, AUDIO.ENDING_MUSIC])) this.load.audio(track.key, track.url);
+        const formats = audioFormats();
+        chooseFormat(this.game, formats);
+        for (const sound of firstSounds()) this.load.audio(sound.key, audioUrls(sound.url, formats));
     }
 
     create ()
@@ -88,9 +94,11 @@ export class Preload extends Scene
         // The player's saved settings (volumes) are in force from the first sound on.
         Object.assign(playerSettings, loadSettings(browserStore(), SETTINGS.STORAGE_KEY, SETTINGS.STEPS, SETTINGS.DEFAULTS, navigator.languages ?? [navigator.language]));
         syncPage();             // the page's language, the tab's title and the phone overlay follow the setting
+        trimMp3Buffers(this.game, firstSounds());     // MP3: cut out the exact sounds, so loops have no gap (M11)
         this.createAnimations();
         bakeParallaxTextures(this.textures);
         bakeEffectTextures(this);
+        this.scene.launch('MusicLoad');     // the levels' music, while the title shows
         this.scene.launch('Touch');         // the touch buttons, over every scene from now on (they show only when needed)
         // Dev only: "?play" skips the title screen (e2e tests start in the level); "?play=2" starts level 2 (in its scene).
         const play = import.meta.env.DEV ? new URLSearchParams(location.search).get('play') : null;

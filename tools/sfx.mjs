@@ -1,8 +1,10 @@
-// Project-owned 8-bit sound effects. Run: `node tools/sfx.mjs` → WAV files in public/assets/own/sfx/.
+// Project-owned 8-bit sound effects. Run: `node tools/sfx.mjs` → WAV files in tools/out/sfx/ (not in git), then
+// tools/encode.mjs makes the .ogg + .mp3 the game loads (public/assets/own/sfx/).
 // Each sound is a list of notes (see tools/synth.mjs): a tone (square / triangle / noise) with a
 // pitch slide, a short attack and a decay.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { note, render, wav } from './synth.mjs';
+import { WAV_DIR, encodeGroup } from './encode.mjs';
 
 // ── Sounds ───────────────────────────────────────────────────────────────────────────────────
 // Musical pitches (Hz) for the jingles.
@@ -251,7 +253,7 @@ const SFX = {
     ]
 };
 
-const OUT = 'public/assets/own/sfx';
+const OUT = `${WAV_DIR}/sfx`;
 mkdirSync(OUT, { recursive: true });
 for (const [name, notes] of Object.entries(SFX)) {
     const file = `${OUT}/${name}.wav`;
@@ -259,3 +261,4 @@ for (const [name, notes] of Object.entries(SFX)) {
     writeFileSync(file, bytes);
     console.log(file, `${(bytes.length / 1024).toFixed(1)} KB`);
 }
+await encodeGroup('sfx');

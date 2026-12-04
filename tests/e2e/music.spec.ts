@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { AUDIO, RESULTS, TITLE } from '../../src/config/constants';
+import { AUDIO, LEVELS, RESULTS, TITLE } from '../../src/config/constants';
 import { GOAL, landmarks } from './landmarks';
 
 const { MUSIC, CAVE_MUSIC, TITLE_MUSIC } = AUDIO;
@@ -31,7 +31,7 @@ test.beforeEach(async ({ page }) => {
 
 test('the title screen plays its own theme; starting level 1 crossfades into the forest loop', async ({ page }) => {
     expect(await page.evaluate(k => window.__game!.game.cache.audio.exists(k), TITLE_MUSIC.key)).toBe(true);
-    expect(await music(page)).toEqual({ playing: true, muted: false, ducked: false, volume: TITLE_MUSIC.volume, track: TITLE_MUSIC.key, fading: false, instances: 1 });
+    expect(await music(page)).toEqual({ playing: true, muted: false, ducked: false, volume: TITLE_MUSIC.volume, track: TITLE_MUSIC.key, fading: false, waiting: false, instances: 1 });
     await startLevel(page);
     expect(await music(page)).toMatchObject({ playing: true, track: MUSIC.key, volume: MUSIC.volume, fading: false, instances: 1 });
     expect(await isPlaying(page, TITLE_MUSIC.key)).toBe(false);
@@ -173,4 +173,47 @@ test('going on from the boat ride to the dawn crossfades to the morning loop, an
     await wait(page, AUDIO.MUSIC_FADE_MS + 300);
     expect(await music(page)).toMatchObject({ track: DAWN_MUSIC.key, fading: false, volume: DAWN_MUSIC.volume, instances: 1 });
     expect(await isPlaying(page, RIVER_MUSIC.key)).toBe(false);
+});
+
+// M11 step 4: only the title's theme loads before the title; the levels' music follows in the background.
+test.describe('music loading in the background', () => {
+    test.beforeEach(async ({ page }) => { await page.unrouteAll(); });
+
+    test('the title shows without waiting for the music of the levels, which then arrives (the held forest loop last)', async ({ page }) => {
+        let release!: () => void;
+        const held = new Promise<void>(r => { release = r; });
+        await page.route('**/assets/own/music/forest.*', async route => { await held; await route.continue(); });
+        await page.goto('/');
+        await waitForScene(page, 'Title');
+        const before = await page.evaluate(() => window.__game!.audio());
+        expect(before.lengths[TITLE_MUSIC.key]).toBeGreaterThan(0);
+        expect(before.lengths[MUSIC.key]).toBeUndefined();                  // the title did not wait for it
+        expect((await music(page)).playing).toBe(true);
+        release();
+        const tracks = [...new Set([TITLE_MUSIC, ...LEVELS.map(l => l.music), AUDIO.BOSS_MUSIC, AUDIO.ENDING_MUSIC])];
+        await page.waitForFunction(n => window.__game!.audio().background.length === n, tracks.length - 1);
+        const background = (await page.evaluate(() => window.__game!.audio())).background;
+        expect([...background].sort()).toEqual(tracks.slice(1).map(t => t.key).sort());
+        expect(background.at(-1)).toBe(MUSIC.key);                         // downloads run side by side: the held one comes last
+    });
+
+    test('a level started before its music has arrived plays on, and its music fades in once it is there', async ({ page }) => {
+        let release!: () => void;
+        const held = new Promise<void>(r => { release = r; });
+        await page.route('**/assets/own/music/forest.*', async route => { await held; await route.continue(); });
+        await page.goto('/');
+        await waitForScene(page, 'Title');
+        await wait(page, TITLE.INPUT_DELAY_MS);
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => window.__game!.getState().player?.onGround === true);
+        await wait(page, AUDIO.MUSIC_FADE_MS + 300);
+        expect(await music(page)).toMatchObject({ track: MUSIC.key, waiting: true, playing: false });
+        expect(await isPlaying(page, TITLE_MUSIC.key)).toBe(false);          // the title's theme faded out meanwhile
+        await page.evaluate(() => window.__game!.press(['right'], 300));      // the level runs
+        release();
+        await page.waitForFunction(() => window.__game!.getState().music.playing);
+        expect(await music(page)).toMatchObject({ track: MUSIC.key, waiting: false, fading: true, instances: 1 });
+        await wait(page, AUDIO.MUSIC_FADE_MS + 300);
+        expect(await music(page)).toMatchObject({ track: MUSIC.key, volume: MUSIC.volume, fading: false });
+    });
 });

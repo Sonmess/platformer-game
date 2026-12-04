@@ -112,6 +112,7 @@ test('restarting level 4 (the boat ride) from its results 10× yields an identic
     };
     await page.goto('/?play=4');
     await page.waitForFunction(() => window.__game?.getState().river != null && window.__game!.getState().hud !== null);
+    await page.waitForFunction(() => !window.__game!.getState().music.waiting);      // the boat song loads in the background (M11)
     const first = await snapshot();
     expect(first.river).toMatchObject({ moored: true, z: 0 });
     for (let i = 0; i < 10; i++) {

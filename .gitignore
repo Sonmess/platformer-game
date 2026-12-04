@@ -40,5 +40,8 @@ desktop.ini
 # Claude local settings (keep shared skills and settings in git)
 .claude/settings.local.json
 
+# Rendered WAV of our music and sounds (tools/music.mjs, sfx.mjs); the game ships .ogg + .mp3 (tools/encode.mjs)
+tools/out/
+
 # Tiled editor session files
 *.tiled-session

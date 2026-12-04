@@ -11,6 +11,8 @@ type LoopSound = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound;
  * (the old one fades out while the new one fades in), driven by the game loop, so it carries on across scene switches.
  * Mute (M) affects the music only and lasts for the session; the pause overlay ducks it. Every volume is scaled by the
  * player's music setting (`playerSettings.music`, the Settings screen).
+ * A track that is still downloading (M11: the levels' music loads in the background) is remembered; the old one fades
+ * out meanwhile and the new one fades in when `loaded()` reports it.
  */
 class Music
 {
@@ -23,6 +25,8 @@ class Music
     /** Tracks fading out: the sound, its track, and how far it has faded (0..1). */
     private outgoing: { sound: LoopSound; track: MusicTrack; t: number }[] = [];
     private hooked: Phaser.Game | null = null;
+    /** Asked for but not downloaded yet. */
+    private waiting = false;
 
     start (scene: Phaser.Scene, track: MusicTrack = AUDIO.MUSIC): void
     {
@@ -34,8 +38,25 @@ class Music
         // Coming back to a track that is still fading out: it simply becomes the current one again.
         this.outgoing = this.outgoing.filter(o => o.track.key !== track.key);
         this.track = track;
+        this.waiting = !scene.cache.audio.exists(track.key);
+        if (this.waiting) {
+            this.sound = null;
+            this.fadeIn = 0;
+        } else {
+            this.sound = (scene.sound.get(track.key) ?? scene.sound.add(track.key, { loop: true })) as LoopSound;
+            if (!this.sound.isPlaying) this.sound.play();
+        }
+        this.apply();
+    }
+
+    /** A track finished downloading (MusicLoad): if it is the one asked for, it starts now, fading in. */
+    loaded (scene: Phaser.Scene, track: MusicTrack): void
+    {
+        if (!this.waiting || this.track.key !== track.key) return;
+        this.waiting = false;
+        this.fadeIn = 0;
         this.sound = (scene.sound.get(track.key) ?? scene.sound.add(track.key, { loop: true })) as LoopSound;
-        if (!this.sound.isPlaying) this.sound.play();
+        this.sound.play();
         this.apply();
     }
 
@@ -43,6 +64,7 @@ class Music
     stop (): void
     {
         this.sound?.stop();
+        this.waiting = false;
         for (const o of this.outgoing) o.sound.stop();
         this.outgoing = [];
         this.fadeIn = 1;
@@ -77,7 +99,9 @@ class Music
             ducked: this.ducked,
             volume: this.volume(this.track) * this.fadeIn,
             track: this.track.key,
-            fading: this.outgoing.length > 0 || this.fadeIn < 1
+            fading: this.outgoing.length > 0 || this.fadeIn < 1,
+            /** The track asked for is still downloading. */
+            waiting: this.waiting
         };
     }
 
@@ -104,9 +128,9 @@ class Music
 
     private step (deltaMs: number): void
     {
-        if (this.fadeIn >= 1 && this.outgoing.length === 0) return;
+        if ((this.fadeIn >= 1 || this.waiting) && this.outgoing.length === 0) return;
         const k = deltaMs / AUDIO.MUSIC_FADE_MS;
-        this.fadeIn = Math.min(1, this.fadeIn + k);
+        if (!this.waiting) this.fadeIn = Math.min(1, this.fadeIn + k);
         for (const o of this.outgoing) {
             o.t = Math.min(1, o.t + k);
             if (o.t >= 1) o.sound.stop();

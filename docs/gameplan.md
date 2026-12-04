@@ -1054,6 +1054,83 @@ Dohodnuté 2026-12-04: prepínač v Nastaveniach **a** skratka „SK | EN“ na 
 - Titulky (autori, licencie) v oboch jazykoch rovnaké, len slová „grafika“, „písmo“… preložené.
 - Ďalšie jazyky (čeština, nemčina…) až neskôr; slovník je na to pripravený.
 
+## Milestone 11 — „Ľahšia hra“
+
+> Stav: **HOTOVÉ** (2026-12-04), schválené 2026-12-04. Rozsah: [ADR 0017](decisions/0017-rozsah-m11.md). Tvoj playtest
+> zvuku (počítač aj telefón, hlavne švy slučiek na iPhone) a kontrola nasadenej stránky ostávajú po pushnutí.
+
+Build má ~13 MB, z toho ~10 MB je hudba (8 slučiek WAV, 22 kHz mono, ~30–40 s) a ~0,9 MB zvuky (44 WAV). Všetko sa
+načíta ešte pred úvodnou obrazovkou, takže na mobile sa dlho čaká. Cieľ: build pod ~4 MB, úvodná obrazovka skôr,
+hudba a zvuky znejú rovnako (slučky bez medzery na švoch). Hudba a zvuky ďalej vznikajú našimi skriptami.
+
+### Fáza A — menšie súbory
+
+- [x] **1. Kódovanie zvuku** — nástroj `tools/encode.mjs` (dev závislosť `wasm-media-encoders`, MIT, bez ffmpeg):
+  z WAV urobí **OGG (Vorbis)** a **MP3** pre každú skladbu a zvuk. `tools/music.mjs` a `tools/sfx.mjs` píšu WAV mimo
+  `public/` (do `tools/out/`, nie do gitu), takže WAV sa už nenasadzujú. Kvalita podľa ucha (hudba ~48–64 kb/s mono).
+  Test: unit — kódovač zachová dĺžku (počet vzoriek) v rámci pár ms; súbory existujú pre každý kľúč z `AUDIO`.
+  **Stav:** hotové. `tools/encode.mjs` (+ typy `encode.d.mts` pre testy); `music.mjs` a `sfx.mjs` píšu WAV do `tools/out/`
+  (v .gitignore, znovu vyrenderované WAV sú bajt po bajte rovnaké ako doterajšie) a hneď volajú kódovanie. Kvalita OGG q4,
+  MP3 64 kb/s (q2 / 48 kb/s by ušetrili len ~0,4 MB). Veľkosti: hudba WAV 9,9 MB → OGG 1,3 MB / MP3 1,8 MB, zvuky
+  0,8 MB → 0,26 / 0,19 MB. Dekódované v Chromiu: hudba v OGG má presne rovnaký počet vzoriek a nulový posun (slučky
+  budú bez medzery); MP3 má na začiatku 1105 vzoriek (~50 ms) ticha a na konci výplň → rieši krok 3. Vorbis zahadzoval
+  zvukom až 256 posledných vzoriek, preto zvuky dostanú pred kódovaním 1024 vzoriek ticha (`TAIL_PAD`). Hra zatiaľ
+  načítava WAV (tie v `public/` zostávajú do kroku 2). Unit test `tests/unit/encode.test.ts` (čítanie WAV, dĺžka OGG
+  zvuku aj slučky, OGG + MP3 pre každý zvuk a skladbu z `AUDIO`).
+- [x] **2. Načítanie OGG / MP3** — `AUDIO` v constants má pre každý zvuk dve adresy [ogg, mp3]; Phaser vyberie, čo
+  prehliadač vie (Chrome, Firefox, Android → OGG; staršie Safari / iPhone → MP3).
+  Test: e2e — zvuky a hudba sa načítajú bez chýb (`sfx` log, `music.track`); `npm run test:prod` — v `dist/` nie
+  je žiadny `.wav`, build je pod limitom, stránka nežiada nič, čo chýba (žiadne 404).
+  **Stav:** hotové. `url` zvukov a skladieb v `AUDIO` je cesta bez prípony; `audioUrls()` z nej urobí [.ogg, .mp3]
+  (`AUDIO.FORMATS`) a Preload ich dá Phaseru, ktorý načíta prvý formát, ktorý prehliadač vie. 52 WAV z `public/` je
+  preč, CREDITS opravené. `dist/` má 5,9 MB (s oboma formátmi); hráč v Chromiu stiahne **3,4 MB** (predtým ~13 MB),
+  z toho 1,4 MB je Phaser (Vercel ho posiela zbalený gzipom). `tests/prod/build.spec.ts`: v `dist/` žiadny `.wav`,
+  Chromium sťahuje len `.ogg`, spolu menej ako 4 MB. E2e (audio, music, boot, title, levels, pause, river) prechádzajú.
+- [x] **3. Slučky bez medzery** — MP3 (a niekedy OGG) pridá na začiatok / koniec ticho, ktoré by na šve slučky
+  „cvaklo“. Kontrola v prehliadači: dekódovaná skladba má rovnakú dĺžku ako WAV a jej koniec plynule nadväzuje na
+  začiatok; ak nie, oprava (orezanie / značky slučky). Test: e2e cez `OfflineAudioContext` (dĺžka, skok na šve),
+  overené playtestom (počúvanie švov).
+  **Stav:** hotové (počúvanie švov na iPhone ostáva na playtest). OGG je presné na vzorku, rieši sa len MP3:
+  `tools/encode.mjs` dá do MP3 slučku obalenú kúskom seba samej (2048 vzoriek jej konca pred ňu a začiatku za ňu, aby
+  kodek videl, čo naozaj obklopuje šev) a zapíše okno každého zvuku do `src/config/audio-trim.json` (frekvencia,
+  oneskorenie LAME 1105 vzoriek, pre každý zvuk dĺžka + pred / za). Po načítaní `trimMp3Buffers()`
+  (`src/systems/audioTrim.ts`) vystrihne presný zvuk; začiatok určí čistá funkcia `mp3Start()` (`src/core/audioTrim.ts`)
+  z dekódovanej dĺžky — funguje, aj keď prehliadač oneskorenie odstráni sám (Safari; WebKit sme tu nemali na skúšku).
+  Pozor: prehliadač dekóduje na svoju frekvenciu (48 kHz), okno sa preto prepočíta. Dev prepínač `?audio=mp3` / `?audio=ogg`
+  vynúti formát. Test API `audio()` (formát, počet orezaných, frekvencia, dĺžky). `tests/e2e/codec.spec.ts`: v Chromiu OGG
+  bez orezania a so správnymi dĺžkami; s `?audio=mp3` je orezaných všetkých 52 zvukov a každá slučka sedí s OGG na vzorku
+  (posun 0), aj na šve (chyba pri šve nie je väčšia ako inde). Unit `tests/unit/audioTrim.test.ts`.
+
+### Fáza B — rýchlejší štart
+
+- [x] **4. Hudba levelov na pozadí** — pred úvodom sa načítajú len zvuky a hudba úvodu; hudba levelov sa dotiahne na
+  pozadí, kým hráč číta menu. Keď level začne skôr, než je jeho hudba stiahnutá, hra beží a hudba sa pridá, keď dorazí.
+  Test: e2e — úvodná obrazovka sa ukáže bez hudby levelov v pamäti; level spustený hneď hrá svoju hudbu po načítaní;
+  `music.track` sedí aj po prechode medzi levelmi.
+  **Stav:** hotové. Preload načíta všetky zvuky a len hudbu úvodu; zvyšok načíta nová scéna `MusicLoad` (spustí ju Preload,
+  beží sama, reštart úvodu ani prechody medzi levelmi jej nevadia, po načítaní sa zastaví): skladby levelov v poradí, potom
+  sova a záver; každú hneď oreže (MP3) a ohlási `music.loaded()`. `music.start()` so skladbou, ktorá ešte nedorazila, si ju
+  zapamätá (`waiting`), stará medzitým stíchne a nová sa po príchode prelínaním zosilní. Pred úvodom sa tak sťahuje ~2,3 MB
+  namiesto 3,4 MB (hudba levelov ~1,1 MB ide až potom). Test API: `music.waiting`, `audio().background`. E2e v
+  `music.spec.ts` zadržia stiahnutie lesnej hudby (`page.route`): úvod sa ukáže bez nej, level spustený pred jej príchodom
+  beží a hudba sa po uvoľnení zosilní. Testy, ktoré cez `?play` kontrolujú hudbu hneď na štarte, čakajú na
+  `!music.waiting` (levels, river). Prešli špecifikácie s hudbou (boss, goal, home, levels, lives, music, river, tap,
+  title, pause, codec, audio, boot), unit testy aj `npm run test:prod`.
+
+### Fáza C — záver
+
+- [x] **5. Finálna kontrola M11** — celá sada testov, `npm run test:prod`, veľkosť buildu (pred / po v README),
+  kontrola na nasadenej stránke a tvoj playtest zvuku (počítač aj telefón).
+  **Stav (2026-12-04):** hotové, okrem playtestu a kontroly nasadenia (zmeny ešte nie sú pushnuté). Celá sada: 176 unit
+  testov a 277 e2e, všetko prešlo na prvý raz; `npm run test:prod` prechádza. Veľkosti (tabuľka v README, „Nasadenie“):
+  `dist/` 13 → ~6 MB, hráč stiahne 3,4 MB namiesto ~13 MB, pred úvodom ~2,3 MB (cez sieť so zbaleným JS ~1,2 MB).
+
+### Predvolené rozhodnutia M11 (zmeníme, ak pri playteste nebudú sedieť)
+
+- Vzorkovanie ostáva 22 050 Hz mono (ako teraz); bitrate sa zvolí podľa ucha a veľkosti.
+- Dva formáty (OGG + MP3) namiesto jedného, aby hudba hrala aj na starších iPhonoch.
+- WAV sa necommitujú ani nenasadzujú; zdrojom hudby a zvukov ostávajú skripty v `tools/`.
+
 ## Rozhodnutia
 
 | # | Téma | Rozhodnutie | ADR |
@@ -1079,6 +1156,7 @@ Dohodnuté 2026-12-04: prepínač v Nastaveniach **a** skratka „SK | EN“ na 
 | 19 | Rozsah M8 | Úvodná obrazovka: menu (Hrať / Pokračovať, Ovládanie, Nastavenia), hlasitosť hudby a zvukov zvlášť, vymazanie postupu, pozadie prelínajúce sa cez plošinové levely | [0014](decisions/0014-rozsah-m8.md) |
 | 20 | Rozsah M9 | Hra na mobile: len na šírku, krížový ovládač + tlačidlá (aj na lodičke), menu a obrazovky ťukaním, tlačidlá automaticky + prepínač v nastaveniach, celá obrazovka; príprava na verejný hosting (GitHub Pages / itch.io) | [0015](decisions/0015-rozsah-m9.md) |
 | 21 | Rozsah M10 | Slovenčina a angličtina: slovník s kontrolou úplnosti, prvé spustenie podľa prehliadača (sk/cs → SK, inak EN), prepínač v Nastaveniach + „SK | EN“ na úvode, stránka a karta odkazu po anglicky; dokumenty ostávajú po slovensky | [0016](decisions/0016-rozsah-m10.md) |
+| 22 | Rozsah M11 | Ľahšia hra: zvuk ako OGG + MP3 namiesto WAV (vlastný kódovač v `tools/`, bez ffmpeg), slučky bez medzery, hudba levelov sa načíta na pozadí; cieľ build pod ~4 MB | [0017](decisions/0017-rozsah-m11.md) |
 
 ## Mimo rozsahu M1
 

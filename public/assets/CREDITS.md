@@ -61,7 +61,7 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
 - **Obloha za súmraku** (`parallax/dusk-sky.png`) — vrstva kreslená procedurálne skriptom `tools/parallax.mjs`; v leveli 3
   ju dopĺňajú vrstvy lesa Tall Forest, len tónované. Bez cudzej licencie, patrí projektu.
 - **Rekvizity za svitania** (`dawn/`: sova z boku (boss), balvan s puklinou, chalúpka a plôtik) — kreslené procedurálne pre tento projekt skriptom
-  `tools/dawn.mjs`; bez cudzej licencie, patria projektu. Zvuky strmhlavého letu sovy a dverí chalúpky (`sfx/screech.wav`, `sfx/door.wav`, `sfx/door-shut.wav`) zo `tools/sfx.mjs`.
+  `tools/dawn.mjs`; bez cudzej licencie, patria projektu. Zvuky strmhlavého letu sovy a dverí chalúpky (`sfx/screech`, `sfx/door`, `sfx/door-shut`) zo `tools/sfx.mjs`.
 - **Terén a dosky za svitania** (`tiles/dawn.png`, `tiles/crumble-dawn.png`) — prefarbené vlastné dlaždice, skript
   `tools/tiles.mjs`; bez cudzej licencie, patria projektu.
 - **Obloha za svitania** (`parallax/dawn-sky-night.png`, `dawn-sky-day.png`, `dawn-sun.png`) — kreslené procedurálne pre
@@ -75,9 +75,10 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
   (`exit/exit-jetty.png`) — kreslené procedurálne pre tento projekt skriptom
   `tools/exit.mjs` (ďalšie dva návrhy oblúka sa dajú vyrobiť tým istým skriptom); bez cudzej licencie, patria projektu.
 - **Zvukové efekty** (`sfx/`: skok, dopad, pierko, život späť, klbko (nafúknutie / zmenšenie), ohnisko, smrť, cieľ, mňau, švihnutie pazúrikmi, útek nepriateľa, syčanie a striekanie jedu hadíka, chytenie a šplhanie, uvoľnenie a rozbitie stalaktitu, objavenie tajnej miestnosti, zlatá rybička, pišťanie netopiera, vystrašenie, praskanie a zrútenie plošiny, koniec hry, skok a šplechnutie lodičky, náraz, zvonček bóje, pád z vodopádu a dopad, štebot a ponor bobra, žblnkanie víru, prasknutie povrazu, oňuchávanie ježka, hryzenie bobra, pitie srnky, húkanie sovy, kliknutia v menu) — 8-bitové zvuky syntetizované pre tento
-  projekt skriptom `tools/sfx.mjs`; WAV generuje `node tools/sfx.mjs`. Bez cudzej licencie, patrí projektu.
-- **Hudba** (`music/forest.wav`, `music/cave.wav`, `music/dusk.wav`, `music/river.wav`, `music/dawn.wav`, `music/boss.wav`, `music/title.wav` a `music/ending.wav`) — pokojné 8-bitové slučky (~30 s) skomponované pre tento projekt v
-  `tools/music.mjs`; WAV generuje `node tools/music.mjs`. Bez cudzej licencie, patrí projektu.
+  projekt skriptom `tools/sfx.mjs`; súbory .ogg + .mp3 generuje `node tools/sfx.mjs` (cez `tools/encode.mjs`). Bez cudzej licencie, patrí projektu.
+- **Hudba** (`music/forest`, `cave`, `dusk`, `river`, `dawn`, `boss`, `title` a `ending`, každá ako .ogg aj .mp3) — pokojné 8-bitové slučky (~30 s) skomponované pre tento projekt v
+  `tools/music.mjs`; súbory .ogg + .mp3 generuje `node tools/music.mjs` (cez `tools/encode.mjs`, kódovač `wasm-media-encoders`, MIT,
+  len ako nástroj pri vývoji). Bez cudzej licencie, patrí projektu.
 
 ### Ikony stránky a propagačné obrázky
 

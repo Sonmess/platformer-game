@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { test, expect, type CDPSession, type Page } from '@playwright/test';
 import { GAME, TITLE, TOUCH } from '../../src/config/constants';
 import { PROD_BASE } from '../../playwright.prod.config';
@@ -8,6 +9,8 @@ import { PROD_BASE } from '../../playwright.prod.config';
 
 const IGNORED = ['GL Driver Message', 'The AudioContext was not allowed to start'];
 const ASSETS_LOADED_MS = 4000;          // wall clock: without the test API there is no game time to wait on
+/** What a player downloads, uncompressed (M11: OGG + MP3 instead of WAV; it was ~13 MB with WAV). */
+const DOWNLOAD_LIMIT_BYTES = 4 * 1024 * 1024;
 
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
@@ -30,6 +33,8 @@ test('the production build starts from a sub-folder and plays the start of level
     page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !IGNORED.some(t => m.text().includes(t))) problems.push(m.text()); });
     page.on('pageerror', e => problems.push(String(e)));
     page.on('response', r => { if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`); });
+    const downloads: Promise<{ url: string; bytes: number }>[] = [];
+    page.on('response', r => { if (r.ok()) downloads.push(r.body().then(b => ({ url: r.url(), bytes: b.length }), () => ({ url: r.url(), bytes: 0 }))); });
 
     await page.goto(PROD_BASE);
     await expect(page).toHaveTitle(/^Lost Cat — /);
@@ -90,4 +95,15 @@ test('the production build starts from a sub-folder and plays the start of level
     await info.attach('level', { path: info.outputPath('level.png'), contentType: 'image/png' });
 
     expect(problems).toEqual([]);
+
+    // M11: the build ships no WAV; the browser fetches one format of each sound (Chromium: OGG) and stays under the limit.
+    const files = readdirSync('dist', { recursive: true }).map(String);
+    expect(files.filter(f => f.endsWith('.wav'))).toEqual([]);
+    const got = await Promise.all(downloads);
+    const audio = got.filter(d => /.(ogg|mp3|wav)$/.test(new URL(d.url).pathname));
+    expect(audio.length).toBeGreaterThan(40);
+    expect(audio.filter(d => !d.url.endsWith('.ogg'))).toEqual([]);
+    const total = got.reduce((s, d) => s + d.bytes, 0);
+    info.annotations.push({ type: 'downloaded', description: `${(total / 1024 / 1024).toFixed(2)} MB in ${got.length} files` });
+    expect(total).toBeLessThan(DOWNLOAD_LIMIT_BYTES);
 });

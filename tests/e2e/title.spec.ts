@@ -330,3 +330,42 @@ test('the "SK | EN" shortcut in the corner switches by a click; the level is in 
     await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
     expect((await state(page)).levelName).toBe(TEXTS.en.levels.forest);
 });
+
+// Bug (2026-12-04): after the language or the touch controls were switched in Settings, the title restarted with
+// `settingsRow`, and Phaser kept that data for every later `scene.start('Title')` without data — so Esc on the results
+// or Q in the pause opened Settings instead of the main menu.
+for (const row of ['language', 'touch'] as const) {
+    test(`after switching ${row} in Settings, the way back from a level (pause Q, results Esc) lands on the main menu`, async ({ page }) => {
+        await openSettings(page);
+        const downs = row === 'language' ? 3 : 2;                                   // music, sounds, touch controls, language
+        for (let i = 0; i < downs; i++) await key(page, 'ArrowDown');
+        expect((await state(page)).title!.settings.row).toBe(row);
+        await key(page, 'ArrowRight');
+        await wait(page, TITLE.INPUT_DELAY_MS + 100);
+        expect((await menu(page)).screen).toBe('settings');                         // redrawn on that row, as before
+        await key(page, 'Escape');
+        expect((await menu(page)).screen).toBe('menu');
+        await key(page, 'ArrowDown');                                               // from Settings round to Play
+        expect((await menu(page)).item).toBe('play');
+        await key(page, 'Enter');
+        await waitForPlaying(page);
+
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => window.__game!.getState().paused);
+        await wait(page, 300);
+        await page.keyboard.press('q');
+        await waitForScene(page, 'Title');
+        await wait(page, TITLE.INPUT_DELAY_MS);
+        expect(await menu(page), 'after the pause').toEqual({ screen: 'menu', item: 'play' });
+
+        await key(page, 'Enter');
+        await waitForPlaying(page);
+        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [GOAL.x, GOAL.y]);
+        await waitForScene(page, 'LevelComplete');
+        await wait(page, RESULTS.INPUT_DELAY_MS);
+        await page.keyboard.press('Escape');
+        await waitForScene(page, 'Title');
+        await wait(page, TITLE.INPUT_DELAY_MS);
+        expect(await menu(page), 'after the results').toEqual({ screen: 'menu', item: 'play' });
+    });
+}

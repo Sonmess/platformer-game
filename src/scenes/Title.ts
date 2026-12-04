@@ -90,6 +90,9 @@ export class Title extends Scene
             this.menu.settings.reset();
             this.menu.settings.row = data.settingsRow;
         }
+        // Used once: Phaser keeps a scene's data for a later `scene.start('Title')` that passes none (pause Q, results
+        // Esc …), which would open Settings again instead of the menu.
+        this.sys.settings.data = {};
         this.unlocked = loadUnlocked(browserStore(), PROGRESS.STORAGE_KEY, LEVELS.length);
         this.selected = this.unlocked;      // continue where the player got to
     }

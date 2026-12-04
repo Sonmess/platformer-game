@@ -21,6 +21,7 @@ import type { ClawSwipe } from './core/claw';
 import { driftSpeed } from './core/river';
 import type { MeowWave } from './core/meow';
 import { virtualKeys, type VirtualKey } from './systems/Input';
+import { audioLoad } from './systems/audioTrim';
 
 // Dev-only contract between the game and automated checks (see references/qa.md).
 // Every new mechanic adds its observable state here, additively; never remove fields.
@@ -113,7 +114,7 @@ export interface GameState {
     effects: { particles: number; catScaleX: number; catScaleY: number; shaking: boolean } | null;
     /** Background loop: playing, M-muted, ducked by the pause, current volume, which track (sound key), whether a
      *  crossfade runs, and how many copies of the track exist. */
-    music: { playing: boolean; muted: boolean; ducked: boolean; volume: number; track: string; fading: boolean; instances: number };
+    music: { playing: boolean; muted: boolean; ducked: boolean; volume: number; track: string; fading: boolean; waiting: boolean; instances: number };
     /** Keys of recently played sound effects, newest last. */
     sfx: string[];
     /** The level is frozen under the pause overlay. */
@@ -192,6 +193,9 @@ export interface GameTestApi {
     /** Every text on screen now (visible, in a running scene, at least partly in view), with its box in game px (M10: do
      *  the texts fit?). */
     texts(): { scene: string; text: string; left: number; right: number; top: number; bottom: number }[];
+    /** M11: the audio format loaded, how many MP3 buffers were trimmed, the rate sounds are decoded at, and every loaded
+     *  sound's length in samples (at that rate), and the music loaded in the background (in order). */
+    audio(): { format: string | null; trimmed: number; rate: number; lengths: Record<string, number>; background: string[] };
 }
 
 declare global {
@@ -347,6 +351,13 @@ export function installTestApi (game: Phaser.Game): void
         wait: ms => new Promise(resolve => {
             afterGameTime(ms, resolve);
         }),
+        audio: () => {
+            const cache = window.__game!.game.cache.audio;
+            const lengths: Record<string, number> = {};
+            for (const key of cache.getKeys()) { const b = cache.get(key); if (b instanceof AudioBuffer) lengths[key] = b.length; }
+            const rate = (window.__game!.game.sound as Phaser.Sound.WebAudioSoundManager).context?.sampleRate ?? 0;
+            return { format: audioLoad.format, trimmed: audioLoad.trimmed, rate, lengths, background: [...audioLoad.background] };
+        },
         texts: () => {
             const shown = (o: Phaser.GameObjects.GameObject): boolean => {
                 for (let p: Phaser.GameObjects.Container | null = o as unknown as Phaser.GameObjects.Container; p; p = p.parentContainer) {

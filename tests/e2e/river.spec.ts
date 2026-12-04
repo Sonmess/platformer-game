@@ -214,6 +214,7 @@ test('the art: the boat leans into a turn, the banks are decorated, a passed buo
 // ── Sounds (M6 step 4) ─────────────────────────────────────────────────────────────────────
 
 test('sounds: a hop swishes and lands with a splash, a crash knocks (and the cat cries), the boat song plays', async ({ page }) => {
+    await page.waitForFunction(() => !window.__game!.getState().music.waiting);      // the boat song loads in the background (M11)
     expect((await state(page)).music).toMatchObject({ track: AUDIO.RIVER_MUSIC.key, instances: 1 });
     await page.evaluate(() => window.__game!.press(['jump'], 80));
     await page.waitForFunction(() => window.__game!.getState().sfx.includes('sfx-hop'));

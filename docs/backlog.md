@@ -63,6 +63,18 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 
 - Hra na mobile (dotykové tlačidlá, menu ťukaním, len na šírku) a príprava na verejný hosting (ADR 0015, 2026-12-04)
 
+## Chyby
+
+- [x] **Návrat na úvod otvorí Nastavenia namiesto menu** (nahlásené 2026-12-04, opravené 2026-12-05): keď počas hrania alebo po dokončení
+  levelu stlačím Esc, prípadne v pauze Q, hra ma nevráti do hlavného menu úvodnej obrazovky, ale rovno do Nastavení.
+  Pravdepodobná príčina: od M9/M10 sa úvod po prepnutí dotykového ovládania alebo jazyka reštartuje s údajom
+  `settingsRow` (`Title.init`), a keď ho potom iné scény spustia bez údajov (`scene.start('Title')`), Phaser mu
+  nechá staré údaje z reštartu. Oprava: spúšťať úvod vždy s prázdnymi údajmi (alebo údaj po použití zahodiť) + e2e test
+  (prepnúť jazyk v Nastaveniach → hrať → Esc / pauza Q → hlavné menu).
+  Oprava: príčina potvrdená (Phaser `Systems.start` prepíše údaje scény len vtedy, keď nejaké dostane); `Title.init` po
+  prečítaní `settingsRow` údaje zahodí (`this.sys.settings.data = {}`). Test v `title.spec.ts` (jazyk aj dotykové
+  ovládanie → level → pauza Q aj výsledky Esc → hlavné menu na „Hrať“).
+
 ## Ďalšie míľniky
 
 - [ ] **Nočný level so svetluškami** — tma, svetlušky ako svetlo a cesta (nadväzuje na „svetlušky a tma“) (2026-12-04)
@@ -93,6 +105,7 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - [ ] Nastavenia: hlasitosť, reduce motion, ich ukladanie
 - [x] Verejné nasadenie — Vercel, https://lost-cat-game.vercel.app/ (M9); itch.io neskôr podľa návodu v README
 - [ ] Playtest M9 na skutočnom telefóne (veľkosť a poloha tlačidiel, celá obrazovka, iPhone „Pridať na plochu“)
+- [ ] Playtest M11: zvuk a hudba po prekódovaní (kvalita, švy slučiek, hlavne na iPhone, kde sa hrá MP3)
 - [ ] Playtest M10 v angličtine (znenie textov, či sa všetko zmestí aj na telefóne, prepínanie SK | EN)
-- [ ] Menší build: hudbu a zvuky z WAV prekódovať do OGG/MP3 (build má ~13 MB, väčšinu tvorí hudba) — rýchlejšie načítanie na mobile.
-- [ ] Vlastné veľké „Z“ do písma `LostCatDigits` (ako číslice): v Pixelify vyzerá ako 2 — napr. „Luis Zuno“ v titulkoch číta ako „2uno“; potom by sa dali vrátiť aj slová ako „Znova“.
+- [x] *(hotové v M11, ADR 0017)* Menší build: hudbu a zvuky z WAV prekódovať do OGG/MP3 (build má ~13 MB, väčšinu tvorí hudba) — rýchlejšie načítanie na mobile.
+- [ ] Vlastné veľké „Z“ do písma `LostCatDigits` (ako číslice, nakreslené v `tools/digits.mjs` a pridané do `unicodeRange`): v Pixelify vyzerá ako 2 — napr. „Luis Zuno“ v titulkoch číta ako „2uno“; potom by sa dali vrátiť aj slová ako „Znova“ a veľké Z v menu (teraz sú riadky malými písmenami). (pripomenuté 2026-12-04)
