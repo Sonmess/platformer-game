@@ -11,7 +11,9 @@ ADR 0008), 4 (2026-11-20, level 2 "Jaskyňa", ADR 0010) and 5 (2026-11-24, level
 and playtested; 6 (2026-11-26, level 4 "Plavba po rieke", a pseudo-3D boat ride, ADR 0012) complete and playtested too.
 Milestone 7 (2026-12-04, level 5 "Svitanie": the last level, dawn, the owl boss, the cottage ending; ADR 0013 — the watch
 owls and bushes of steps 4–5 were dropped after playtest) complete and playtested: the game is playable start to end. Milestone 8 (2026-12-04, the title screen: a menu with Controls and Settings — music and sound volume, clearing progress —
-a background cycling through the platform levels, and our own digits for the font; ADR 0014) complete and playtested. Other ideas are in `docs/backlog.md`. Checklists in
+a background cycling through the platform levels, and our own digits for the font; ADR 0014) complete and playtested.
+Milestone 9 (mobile: touch buttons, screens by tap, landscape only, fullscreen; ready for free hosting; ADR 0015) is
+in progress (steps 1–5 done). Other ideas are in `docs/backlog.md`. Checklists in
 `docs/gameplan.md`.
 
 ## Stack
@@ -65,6 +67,26 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   claws; `runRight(..., { careful: true })` claws scared enemies in reach and backs off from an unscared one while the meow
   recharges): each section must be passable without dying. Jump points near hazards need margin: frames jitter by a few px. When
   editing the level, keep the cat's test spots clear of patrols and spikes, and keep every section passable.
+- Touch controls (M9): the `Touch` scene (last in the scene list, launched by Preload, runs always) shows the cross and
+  buttons (`TOUCH.LAYOUT`, game px) on a touch screen while `Game` or `River` is active (paused: only pause; on the boat,
+  `mode` 'boat', the cross only steers sideways and there are no claws) and writes the held keys
+  into `touchHeld` (Input merges it like `virtualKeys`; the cross's up only climbs, never jumps). Pure logic
+  `src/core/touch.ts`; test API `touch` ({ visible, held }); `tests/e2e/touch.spec.ts` uses an emulated phone
+  (`hasTouch`, `isMobile`) and CDP `Input.dispatchTouchEvent` for multi-finger touches.
+- Tapping (M9 step 3): `src/systems/tap.ts` — `onTap(scene, obj, name, fn)` (works for touch and mouse; only while shown),
+  `tapButton()` (a label on a panel), `touchScreen()`; on a touch screen Pause / LevelComplete / GameOver show buttons and
+  the hints speak of tapping (`*_TOUCH` / `*_BUTTON` texts). Title taps go through `TitleMenu` as the keys they stand
+  for (`Title.tap()`); fixed zones over the menu items. Test API `taps` = centres by scene and name; `tap.spec.ts`
+  taps them with `page.touchscreen.tap`. The Touch scene also counts quick taps (down and up within one frame).
+- Touch mode (M9 step 4): `playerSettings.touch` 'auto' | 'always' | 'never' (Settings row; `touchControls()` in
+  tap.ts is what every scene asks — buttons, tap hints, the overlay). `src/systems/orientation.ts`: an HTML overlay
+  (`ORIENTATION`) when upright with touch controls on; a playing level pauses via `takePauseRequest()` (Game/River check
+  it with the pause key). The title's first tap calls `goFullscreen()`. In specs, leave fullscreen
+  (`document.exitFullscreen()`) before `setViewportSize`, or Chromium refuses to resize.
+- Production build (M9 step 5): `npm run test:prod` (`playwright.prod.config.ts`, specs in `tests/prod/`, not part of
+  `npm test`) builds and serves `dist/` from the sub-folder `/lost-cat/` via `vite preview --base`; no test API there, so
+  it checks the page (title, icons, no errors / 404s) and plays by touch. Page icons (`public/favicon.png`,
+  `public/apple-touch-icon.png`) are drawn by `tools/sprites.mjs`. Deployment guide: README "Nasadenie".
 - Font: `HUD.FONT_FAMILY` = 'LostCatDigits, PixelifySans' — the digits 0–9 come from our own `fonts/LostCatDigits.otf`
   (`node tools/digits.mjs`, dev dependency opentype.js; loaded in Preload with `unicodeRange`), everything else from
   Pixelify Sans, whose 5/0/2 read as S/O/Z. Its capital Z still looks like a 2 (keep such words lowercase on screens).

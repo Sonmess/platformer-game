@@ -2,7 +2,7 @@
 
 2D plošinovka do webového prehliadača s parallax scrollovacím pozadím. Cieľom je hra, ktorá sa hrá plynulo a vyzerá profesionálne.
 
-**Stav:** Milestone 8 je hotový (úvodná obrazovka s menu, ovládaním a nastaveniami) a hra je dohraná od začiatku do konca — **Lost Cat** má päť levelov: dlhý **les** (~8 obrazoviek, 6 checkpointov)
+**Stav:** Milestone 8 je hotový (úvodná obrazovka s menu, ovládaním a nastaveniami), M9 (hra na mobile s dotykovým ovládaním) sa dokončuje a hra je dohraná od začiatku do konca — **Lost Cat** má päť levelov: dlhý **les** (~8 obrazoviek, 6 checkpointov)
 s ježkami, vranami a hadíkmi, pohyblivými a prepadávacími plošinami, lianami a stromami na šplhanie, **jaskyňu**
 (~7 obrazoviek, 4 checkpointy) s vlastným terénom, pozadím a hudbou, padajúcimi stalaktitmi, tajnou miestnosťou so zlatou
 rybičkou a východom do mesačnej noci, a **les za súmraku** (~7 obrazoviek, 5 checkpointov) s mesiacom a hviezdami,
@@ -80,7 +80,82 @@ npx playwright install chromium   # raz, pred prvými testami
 npm test                          # unit (Vitest) + e2e (Playwright)
 npm run test:unit                 # len unit testy
 npm run test:e2e                  # len Playwright scenáre
+npm run test:prod                 # produkčný build na emulovanom telefóne (z podpriečinka, ako na GitHub Pages)
 ```
+
+## Nasadenie (hosting zadarmo)
+
+Hra je po builde len statická stránka (HTML, JS, obrázky, zvuky) — netreba žiadny server, stačí ju niekam nahrať.
+Cesty sú relatívne (`base: './'` vo `vite/config.prod.mjs`), takže funguje aj v podpriečinku (napr.
+`https://meno.github.io/platformer-game/`). Produkčný build neobsahuje testovacie API ani skratku `?play`.
+
+```bash
+npm run build      # → priečinok dist/ (~13 MB, väčšinu tvorí hudba)
+npm run preview    # vyskúšať build lokálne (http://localhost:4173)
+```
+
+### GitHub Pages (cez GitHub Actions)
+
+1. Na GitHube v repozitári: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. Vytvor súbor `.github/workflows/deploy.yml`:
+
+   ```yaml
+   name: Nasadenie na GitHub Pages
+   on:
+     push:
+       branches: [main]
+     workflow_dispatch:
+   permissions:
+     contents: read
+     pages: write
+     id-token: write
+   concurrency:
+     group: pages
+     cancel-in-progress: true
+   jobs:
+     deploy:
+       runs-on: ubuntu-latest
+       environment:
+         name: github-pages
+         url: ${{ steps.deployment.outputs.page_url }}
+       steps:
+         - uses: actions/checkout@v4
+         - uses: actions/setup-node@v4
+           with:
+             node-version: 22
+             cache: npm
+         - run: npm ci
+         - run: npm run build
+         - uses: actions/upload-pages-artifact@v3
+           with:
+             path: dist
+         - id: deployment
+           uses: actions/deploy-pages@v4
+   ```
+
+3. Commitni a pushni na `main`. V záložke **Actions** sa spustí nasadenie; po ~1–2 minútach je hra na
+   `https://<meno>.github.io/<repozitár>/` (adresa je aj v **Settings → Pages**). Každý ďalší push na `main` ju
+   aktualizuje; ručne sa dá spustiť cez **Actions → Nasadenie na GitHub Pages → Run workflow**.
+
+### itch.io
+
+1. `npm run build`, potom zabaľ **obsah** priečinka `dist` (nie priečinok samotný — `index.html` musí byť v koreni zipu):
+
+   ```powershell
+   Compress-Archive -Path dist\* -DestinationPath lost-cat.zip -Force
+   ```
+
+2. Na itch.io: **Create new project** → *Kind of project*: **HTML** → nahraj `lost-cat.zip` a zaškrtni
+   **This file will be played in the browser**.
+3. *Embed options*: rozmer **960 × 540** (16:9), zapni **Fullscreen button** a **Mobile friendly** s orientáciou
+   **Landscape**. Ulož ako *Draft*, vyskúšaj a potom prepni na *Public*.
+
+### Na telefóne
+
+Na dotykovom zariadení sa samé zobrazia dotykové tlačidlá (v Nastaveniach sa dá zvoliť *vždy / nikdy*). Hra sa hrá na
+šírku; prvé ťuknutie na úvodnej obrazovke požiada o celú obrazovku (iPhone v Safari celú obrazovku nedovolí — tam
+pomôže **Zdieľať → Pridať na plochu**, hra sa potom otvára bez lišty prehliadača a s ikonou mačky). Zvuk sa v
+prehliadačoch zapne až po prvom ťuknutí alebo stlačení klávesu.
 
 ## Štruktúra repozitára
 
@@ -92,7 +167,7 @@ npm run test:e2e                  # len Playwright scenáre
 | `src/` | Hra: `config` (ladiace konštanty), `core` (eventy, stav), `scenes`, `entities`, `systems` (vstup, kamera, parallax, efekty, zvuk) |
 | `src/levels/level1.json`, `level2.json`, `level3.json`, `level5.json` | Levely (Tiled JSON); `level4.json` = trasa plavby |
 | `public/assets/` | Grafika, písmo a zvuky; zdroje a licencie v `CREDITS.md` |
-| `tools/` | Generátory vlastnej grafiky (`sprites.mjs`), číslic písma (`digits.mjs`), dlaždíc terénu (`tiles.mjs`), pozadia jaskyne a oblohy za súmraku a za svitania (`parallax.mjs`), východu z jaskyne, jazera a móla (`exit.mjs`), grafiky plavby (`river.mjs`), rekvizít svitania — sova, balvan, chalúpka (`dawn.mjs`), zvukov (`sfx.mjs`) a hudby (`music.mjs`); spoločný syntetizátor `synth.mjs` |
+| `tools/` | Generátory vlastnej grafiky a ikon stránky (`sprites.mjs`), číslic písma (`digits.mjs`), dlaždíc terénu (`tiles.mjs`), pozadia jaskyne a oblohy za súmraku a za svitania (`parallax.mjs`), východu z jaskyne, jazera a móla (`exit.mjs`), grafiky plavby (`river.mjs`), rekvizít svitania — sova, balvan, chalúpka (`dawn.mjs`), zvukov (`sfx.mjs`) a hudby (`music.mjs`); spoločný syntetizátor `synth.mjs` |
 | `tests/` | Unit (Vitest) a e2e (Playwright) testy |
 | `CLAUDE.md` | Pravidlá projektu pre Claude |
 | `.claude/skills/phaser-platformer/` | Claude skill: pocit zo skoku, parallax, efekty, architektúra, testovanie |

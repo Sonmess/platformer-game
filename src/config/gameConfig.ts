@@ -10,6 +10,7 @@ import { Pause } from '../scenes/Pause';
 import { Preload } from '../scenes/Preload';
 import { River } from '../scenes/River';
 import { Title } from '../scenes/Title';
+import { Touch } from '../scenes/Touch';
 
 export const gameConfig: Phaser.Types.Core.GameConfig = {
     type: Phaser.AUTO,
@@ -26,5 +27,6 @@ export const gameConfig: Phaser.Types.Core.GameConfig = {
         default: 'arcade',
         arcade: { gravity: { x: 0, y: PHYSICS.gravity }, debug: false }
     },
-    scene: [Boot, Preload, Title, Game, River, Hud, Pause, LevelComplete, GameOver, Ending]
+    // Touch last: its buttons draw over every other scene.
+    scene: [Boot, Preload, Title, Game, River, Hud, Pause, LevelComplete, GameOver, Ending, Touch]
 };

@@ -1,8 +1,9 @@
 import Phaser, { Scene } from 'phaser';
-import { GAME, GAME_OVER, HUD, RESULTS, levelScene } from '../config/constants';
+import { GAME, GAME_OVER, HUD, RESULTS, TAP, levelScene } from '../config/constants';
 import { state } from '../core/state';
 import { Input } from '../systems/Input';
 import { music } from '../systems/Music';
+import { tapButton, touchControls } from '../systems/tap';
 
 /**
  * The last life is gone: confirm (Enter/R) starts the same level from scratch with LIVES.START lives (the points of the
@@ -32,7 +33,14 @@ export class GameOver extends Scene
         const t = GAME_OVER.TEXT;
         this.add.text(cx, cy - 2 * RESULTS.LINE_SPACING, t.TITLE, style(GAME_OVER.TITLE_SIZE)).setOrigin(0.5);
         this.add.text(cx, cy - 0.5 * RESULTS.LINE_SPACING, t.LINE, style(GAME_OVER.LINE_SIZE)).setOrigin(0.5);
-        this.add.text(cx, cy + RESULTS.LINE_SPACING, `${t.RETRY}\n${t.BACK}`, style(RESULTS.HINT_SIZE)).setOrigin(0.5, 0).setAlpha(0.8);
+        if (touchControls()) {
+            const by = cy + 1.5 * RESULTS.LINE_SPACING, dx = (TAP.BUTTON.MIN_W + TAP.BUTTON.GAP) * 0.7;
+            const ready = () => this.shownMs >= GAME_OVER.INPUT_DELAY_MS;
+            tapButton(this, cx - dx, by, t.RETRY_BUTTON, 'retry', () => { if (ready()) this.retry(); });
+            tapButton(this, cx + dx, by, t.BACK_BUTTON, 'title', () => { if (ready()) this.scene.start('Title'); });
+        } else {
+            this.add.text(cx, cy + RESULTS.LINE_SPACING, `${t.RETRY}\n${t.BACK}`, style(RESULTS.HINT_SIZE)).setOrigin(0.5, 0).setAlpha(0.8);
+        }
 
         this.controls = new Input(this);
         music.stop();               // let the sad jingle be heard; the title or the next run starts the loop again
@@ -46,7 +54,13 @@ export class GameOver extends Scene
         const input = this.controls.read();
         music.handleKeys(input);
         if (this.shownMs < GAME_OVER.INPUT_DELAY_MS) return;
-        if (input.confirmPressed) this.scene.start(levelScene(state.level), { level: state.level, entry: 'retry' });
+        if (input.confirmPressed) this.retry();
         else if (input.backPressed) this.scene.start('Title');
+    }
+
+    /** The same level from scratch (three lives, the earlier levels' points kept). */
+    private retry (): void
+    {
+        this.scene.start(levelScene(state.level), { level: state.level, entry: 'retry' });
     }
 }

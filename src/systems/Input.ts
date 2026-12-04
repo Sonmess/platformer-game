@@ -49,6 +49,13 @@ export const IDLE_INPUT: Readonly<InputSnapshot> = {
 /** Keys held by the dev test API; merged with the keyboard so they behave like real keys. */
 export const virtualKeys = new Set<VirtualKey>();
 
+/**
+ * Keys held by the on-screen touch buttons (M9, the Touch scene writes them every frame); merged like the keyboard.
+ * One difference: the touch cross's "up" only climbs — on the keyboard ↑ also jumps, but a thumb sliding up on the cross
+ * must never make the cat jump by itself (the jump has its own button).
+ */
+export const touchHeld = new Set<VirtualKey>();
+
 const K = Phaser.Input.Keyboard.KeyCodes;
 
 /** Actions read as edges (pressed/released), not only as held. */
@@ -106,7 +113,7 @@ export class Input
 
     private held (key: VirtualKey): boolean
     {
-        return virtualKeys.has(key) || this.keys[key].some(k => k.isDown);
+        return virtualKeys.has(key) || (key !== 'up' && touchHeld.has(key)) || this.keys[key].some(k => k.isDown);
     }
 
     /** Edges for one action: held-state transitions plus any key events latched since the last read. */
@@ -131,7 +138,7 @@ export class Input
             left: this.held('left'),
             right: this.held('right'),
             down: this.held('down'),
-            up: up.held,
+            up: up.held || touchHeld.has('up'),     // climbing; the touch cross's up never counts as a jump (see touchHeld)
             jumpHeld,
             jumpPressed: jump.pressed || up.pressed,
             jumpReleased: (jump.released || up.released) && !jumpHeld,

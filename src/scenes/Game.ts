@@ -29,6 +29,7 @@ import { MovingPlatform, bakePlatformTextures, platformTexturePrefix } from '../
 import { Player } from '../entities/Player';
 import { SoundEffects } from '../systems/Audio';
 import { CameraRig } from '../systems/CameraRig';
+import { takePauseRequest } from '../systems/orientation';
 import { Effects } from '../systems/Effects';
 import { IDLE_INPUT, Input, type InputSnapshot } from '../systems/Input';
 import { music } from '../systems/Music';
@@ -212,7 +213,7 @@ export class Game extends Scene
             return;
         }
         const input = keys;
-        if (input.pausePressed) {
+        if (input.pausePressed || takePauseRequest()) {        // the pause key, or the phone turned upright
             this.scene.launch('Pause');
             this.scene.pause();     // freezes physics, timers, tweens, animations and particles
             this.scene.pause('Hud');    // the meow refill bar runs on the Hud's clock

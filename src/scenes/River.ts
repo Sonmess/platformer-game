@@ -11,6 +11,7 @@ import { RIVER_ROUTES } from '../levels';
 import { SoundEffects } from '../systems/Audio';
 import { Input } from '../systems/Input';
 import { music } from '../systems/Music';
+import { takePauseRequest } from '../systems/orientation';
 
 /**
  * The boat ride (M6), seen from behind the cat: the boat drifts forward on its own, ← → steer it across the river and
@@ -177,7 +178,7 @@ export class River extends Scene
         if (this.completed) return;
         const input = this.controls.read();
         music.handleKeys(input);
-        if (input.pausePressed) {
+        if (input.pausePressed || takePauseRequest()) {        // the pause key, or the phone turned upright
             this.scene.launch('Pause', { level: 'River' });
             this.scene.pause();
             this.scene.pause('Hud');

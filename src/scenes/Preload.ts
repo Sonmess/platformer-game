@@ -89,6 +89,7 @@ export class Preload extends Scene
         this.createAnimations();
         bakeParallaxTextures(this.textures);
         bakeEffectTextures(this);
+        this.scene.launch('Touch');         // the touch buttons, over every scene from now on (they show only when needed)
         // Dev only: "?play" skips the title screen (e2e tests start in the level); "?play=2" starts level 2 (in its scene).
         const play = import.meta.env.DEV ? new URLSearchParams(location.search).get('play') : null;
         const level = Number(play) || 1;

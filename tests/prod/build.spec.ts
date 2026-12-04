@@ -1,0 +1,71 @@
+import { test, expect, type CDPSession, type Page } from '@playwright/test';
+import { GAME, TITLE, TOUCH } from '../../src/config/constants';
+import { PROD_BASE } from '../../playwright.prod.config';
+
+// The production build as a player gets it (M9 step 5): served from a sub-folder, on a phone held sideways. There is no
+// test API in it, so the checks are what the page shows and says: its name and icons, no errors, no missing files, and
+// the first steps of a level by touch (screenshots are attached to the report).
+
+const IGNORED = ['GL Driver Message', 'The AudioContext was not allowed to start'];
+const ASSETS_LOADED_MS = 4000;          // wall clock: without the test API there is no game time to wait on
+
+test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+/** Game pixels → page pixels (the canvas is letterboxed). */
+async function toPage (page: Page, x: number, y: number)
+{
+    const r = await page.evaluate(() => { const b = document.querySelector('canvas')!.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; });
+    return { x: r.x + x * r.w / GAME.WIDTH, y: r.y + y * r.h / GAME.HEIGHT };
+}
+
+/** Fingers on the screen (game pixels); [] lifts them all. */
+async function fingers (page: Page, cdp: CDPSession, points: { x: number; y: number }[], type: 'touchStart' | 'touchMove' | 'touchEnd')
+{
+    const touchPoints = await Promise.all(points.map(async (p, i) => ({ ...(await toPage(page, p.x, p.y)), id: i + 1, radiusX: 4, radiusY: 4 })));
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+}
+
+test('the production build starts from a sub-folder and plays the start of level 1 by touch', async ({ page }, info) => {
+    const problems: string[] = [];
+    page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !IGNORED.some(t => m.text().includes(t))) problems.push(m.text()); });
+    page.on('pageerror', e => problems.push(String(e)));
+    page.on('response', r => { if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`); });
+
+    await page.goto(PROD_BASE);
+    await expect(page).toHaveTitle('Lost Cat');
+    await expect(page.locator('canvas')).toBeVisible();
+    expect(await page.evaluate(() => 'window.__game' in window || '__game' in window)).toBe(false);   // dev only
+    for (const rel of ['icon', 'apple-touch-icon']) {
+        const href = await page.locator(`link[rel="${rel}"]`).getAttribute('href');
+        expect((await page.request.get(new URL(href!, page.url()).href)).ok()).toBe(true);
+    }
+    expect(await page.locator('meta[name="viewport"]').getAttribute('content')).toContain('user-scalable=no');
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(0, 0, 0)');
+
+    await page.waitForTimeout(ASSETS_LOADED_MS);
+    await page.screenshot({ path: info.outputPath('title.png') });
+    await info.attach('title', { path: info.outputPath('title.png'), contentType: 'image/png' });
+
+    // Tap Play (the first tap may ask for full screen first; a headless browser refuses it, so leave it if granted).
+    const play = await toPage(page, GAME.WIDTH / 2, TITLE.MENU.PLAY_Y);
+    await page.touchscreen.tap(play.x, play.y);
+    await page.evaluate(() => document.fullscreenElement ? document.exitFullscreen() : undefined);
+    await page.waitForTimeout(1500);
+
+    // Run right on the cross, jump on the way.
+    const cdp = await page.context().newCDPSession(page);
+    const { dpad, buttons } = TOUCH.LAYOUT;
+    const right = { x: dpad.x + dpad.r * 0.75, y: dpad.y }, jump = { x: buttons.jump.x, y: buttons.jump.y };
+    await fingers(page, cdp, [right], 'touchStart');
+    await page.waitForTimeout(800);
+    await fingers(page, cdp, [right, jump], 'touchStart');                          // a second thumb on jump
+    await page.waitForTimeout(300);
+    await fingers(page, cdp, [right], 'touchEnd');
+    await page.waitForTimeout(800);
+    await fingers(page, cdp, [], 'touchEnd');
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: info.outputPath('level.png') });
+    await info.attach('level', { path: info.outputPath('level.png'), contentType: 'image/png' });
+
+    expect(problems).toEqual([]);
+});

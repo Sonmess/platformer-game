@@ -83,6 +83,10 @@ describe('the Settings screen', () => {
         s.handle(press({ downPressed: true }));
         expect(s.handle(press({ leftPressed: true }))).toEqual([{ kind: 'volume', which: 'sfx', dir: -1 }]);
         s.handle(press({ downPressed: true }));
+        expect(s.item).toBe('touch');
+        expect(s.handle(press({ rightPressed: true }))).toEqual([{ kind: 'touch', dir: 1 }]);
+        expect(s.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'touch', dir: 1 }]);
+        s.handle(press({ downPressed: true }));
         expect(s.item).toBe('clear');
         expect(s.handle(press({ rightPressed: true }))).toEqual([]);
         s.handle(press({ downPressed: true }));
@@ -92,7 +96,7 @@ describe('the Settings screen', () => {
 
     it('clearing the progress asks first, with No chosen; left picks Yes, confirm clears', () => {
         const s = new SettingsMenu();
-        s.row = 2;
+        s.row = 3;
         expect(s.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'ask' }]);
         expect(s).toMatchObject({ asking: true, yes: false });
         expect(s.handle(press({ downPressed: true }))).toEqual([]);                 // the rows wait while it asks
@@ -104,7 +108,7 @@ describe('the Settings screen', () => {
 
     it('No, or back, takes the question back without clearing', () => {
         const s = new SettingsMenu();
-        s.row = 2;
+        s.row = 3;
         s.handle(press({ confirmPressed: true }));
         expect(s.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'cancel' }]);
         s.handle(press({ confirmPressed: true }));
@@ -116,7 +120,7 @@ describe('the Settings screen', () => {
     it('confirm on Back, or back on any row, closes the screen', () => {
         const s = new SettingsMenu();
         expect(s.handle(press({ backPressed: true }))).toEqual([{ kind: 'close' }]);
-        s.row = 3;
+        s.row = 4;
         expect(s.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'close' }]);
     });
 });

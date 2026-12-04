@@ -1,13 +1,23 @@
-body {
+html, body {
     margin: 0;
     padding: 0;
+    height: 100%;
     color: rgba(255, 255, 255, 0.87);
-    background-color: #0f0f0f;
+    background-color: #000;
+    overflow: hidden;
+    /* Phones: no scrolling or pull-to-refresh, no double-tap zoom, no text selection or tap flash. */
+    overscroll-behavior: none;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
 }
 
 #app {
     width: 100%;
     height: 100vh;
+    height: 100dvh;   /* the visible height on phones (without the browser's bars) */
     overflow: hidden;
     display: flex;
     justify-content: center;

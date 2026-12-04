@@ -8,11 +8,14 @@ import type { Hud } from './scenes/Hud';
 import type { LevelComplete } from './scenes/LevelComplete';
 import type { Ending } from './scenes/Ending';
 import type { Title } from './scenes/Title';
+import type { Touch } from './scenes/Touch';
 import { EV, events } from './core/events';
 import { Snake } from './entities/Snake';
 import { Bat } from './entities/Bat';
 import { sfxLog } from './systems/Audio';
 import { playerSettings } from './core/settings';
+import { shownTapTargets } from './systems/tap';
+import { fullscreenRequests, isPortrait } from './systems/orientation';
 import { music } from './systems/Music';
 import type { ClawSwipe } from './core/claw';
 import { driftSpeed } from './core/river';
@@ -124,8 +127,14 @@ export interface GameState {
         settings: { row: string; asking: boolean; yes: boolean };
         /** The background (M8): the level shown, the next one, and how far it has faded in (0..1). */
         backdrop: { level: number; next: number; t: number } } | null;
+    /** Touch controls (M9): shown now (a touch screen, a level playing), and the keys the fingers hold. */
+    touch: { visible: boolean; held: string[]; mode: string };
+    /** Everything that can be tapped now (M9), by scene and name: its centre in game pixels. */
+    taps: Record<string, Record<string, { x: number; y: number }>>;
+    /** Sideways only (M9): upright with the touch controls on (the "turn the phone" overlay shows), full screen asked. */
+    orientation: { portrait: boolean; fullscreenRequests: number };
     /** The player's settings (M8): music and sound volume in steps (0..SETTINGS.STEPS). */
-    settings: { music: number; sfx: number };
+    settings: { music: number; sfx: number; touch: string };
     /** Result lines while the LevelComplete screen is shown; `finalScreen` = after the last level. */
     results: string[] | null;
     finalScreen: boolean;
@@ -228,6 +237,7 @@ export function installTestApi (game: Phaser.Game): void
             const results = game.scene.getScene('LevelComplete') as LevelComplete | null;
             const ending = game.scene.getScene('Ending') as Ending | null;
             const title = game.scene.getScene('Title') as Title | null;
+            const touch = game.scene.getScene('Touch') as Touch | null;
             const rs = riverScene();
             const r = rs?.sys.isActive() || rs?.sys.isPaused() ? rs : null;
             return {
@@ -290,6 +300,9 @@ export function installTestApi (game: Phaser.Game): void
                 title: title?.sys.isActive() ? { scrollX: title.scrollX, promptVisible: title.promptVisible, unlocked: title.unlocked, selected: title.selected, menu: { screen: title.menu.screen, item: title.menu.item }, screenLines: title.screenLines,
                     settings: { row: title.menu.settings.item, asking: title.menu.settings.asking, yes: title.menu.settings.yes }, backdrop: { ...title.backdrop } } : null,
                 settings: { ...playerSettings },
+                touch: { visible: touch?.visible ?? false, held: touch?.held ?? [], mode: touch?.mode ?? 'level' },
+                taps: shownTapTargets(),
+                orientation: { portrait: isPortrait(), fullscreenRequests: fullscreenRequests() },
                 results: results?.sys.isActive() ? [...results.lines] : null,
                 finalScreen: results?.sys.isActive() ? results.final : false,
                 home: g?.cottage ? { doorX: g.cottage.doorX, open: g.cottage.open, phase: g.homecoming?.phase ?? null, catAlpha: g.player.sprite.alpha } : null,

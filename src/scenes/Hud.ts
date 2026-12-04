@@ -2,6 +2,7 @@ import Phaser, { Scene } from 'phaser';
 import { ASSETS, FEATHERS, GAME, HUD, JUICE, LIVES, OWL_BOSS } from '../config/constants';
 import { EV, events } from '../core/events';
 import { state } from '../core/state';
+import { touchControls } from '../systems/tap';
 
 /** Runs in parallel with Game; only listens to events, never reaches into gameplay objects. */
 export class Hud extends Scene
@@ -43,7 +44,7 @@ export class Hud extends Scene
         // Meow readiness: the label dims and the bar under it refills during the cooldown.
         const bar = HUD.MEOW_BAR;
         this.meowReady = true;
-        this.meowLabel = this.add.text(HUD.MARGIN, HUD.MARGIN + icon.height + HUD.ICON_GAP, HUD.MEOW_LABEL, style);
+        this.meowLabel = this.add.text(HUD.MARGIN, HUD.MARGIN + icon.height + HUD.ICON_GAP, touchControls() ? HUD.MEOW_LABEL_TOUCH : HUD.MEOW_LABEL, style);
         this.meowBar = this.add.rectangle(HUD.MARGIN, this.meowLabel.y + this.meowLabel.height + bar.GAP, bar.WIDTH, bar.HEIGHT, bar.COLOR)
             .setOrigin(0);
 

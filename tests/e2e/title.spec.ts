@@ -181,7 +181,7 @@ test('Settings: left and right change the music and sound volume (heard at once)
     await page.reload();
     await waitForScene(page, 'Title');
     s = await state(page);
-    expect(s.settings).toEqual({ music: SETTINGS.DEFAULTS.music - 3, sfx: 1 });
+    expect(s.settings).toEqual({ music: SETTINGS.DEFAULTS.music - 3, sfx: 1, touch: 'auto' });
     expect(s.music.volume).toBeCloseTo(AUDIO.TITLE_MUSIC.volume * s.settings.music / SETTINGS.STEPS, 5);
 });
 
@@ -194,8 +194,7 @@ test('Settings: clearing the progress asks first; No keeps it, Yes clears the le
     await page.reload();
     await waitForScene(page, 'Title');
     await openSettings(page);
-    await key(page, 'ArrowDown');
-    await key(page, 'ArrowDown');
+    for (let i = 0; i < 3; i++) await key(page, 'ArrowDown');                // music, sounds, touch controls, clear
     await key(page, 'Enter');
     let s = await state(page);
     expect(s.title!.settings).toEqual({ row: 'clear', asking: true, yes: false });
@@ -212,7 +211,7 @@ test('Settings: clearing the progress asks first; No keeps it, Yes clears the le
     expect(s.title!.unlocked).toBe(1);
     expect(s.title!.selected).toBe(1);
     expect(s.treasures.saved).toEqual([]);
-    expect(s.settings).toEqual({ music: 5, sfx: 6 });
+    expect(s.settings).toEqual({ music: 5, sfx: 6, touch: 'auto' });
     const stored = await page.evaluate(() => ({ ...localStorage }));
     expect(stored).toEqual({ [SETTINGS.STORAGE_KEY]: JSON.stringify({ music: 5, sfx: 6 }) });
 
@@ -227,8 +226,7 @@ test('Settings: Back (or Esc) returns to the menu; Esc while it asks only takes 
     await key(page, 'Enter');
     expect((await state(page)).title!.menu).toEqual({ screen: 'menu', item: 'settings' });
     await key(page, 'Enter');
-    await key(page, 'ArrowDown');
-    await key(page, 'ArrowDown');
+    for (let i = 0; i < 3; i++) await key(page, 'ArrowDown');                // to clear the progress
     await key(page, 'Enter');
     await key(page, 'Escape');
     const s = await state(page);

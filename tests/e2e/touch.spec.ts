@@ -1,0 +1,167 @@
+import { test, expect, type CDPSession, type Page } from '@playwright/test';
+import { GAME, LEVELS, TOUCH } from '../../src/config/constants';
+
+// Touch controls (M9 step 1), on an emulated phone held sideways: the cross runs and climbs, the buttons jump, meow,
+// claw and pause, several fingers at once. Fingers are simulated with Chrome's touch events (CDP), in game pixels.
+
+const state = (page: Page) => page.evaluate(() => window.__game!.getState());
+const wait = (page: Page, ms: number) => page.evaluate(m => window.__game!.wait(m), ms);
+const B = TOUCH.LAYOUT.buttons, D = TOUCH.LAYOUT.dpad;
+
+/** Fingers on the screen: set the points held now (in game pixels); [] lifts them all. */
+async function fingers (page: Page, cdp: CDPSession, points: { x: number; y: number }[], type: 'touchStart' | 'touchMove' | 'touchEnd')
+{
+    const r = await page.evaluate(() => { const b = document.querySelector('canvas')!.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; });
+    const touchPoints = points.map((p, i) => ({ x: r.x + p.x * r.w / GAME.WIDTH, y: r.y + p.y * r.h / GAME.HEIGHT, id: i + 1, radiusX: 4, radiusY: 4 }));
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+}
+
+test.describe('on a phone', () => {
+    test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    let cdp: CDPSession;
+
+    test.beforeEach(async ({ page }) => {
+        cdp = await page.context().newCDPSession(page);
+        await page.goto('/?play');
+        await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
+        await wait(page, 300);
+    });
+
+    test('the buttons show while a level is played; the cross runs the cat both ways', async ({ page }) => {
+        expect((await state(page)).touch).toEqual({ visible: true, held: [], mode: 'level' });
+        const x0 = (await state(page)).player!.x;
+        await fingers(page, cdp, [{ x: D.x + 28, y: D.y }], 'touchStart');
+        await wait(page, 400);
+        let s = await state(page);
+        expect(s.touch.held).toEqual(['right']);
+        expect(s.player!.x).toBeGreaterThan(x0 + 20);
+        await fingers(page, cdp, [{ x: D.x - 28, y: D.y }], 'touchMove');         // the thumb slides over to the left
+        await wait(page, 400);
+        s = await state(page);
+        expect(s.touch.held).toEqual(['left']);
+        expect(s.player!.vx).toBeLessThan(0);
+        await fingers(page, cdp, [], 'touchEnd');
+        await wait(page, 100);
+        expect((await state(page)).touch.held).toEqual([]);
+    });
+
+    test('the jump button jumps; held longer it jumps higher (the same jump feel as the keys)', async ({ page }) => {
+        const peak = async (holdMs: number) => {
+            const y0 = (await state(page)).player!.y;
+            await fingers(page, cdp, [{ x: B.jump.x, y: B.jump.y }], 'touchStart');
+            await wait(page, holdMs);
+            await fingers(page, cdp, [], 'touchEnd');
+            let top = y0;
+            for (let t = 0; t < 1200; t += 16) {
+                const s = await state(page);
+                top = Math.min(top, s.player!.y);
+                if (t > 100 && s.player!.onGround) break;
+                await wait(page, 16);
+            }
+            await wait(page, 200);
+            return y0 - top;
+        };
+        const tap = await peak(60), held = await peak(450);
+        expect(tap).toBeGreaterThan(8);
+        expect(held).toBeGreaterThan(tap + 10);
+    });
+
+    test('run and jump at once, with two thumbs', async ({ page }) => {
+        const s0 = await state(page);
+        await fingers(page, cdp, [{ x: D.x + 28, y: D.y }], 'touchStart');
+        await wait(page, 150);
+        await fingers(page, cdp, [{ x: D.x + 28, y: D.y }, { x: B.jump.x, y: B.jump.y }], 'touchStart');
+        await wait(page, 120);
+        const s = await state(page);
+        expect(s.touch.held).toEqual(['jump', 'right']);
+        expect(s.player!.onGround).toBe(false);
+        expect(s.player!.x).toBeGreaterThan(s0.player!.x);
+        await fingers(page, cdp, [], 'touchEnd');
+    });
+
+    test('the cross pushed up does not jump (it only climbs); meow and claw work from their buttons', async ({ page }) => {
+        await fingers(page, cdp, [{ x: D.x, y: D.y - 28 }], 'touchStart');
+        await wait(page, 300);
+        let s = await state(page);
+        expect(s.touch.held).toEqual(['up']);
+        expect(s.player!.onGround).toBe(true);
+        await fingers(page, cdp, [], 'touchEnd');
+
+        const meows = s.meow.count, claws = s.claw.count;
+        await fingers(page, cdp, [{ x: B.meow.x, y: B.meow.y }], 'touchStart');
+        await wait(page, 80);
+        await fingers(page, cdp, [], 'touchEnd');
+        await fingers(page, cdp, [{ x: B.claw.x, y: B.claw.y }], 'touchStart');
+        await wait(page, 80);
+        await fingers(page, cdp, [], 'touchEnd');
+        s = await state(page);
+        expect(s.meow.count).toBe(meows + 1);
+        expect(s.claw.count).toBe(claws + 1);
+    });
+
+    test('the pause button pauses; while paused only it shows, and it goes on', async ({ page }) => {
+        await fingers(page, cdp, [{ x: B.pause.x, y: B.pause.y }], 'touchStart');
+        await wait(page, 80);
+        await fingers(page, cdp, [], 'touchEnd');
+        await page.waitForFunction(() => window.__game!.getState().paused);
+        expect((await state(page)).touch.visible).toBe(true);
+        await fingers(page, cdp, [{ x: D.x + 28, y: D.y }], 'touchStart');      // the cross does nothing while paused
+        await page.evaluate(() => new Promise(r => setTimeout(r, 200)));
+        expect((await state(page)).touch.held).toEqual([]);
+        await fingers(page, cdp, [], 'touchEnd');
+        await fingers(page, cdp, [{ x: B.pause.x, y: B.pause.y }], 'touchStart');
+        await page.evaluate(() => new Promise(r => setTimeout(r, 120)));
+        await fingers(page, cdp, [], 'touchEnd');
+        await page.waitForFunction(() => !window.__game!.getState().paused);
+    });
+});
+
+test.describe('on a phone, on the boat (M9 step 2)', () => {
+    test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    let cdp: CDPSession;
+    const RIVER_LEVEL = LEVELS.findIndex(l => l.kind === 'river') + 1;
+
+    test.beforeEach(async ({ page }) => {
+        cdp = await page.context().newCDPSession(page);
+        await page.goto(`/?play=${RIVER_LEVEL}`);
+        await page.waitForFunction(() => window.__game?.getState().river != null && window.__game!.getState().hud !== null);
+        await page.evaluate(() => window.__game!.teleport(0, 0));             // past the cast-off
+        await wait(page, 200);
+    });
+
+    test('the cross steers, the jump button hops, meow meows; no claws, no up and down', async ({ page }) => {
+        let s = await state(page);
+        expect(s.touch).toMatchObject({ visible: true, mode: 'boat', held: [] });
+        const x0 = s.river!.x;
+        await fingers(page, cdp, [{ x: D.x + 28, y: D.y }], 'touchStart');
+        await wait(page, 400);
+        s = await state(page);
+        expect(s.touch.held).toEqual(['right']);
+        expect(s.river!.x).toBeGreaterThan(x0 + 10);
+        await fingers(page, cdp, [{ x: D.x + 20, y: D.y - 20 }], 'touchMove');  // up-right: only the right counts
+        await wait(page, 60);
+        expect((await state(page)).touch.held).toEqual(['right']);
+        await fingers(page, cdp, [], 'touchEnd');
+
+        await fingers(page, cdp, [{ x: B.jump.x, y: B.jump.y }], 'touchStart');
+        await page.waitForFunction(() => window.__game!.getState().river!.airborne);
+        await fingers(page, cdp, [], 'touchEnd');
+
+        const meows = (await state(page)).meow.count;
+        await fingers(page, cdp, [{ x: B.meow.x, y: B.meow.y }], 'touchStart');
+        await wait(page, 80);
+        await fingers(page, cdp, [], 'touchEnd');
+        expect((await state(page)).meow.count).toBe(meows + 1);
+
+        await fingers(page, cdp, [{ x: B.claw.x, y: B.claw.y }], 'touchStart');  // where the claw button would be
+        await wait(page, 80);
+        expect((await state(page)).touch.held).toEqual([]);
+        await fingers(page, cdp, [], 'touchEnd');
+    });
+});
+
+test('on a computer (no touch screen) there are no touch buttons', async ({ page }) => {
+    await page.goto('/?play');
+    await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
+    expect((await state(page)).touch.visible).toBe(false);
+});

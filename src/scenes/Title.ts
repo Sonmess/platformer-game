@@ -1,21 +1,25 @@
 import Phaser, { Scene } from 'phaser';
 import { ANIM, ASSETS, AUDIO, GAME, GROUND_TILES, HUD, LEVELS, PLATFORM_LEVELS, PROGRESS, SETTINGS, TILE, TITLE, levelDef, levelScene, type PlatformLevelDef } from '../config/constants';
 import { EV, events } from '../core/events';
-import { SETTINGS_ROWS, TitleMenu, type SettingsRow, type TitleScreen } from '../core/menu';
+import { MENU_ITEMS, NO_KEYS, SETTINGS_ROWS, TitleMenu, type MenuAction, type MenuKeys, type SettingsRow, type TitleScreen } from '../core/menu';
 import { backdropAt } from '../core/backdrop';
-import { clearProgress, playerSettings, saveSettings, stepVolume } from '../core/settings';
+import { clearProgress, playerSettings, saveSettings, stepTouchMode, stepVolume } from '../core/settings';
 import { tileVariant } from '../core/tiles';
 import { browserStore, loadUnlocked, stepLevel } from '../core/progress';
 import { SoundEffects } from '../systems/Audio';
 import { Input } from '../systems/Input';
 import { music } from '../systems/Music';
 import { Parallax } from '../systems/Parallax';
+import { onTap, touchControls } from '../systems/tap';
+import { goFullscreen } from '../systems/orientation';
 
 /**
  * Title screen: the platform levels' backgrounds drift by in turn, fading from one into the next (`backdropAt()` in
  * src/core/backdrop.ts), while the cat runs in place on a strip of that level's ground. Under the name a small menu
  * (M8, `TitleMenu` in src/core/menu.ts): Play / Continue (← → choose the level), Controls and Settings, each of the
- * last two a screen of its own over the same background. Starting fades into the level.
+ * last two a screen of its own over the same background. Starting fades into the level. Everything can be tapped too
+ * (M9): an item is chosen and confirmed at once, the level line's halves step the level, a volume bar is set where it
+ * is tapped; on a touch screen the hints speak of tapping.
  */
 export class Title extends Scene
 {
@@ -32,11 +36,16 @@ export class Title extends Scene
     private hint: Phaser.GameObjects.Text;
     private nameText: Phaser.GameObjects.Text;
     private runner: Phaser.GameObjects.Sprite;
+    /** A touch screen: hints for tapping (the taps themselves work everywhere, a mouse click too). */
+    private touch = false;
+    /** Tap zones over the main menu's items and the level line's halves (shown only with the menu). */
+    private menuZones: Phaser.GameObjects.Zone[] = [];
     /** The Settings screen's parts (built once, redrawn by renderSettings()). */
     private set!: {
         rows: Record<SettingsRow, Phaser.GameObjects.Text>;
         cells: Record<'music' | 'sfx', Phaser.GameObjects.Rectangle[]>;
         percent: Record<'music' | 'sfx', Phaser.GameObjects.Text>;
+        touchMode: Phaser.GameObjects.Text;
         ask: Phaser.GameObjects.Text[];
         yes: Phaser.GameObjects.Text;
         no: Phaser.GameObjects.Text;
@@ -61,7 +70,8 @@ export class Title extends Scene
         super('Title');
     }
 
-    init ()
+    /** `settingsRow`: open straight on the Settings screen at that row (after the touch controls were switched). */
+    init (data?: { settingsRow?: number })
     {
         this.shownMs = 0;
         this.clearedUntil = 0;
@@ -70,6 +80,12 @@ export class Title extends Scene
         this.starting = false;
         this.menu.screen = 'menu';
         this.menu.selected = 0;
+        if (data?.settingsRow !== undefined) {
+            this.menu.selected = MENU_ITEMS.indexOf('settings');
+            this.menu.screen = 'settings';
+            this.menu.settings.reset();
+            this.menu.settings.row = data.settingsRow;
+        }
         this.unlocked = loadUnlocked(browserStore(), PROGRESS.STORAGE_KEY, LEVELS.length);
         this.selected = this.unlocked;      // continue where the player got to
     }
@@ -87,6 +103,7 @@ export class Title extends Scene
             .setOrigin(0.5, 1).play(ANIM.CAT_RUN);
 
         const cx = GAME.WIDTH / 2, M = TITLE.MENU;
+        this.touch = touchControls();
         this.nameText = this.add.text(cx, TITLE.NAME_Y, TITLE.TEXT.NAME, this.style(TITLE.NAME_SIZE, 2 * HUD.TEXT_STROKE_WIDTH)).setOrigin(0.5);
         this.items = {
             play: this.add.text(cx, M.PLAY_Y, '', this.style(TITLE.ITEM_SIZE)).setOrigin(0.5),
@@ -95,7 +112,20 @@ export class Title extends Scene
         };
         this.levelText = this.add.text(cx, M.LEVEL_Y, '', this.style(TITLE.LINE_SIZE)).setOrigin(0.5);
         this.pointer = this.add.image(0, 0, ASSETS.CAT.head.key).setOrigin(1, 0.5);
-        this.hint = this.add.text(cx, M.HINT_Y, TITLE.TEXT.HINT, this.style(TITLE.LINE_SIZE)).setOrigin(0.5);
+        this.hint = this.add.text(cx, M.HINT_Y, this.touch ? TITLE.TEXT.HINT_TOUCH : TITLE.TEXT.HINT, this.style(TITLE.LINE_SIZE)).setOrigin(0.5);
+        // Taps: an item is chosen and confirmed at once; the level line's left half steps back, its right half on.
+        const zone = (x: number, y: number, w: number, name: string, fn: () => void) => {
+            const z = this.add.zone(x, y, w, M.TAP_H);
+            onTap(this, z, name, fn, 0);
+            this.menuZones.push(z);
+        };
+        MENU_ITEMS.forEach((item, i) => zone(cx, this.items[item].y, M.TAP_W, item, () => {
+            if (this.menu.screen !== 'menu') return;
+            this.menu.selected = i;
+            this.tap({ confirmPressed: true });
+        }));
+        zone(cx - M.TAP_W / 4, M.LEVEL_Y, M.TAP_W / 2, 'level-left', () => { this.menu.selected = 0; this.tap({ leftPressed: true }); });
+        zone(cx + M.TAP_W / 4, M.LEVEL_Y, M.TAP_W / 2, 'level-right', () => { this.menu.selected = 0; this.tap({ rightPressed: true }); });
         this.screens = {
             controls: this.createControlsScreen(),
             settings: this.createSettingsScreen()
@@ -105,6 +135,8 @@ export class Title extends Scene
         this.controls = new Input(this);
         this.controls.reset();      // a key still held from the previous screen is not a new press here
         new SoundEffects(this);     // the menu's clicks (it only hears menu events here)
+        // On a phone, the first tap anywhere asks for full screen and sideways (only a tap may ask for it).
+        this.input.on(Phaser.Input.Events.POINTER_UP, () => goFullscreen(this.scale));
         music.start(this, AUDIO.TITLE_MUSIC);
         this.cameras.main.fadeIn(TITLE.FADE_MS);
     }
@@ -132,8 +164,26 @@ export class Title extends Scene
 
         const input = this.controls.read();
         music.handleKeys(input);
-        if (this.starting || this.shownMs < TITLE.INPUT_DELAY_MS) return;
-        const actions = this.menu.handle(input);
+        if (!this.ready()) return;
+        this.apply(this.menu.handle(input));
+    }
+
+    /** Keys and taps count only after a moment (a key still held from before) and not once the level is starting. */
+    private ready (): boolean
+    {
+        return !this.starting && this.shownMs >= TITLE.INPUT_DELAY_MS;
+    }
+
+    /** A tap: the menu gets it as the keys it stands for (e.g. a tapped item = chosen and confirmed). */
+    private tap (keys: Partial<MenuKeys>): void
+    {
+        if (!this.ready()) return;
+        this.apply(this.menu.handle({ ...NO_KEYS, ...keys }));
+    }
+
+    /** What the menu did (from keys or taps): sounds, the level choice, the settings, starting the game. */
+    private apply (actions: MenuAction[]): void
+    {
         if (actions.length === 0) return;
         for (const action of actions) switch (action.kind) {
             case 'move':
@@ -161,15 +211,16 @@ export class Title extends Scene
             case 'cancel':
                 events.emit(EV.MENU_MOVE, {});
                 break;
-            case 'volume': {
-                const before = playerSettings[action.which];
-                playerSettings[action.which] = stepVolume(before, action.dir, SETTINGS.STEPS);
-                if (playerSettings[action.which] === before) break;
-                saveSettings(browserStore(), SETTINGS.STORAGE_KEY, playerSettings);
-                if (action.which === 'music') music.refresh();
-                events.emit(EV.MENU_MOVE, {});      // for the sounds this click is the sample, at the new volume
+            case 'volume':
+                this.setVolume(action.which, stepVolume(playerSettings[action.which], action.dir, SETTINGS.STEPS));
                 break;
-            }
+            case 'touch':
+                // Hints, buttons and the Controls screen all follow the setting: draw the title again, back on this row.
+                playerSettings.touch = stepTouchMode(playerSettings.touch, action.dir);
+                saveSettings(browserStore(), SETTINGS.STORAGE_KEY, playerSettings);
+                events.emit(EV.MENU_MOVE, {});
+                this.scene.restart({ settingsRow: SETTINGS_ROWS.indexOf('touch') });
+                return;
             case 'clear':
                 clearProgress(browserStore(), [PROGRESS.STORAGE_KEY, PROGRESS.TREASURES_KEY]);
                 this.unlocked = 1;
@@ -179,6 +230,16 @@ export class Title extends Scene
                 break;
         }
         this.showMenu();
+    }
+
+    /** A volume set (by a step or a tap on its bar): saved, heard at once (for the sounds, the click is the sample). */
+    private setVolume (which: 'music' | 'sfx', value: number): void
+    {
+        if (playerSettings[which] === value) return;
+        playerSettings[which] = value;
+        saveSettings(browserStore(), SETTINGS.STORAGE_KEY, playerSettings);
+        if (which === 'music') music.refresh();
+        events.emit(EV.MENU_MOVE, {});
     }
 
     private style (fontSize: string, strokeThickness: number = HUD.TEXT_STROKE_WIDTH): Phaser.Types.GameObjects.Text.TextStyle
@@ -202,6 +263,7 @@ export class Title extends Scene
         }
         this.levelText.setVisible(inMenu).setAlpha(onPlay ? 1 : M.DIM_ALPHA);
         this.hint.setVisible(inMenu);
+        for (const z of this.menuZones) z.setVisible(inMenu);
         this.nameText.setVisible(inMenu);
         this.runner.setVisible(inMenu);
         const at = this.items[this.menu.item];
@@ -220,7 +282,7 @@ export class Title extends Scene
             screen.add(t);
             return t;
         };
-        const labels: Record<SettingsRow, string> = { music: T.MUSIC_ROW, sfx: T.SFX_ROW, clear: T.CLEAR_ROW, back: T.BACK_ROW };
+        const labels: Record<SettingsRow, string> = { music: T.MUSIC_ROW, sfx: T.SFX_ROW, touch: T.TOUCH_ROW, clear: T.CLEAR_ROW, back: T.BACK_ROW };
         const rows = Object.fromEntries(SETTINGS_ROWS.map(r => [r, line(S.LABEL_X, S.ROWS_Y[r], labels[r])])) as Record<SettingsRow, Phaser.GameObjects.Text>;
         const C = S.CELL;
         const bar = (y: number) => Array.from({ length: SETTINGS.STEPS }, (_, i) => {
@@ -229,14 +291,46 @@ export class Title extends Scene
             return cell;
         });
         const cells = { music: bar(S.ROWS_Y.music), sfx: bar(S.ROWS_Y.sfx) };
+        // Taps: a row is chosen (Clear and Back act at once); a bar sets the volume where it is tapped (its left edge = 0).
+        SETTINGS_ROWS.forEach((r, i) => onTap(this, rows[r], `settings-${r}`, () => {
+            const st = this.menu.settings;
+            if (this.menu.screen !== 'settings' || st.asking || !this.ready()) return;
+            if (st.row !== i) { st.row = i; this.apply([{ kind: 'move' }]); }
+            if (r === 'touch' || r === 'clear' || r === 'back') this.tap({ confirmPressed: true });
+        }));
+        for (const which of ['music', 'sfx'] as const) {
+            const w = SETTINGS.STEPS * (C.W + C.GAP);
+            const z = this.add.zone(S.BAR_X + w / 2, S.ROWS_Y[which], w + C.W, C.H + 2 * C.GAP + 8);
+            screen.add(z);
+            onTap(this, z, `bar-${which}`, pointer => {
+                const st = this.menu.settings;
+                if (this.menu.screen !== 'settings' || st.asking || !this.ready()) return;
+                st.row = SETTINGS_ROWS.indexOf(which);
+                this.setVolume(which, Math.min(SETTINGS.STEPS, Math.max(0, Math.ceil((pointer.x - S.BAR_X) / (C.W + C.GAP)))));
+                this.showMenu();
+            }, 0);
+        }
         const percent = { music: line(S.PERCENT_X, S.ROWS_Y.music, ''), sfx: line(S.PERCENT_X, S.ROWS_Y.sfx, '') };
+        const touchMode = line(S.VALUE_X, S.ROWS_Y.touch, T.touchMode(playerSettings.touch));
+        onTap(this, touchMode, 'touch-mode', () => {
+            if (this.menu.screen !== 'settings' || this.menu.settings.asking || !this.ready()) return;
+            this.menu.settings.row = SETTINGS_ROWS.indexOf('touch');
+            this.tap({ confirmPressed: true });
+        });
         const ask = [line(cx, S.ASK_Y, T.ASK, 0.5), line(cx, S.ASK_DETAIL_Y, T.ASK_DETAIL, 0.5)];
         const yes = line(cx - S.ANSWER_DX, S.ANSWERS_Y, T.YES, 0.5), no = line(cx + S.ANSWER_DX, S.ANSWERS_Y, T.NO, 0.5);
+        const answer = (isYes: boolean) => () => {
+            if (!this.menu.settings.asking) return;
+            this.menu.settings.yes = isYes;
+            this.tap({ confirmPressed: true });
+        };
+        onTap(this, yes, 'yes', answer(true), 10);
+        onTap(this, no, 'no', answer(false), 10);
         const status = line(cx, S.STATUS_Y, T.CLEARED, 0.5);
-        line(cx, S.HINT_Y, T.SETTINGS_HINT, 0.5);
+        line(cx, S.HINT_Y, this.touch ? T.SETTINGS_HINT_TOUCH : T.SETTINGS_HINT, 0.5);
         const pointer = this.add.image(0, 0, ASSETS.CAT.head.key).setOrigin(1, 0.5);
         screen.add(pointer);
-        this.set = { rows, cells, percent, ask, yes, no, status, pointer };
+        this.set = { rows, cells, percent, touchMode, ask, yes, no, status, pointer };
         return screen;
     }
 
@@ -276,7 +370,7 @@ export class Title extends Scene
     {
         const C = TITLE.CONTROLS, chosen = TITLE.MENU.CHOSEN_COLOR;
         const screen = this.createScreen(TITLE.TEXT.CONTROLS_ITEM, []);
-        for (const row of TITLE.TEXT.CONTROLS) {
+        for (const row of this.touch ? TITLE.TEXT.CONTROLS_TOUCH : TITLE.TEXT.CONTROLS) {
             let x = row.icon ? C.TEXT_X : C.LABEL_X;
             if (row.label) {
                 const label = this.add.text(C.LABEL_X, row.y, row.label, this.style(TITLE.LINE_SIZE)).setColor(chosen);
@@ -322,7 +416,8 @@ export class Title extends Scene
         const S = TITLE.SCREEN, cx = GAME.WIDTH / 2;
         const panel = this.add.rectangle(cx, (S.TOP + S.BOTTOM) / 2, S.WIDTH, S.BOTTOM - S.TOP, TITLE.PANEL.COLOR, TITLE.PANEL.ALPHA);
         const title = this.add.text(cx, S.HEADING_Y, heading, this.style(TITLE.ITEM_SIZE)).setOrigin(0.5, 0).setColor(TITLE.MENU.CHOSEN_COLOR);
-        const back = this.add.text(cx + S.WIDTH / 2 - S.BACK_INSET, S.BACK_Y, TITLE.TEXT.BACK, this.style(TITLE.LINE_SIZE)).setOrigin(1, 0);
+        const back = this.add.text(cx + S.WIDTH / 2 - S.BACK_INSET, S.BACK_Y, this.touch ? TITLE.TEXT.BACK_TOUCH : TITLE.TEXT.BACK, this.style(TITLE.LINE_SIZE)).setOrigin(1, 0);
+        onTap(this, back, `back-${heading}`, () => this.tap({ backPressed: true }));
         const parts: Phaser.GameObjects.GameObject[] = [panel, title, back];
         if (lines.length) parts.push(this.add.text(cx, S.BODY_Y, lines.join('\n'), { ...this.style(TITLE.LINE_SIZE), lineSpacing: TITLE.LINE_GAP }).setOrigin(0.5, 0));
         return this.add.container(0, 0, parts).setVisible(false);

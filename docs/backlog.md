@@ -59,6 +59,10 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   pozadie prelínajúce sa cez plošinové levely (ADR 0014, 2026-12-04)
 - Čitateľné číslice: vlastné 0–9 k písmu Pixelify Sans (5 nevyzerá ako S, 0 ako O, 2 ako Z) (2026-12-04)
 
+## Naplánované v M9 (pozri `docs/gameplan.md`)
+
+- Hra na mobile (dotykové tlačidlá, menu ťukaním, len na šírku) a príprava na verejný hosting (ADR 0015, 2026-12-04)
+
 ## Ďalšie míľniky
 
 - [ ] **Nočný level so svetluškami** — tma, svetlušky ako svetlo a cesta (nadväzuje na „svetlušky a tma“) (2026-12-04)
@@ -83,8 +87,9 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   (fyzika beží po 60 Hz krokoch bez interpolácie, kamera sa hýbe inak ako plošina) (2026-11-19)
 - [ ] Rieka so zákrutami a zmenou rýchlosti (plavba v M6 je zatiaľ rovná) (2026-11-24)
 - [ ] Dvojskok / wall jump — rozšírenie pohybu
-- [ ] Dotykové ovládanie pre mobil + gamepad
+- [ ] Gamepad (dotykové ovládanie je v M9)
 - [ ] Obtiažnosť v nastaveniach (napríklad viac životov na začiatku) — menu z M8 ju ľahko pojme (2026-12-04)
 - [ ] Adaptívna hudba
 - [ ] Nastavenia: hlasitosť, reduce motion, ich ukladanie
 - [ ] Verejné nasadenie (GitHub Pages / itch.io)
+- [ ] Menší build: hudbu a zvuky z WAV prekódovať do OGG/MP3 (build má ~13 MB, väčšinu tvorí hudba) — rýchlejšie načítanie na mobile.

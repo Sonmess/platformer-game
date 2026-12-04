@@ -9,13 +9,14 @@ import { Cottage } from '../entities/Cottage';
 import { LEVEL_MAPS, RIVER_ROUTES } from '../levels';
 import { Input } from '../systems/Input';
 import { music } from '../systems/Music';
+import { touchControls } from '../systems/tap';
 import { Parallax } from '../systems/Parallax';
 
 /**
  * "Mačka je doma!" — the end of the journey (after the homecoming of the last level). The cottage at sunrise with the
  * cat in the lit window and smoke from the chimney; on the right the journey's summary (feathers of the whole run out
  * of all there are, golden fish ever found out of all hidden, lives, the time), then short credits rise into its place.
- * Enter or Esc = the title screen.
+ * Enter or Esc (or a tap anywhere, on a touch screen) = the title screen.
  */
 export class Ending extends Scene
 {
@@ -81,7 +82,10 @@ export class Ending extends Scene
             this.credits.add(text);
             y += text.height + ENDING.CREDITS_SPACING;
         }
-        this.add.text(x, ENDING.HINT_Y, t.BACK, style(ENDING.SMALL_SIZE)).setOrigin(0.5, 0).setAlpha(0.8).setDepth(DEPTH.EFFECTS);
+        const touch = touchControls();
+        this.add.text(x, ENDING.HINT_Y, touch ? t.BACK_TOUCH : t.BACK, style(ENDING.SMALL_SIZE)).setOrigin(0.5, 0).setAlpha(0.8).setDepth(DEPTH.EFFECTS);
+        // A tap anywhere does what Enter does (once the summary has been up a moment).
+        if (touch) this.input.on(Phaser.Input.Events.POINTER_UP, () => this.leave());
 
         this.controls = new Input(this);
         music.start(this, AUDIO.ENDING_MUSIC);
@@ -94,13 +98,17 @@ export class Ending extends Scene
         const input = this.controls.read();
         music.handleKeys(input);
         if (!this.creditsShown && this.shownMs >= ENDING.SUMMARY_MS) this.showCredits();
+        if (input.confirmPressed || input.backPressed) this.leave();
+    }
+
+    /** Back to the title screen (not before the summary has been up a moment, and only once). */
+    private leave (): void
+    {
         if (this.leaving || this.shownMs < ENDING.INPUT_DELAY_MS) return;
-        if (input.confirmPressed || input.backPressed) {
-            this.leaving = true;
-            const camera = this.cameras.main;
-            camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Title'));
-            camera.fadeOut(ENDING.FADE_MS);
-        }
+        this.leaving = true;
+        const camera = this.cameras.main;
+        camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Title'));
+        camera.fadeOut(ENDING.FADE_MS);
     }
 
     /** The summary fades out and the credits rise into its place. */

@@ -862,6 +862,98 @@ doteraz: po každom kroku testy, screenshot a tvoj playtest.
 - Vymazanie postupu nemaže nastavenia zvuku ani nevypína hudbu.
 - Každé pozadie na úvode ~8 s, prelínanie ~1,5 s; úvod začína lesom (level 1).
 
+## Milestone 9 — „Na mobile“
+
+> Stav: **SCHVÁLENÉ** (2026-12-04). Rozsah: [ADR 0015](decisions/0015-rozsah-m9.md).
+
+Hra sa dá hrať aj na mobile (na šírku, dotykové tlačidlá, menu ťukaním) a je pripravená na verejný hosting zadarmo.
+Tým je hotová prvá jednoduchá verzia hry od začiatku po koniec. Postup ako doteraz: po každom kroku dotknuté testy,
+screenshot (emulovaný telefón) a tvoj playtest; na konci aj na skutočnom telefóne.
+
+### Fáza A — dotykové ovládanie
+
+- [x] **1. Dotykové tlačidlá v leveli** — nová scéna nad hrou: vľavo dole polopriesvitný krížový ovládač (do strán beh,
+  hore a dolu šplhanie, šikmé smery tiež), vpravo dole tlačidlá **skok** (najväčšie), **mňau** a **pazúriky**, vpravo hore
+  **pauza**. Viac prstov naraz (beh + skok + mňau). Stlačené tlačidlo sa rozsvieti. Tlačidlá zapisujú tie isté akcie ako
+  klávesy (podržanie aj stlačenie), takže skok podržaním vyššie, coyote time aj buffer fungujú rovnako. Rozloženie
+  a zásahy (ktorý prst je na ktorom tlačidle) v `src/core/touch.ts` (unit testy). Tlačidlá sa zatiaľ ukazujú na
+  dotykových zariadeniach automaticky.
+  Test (emulovaný telefón, simulovaný dotyk): kríž pohne mačkou, skok skočí (podržaný vyššie), mňau a pazúriky
+  zaúčinkujú, beh a skok naraz, pauza otvorí pauzu; na počítači tlačidlá nie sú.
+  Stav: scéna `Touch` beží od štartu nad všetkými ostatnými (spúšťa ju Preload) a tlačidlá ukáže na dotykovom zariadení,
+  keď sa hrá level; počas pauzy len tlačidlo pauzy (na pokračovanie). Kríž: priesvitný kruh so štyrmi ramenami
+  a šípkami, stlačené rameno sa rozsvieti; 8 smerov (šikmo dve klávesy); prst, ktorý dopadol na kríž, ním riadi, aj keď
+  z neho skĺzne. Tlačidlá: skok (šípka hore, najväčšie), mňau (hlávka mačky), pazúriky (tri čiarky), pauza (dve čiarky).
+  Zapisujú do `touchHeld` v `Input` (zlúčené s klávesnicou), takže skok podržaním vyššie aj coyote/buffer fungujú
+  rovnako. Rozdiel oproti klávesnici: hore na kríži len šplhá, neskáče (na klávesnici ↑ aj skáče), aby palec
+  posúvajúci sa šikmo hore nespôsobil skok. Logika v `src/core/touch.ts` (unit testy), rozloženie `TOUCH` v konštantách;
+  test API `touch`; `tests/e2e/touch.spec.ts` (emulovaný telefón 844 × 390, prsty cez CDP). Zatiaľ ostáva: nápoveda
+  „X mňau“ v HUD (krok 3), čierne pruhy po stranách na širokých telefónoch (krok 4). Pocit: čaká na playtest.
+- [x] **2. Plavba po rieke dotykom** — tie isté tlačidlá na lodičke: kríž kormidluje, skok preskočí kmeň, mňau na bobra;
+  pazúriky a hore/dole sa skryjú.
+  Test: dotykom sa dá kormidlovať, skočiť a mňauknúť.
+  Stav: scéna `Touch` ukazuje tlačidlá aj počas plavby (scéna `River`) v režime „lodička“: kríž má len ramená do
+  strán (hore a dolu ani šikmý smer nič nepridá), skok preskočí kmeň, mňau na bobra; pazúriky sa nekreslia a nereagujú.
+  Počas pauzy len tlačidlo pauzy. Test API `touch.mode`; `touch.spec.ts` (plavba na emulovanom telefóne).
+- [x] **3. Obrazovky ťukaním** — úvodné menu (ťuk na položku = vybrať a potvrdiť, na riadku levelu šípky < >), Ovládanie
+  a Nastavenia (ťuk na riadok, na pruh hlasitosti a < >, Áno / Nie, späť), pauza (Pokračovať / Úvod), výsledky
+  (Ďalej / Znova / Úvod), koniec hry (Znova / Úvod) a „Mačka je doma!“ (ťuk = úvod). Na dotykovom zariadení nápovedy
+  hovoria o ťukaní, nie o klávesoch; obrazovka Ovládanie ukáže dotykové tlačidlá.
+  Test: celú cestu úvod → level → pauza → úvod, nastavenia aj výsledky sa dá prejsť len ťukaním.
+  Stav: všetko sa dá ťuknúť (aj kliknúť myšou): na úvode položka = vybrať a potvrdiť, ľavá / pravá polovica riadku levelu
+  = predchádzajúci / ďalší level; v nastaveniach riadok, pruh hlasitosti (ťuk nastaví hlasitosť na to miesto, ľavý okraj
+  = vypnuté), Áno / Nie, „< späť“ vpravo hore. Na dotykovom zariadení: pauza má tlačidlá **Pokračovať** a **Úvodná
+  obrazovka**, výsledky **Ďalej** (po poslednom leveli **Od začiatku**), **Opakovať** a **Úvod** („Znova“ nie — veľké Z
+  vyzerá ako 2), koniec hry **Skúsiť znova** a **Úvod**, záverečná obrazovka „ťukni = úvodná obrazovka“ (ťuk kdekoľvek).
+  Nápovedy hovoria o ťukaní („ťukni na položku“, „ťukni na riadok, na pruh = hlasitosť“), HUD ukazuje len „mňau“ (bez X),
+  obrazovka Ovládanie opisuje dotykové tlačidlá. Opravené pri tom: rýchle ťuknutie (dotyk a pustenie medzi dvoma
+  snímkami) na dotykové tlačidlo sa predtým nezarátalo, teraz áno. Pomocník `src/systems/tap.ts` (`onTap`, `tapButton`,
+  `touchScreen`), test API `taps` (stredy všetkého, čo sa dá ťuknúť); `tests/e2e/tap.spec.ts`.
+- [x] **4. Na šírku a celá obrazovka** — na výšku výzva „Otoč telefón“ (kresba telefónu, ktorý sa otáča) a hra stojí;
+  po otočení pokračuje. Prvé ťuknutie na úvode zapne celú obrazovku a kde to prehliadač dovolí, zamkne na šírku.
+  Tlačidlá rešpektujú výrez displeja (safe area). V Nastaveniach prepínač „dotykové ovládanie: automaticky / vždy /
+  nikdy“ (uložený ako ostatné nastavenia).
+  Test: emulovaný telefón na výšku ukáže výzvu a pozastaví hru, na šírku ju skryje; prepínač „nikdy“ skryje tlačidlá,
+  „vždy“ ich ukáže aj na počítači.
+  Stav: na výšku (pri zapnutom dotykovom ovládaní) prekryje hru HTML vrstva s telefónom, ktorý sa otáča, a nápisom
+  „Otoč telefón na šírku“; hraný level (aj plavba) sa pozastaví ako po stlačení pauzy a po otočení späť čaká obrazovka
+  pauzy na ťuknutie. Na úvode sa nič nepozastavuje. Prvé ťuknutie na úvode požiada o celú obrazovku a kde to prehliadač
+  dovolí, zamkne na šírku (inak hra pokračuje v stránke). Výrez displeja: hra je 16:9 a na širokých telefónoch má po
+  stranách čierne pruhy, takže výrez ani zaoblené rohy nezasahujú do tlačidiel — nebolo treba nič meniť. V Nastaveniach
+  nový riadok **dotykové ovládanie** < automaticky / vždy / nikdy > (šípky alebo ťuk); podľa neho sa ukazujú tlačidlá,
+  ťukacie nápovedy aj výzva na otočenie („vždy“ ide aj myšou na počítači). Pri zmene sa úvod nakreslí znova na tom istom
+  riadku. `src/systems/orientation.ts`, `touchControls()` v `tap.ts`, `TouchMode` v `settings.ts` (unit testy); test API
+  `orientation`, `settings.touch`; `tests/e2e/orientation.spec.ts`.
+
+### Fáza B — nasadenie
+
+- [x] **5. Pripravené na hosting** — produkčný build overený mimo vývojového servera (`vite preview`): relatívne cesty
+  (funguje aj v podpriečinku, napr. GitHub Pages), žiadne test API ani chyby v konzole, ikona (mačka), názov stránky
+  „Lost Cat“, nastavenia pre mobil (viewport, farba lišty, bez priblíženia dvojťukom), čierne pozadie okolo hry.
+  README: návod na nasadenie na GitHub Pages (GitHub Actions) a na itch.io (zip). Samotné nasadenie a účty sú na tebe.
+  Test: e2e scenár „spusti a dohraj začiatok levelu“ proti produkčnému buildu na emulovanom telefóne.
+  **Stav:** hotové. Cesty boli relatívne už od šablóny (`base: './'`). `index.html`: názov „Lost Cat“, popis, viewport bez
+  priblíženia (`user-scalable=no`, `viewport-fit=cover`), čierna lišta (`theme-color`), režim aplikácie po pridaní na plochu
+  (iPhone aj Android), ikony. `style.css`: čierne pozadie, `100dvh`, bez posúvania, pull-to-refresh, dvojťuku a označovania
+  textu. Ikony kreslí `tools/sprites.mjs` (hlava mačky z HUD na nočne modrej dlaždici): `favicon.png` 32 px a
+  `apple-touch-icon.png` 180 px. Build má ~13 MB (väčšinu tvorí hudba vo WAV — zmenšenie je v backlogu). README: sekcia
+  **Nasadenie** (GitHub Pages cez GitHub Actions s hotovým `deploy.yml` na skopírovanie, itch.io zo zipu, poznámky k
+  telefónu). Test: `npm run test:prod` (`playwright.prod.config.ts`, `tests/prod/build.spec.ts`) zbuilduje hru, pustí ju
+  cez `vite preview` z podpriečinka `/lost-cat/` a na emulovanom telefóne overí názov, ikony, žiadne chyby ani chýbajúce
+  súbory, žiadne test API, potom ťukne Hrať, beží krížom doprava a skočí (screenshoty v `test-results`). Prešiel.
+
+### Fáza C — záver
+
+- [ ] **6. Finálna kontrola M9** — testy, FPS na emulovanom telefóne, tvoj playtest na skutočnom telefóne po nasadení,
+  README (ovládanie na mobile) a dokumenty.
+
+### Predvolené rozhodnutia M9 (zmeníme, ak pri playteste nebudú sedieť)
+
+- Tlačidlá polopriesvitné (~45 %), stlačené výraznejšie; aspoň ~11 mm (≈ 44 CSS px) na telefóne.
+- Kríž vľavo dole, skok vpravo dole (najväčší), mňau a pazúriky nad ním, pauza vpravo hore pod životmi.
+- Myš na počítači tlačidlá nezobrazí; klávesnica funguje vždy, aj na tablete.
+- Bez vibrácií (haptika) a bez gamepadu (backlog).
+
 ## Rozhodnutia
 
 | # | Téma | Rozhodnutie | ADR |
@@ -885,6 +977,7 @@ doteraz: po každom kroku testy, screenshot a tvoj playtest.
 | 17 | Rozsah M6 | Jeden nový level „Plavba po rieke“: pseudo-3D pohľad za mačkou, kormidlovanie a skok, kamene, kmene, pierka, bobor, víry a prúdy; pristátie pri brehu, chalúpka neskôr | [0012](decisions/0012-rozsah-m6.md) |
 | 18 | Rozsah M7 | Posledný level „Svitanie“: postupujúce svitanie, skrývanie v kríkoch, sova strážkyňa, balvan rozbitý pazúrikmi so zlatou rybičkou, chalúpka a záverečná scéna „Mačka je doma!“ | [0013](decisions/0013-rozsah-m7.md) |
 | 19 | Rozsah M8 | Úvodná obrazovka: menu (Hrať / Pokračovať, Ovládanie, Nastavenia), hlasitosť hudby a zvukov zvlášť, vymazanie postupu, pozadie prelínajúce sa cez plošinové levely | [0014](decisions/0014-rozsah-m8.md) |
+| 20 | Rozsah M9 | Hra na mobile: len na šírku, krížový ovládač + tlačidlá (aj na lodičke), menu a obrazovky ťukaním, tlačidlá automaticky + prepínač v nastaveniach, celá obrazovka; príprava na verejný hosting (GitHub Pages / itch.io) | [0015](decisions/0015-rozsah-m9.md) |
 
 ## Mimo rozsahu M1
 
