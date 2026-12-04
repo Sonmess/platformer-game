@@ -76,7 +76,7 @@ export class Preload extends Scene
         this.load.spritesheet(ART.BEAVER.key, ART.BEAVER.url, { frameWidth: ART.BEAVER.frameWidth, frameHeight: ART.BEAVER.frameHeight });
         for (const img of [ART.ROCK, ART.LOG_MIDDLE, ART.LOG_END, ART.JETTY, ART.POST, ...ART.DECOR]) this.load.image(img.key, img.url);
         for (const sfx of Object.values(AUDIO.SFX)) this.load.audio(sfx.key, sfx.url);
-        for (const track of new Set([...LEVELS.map(l => l.music), AUDIO.BOSS_MUSIC])) this.load.audio(track.key, track.url);
+        for (const track of new Set([...LEVELS.map(l => l.music), AUDIO.BOSS_MUSIC, AUDIO.TITLE_MUSIC, AUDIO.ENDING_MUSIC])) this.load.audio(track.key, track.url);
     }
 
     create ()

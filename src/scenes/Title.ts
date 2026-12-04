@@ -1,5 +1,5 @@
 import Phaser, { Scene } from 'phaser';
-import { ANIM, ASSETS, GAME, GROUND_TILES, HUD, LEVELS, PLATFORM_LEVELS, PROGRESS, TILE, TITLE, levelDef, levelScene } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, GAME, GROUND_TILES, HUD, LEVELS, PLATFORM_LEVELS, PROGRESS, TILE, TITLE, levelDef, levelScene } from '../config/constants';
 import { tileVariant } from '../core/tiles';
 import { browserStore, loadUnlocked, stepLevel } from '../core/progress';
 import { Input } from '../systems/Input';
@@ -66,7 +66,7 @@ export class Title extends Scene
 
         this.controls = new Input(this);
         this.controls.reset();      // a key still held from the previous screen is not a new press here
-        music.start(this, LEVELS[0].music);
+        music.start(this, AUDIO.TITLE_MUSIC);
         this.cameras.main.fadeIn(TITLE.FADE_MS);
     }
 

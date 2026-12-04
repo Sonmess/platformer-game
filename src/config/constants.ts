@@ -113,6 +113,9 @@ export const AUDIO = {
     DAWN_MUSIC: { key: 'music-dawn', url: 'assets/own/music/dawn.wav', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
     // The owl boss fight (level 5): a tense loop while the arena is closed; the level's track comes back after it.
     BOSS_MUSIC: { key: 'music-boss', url: 'assets/own/music/boss.wav', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
+    // The title screen: the game's theme, wistful (a lost cat looking for home). The ending screen: warm and relieved.
+    TITLE_MUSIC: { key: 'music-title', url: 'assets/own/music/title.wav', volume: 0.45, pausedVolume: 0.12 } as MusicTrack,
+    ENDING_MUSIC: { key: 'music-ending', url: 'assets/own/music/ending.wav', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
     MUSIC_FADE_MS: 1200,        // a different level's track crossfades over this long
     // Coins picked up in quick succession climb in pitch (a combo).
     COIN_COMBO: { windowMs: 700, stepCents: 100, maxSteps: 5 },

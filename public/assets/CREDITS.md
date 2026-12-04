@@ -68,7 +68,7 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
   `tools/exit.mjs` (ďalšie dva návrhy oblúka sa dajú vyrobiť tým istým skriptom); bez cudzej licencie, patria projektu.
 - **Zvukové efekty** (`sfx/`: skok, dopad, pierko, život späť, klbko (nafúknutie / zmenšenie), ohnisko, smrť, cieľ, mňau, švihnutie pazúrikmi, útek nepriateľa, syčanie a striekanie jedu hadíka, chytenie a šplhanie, uvoľnenie a rozbitie stalaktitu, objavenie tajnej miestnosti, zlatá rybička, pišťanie netopiera, vystrašenie, praskanie a zrútenie plošiny, koniec hry, skok a šplechnutie lodičky, náraz, zvonček bóje, pád z vodopádu a dopad, štebot a ponor bobra, žblnkanie víru, prasknutie povrazu, oňuchávanie ježka, hryzenie bobra, pitie srnky, húkanie sovy) — 8-bitové zvuky syntetizované pre tento
   projekt skriptom `tools/sfx.mjs`; WAV generuje `node tools/sfx.mjs`. Bez cudzej licencie, patrí projektu.
-- **Hudba** (`music/forest.wav`, `music/cave.wav`, `music/dusk.wav`, `music/river.wav`, `music/dawn.wav` a `music/boss.wav`) — pokojné 8-bitové slučky (~30 s) skomponované pre tento projekt v
+- **Hudba** (`music/forest.wav`, `music/cave.wav`, `music/dusk.wav`, `music/river.wav`, `music/dawn.wav`, `music/boss.wav`, `music/title.wav` a `music/ending.wav`) — pokojné 8-bitové slučky (~30 s) skomponované pre tento projekt v
   `tools/music.mjs`; WAV generuje `node tools/music.mjs`. Bez cudzej licencie, patrí projektu.
 
 Ďakujeme autorom — pri ansimuzovej grafike uvedenie mena nie je povinné, ale je vítané.

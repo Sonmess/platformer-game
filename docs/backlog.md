@@ -50,11 +50,11 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   a skrývanie v kríkoch boli po playteste zrušené (2026-11-26)
 - Koniec hry: chalúpka a „Mačka je doma!“ namiesto „Hra dokončená!“ (2026-11-26)
 - Stena rozbitá pazúrikmi ako ďalší spôsob skrytia tajnej miestnosti (balvan v leveli 5, 2026-11-26)
+- Hudba pre úvodnú obrazovku („Cesta domov“: téma hry, smutnejšia — mačka hľadá domov; `title.wav`) a pre záverečnú
+  obrazovku („Ranné slnko“: hrejivá úľava; `ending.wav`), obe z `tools/music.mjs`, vybrané z návrhov (2026-12-04)
 
 ## Ďalšie míľniky
 
-- [ ] **Hudba pre úvodnú a záverečnú obrazovku** — úvod má vlastnú slučku (teraz hrá lesná z levelu 1), záverečná
-  obrazovka „Mačka je doma!“ veselú melódiu (teraz ranná z levelu 5); vlastné, z `tools/music.mjs` (2026-12-04)
 - [ ] **Nočný level so svetluškami** — tma, svetlušky ako svetlo a cesta (nadväzuje na „svetlušky a tma“) (2026-12-04)
 - [ ] **Útek pred zverou** — level z inej perspektívy: mačka uteká smerom „do obrazovky“ / k hráčovi, za ňou vlk
   alebo medveď; uhýbanie doľava a doprava, preskakovanie prekážok. Vlastný nápad v štýle naháňačiek z akčných

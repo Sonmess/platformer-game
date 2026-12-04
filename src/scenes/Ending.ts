@@ -84,7 +84,7 @@ export class Ending extends Scene
         this.add.text(x, ENDING.HINT_Y, t.BACK, style(ENDING.SMALL_SIZE)).setOrigin(0.5, 0).setAlpha(0.8).setDepth(DEPTH.EFFECTS);
 
         this.controls = new Input(this);
-        music.start(this, AUDIO.DAWN_MUSIC);
+        music.start(this, AUDIO.ENDING_MUSIC);
     }
 
     update (_time: number, delta: number)

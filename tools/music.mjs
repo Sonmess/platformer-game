@@ -1,5 +1,5 @@
 // Project-owned 8-bit music. Run: `node tools/music.mjs` → public/assets/own/music/forest.wav, cave.wav, dusk.wav,
-// river.wav, dawn.wav, boss.wav.
+// river.wav, dawn.wav, boss.wav, title.wav, ending.wav.
 // Forest: a calm loop, 12 bars at 96 BPM (30 s) over Am–F–C–G. Bars 1–4 are bass + arpeggio only,
 // bars 5–8 add the melody, bars 9–12 vary it and end on G, which leads back into the Am of bar 1.
 // Cave: slower and darker (see caveTrack below).
@@ -247,6 +247,8 @@ function dawnTrack ()
     return { notes: out, length: bars * bar };
 }
 
+const snare = (at, vol = 0.12) => note({ wave: 'noise', from: 4500, to: 2500, at, dur: 0.1, vol, decay: 2.2 });
+const hat = (at, vol = 0.04) => note({ wave: 'noise', from: 9000, at, dur: 0.03, vol, decay: 3 });
 const kick = (at, vol = 0.5) => note({ wave: 'triangle', from: 150, to: 45, at, dur: 0.12, vol, decay: 2 });
 /** A melody line: [midi, length] pairs (0 = rest) starting at `t0`, `unit` s per length step. */
 function line (out, t0, unit, notes, make)
@@ -296,9 +298,74 @@ function bossTrack ()
     return { notes: out, length: bars * bar };
 }
 
+/**
+ * The title screen, "Cesta domov" (the way home), the game's theme: 84 BPM, E minor, Em–C–Am–B (the B major chord's D# aches toward home), 14 bars
+ * (40 s). Two bars of pads and wind, then the theme (the dawn level's rising tune, in minor) on a soft flute-like voice
+ * with an echo; each phrase falls back down instead of resolving. No drums: a lost cat in a big forest.
+ */
+function titleTrack ()
+{
+    const beat = 60 / 84, bar = 4 * beat, e8 = beat / 2, bars = 14;
+    const chords = [{ r: 40, t: [55, 59, 64] }, { r: 36, t: [55, 60, 64] }, { r: 45, t: [57, 60, 64] }, { r: 35, t: [54, 59, 63] }];
+    const theme = [
+        [[64, 2], [67, 2], [71, 4]], [[72, 4], [71, 2], [69, 2]], [[67, 2], [69, 2], [72, 4]], [[71, 4], [69, 2], [66, 2]],
+        [[64, 2], [67, 2], [72, 4]], [[71, 4], [67, 2], [64, 2]], [[69, 2], [72, 2], [76, 4]], [[75, 6], [0, 2]],
+        [[76, 2], [74, 2], [72, 2], [71, 2]], [[72, 4], [69, 4]], [[69, 2], [67, 2], [64, 4]], [[63, 6], [0, 2]]
+    ];
+    const voice = (m, at, d) => [
+        note({ wave: 'triangle', from: hz(m), at, dur: d * 0.95, vol: 0.22, attack: 0.05, decay: 0.5, vibrato: [4.5, 0.009] }),
+        note({ from: hz(m), at, dur: d * 0.9, vol: 0.025, duty: 0.25, attack: 0.08, decay: 0.6 }),
+        note({ wave: 'triangle', from: hz(m), at: at + 0.75 * beat, dur: d * 0.8, vol: 0.06, attack: 0.05, decay: 0.7 })      // the echo
+    ];
+    const out = [];
+    for (let b = 0; b < bars; b++) {
+        const t0 = b * bar, c = chords[b % 4];
+        for (const m of c.t) out.push(note({ wave: 'triangle', from: hz(m), at: t0, dur: bar * 0.99, vol: 0.08, attack: 0.8, decay: 0.5 }));
+        out.push(note({ wave: 'triangle', from: hz(c.r), at: t0, dur: 2 * beat * 0.95, vol: 0.3, attack: 0.04, decay: 1 }));
+        out.push(note({ wave: 'triangle', from: hz(c.r + 7), at: t0 + 2 * beat, dur: 2 * beat * 0.9, vol: 0.2, attack: 0.04, decay: 1 }));
+        // Slow broken chord, high and quiet: falling leaves.
+        [2, 1, 0, 1].forEach((k, i) => out.push(note({ wave: 'triangle', from: hz(c.t[k] + 12), at: t0 + i * beat + e8, dur: beat, vol: 0.035, decay: 2.5 })));
+        // Wind through the trees, every other bar.
+        if (b % 2 === 0) out.push(note({ wave: 'noise', from: 700, to: 1100, at: t0, dur: 2 * bar, vol: 0.03, attack: 1.8, decay: 0.4 }));
+        if (b >= 2) line(out, t0, e8, theme[b - 2], voice);
+    }
+    return { notes: out, length: bars * bar };
+}
+
+/**
+ * The ending screen "Mačka je doma!", "Ranné slnko" (morning sun): 108 BPM, D major, D–A–Bm–G, 12 bars (26.7 s). Warm and uplifting rather than silly: wide
+ * pads, a syncopated bass (3 + 3 + 2), a shimmering arpeggio and a singing tune that rises to the top and settles —
+ * relief, the sun on the cottage.
+ */
+function endingTrack ()
+{
+    const beat = 60 / 108, bar = 4 * beat, e8 = beat / 2, s16 = beat / 4, bars = 12;
+    const chords = [{ r: 38, t: [62, 66, 69] }, { r: 45, t: [61, 64, 69] }, { r: 47, t: [62, 66, 71] }, { r: 43, t: [62, 67, 71] }];
+    const tune = [
+        [[74, 2], [78, 2], [81, 3], [79, 1]], [[78, 2], [76, 2], [73, 4]], [[74, 2], [76, 2], [78, 2], [81, 2]], [[79, 6], [0, 2]],
+        [[81, 2], [83, 2], [86, 3], [85, 1]], [[83, 2], [81, 2], [76, 4]], [[78, 1], [79, 1], [81, 2], [83, 2], [86, 2]], [[83, 4], [79, 4]],
+        [[81, 3], [78, 1], [74, 4]], [[76, 3], [73, 1], [69, 4]], [[71, 2], [74, 2], [78, 2], [83, 2]], [[81, 6], [0, 2]]
+    ];
+    const out = [];
+    for (let b = 0; b < bars; b++) {
+        const t0 = b * bar, c = chords[b % 4];
+        for (const m of c.t) out.push(note({ wave: 'triangle', from: hz(m - 12), at: t0, dur: bar * 0.98, vol: 0.08, attack: 0.3, decay: 0.5 }));
+        for (const [k, len] of [[0, 3], [3, 3], [6, 2]]) out.push(note({ wave: 'triangle', from: hz(c.r + (k === 6 ? 12 : 0)), at: t0 + k * e8, dur: len * e8 * 0.9, vol: 0.38, decay: 1.1 }));
+        for (let k = 0; k < 16; k++) out.push(note({ from: hz(c.t[[0, 1, 2, 1][k % 4]] + 12), at: t0 + k * s16, dur: s16 * 0.8, vol: 0.03, duty: 0.125, decay: 2.5 }));
+        out.push(kick(t0, 0.35), kick(t0 + 1.5 * beat, 0.25));
+        out.push(snare(t0 + 3 * beat, 0.08));
+        for (let k = 0; k < 8; k++) out.push(hat(t0 + k * e8, 0.025));
+        line(out, t0, e8, tune[b], (m, at, d) => [
+            note({ wave: 'triangle', from: hz(m), at, dur: d * 0.93, vol: 0.22, attack: 0.02, decay: 0.6, vibrato: d > 0.4 ? [5, 0.008] : null }),
+            note({ from: hz(m + 12), at, dur: d * 0.85, vol: 0.03, duty: 0.25, decay: 0.8 })
+        ]);
+    }
+    return { notes: out, length: bars * bar };
+}
+
 const OUT = 'public/assets/own/music';
 mkdirSync(OUT, { recursive: true });
-for (const [name, track] of [['forest', { notes, length: BARS * BAR }], ['cave', caveTrack()], ['dusk', duskTrack()], ['river', riverTrack()], ['dawn', dawnTrack()], ['boss', bossTrack()]]) {
+for (const [name, track] of [['forest', { notes, length: BARS * BAR }], ['cave', caveTrack()], ['dusk', duskTrack()], ['river', riverTrack()], ['dawn', dawnTrack()], ['boss', bossTrack()], ['title', titleTrack()], ['ending', endingTrack()]]) {
     const file = `${OUT}/${name}.wav`;
     const bytes = wav(render(track.notes, { length: track.length, loop: true }));
     writeFileSync(file, bytes);

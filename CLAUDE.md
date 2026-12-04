@@ -198,9 +198,9 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   `public/assets/own/` (outline is added automatically). The repo is public: never add assets whose license forbids
   redistribution. Sound works the same way: `tools/synth.mjs` (tiny synth: square/triangle/noise notes → WAV) is
   used by `tools/sfx.mjs` (→ `public/assets/own/sfx/`, played on gameplay events by `src/systems/Audio.ts`) and
-  `tools/music.mjs` (→ `public/assets/own/music/forest.wav`, `cave.wav`, `dusk.wav`, `river.wav`, `dawn.wav` and `boss.wav`, ~30 s loops rendered with wrap-around so
+  `tools/music.mjs` (→ `public/assets/own/music/forest.wav`, `cave.wav`, `dusk.wav`, `river.wav`, `dawn.wav`, `boss.wav`, `title.wav` and `ending.wav`, ~25–40 s loops rendered with wrap-around so
   the seam is clean). `src/systems/Music.ts` keeps one loop per track in the game-wide sound manager: every scene calls
-  `music.start(scene, track)` (idempotent; the level's `LevelDef.music`, the title plays the forest) and
+  `music.start(scene, track)` (idempotent; the level's `LevelDef.music`; the title plays `AUDIO.TITLE_MUSIC`, the game's wistful theme, and the Ending `AUDIO.ENDING_MUSIC`) and
   `music.handleKeys()` (M = mute); the pause ducks it. A different track crossfades over `AUDIO.MUSIC_FADE_MS`,
   stepped on the game's STEP event (not a scene clock). The test API's `music` has `track` and `fading`. Tuning: `AUDIO` in constants. Headless
   Chromium keeps the AudioContext locked, so e2e tests assert the `sfx` log and `music` state in `getState()`,

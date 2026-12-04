@@ -2,20 +2,26 @@ import { test, expect, type Page } from '@playwright/test';
 import { AUDIO, RESULTS, TITLE } from '../../src/config/constants';
 import { GOAL, landmarks } from './landmarks';
 
-const { MUSIC, CAVE_MUSIC } = AUDIO;
+const { MUSIC, CAVE_MUSIC, TITLE_MUSIC } = AUDIO;
 
 const music = async (page: Page) => (await page.evaluate(() => window.__game!.getState())).music;
+const isPlaying = (page: Page, key: string) =>
+    page.evaluate(k => (window.__game!.game.sound.get(k) as { isPlaying: boolean } | null)?.isPlaying ?? false, key);
 const wait = (page: Page, ms: number) => page.evaluate(m => window.__game!.wait(m), ms);
 const waitForScene = (page: Page, scene: string) =>
     page.waitForFunction(s => window.__game?.getState().scene === s, scene);
 
-/** From the title into level 1 (once level 2 is unlocked the title would continue there, so choose level 1). */
+/**
+ * From the title into level 1 (once level 2 is unlocked the title would continue there, so choose level 1), until the
+ * title's theme has crossfaded into the forest loop.
+ */
 async function startLevel (page: Page)
 {
     await wait(page, TITLE.INPUT_DELAY_MS);
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => window.__game!.getState().player?.onGround === true);
+    await wait(page, AUDIO.MUSIC_FADE_MS + 300);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -23,9 +29,12 @@ test.beforeEach(async ({ page }) => {
     await waitForScene(page, 'Title');
 });
 
-test('the loop is loaded and plays from the title screen', async ({ page }) => {
-    expect(await page.evaluate(k => window.__game!.game.cache.audio.exists(k), MUSIC.key)).toBe(true);
-    expect(await music(page)).toEqual({ playing: true, muted: false, ducked: false, volume: MUSIC.volume, track: MUSIC.key, fading: false, instances: 1 });
+test('the title screen plays its own theme; starting level 1 crossfades into the forest loop', async ({ page }) => {
+    expect(await page.evaluate(k => window.__game!.game.cache.audio.exists(k), TITLE_MUSIC.key)).toBe(true);
+    expect(await music(page)).toEqual({ playing: true, muted: false, ducked: false, volume: TITLE_MUSIC.volume, track: TITLE_MUSIC.key, fading: false, instances: 1 });
+    await startLevel(page);
+    expect(await music(page)).toMatchObject({ playing: true, track: MUSIC.key, volume: MUSIC.volume, fading: false, instances: 1 });
+    expect(await isPlaying(page, TITLE_MUSIC.key)).toBe(false);
 });
 
 test('M mutes and unmutes the music on the title and in the level', async ({ page }) => {
@@ -54,7 +63,8 @@ test('the pause ducks the music; resuming or quitting restores it', async ({ pag
     await page.waitForFunction(() => window.__game!.getState().paused);
     await page.keyboard.press('q');
     await waitForScene(page, 'Title');
-    expect(await music(page)).toMatchObject({ playing: true, ducked: false, volume: MUSIC.volume });
+    await wait(page, AUDIO.MUSIC_FADE_MS + 300);
+    expect(await music(page)).toMatchObject({ playing: true, ducked: false, track: TITLE_MUSIC.key, volume: TITLE_MUSIC.volume });
 });
 
 test('finishing, restarting and going back to the title never duplicates or restarts the loop', async ({ page }) => {
@@ -76,8 +86,6 @@ test('finishing, restarting and going back to the title never duplicates or rest
 
 // ── The cave has its own loop (M4 step 6) ────────────────────────────────────────────────
 
-const isPlaying = (page: Page, key: string) =>
-    page.evaluate(k => (window.__game!.game.sound.get(k) as { isPlaying: boolean } | null)?.isPlaying ?? false, key);
 
 test('going on from level 1 to the cave crossfades to the cave loop, and the forest loop stops', async ({ page }) => {
     await startLevel(page);
@@ -96,7 +104,7 @@ test('going on from level 1 to the cave crossfades to the cave loop, and the for
     expect(await isPlaying(page, CAVE_MUSIC.key)).toBe(true);
 });
 
-test('in the cave the pause ducks the cave loop, M mutes it, and the title brings the forest loop back', async ({ page }) => {
+test('in the cave the pause ducks the cave loop, M mutes it, and the title brings its theme back', async ({ page }) => {
     await page.goto('/?play=2');
     await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
     await wait(page, AUDIO.MUSIC_FADE_MS + 300);
@@ -112,7 +120,7 @@ test('in the cave the pause ducks the cave loop, M mutes it, and the title bring
     await page.keyboard.press('q');
     await waitForScene(page, 'Title');
     await wait(page, AUDIO.MUSIC_FADE_MS + 300);
-    expect(await music(page)).toMatchObject({ track: MUSIC.key, volume: MUSIC.volume, fading: false, instances: 1 });
+    expect(await music(page)).toMatchObject({ track: TITLE_MUSIC.key, volume: TITLE_MUSIC.volume, fading: false, instances: 1 });
     expect(await isPlaying(page, CAVE_MUSIC.key)).toBe(false);
 });
 

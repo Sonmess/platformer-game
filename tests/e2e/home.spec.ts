@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { ENDING, HOME, LEVELS, PLAYER } from '../../src/config/constants';
+import { AUDIO, ENDING, HOME, LEVELS, PLAYER } from '../../src/config/constants';
 import { landmarks } from './landmarks';
 
 // The end of the journey (M7 step 7): the last level's goal is the cottage door. Touching it, the cat walks to the
@@ -51,7 +51,7 @@ test('"Mačka je doma!" sums up the journey, then shows the credits; Enter = the
     expect(Number(fish.split('/')[1])).toBeGreaterThanOrEqual(3);     // the cave, the dusk forest, the dawn
     expect(lives).toBe('Životy: 3');
     expect(time).toMatch(/^Čas cesty: \d+:\d\d\.\d$/);
-    expect(s.music.track).toBe(LEVELS[LAST - 1].music.key);
+    expect(s.music.track).toBe(AUDIO.ENDING_MUSIC.key);                       // its own, warm and relieved
 
     await page.evaluate(d => window.__game!.wait(d), ENDING.SUMMARY_MS);
     expect((await state(page)).ending!.credits).toBe(true);
