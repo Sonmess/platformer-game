@@ -946,6 +946,9 @@ screenshot (emulovaný telefón) a tvoj playtest; na konci aj na skutočnom tele
   štvorcové logo 512 × 512, banner 1440 × 480). Scéna B z troch návrhov: koniec jaskyne s východom do noci, nápis
   „Lost Cat“ a „help her find a way home“; kreslí ich hra sama (`node tools/promo.mjs` pri bežiacom dev serveri, výrezy
   obrazovky zväčšené celým násobkom, pierka pod nápisom sa skryjú). Nasadenie bude na Vercel (rozhodnutie používateľa).
+  Nasadené na `https://lost-cat-game.vercel.app/`. Po kontrole na opengraph.xyz: dlhší názov stránky (57 znakov, „Lost
+  Cat — pixelová plošinovka v prehliadači aj na mobile“; na ploche telefónu ostáva „Lost Cat“), popis 146 znakov a na
+  náhľadovom obrázku výzva „play free in your browser“ na paneli (len na og-image, nie na logách).
 
 ### Fáza C — záver
 

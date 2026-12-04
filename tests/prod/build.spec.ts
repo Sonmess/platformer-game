@@ -32,7 +32,7 @@ test('the production build starts from a sub-folder and plays the start of level
     page.on('response', r => { if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`); });
 
     await page.goto(PROD_BASE);
-    await expect(page).toHaveTitle('Lost Cat');
+    await expect(page).toHaveTitle(/^Lost Cat — /);
     await expect(page.locator('canvas')).toBeVisible();
     expect(await page.evaluate(() => 'window.__game' in window || '__game' in window)).toBe(false);   // dev only
     for (const rel of ['icon', 'apple-touch-icon']) {

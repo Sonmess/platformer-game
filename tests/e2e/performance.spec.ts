@@ -60,3 +60,26 @@ test('holds ~60 FPS on the title while the backgrounds fade from one level into 
     });
     expect(Math.min(...fps)).toBeGreaterThan(55);
 });
+
+// On a phone held sideways (M9): the touch buttons drawn over the level, on the platforms and on the boat.
+test.describe('on a phone', () => {
+    test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+    for (const level of [1, 4]) test(`holds ~60 FPS with the touch buttons in level ${level}`, async ({ page }) => {
+        await page.goto(`/?play=${level}`);
+        await page.waitForFunction(() => window.__game?.getState().player?.onGround === true || window.__game?.getState().river != null);
+        expect((await page.evaluate(() => window.__game!.getState().touch.visible))).toBe(true);
+        const fps = await page.evaluate(async () => {
+            const g = window.__game!;
+            const samples: number[] = [];
+            for (let i = 0; i < 10; i++) {
+                g.press(['right'], 500);
+                if (i % 2 === 0) g.press(['jump'], 200);
+                await g.wait(500);
+                samples.push(g.game.loop.actualFps);
+            }
+            return samples.slice(4);
+        });
+        expect(Math.min(...fps)).toBeGreaterThan(55);
+    });
+});

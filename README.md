@@ -159,7 +159,8 @@ Kartu po nasadení overíš napr. na [opengraph.xyz](https://www.opengraph.xyz/)
 
 V priečinku `promo/` (do hry sa nenasadzuje) sú obrázky na propagáciu: `itch-cover.png` (630 × 500, obal na itch.io),
 `logo-square.png` (512 × 512, štvorcové logo, napr. ikona projektu) a `banner.png` (1440 × 480). Všetky kreslí hra
-sama — koniec jaskyne s východom do noci a nápis „Lost Cat — help her find a way home“:
+sama — koniec jaskyne s východom do noci a nápis „Lost Cat — help her find a way home“ (náhľad odkazu má navyše výzvu
+„play free in your browser“):
 
 ```bash
 npm run dev            # v jednom termináli (skript potrebuje vývojový server)
