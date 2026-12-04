@@ -79,4 +79,13 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
 - **Hudba** (`music/forest.wav`, `music/cave.wav`, `music/dusk.wav`, `music/river.wav`, `music/dawn.wav`, `music/boss.wav`, `music/title.wav` a `music/ending.wav`) — pokojné 8-bitové slučky (~30 s) skomponované pre tento projekt v
   `tools/music.mjs`; WAV generuje `node tools/music.mjs`. Bez cudzej licencie, patrí projektu.
 
+### Ikony stránky a propagačné obrázky
+
+- **Ikony** (`public/favicon.png`, `public/apple-touch-icon.png`) — hlávka mačky z HUD na dlaždici, generuje
+  `node tools/sprites.mjs`. Bez cudzej licencie, patrí projektu.
+- **Náhľad odkazu a propagácia** (`public/og-image.png`, `promo/itch-cover.png`, `promo/logo-square.png`,
+  `promo/banner.png`) — screenshoty konca jaskyne (level 2) z hry s nápisom, generuje `node tools/promo.mjs`. Obsahujú
+  len vlastnú grafiku projektu (dlaždice, pozadie a východ z jaskyne, mačka, ježko, pierka, svetlušky) a písmo Pixelify
+  Sans (SIL OFL 1.1 dovoľuje písmo použiť v obrázkoch) s vlastnými číslicami.
+
 Ďakujeme autorom — pri ansimuzovej grafike uvedenie mena nie je povinné, ale je vítané.

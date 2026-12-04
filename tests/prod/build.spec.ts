@@ -39,6 +39,12 @@ test('the production build starts from a sub-folder and plays the start of level
         const href = await page.locator(`link[rel="${rel}"]`).getAttribute('href');
         expect((await page.request.get(new URL(href!, page.url()).href)).ok()).toBe(true);
     }
+    // The link card: an absolute address (social sites need one) to an image that is deployed with the game.
+    const card = await page.locator('meta[property="og:image"]').getAttribute('content');
+    expect(card).toMatch(/^https:\/\/.+\/og-image\.png$/);
+    const image = await page.request.get(new URL('og-image.png', page.url()).href);
+    expect(image.ok()).toBe(true);
+    expect(image.headers()['content-type']).toContain('image/png');
     expect(await page.locator('meta[name="viewport"]').getAttribute('content')).toContain('user-scalable=no');
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(0, 0, 0)');
 

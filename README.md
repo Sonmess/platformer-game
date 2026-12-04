@@ -150,6 +150,22 @@ npm run preview    # vyskúšať build lokálne (http://localhost:4173)
 3. *Embed options*: rozmer **960 × 540** (16:9), zapni **Fullscreen button** a **Mobile friendly** s orientáciou
    **Landscape**. Ulož ako *Draft*, vyskúšaj a potom prepni na *Public*.
 
+### Náhľad odkazu a propagačné obrázky
+
+Pri zdieľaní odkazu (Messenger, WhatsApp, Slack, Facebook, X) sa ukáže karta s obrázkom `public/og-image.png`
+(1200 × 630), názvom a popisom z `index.html`. Sociálne siete potrebujú plnú adresu, preto je v `index.html`
+`https://lost-cat-game.vercel.app/` — pri inej adrese ju treba prepísať (značky `og:url`, `og:image`, `twitter:image`).
+Kartu po nasadení overíš napr. na [opengraph.xyz](https://www.opengraph.xyz/).
+
+V priečinku `promo/` (do hry sa nenasadzuje) sú obrázky na propagáciu: `itch-cover.png` (630 × 500, obal na itch.io),
+`logo-square.png` (512 × 512, štvorcové logo, napr. ikona projektu) a `banner.png` (1440 × 480). Všetky kreslí hra
+sama — koniec jaskyne s východom do noci a nápis „Lost Cat — help her find a way home“:
+
+```bash
+npm run dev            # v jednom termináli (skript potrebuje vývojový server)
+node tools/promo.mjs   # v druhom: prekreslí og-image.png a promo/
+```
+
 ### Na telefóne
 
 Na dotykovom zariadení sa samé zobrazia dotykové tlačidlá (v Nastaveniach sa dá zvoliť *vždy / nikdy*). Hra sa hrá na
@@ -167,7 +183,7 @@ prehliadačoch zapne až po prvom ťuknutí alebo stlačení klávesu.
 | `src/` | Hra: `config` (ladiace konštanty), `core` (eventy, stav), `scenes`, `entities`, `systems` (vstup, kamera, parallax, efekty, zvuk) |
 | `src/levels/level1.json`, `level2.json`, `level3.json`, `level5.json` | Levely (Tiled JSON); `level4.json` = trasa plavby |
 | `public/assets/` | Grafika, písmo a zvuky; zdroje a licencie v `CREDITS.md` |
-| `tools/` | Generátory vlastnej grafiky a ikon stránky (`sprites.mjs`), číslic písma (`digits.mjs`), dlaždíc terénu (`tiles.mjs`), pozadia jaskyne a oblohy za súmraku a za svitania (`parallax.mjs`), východu z jaskyne, jazera a móla (`exit.mjs`), grafiky plavby (`river.mjs`), rekvizít svitania — sova, balvan, chalúpka (`dawn.mjs`), zvukov (`sfx.mjs`) a hudby (`music.mjs`); spoločný syntetizátor `synth.mjs` |
+| `tools/` | Generátory vlastnej grafiky a ikon stránky (`sprites.mjs`), náhľadu odkazu a propagačných obrázkov (`promo.mjs`), číslic písma (`digits.mjs`), dlaždíc terénu (`tiles.mjs`), pozadia jaskyne a oblohy za súmraku a za svitania (`parallax.mjs`), východu z jaskyne, jazera a móla (`exit.mjs`), grafiky plavby (`river.mjs`), rekvizít svitania — sova, balvan, chalúpka (`dawn.mjs`), zvukov (`sfx.mjs`) a hudby (`music.mjs`); spoločný syntetizátor `synth.mjs` |
 | `tests/` | Unit (Vitest) a e2e (Playwright) testy |
 | `CLAUDE.md` | Pravidlá projektu pre Claude |
 | `.claude/skills/phaser-platformer/` | Claude skill: pocit zo skoku, parallax, efekty, architektúra, testovanie |

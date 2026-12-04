@@ -941,6 +941,11 @@ screenshot (emulovaný telefón) a tvoj playtest; na konci aj na skutočnom tele
   telefónu). Test: `npm run test:prod` (`playwright.prod.config.ts`, `tests/prod/build.spec.ts`) zbuilduje hru, pustí ju
   cez `vite preview` z podpriečinka `/lost-cat/` a na emulovanom telefóne overí názov, ikony, žiadne chyby ani chýbajúce
   súbory, žiadne test API, potom ťukne Hrať, beží krížom doprava a skočí (screenshoty v `test-results`). Prešiel.
+  Doplnené po kroku: náhľad pri zdieľaní odkazu (Open Graph / Twitter značky v `index.html` pre
+  `https://lost-cat-game.vercel.app/`, `public/og-image.png` 1200 × 630) a propagačné obrázky v `promo/` (obal itch.io 630 × 500,
+  štvorcové logo 512 × 512, banner 1440 × 480). Scéna B z troch návrhov: koniec jaskyne s východom do noci, nápis
+  „Lost Cat“ a „help her find a way home“; kreslí ich hra sama (`node tools/promo.mjs` pri bežiacom dev serveri, výrezy
+  obrazovky zväčšené celým násobkom, pierka pod nápisom sa skryjú). Nasadenie bude na Vercel (rozhodnutie používateľa).
 
 ### Fáza C — záver
 
@@ -953,6 +958,20 @@ screenshot (emulovaný telefón) a tvoj playtest; na konci aj na skutočnom tele
 - Kríž vľavo dole, skok vpravo dole (najväčší), mňau a pazúriky nad ním, pauza vpravo hore pod životmi.
 - Myš na počítači tlačidlá nezobrazí; klávesnica funguje vždy, aj na tablete.
 - Bez vibrácií (haptika) a bez gamepadu (backlog).
+
+## Milestone 10 — „Slovensky aj po anglicky“ (plánované, po M9)
+
+Hra sa dá prepnúť medzi slovenčinou a angličtinou. Dohodnuté 2026-12-04: robí sa hneď po M9, pred novými levelmi
+(každý nový level pridá texty). Podrobný plán krokov sa spíše na začiatku milníka; zatiaľ hrubý rozsah:
+
+- Texty pre hráča (~90 riadkov, dnes v `constants.ts`) do slovníka `sk` / `en` (`src/config/texts.ts`); TypeScript
+  stráži, aby žiadny preklad nechýbal.
+- Nastavenia: riadok **jazyk / language** < slovenčina / english >; prvé spustenie podľa jazyka prehliadača (sk, cs →
+  slovenčina, inak angličtina), potom sa pamätá ako hlasitosť; úvod sa pri zmene prekreslí.
+- Preklad (rovnaká nálada; levely napr. Forest, Cave, Forest at Dusk, River Ride, Dawn) a kontrola každej obrazovky
+  v oboch jazykoch na screenshote (iné dĺžky textov, veľké Z v písme vyzerá ako 2). Výzva na otočenie telefónu tiež.
+- Testy: Playwright s pevnou slovenčinou (headless prehliadač je anglický), nový test prepínača a „vojde sa“ v angličtine.
+- Dokumenty projektu ostávajú po slovensky; náhľad odkazu ostáva v jednom jazyku (názov a podtitul sú anglické).
 
 ## Rozhodnutia
 

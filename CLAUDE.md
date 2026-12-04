@@ -13,7 +13,7 @@ Milestone 7 (2026-12-04, level 5 "Svitanie": the last level, dawn, the owl boss,
 owls and bushes of steps 4–5 were dropped after playtest) complete and playtested: the game is playable start to end. Milestone 8 (2026-12-04, the title screen: a menu with Controls and Settings — music and sound volume, clearing progress —
 a background cycling through the platform levels, and our own digits for the font; ADR 0014) complete and playtested.
 Milestone 9 (mobile: touch buttons, screens by tap, landscape only, fullscreen; ready for free hosting; ADR 0015) is
-in progress (steps 1–5 done). Other ideas are in `docs/backlog.md`. Checklists in
+in progress (steps 1–5 done). Milestone 10 (Slovak / English switch) is planned right after M9. Other ideas are in `docs/backlog.md`. Checklists in
 `docs/gameplan.md`.
 
 ## Stack
@@ -86,7 +86,9 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
 - Production build (M9 step 5): `npm run test:prod` (`playwright.prod.config.ts`, specs in `tests/prod/`, not part of
   `npm test`) builds and serves `dist/` from the sub-folder `/lost-cat/` via `vite preview --base`; no test API there, so
   it checks the page (title, icons, no errors / 404s) and plays by touch. Page icons (`public/favicon.png`,
-  `public/apple-touch-icon.png`) are drawn by `tools/sprites.mjs`. Deployment guide: README "Nasadenie".
+  `public/apple-touch-icon.png`) are drawn by `tools/sprites.mjs`. Deployment guide: README "Nasadenie" (the game goes to Vercel,
+  https://lost-cat-game.vercel.app/). Link card: Open Graph tags in `index.html` (absolute URLs to that host) + `public/og-image.png`;
+  promo images in `promo/` (not deployed); both drawn from the running dev game by `node tools/promo.mjs`.
 - Font: `HUD.FONT_FAMILY` = 'LostCatDigits, PixelifySans' — the digits 0–9 come from our own `fonts/LostCatDigits.otf`
   (`node tools/digits.mjs`, dev dependency opentype.js; loaded in Preload with `unicodeRange`), everything else from
   Pixelify Sans, whose 5/0/2 read as S/O/Z. Its capital Z still looks like a 2 (keep such words lowercase on screens).
