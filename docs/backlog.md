@@ -91,5 +91,8 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - [ ] Obtiažnosť v nastaveniach (napríklad viac životov na začiatku) — menu z M8 ju ľahko pojme (2026-12-04)
 - [ ] Adaptívna hudba
 - [ ] Nastavenia: hlasitosť, reduce motion, ich ukladanie
-- [ ] Verejné nasadenie (GitHub Pages / itch.io)
+- [x] Verejné nasadenie — Vercel, https://lost-cat-game.vercel.app/ (M9); itch.io neskôr podľa návodu v README
+- [ ] Playtest M9 na skutočnom telefóne (veľkosť a poloha tlačidiel, celá obrazovka, iPhone „Pridať na plochu“)
+- [ ] Playtest M10 v angličtine (znenie textov, či sa všetko zmestí aj na telefóne, prepínanie SK | EN)
 - [ ] Menší build: hudbu a zvuky z WAV prekódovať do OGG/MP3 (build má ~13 MB, väčšinu tvorí hudba) — rýchlejšie načítanie na mobile.
+- [ ] Vlastné veľké „Z“ do písma `LostCatDigits` (ako číslice): v Pixelify vyzerá ako 2 — napr. „Luis Zuno“ v titulkoch číta ako „2uno“; potom by sa dali vrátiť aj slová ako „Znova“.

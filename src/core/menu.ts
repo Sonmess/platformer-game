@@ -21,7 +21,7 @@ export interface MenuKeys
 export const NO_KEYS: Readonly<MenuKeys> = { upPressed: false, downPressed: false, leftPressed: false, rightPressed: false, confirmPressed: false, backPressed: false };
 
 /** The Settings screen's rows, top to bottom. */
-export const SETTINGS_ROWS = ['music', 'sfx', 'touch', 'clear', 'back'] as const;
+export const SETTINGS_ROWS = ['music', 'sfx', 'touch', 'language', 'clear', 'back'] as const;
 export type SettingsRow = typeof SETTINGS_ROWS[number];
 
 /**
@@ -36,13 +36,14 @@ export type MenuAction =
     | { kind: 'close' }
     | { kind: 'volume'; which: 'music' | 'sfx'; dir: 1 | -1 }
     | { kind: 'touch'; dir: 1 | -1 }
+    | { kind: 'language'; dir: 1 | -1 }
     | { kind: 'ask' }
     | { kind: 'clear' }
     | { kind: 'cancel' };
 
 /**
- * The Settings screen: up/down choose a row (Music, Sounds, Touch controls, Clear progress, Back), left/right change a
- * volume or the touch mode (confirm steps the touch mode on too), confirm
+ * The Settings screen: up/down choose a row (Music, Sounds, Touch controls, Language, Clear progress, Back), left/right
+ * change a volume, the touch mode or the language (confirm steps those two on too), confirm
  * on "Clear progress" asks first (left/right choose Yes or No, No to start with; confirm answers, back takes it back),
  * confirm on Back or back anywhere else closes the screen.
  */
@@ -91,6 +92,8 @@ export class SettingsMenu
         if (dir !== 0 && (this.item === 'music' || this.item === 'sfx')) actions.push({ kind: 'volume', which: this.item, dir: dir as 1 | -1 });
         if (dir !== 0 && this.item === 'touch') actions.push({ kind: 'touch', dir: dir as 1 | -1 });
         if (keys.confirmPressed && this.item === 'touch') actions.push({ kind: 'touch', dir: 1 });
+        if (dir !== 0 && this.item === 'language') actions.push({ kind: 'language', dir: dir as 1 | -1 });
+        if (keys.confirmPressed && this.item === 'language') actions.push({ kind: 'language', dir: 1 });
         if (keys.confirmPressed) {
             if (this.item === 'clear') { this.asking = true; this.yes = false; actions.push({ kind: 'ask' }); }
             if (this.item === 'back') actions.push({ kind: 'close' });

@@ -3,7 +3,8 @@ import { ANIM, ASSETS, AUDIO, GAME, GROUND_TILES, HUD, LEVELS, PLATFORM_LEVELS, 
 import { EV, events } from '../core/events';
 import { MENU_ITEMS, NO_KEYS, SETTINGS_ROWS, TitleMenu, type MenuAction, type MenuKeys, type SettingsRow, type TitleScreen } from '../core/menu';
 import { backdropAt } from '../core/backdrop';
-import { clearProgress, playerSettings, saveSettings, stepTouchMode, stepVolume } from '../core/settings';
+import { clearProgress, LANGUAGES, playerSettings, saveSettings, stepLanguage, stepTouchMode, stepVolume, type Language } from '../core/settings';
+import { setLanguage } from '../systems/language';
 import { tileVariant } from '../core/tiles';
 import { browserStore, loadUnlocked, stepLevel } from '../core/progress';
 import { SoundEffects } from '../systems/Audio';
@@ -40,12 +41,15 @@ export class Title extends Scene
     private touch = false;
     /** Tap zones over the main menu's items and the level line's halves (shown only with the menu). */
     private menuZones: Phaser.GameObjects.Zone[] = [];
+    /** The "SK | EN" shortcut in the main menu's corner (M10). */
+    private languageShortcut: Phaser.GameObjects.Text[] = [];
     /** The Settings screen's parts (built once, redrawn by renderSettings()). */
     private set!: {
         rows: Record<SettingsRow, Phaser.GameObjects.Text>;
         cells: Record<'music' | 'sfx', Phaser.GameObjects.Rectangle[]>;
         percent: Record<'music' | 'sfx', Phaser.GameObjects.Text>;
         touchMode: Phaser.GameObjects.Text;
+        language: Phaser.GameObjects.Text;
         ask: Phaser.GameObjects.Text[];
         yes: Phaser.GameObjects.Text;
         no: Phaser.GameObjects.Text;
@@ -70,7 +74,7 @@ export class Title extends Scene
         super('Title');
     }
 
-    /** `settingsRow`: open straight on the Settings screen at that row (after the touch controls were switched). */
+    /** `settingsRow`: open straight on the Settings screen at that row (after the touch controls or the language were switched). */
     init (data?: { settingsRow?: number })
     {
         this.shownMs = 0;
@@ -126,6 +130,7 @@ export class Title extends Scene
         }));
         zone(cx - M.TAP_W / 4, M.LEVEL_Y, M.TAP_W / 2, 'level-left', () => { this.menu.selected = 0; this.tap({ leftPressed: true }); });
         zone(cx + M.TAP_W / 4, M.LEVEL_Y, M.TAP_W / 2, 'level-right', () => { this.menu.selected = 0; this.tap({ rightPressed: true }); });
+        this.languageShortcut = this.createLanguageShortcut();
         this.screens = {
             controls: this.createControlsScreen(),
             settings: this.createSettingsScreen()
@@ -221,6 +226,10 @@ export class Title extends Scene
                 events.emit(EV.MENU_MOVE, {});
                 this.scene.restart({ settingsRow: SETTINGS_ROWS.indexOf('touch') });
                 return;
+            case 'language':
+                // Every text on the title changes: draw it again, back on this row.
+                this.switchLanguage(stepLanguage(playerSettings.language, action.dir), { settingsRow: SETTINGS_ROWS.indexOf('language') });
+                return;
             case 'clear':
                 clearProgress(browserStore(), [PROGRESS.STORAGE_KEY, PROGRESS.TREASURES_KEY]);
                 this.unlocked = 1;
@@ -230,6 +239,40 @@ export class Title extends Scene
                 break;
         }
         this.showMenu();
+    }
+
+    /** The game in another language: saved, the page follows, the title is drawn again (on `reopen`'s screen and row). */
+    private switchLanguage (language: Language, reopen: { settingsRow?: number } = {}): void
+    {
+        if (language === playerSettings.language) return;
+        setLanguage(language);
+        events.emit(EV.MENU_SELECT, {});
+        this.scene.restart(reopen);
+    }
+
+    /** "SK | EN" in the main menu's top right corner: the language in force highlighted, a tap on the other switches. */
+    private createLanguageShortcut (): Phaser.GameObjects.Text[]
+    {
+        const L = TITLE.LANGUAGE, M = TITLE.MENU;
+        const parts: Phaser.GameObjects.Text[] = [];
+        let x = L.RIGHT_X;
+        // Laid out right to left: the last language at the edge, a separator between each two.
+        [...LANGUAGES].reverse().forEach((language, i) => {
+            if (i > 0) {
+                const sep = this.add.text(x, L.Y, L.SEPARATOR, this.style(TITLE.LINE_SIZE)).setOrigin(1, 0.5).setAlpha(M.DIM_ALPHA);
+                parts.push(sep);
+                x -= sep.width + L.GAP;
+            }
+            const on = language === playerSettings.language;
+            const code = this.add.text(x, L.Y, L.CODES[language], this.style(TITLE.LINE_SIZE)).setOrigin(1, 0.5)
+                .setColor(on ? M.CHOSEN_COLOR : M.COLOR).setAlpha(on ? 1 : M.DIM_ALPHA);
+            onTap(this, code, `language-${language}`, () => {
+                if (this.menu.screen === 'menu' && this.ready()) this.switchLanguage(language);
+            }, L.TAP_PAD);
+            parts.push(code);
+            x -= code.width + L.GAP;
+        });
+        return parts;
     }
 
     /** A volume set (by a step or a tap on its bar): saved, heard at once (for the sounds, the click is the sample). */
@@ -263,6 +306,7 @@ export class Title extends Scene
         }
         this.levelText.setVisible(inMenu).setAlpha(onPlay ? 1 : M.DIM_ALPHA);
         this.hint.setVisible(inMenu);
+        for (const t of this.languageShortcut) t.setVisible(inMenu);
         for (const z of this.menuZones) z.setVisible(inMenu);
         this.nameText.setVisible(inMenu);
         this.runner.setVisible(inMenu);
@@ -272,7 +316,8 @@ export class Title extends Scene
         if (this.menu.screen === 'settings') this.renderSettings();
     }
 
-    /** Settings: Music and Sounds (a bar of steps and a percentage), Clear progress (asks first), Back. */
+    /** Settings: Music and Sounds (a bar of steps and a percentage), Touch controls and Language (between arrows), Clear
+     *  progress (asks first), Back. */
     private createSettingsScreen (): Phaser.GameObjects.Container
     {
         const S = TITLE.SETTINGS, T = TITLE.TEXT, cx = GAME.WIDTH / 2;
@@ -282,7 +327,7 @@ export class Title extends Scene
             screen.add(t);
             return t;
         };
-        const labels: Record<SettingsRow, string> = { music: T.MUSIC_ROW, sfx: T.SFX_ROW, touch: T.TOUCH_ROW, clear: T.CLEAR_ROW, back: T.BACK_ROW };
+        const labels: Record<SettingsRow, string> = { music: T.MUSIC_ROW, sfx: T.SFX_ROW, touch: T.TOUCH_ROW, language: T.LANGUAGE_ROW, clear: T.CLEAR_ROW, back: T.BACK_ROW };
         const rows = Object.fromEntries(SETTINGS_ROWS.map(r => [r, line(S.LABEL_X, S.ROWS_Y[r], labels[r])])) as Record<SettingsRow, Phaser.GameObjects.Text>;
         const C = S.CELL;
         const bar = (y: number) => Array.from({ length: SETTINGS.STEPS }, (_, i) => {
@@ -296,7 +341,7 @@ export class Title extends Scene
             const st = this.menu.settings;
             if (this.menu.screen !== 'settings' || st.asking || !this.ready()) return;
             if (st.row !== i) { st.row = i; this.apply([{ kind: 'move' }]); }
-            if (r === 'touch' || r === 'clear' || r === 'back') this.tap({ confirmPressed: true });
+            if (r === 'touch' || r === 'language' || r === 'clear' || r === 'back') this.tap({ confirmPressed: true });
         }));
         for (const which of ['music', 'sfx'] as const) {
             const w = SETTINGS.STEPS * (C.W + C.GAP);
@@ -317,6 +362,12 @@ export class Title extends Scene
             this.menu.settings.row = SETTINGS_ROWS.indexOf('touch');
             this.tap({ confirmPressed: true });
         });
+        const language = line(S.VALUE_X, S.ROWS_Y.language, `<  ${TITLE.LANGUAGE.NAMES[playerSettings.language]}  >`);
+        onTap(this, language, 'language-value', () => {
+            if (this.menu.screen !== 'settings' || this.menu.settings.asking || !this.ready()) return;
+            this.menu.settings.row = SETTINGS_ROWS.indexOf('language');
+            this.tap({ confirmPressed: true });
+        });
         const ask = [line(cx, S.ASK_Y, T.ASK, 0.5), line(cx, S.ASK_DETAIL_Y, T.ASK_DETAIL, 0.5)];
         const yes = line(cx - S.ANSWER_DX, S.ANSWERS_Y, T.YES, 0.5), no = line(cx + S.ANSWER_DX, S.ANSWERS_Y, T.NO, 0.5);
         const answer = (isYes: boolean) => () => {
@@ -330,7 +381,7 @@ export class Title extends Scene
         line(cx, S.HINT_Y, this.touch ? T.SETTINGS_HINT_TOUCH : T.SETTINGS_HINT, 0.5);
         const pointer = this.add.image(0, 0, ASSETS.CAT.head.key).setOrigin(1, 0.5);
         screen.add(pointer);
-        this.set = { rows, cells, percent, touchMode, ask, yes, no, status, pointer };
+        this.set = { rows, cells, percent, touchMode, language, ask, yes, no, status, pointer };
         return screen;
     }
 

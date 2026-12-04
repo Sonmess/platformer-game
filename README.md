@@ -2,7 +2,7 @@
 
 2D plošinovka do webového prehliadača s parallax scrollovacím pozadím. Cieľom je hra, ktorá sa hrá plynulo a vyzerá profesionálne.
 
-**Stav:** Milestone 8 je hotový (úvodná obrazovka s menu, ovládaním a nastaveniami), M9 (hra na mobile s dotykovým ovládaním) sa dokončuje a hra je dohraná od začiatku do konca — **Lost Cat** má päť levelov: dlhý **les** (~8 obrazoviek, 6 checkpointov)
+**Stav:** Milestone 8 je hotový (úvodná obrazovka s menu, ovládaním a nastaveniami), M9 je hotový (hra na mobile s dotykovým ovládaním, nasadená na [lost-cat-game.vercel.app](https://lost-cat-game.vercel.app/)), M10 je hotový (slovenčina aj angličtina) a hra je dohraná od začiatku do konca — **Lost Cat** má päť levelov: dlhý **les** (~8 obrazoviek, 6 checkpointov)
 s ježkami, vranami a hadíkmi, pohyblivými a prepadávacími plošinami, lianami a stromami na šplhanie, **jaskyňu**
 (~7 obrazoviek, 4 checkpointy) s vlastným terénom, pozadím a hudbou, padajúcimi stalaktitmi, tajnou miestnosťou so zlatou
 rybičkou a východom do mesačnej noci, a **les za súmraku** (~7 obrazoviek, 5 checkpointov) s mesiacom a hviezdami,
@@ -15,6 +15,27 @@ s malými animovanými mačkami) a **Nastavenia** (hlasitosť hudby a zvukov zvl
 prelínajú lesy a jaskyňa zo všetkých plošinových levelov. Hra si pamätá odomknuté levely a nastavenia. Mačka začína
 s 3 životmi (pierkami si môže nazbierať až 9), má mňaukanie, pazúriky a klbko vlny ako power-up; životy a body sa
 prenášajú do ďalšieho levelu. Postup a rozhodnutia: [`docs/gameplan.md`](docs/gameplan.md).
+
+Hra je po slovensky aj po anglicky (M10): pri prvej návšteve si jazyk vyberie podľa prehliadača (slovenčina a čeština →
+slovensky, inak anglicky), zmeniť sa dá v **Nastaveniach** alebo skratkou „SK | EN“ na úvodnej obrazovke. Stránka hry
+(názov, popis, karta odkazu) je po anglicky.
+
+## In English
+
+Krátky anglický popis, napríklad pre itch.io alebo pri zdieľaní hry:
+
+> **Lost Cat** is a pixel art platformer you play in your browser, on a computer or a phone. A little cat has lost her
+> way, so help her find a way home: through a sunny forest, a cave full of falling stalactites, a forest at dusk with
+> bats, a boat ride down a river with a waterfall, and a dawn walk to her cottage, where an owl guards the way. Scare
+> enemies with a meow, chase them off with your claws, climb vines and trees, collect feathers for extra lives and look
+> for hidden golden fish. Five levels, original pixel art, music and sounds; English and Slovak. Free to play.
+>
+> **Controls:** ← → or A D run · Space / ↑ / W / Z jump (hold for higher) · ↑ ↓ climb at a vine or a tree · X meow ·
+> C claws · Esc or P pause · M music on/off. On the boat ← → steer, jump hops over logs and X makes beavers dive.
+> On a phone (held sideways): the cross on the left runs and climbs, the big button jumps, the cat head meows, the claws
+> button scratches, ‖ pauses.
+>
+> Play: https://lost-cat-game.vercel.app/
 
 ## Ovládanie
 
@@ -36,6 +57,22 @@ prenášajú do ďalšieho levelu. Postup a rozhodnutia: [`docs/gameplan.md`](do
 | Enter alebo Esc | úvodná obrazovka (na záverečnej obrazovke „Mačka je doma!“) |
 
 Na lodičke (level 4): ← → kormidlujú, medzerník / ↑ / W / Z = skok lodičky (cez kmeň), X = mňau (bobor sa ponorí).
+
+### Na mobile
+
+Na dotykovom zariadení sa hrá na šírku (na výšku hra požiada o otočenie a level sa pozastaví). Tlačidlá sa ukážu samy;
+v **Nastaveniach** sa dá zvoliť *dotykové ovládanie: automaticky / vždy / nikdy*.
+
+| Tlačidlo | Akcia |
+|---|---|
+| kríž vľavo dole | beh doľava / doprava; hore / dole = šplhanie po liane a kmeni (hore neskáče) |
+| veľké tlačidlo vpravo dole | skok (dlhším podržaním vyššie; pri šplhaní so smerom odraz do strany) |
+| hlávka mačky | mňau |
+| pazúriky | útok pazúrikmi |
+| ‖ vpravo hore | pauza |
+
+Na lodičke kríž len kormidluje doľava / doprava a pazúriky chýbajú. Menu, nastavenia, pauza, výsledky aj koniec hry sa
+ovládajú ťuknutím; prvé ťuknutie na úvodnej obrazovke zapne celú obrazovku (kde to prehliadač dovolí).
 
 Cieľom je priviesť mačku domov: dobehnúť do jaskyne na konci lesa, jaskyňou až k východu, lesom za súmraku k jazeru,
 kde čaká lodička, po rieke k mólu a za svitania až k chalúpke. Cestou zbieraj pierka (modré 1 bod, strieborné 5, zlaté 10; každých 50 bodov pridá život, až do 9), ohniská sú checkpointy. Ježka a vranu

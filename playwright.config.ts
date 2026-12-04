@@ -12,6 +12,8 @@ export default defineConfig({
     workers: 2,
     use: {
         baseURL: 'http://localhost:8080',
+        // The game picks its language from the browser on a first visit (M10); the specs read the Slovak texts.
+        locale: 'sk-SK',
         launchOptions: { args: [...gpuArgs, ...muteArgs] }
     },
     webServer: {

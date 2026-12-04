@@ -1,0 +1,258 @@
+import { playerSettings, type Language } from '../core/settings';
+
+/**
+ * Every text the player sees (M10), in Slovak and English. Scenes read them through the `TEXT` getters in constants.ts
+ * (`TITLE.TEXT`, `PAUSE.TEXT` …), level names through `LevelDef.name`, so they always get the language in force
+ * (`playerSettings.language`). `en` has the type of `sk`: a missing or extra text is a build error.
+ *
+ * The font's quirks hold in both languages: a capital Z reads as "2", and capitals with carons need 24px (so the small
+ * lines are lowercase).
+ */
+
+/** A row of the Controls screen (y = the row's top, in game px; the same layout in every language). */
+export interface ControlRow
+{
+    y: number;
+    label?: string;
+    icon?: 'run' | 'jump' | 'climb' | 'meow' | 'claw';
+    text?: string;
+}
+
+const sk = {
+    levels: { forest: 'Les', cave: 'Jaskyňa', dusk: 'Les za súmraku', river: 'Plavba po rieke', dawn: 'Svitanie' },
+    hud: {
+        MEOW_LABEL: 'X mňau',
+        MEOW_LABEL_TOUCH: 'mňau'        // on a touch screen there is no X key: the meow has its button
+    },
+    orientation: 'Otoč telefón na šírku',
+    // The browser tab (set when the language changes; index.html holds the English one for search engines and link cards).
+    pageTitle: 'Lost Cat — pixelová plošinovka v prehliadači aj na mobile',
+    ending: {
+        TITLE: 'Mačka je doma!',
+        COINS: 'Pierka',
+        TREASURES: 'Zlaté rybičky',
+        LIVES: 'Životy',
+        TIME: 'Čas cesty',
+        BACK: 'Enter = úvodná obrazovka',
+        BACK_TOUCH: 'ťukni = úvodná obrazovka',
+        // Matches public/assets/CREDITS.md. The first line is the game's name (24px); the rest 16px, so no capitals with
+        // carons, and "cc0" in lowercase. Each fits the column on one line.
+        CREDITS: [
+            'Lost Cat',
+            'grafika, zvuky a hudba: vlastné',
+            'les a bodáky: Luis Zuno, cc0',
+            'písmo: Stefie Justprince, OFL',
+            'engine: Phaser 4',
+            'ďakujeme za hranie!'
+        ] as readonly string[]
+    },
+    results: {
+        TITLE: 'Level dokončený!',
+        FINAL_TITLE: 'Hra dokončená!',     // after the last level
+        COINS: 'Pierka',
+        TOTAL: 'Spolu',                    // feather points of the whole run
+        TREASURE: 'Poklad',                // only in levels that hide one
+        DEATHS: 'Smrti',
+        LIVES: 'Životy',
+        TIME: 'Čas',
+        NEXT_BUTTON: 'Ďalej',              // the buttons on a touch screen
+        NEW_GAME_BUTTON: 'Od začiatku',
+        REPLAY_BUTTON: 'Opakovať',         // not "Znova": a capital Z reads as 2 in this font
+        BACK_BUTTON: 'Úvod',
+        NEXT: 'Enter = ďalší level, R = hrať znova',
+        NEW_GAME: 'Enter = hrať od začiatku, R = level znova',
+        BACK: 'Esc = úvodná obrazovka'
+    },
+    gameOver: {
+        TITLE: 'Koniec hry',
+        LINE: 'mačke došli všetky životy',     // lowercase: carons on 16px capitals read as dots
+        RETRY_BUTTON: 'Skúsiť znova',          // the buttons on a touch screen
+        BACK_BUTTON: 'Úvod',
+        RETRY: 'Enter alebo R = skúsiť znova',
+        BACK: 'Esc = úvodná obrazovka'
+    },
+    pause: {
+        TITLE: 'Pauza',
+        RESUME_BUTTON: 'Pokračovať',            // the buttons on a touch screen
+        QUIT_BUTTON: 'Úvodná obrazovka',
+        RESUME: 'Esc alebo P = pokračovať',
+        QUIT: 'Q = úvodná obrazovka',
+        MUSIC: 'M = hudba zap./vyp.'
+    },
+    // Title screen. Lines starting with a lowercase letter on purpose: carons on 16px capitals read as dots.
+    title: {
+        NAME: 'Lost Cat',
+        PLAY: 'Hrať',
+        CONTINUE: 'Pokračovať',     // the highest unlocked level is chosen
+        CONTROLS_ITEM: 'Ovládanie',
+        SETTINGS_ITEM: 'Nastavenia',
+        HINT: 'šípky = výber, Enter = potvrdiť',
+        HINT_TOUCH: 'ťukni na položku',
+        BACK: 'Esc = späť',
+        BACK_TOUCH: '< späť',
+        // The Controls screen, top to bottom. Z is a jump key too, but reads as "2" in this font, and a capital C reads
+        // as "0" (so the claw key is a lowercase c).
+        CONTROLS: [
+            { y: 38, label: 'pohyb' },
+            { y: 58, icon: 'run', text: 'beh: šípky alebo A, D' },
+            { y: 86, icon: 'jump', text: 'skok: medzerník alebo W, podrž = vyššie' },
+            { y: 112, icon: 'climb', text: 'šplhanie: W a S pri liane alebo kmeni' },
+            { y: 138, label: 'schopnosti' },
+            { y: 158, icon: 'meow', text: 'mňau: X, na chvíľu vyplaší nepriateľov' },
+            { y: 184, icon: 'claw', text: 'pazúriky: c, vyženú nepriateľa z levelu' },
+            { y: 210, label: 'na lodičke:', text: 'šípky kormidlujú, medzerník skok, X mňau' },
+            { y: 229, label: 'ostatné:', text: 'pauza Esc alebo P, hudba M' },
+            { y: 248, label: 'cieľ:', text: 'priveď mačku domov a zbieraj pierka' }
+        ] as readonly ControlRow[],
+        // The same screen on a touch screen: the buttons instead of the keys.
+        CONTROLS_TOUCH: [
+            { y: 38, label: 'pohyb' },
+            { y: 58, icon: 'run', text: 'beh: kríž vľavo dole, do strán' },
+            { y: 86, icon: 'jump', text: 'skok: veľké tlačidlo vpravo, podrž = vyššie' },
+            { y: 112, icon: 'climb', text: 'šplhanie: kríž hore a dole pri liane' },
+            { y: 138, label: 'schopnosti' },
+            { y: 158, icon: 'meow', text: 'mňau: tlačidlo s mačkou' },
+            { y: 184, icon: 'claw', text: 'pazúriky: tlačidlo s tromi čiarkami' },
+            { y: 210, label: 'na lodičke:', text: 'kríž kormidluje, skok, mňau' },
+            { y: 229, label: 'ostatné:', text: 'pauza vpravo hore, hudba v nastaveniach' },
+            { y: 248, label: 'cieľ:', text: 'priveď mačku domov a zbieraj pierka' }
+        ] as readonly ControlRow[],
+        // The Settings screen.
+        MUSIC_ROW: 'hudba',              // lowercase like the Controls rows (a capital Z reads as 2 in this font)
+        SFX_ROW: 'zvuky',
+        TOUCH_ROW: 'dotykové ovládanie',
+        LANGUAGE_ROW: 'jazyk / language',     // both words: a foreign player finds it too
+        touchMode: (mode: 'auto' | 'always' | 'never') => `<  ${({ auto: 'automaticky', always: 'vždy', never: 'nikdy' })[mode]}  >`,
+        CLEAR_ROW: 'vymazať postup',
+        BACK_ROW: 'späť',
+        ASK: 'Naozaj vymazať postup?',
+        ASK_DETAIL: 'odomknuté levely aj nájdené zlaté rybičky',
+        YES: 'Áno',
+        NO: 'Nie',
+        CLEARED: 'Postup je vymazaný.',
+        SETTINGS_HINT: 'hore a dole = výber, doľava a doprava = zmena',
+        SETTINGS_HINT_TOUCH: 'ťukni na riadok, na pruh = hlasitosť',
+        percent: (step: number, steps: number) => `${Math.round(step / steps * 100)} %`,
+        // Lowercase on purpose (16px). Arrows only where there is a level to step to.
+        level: (n: number, name: string, left: boolean, right: boolean) => `${left ? '<  ' : ''}level ${n}: ${name}${right ? '  >' : ''}`
+    }
+};
+
+export type Texts = typeof sk;
+
+// Checked on every screen, computer and phone (M10 step 3).
+const en: Texts = {
+    levels: { forest: 'Forest', cave: 'Cave', dusk: 'Forest at Dusk', river: 'River Ride', dawn: 'Dawn' },
+    hud: {
+        MEOW_LABEL: 'X meow',
+        MEOW_LABEL_TOUCH: 'meow'
+    },
+    orientation: 'Turn your phone sideways',
+    pageTitle: 'Lost Cat — a pixel art platformer for browser and mobile',
+    ending: {
+        TITLE: 'The cat is home!',
+        COINS: 'Feathers',
+        TREASURES: 'Golden fish',
+        LIVES: 'Lives',
+        TIME: 'Journey time',
+        BACK: 'Enter = title screen',
+        BACK_TOUCH: 'tap = title screen',
+        CREDITS: [
+            'Lost Cat',
+            'art, sounds and music: our own',
+            'forest and spikes: Luis Zuno, cc0',
+            'font: Stefie Justprince, OFL',
+            'engine: Phaser 4',
+            'thank you for playing!'
+        ]
+    },
+    results: {
+        TITLE: 'Level complete!',
+        FINAL_TITLE: 'Game complete!',
+        COINS: 'Feathers',
+        TOTAL: 'Total',
+        TREASURE: 'Treasure',
+        DEATHS: 'Deaths',
+        LIVES: 'Lives',
+        TIME: 'Time',
+        NEXT_BUTTON: 'Next',
+        NEW_GAME_BUTTON: 'New game',
+        REPLAY_BUTTON: 'Replay',
+        BACK_BUTTON: 'Title',
+        NEXT: 'Enter = next level, R = play again',
+        NEW_GAME: 'Enter = new game, R = level again',
+        BACK: 'Esc = title screen'
+    },
+    gameOver: {
+        TITLE: 'Game over',
+        LINE: 'the cat has run out of lives',
+        RETRY_BUTTON: 'Try again',
+        BACK_BUTTON: 'Title',
+        RETRY: 'Enter or R = try again',
+        BACK: 'Esc = title screen'
+    },
+    pause: {
+        TITLE: 'Paused',
+        RESUME_BUTTON: 'Continue',
+        QUIT_BUTTON: 'Title screen',
+        RESUME: 'Esc or P = continue',
+        QUIT: 'Q = title screen',
+        MUSIC: 'M = music on/off'
+    },
+    title: {
+        NAME: 'Lost Cat',
+        PLAY: 'Play',
+        CONTINUE: 'Continue',
+        CONTROLS_ITEM: 'Controls',
+        SETTINGS_ITEM: 'Settings',
+        HINT: 'arrows = choose, Enter = confirm',
+        HINT_TOUCH: 'tap an item',
+        BACK: 'Esc = back',
+        BACK_TOUCH: '< back',
+        CONTROLS: [
+            { y: 38, label: 'movement' },
+            { y: 58, icon: 'run', text: 'run: arrows or A, D' },
+            { y: 86, icon: 'jump', text: 'jump: space or W, hold = higher' },
+            { y: 112, icon: 'climb', text: 'climb: W and S at a vine or trunk' },
+            { y: 138, label: 'abilities' },
+            { y: 158, icon: 'meow', text: 'meow: X, scares enemies for a moment' },
+            { y: 184, icon: 'claw', text: 'claws: c, chase an enemy out of the level' },
+            { y: 210, label: 'on the boat:', text: 'arrows steer, space hops, X meows' },
+            { y: 229, label: 'other:', text: 'pause Esc or P, music M' },
+            { y: 248, label: 'goal:', text: 'bring the cat home, collect feathers' }
+        ],
+        CONTROLS_TOUCH: [
+            { y: 38, label: 'movement' },
+            { y: 58, icon: 'run', text: 'run: left and right on the cross' },
+            { y: 86, icon: 'jump', text: 'jump: big button on the right, hold = higher' },
+            { y: 112, icon: 'climb', text: 'climb: up and down on the cross at a vine' },
+            { y: 138, label: 'abilities' },
+            { y: 158, icon: 'meow', text: 'meow: the button with the cat head' },
+            { y: 184, icon: 'claw', text: 'claws: the button with three stripes' },
+            { y: 210, label: 'on the boat:', text: 'the cross steers, jump hops, meow' },
+            { y: 229, label: 'other:', text: 'pause top right, music in settings' },
+            { y: 248, label: 'goal:', text: 'bring the cat home, collect feathers' }
+        ],
+        MUSIC_ROW: 'music',
+        SFX_ROW: 'sounds',
+        TOUCH_ROW: 'touch controls',
+        LANGUAGE_ROW: 'language / jazyk',
+        touchMode: mode => `<  ${({ auto: 'automatic', always: 'always', never: 'never' })[mode]}  >`,
+        CLEAR_ROW: 'clear progress',
+        BACK_ROW: 'back',
+        ASK: 'Really clear progress?',
+        ASK_DETAIL: 'unlocked levels and golden fish found',
+        YES: 'Yes',
+        NO: 'No',
+        CLEARED: 'Progress cleared.',
+        SETTINGS_HINT: 'up and down = choose, left and right = change',
+        SETTINGS_HINT_TOUCH: 'tap a row, the bar = volume',
+        percent: (step, steps) => `${Math.round(step / steps * 100)} %`,
+        level: (n, name, left, right) => `${left ? '<  ' : ''}level ${n}: ${name}${right ? '  >' : ''}`
+    }
+};
+
+export const TEXTS: Readonly<Record<Language, Texts>> = { sk, en };
+
+/** The texts in the language in force. */
+export const texts = (): Texts => TEXTS[playerSettings.language];

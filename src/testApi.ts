@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { PROGRESS, RIVER, levelDef } from './config/constants';
+import { GAME, PROGRESS, RIVER, levelDef } from './config/constants';
 import { browserStore, loadFound } from './core/progress';
 import { state } from './core/state';
 import type { Game } from './scenes/Game';
@@ -133,8 +133,8 @@ export interface GameState {
     taps: Record<string, Record<string, { x: number; y: number }>>;
     /** Sideways only (M9): upright with the touch controls on (the "turn the phone" overlay shows), full screen asked. */
     orientation: { portrait: boolean; fullscreenRequests: number };
-    /** The player's settings (M8): music and sound volume in steps (0..SETTINGS.STEPS). */
-    settings: { music: number; sfx: number; touch: string };
+    /** The player's settings (M8): music and sound volume in steps (0..SETTINGS.STEPS), touch controls (M9), language (M10). */
+    settings: { music: number; sfx: number; touch: string; language: string };
     /** Result lines while the LevelComplete screen is shown; `finalScreen` = after the last level. */
     results: string[] | null;
     finalScreen: boolean;
@@ -189,6 +189,9 @@ export interface GameTestApi {
     teleport(x: number, y: number): void;
     /** Resolve after `ms` of game time (robust when the machine or the tab runs slowly). */
     wait(ms: number): Promise<void>;
+    /** Every text on screen now (visible, in a running scene, at least partly in view), with its box in game px (M10: do
+     *  the texts fit?). */
+    texts(): { scene: string; text: string; left: number; right: number; top: number; bottom: number }[];
 }
 
 declare global {
@@ -343,6 +346,31 @@ export function installTestApi (game: Phaser.Game): void
         },
         wait: ms => new Promise(resolve => {
             afterGameTime(ms, resolve);
-        })
+        }),
+        texts: () => {
+            const shown = (o: Phaser.GameObjects.GameObject): boolean => {
+                for (let p: Phaser.GameObjects.Container | null = o as unknown as Phaser.GameObjects.Container; p; p = p.parentContainer) {
+                    if (!p.visible || p.alpha === 0) return false;
+                }
+                return true;
+            };
+            const out: ReturnType<GameTestApi['texts']> = [];
+            for (const scene of game.scene.getScenes(true)) {
+                if (!scene.sys.isVisible()) continue;
+                const visit = (list: Phaser.GameObjects.GameObject[]) => {
+                    for (const o of list) {
+                        if (o instanceof Phaser.GameObjects.Container) visit(o.list);
+                        else if (o instanceof Phaser.GameObjects.Text && o.text.trim() !== '' && shown(o)) {
+                            const b = o.getBounds();
+                            // Wholly off screen (e.g. the credits waiting below before they rise) is not on screen.
+                            if (b.right <= 0 || b.left >= GAME.WIDTH || b.bottom <= 0 || b.top >= GAME.HEIGHT) continue;
+                            out.push({ scene: scene.scene.key, text: o.text, left: b.left, right: b.right, top: b.top, bottom: b.bottom });
+                        }
+                    }
+                };
+                visit(scene.children.list);
+            }
+            return out;
+        }
     };
 }

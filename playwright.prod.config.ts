@@ -11,6 +11,7 @@ export default defineConfig({
     workers: 1,
     use: {
         baseURL: `http://localhost:${PORT}`,
+        locale: 'sk-SK',
         launchOptions: { args: [...gpuArgs, '--mute-audio'] }
     },
     webServer: {

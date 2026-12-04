@@ -1,4 +1,4 @@
-// The player's settings (M8): music and sound volume, kept in the browser like the progress. Phaser-free; unit-tested
+// The player's settings (M8; touch controls M9, language M10): music and sound volume, kept in the browser like the progress. Phaser-free; unit-tested
 // in tests/unit/settings.test.ts.
 import type { KeyValueStore } from './progress';
 
@@ -6,16 +6,34 @@ import type { KeyValueStore } from './progress';
 export type TouchMode = 'auto' | 'always' | 'never';
 export const TOUCH_MODES: readonly TouchMode[] = ['auto', 'always', 'never'];
 
-/** Volumes in steps (0 = silent … `steps` = full, the game's own mix), and the touch controls. */
+/** The game's languages (M10). */
+export type Language = 'sk' | 'en';
+export const LANGUAGES: readonly Language[] = ['sk', 'en'];
+
+/** Volumes in steps (0 = silent … `steps` = full, the game's own mix), the touch controls and the language. */
 export interface Settings
 {
     music: number;
     sfx: number;
     touch: TouchMode;
+    language: Language;
 }
 
-/** The settings stored under `key`; anything missing, garbled or out of range falls back to `defaults`. */
-export function loadSettings (store: KeyValueStore | null, key: string, steps: number, defaults: Settings): Settings
+/**
+ * The language for a first visit, from the browser's preferred languages (`navigator.languages`, most wanted first): a
+ * Slovak or Czech browser gets Slovak, every other one English.
+ */
+export function languageFor (preferred: readonly string[]): Language
+{
+    const first = (preferred[0] ?? '').toLowerCase().split('-')[0];
+    return first === 'sk' || first === 'cs' ? 'sk' : 'en';
+}
+
+/**
+ * The settings stored under `key`; anything missing, garbled or out of range falls back to `defaults` — the language
+ * to `languageFor(preferred)` (a first visit, or settings saved before M10).
+ */
+export function loadSettings (store: KeyValueStore | null, key: string, steps: number, defaults: Settings, preferred: readonly string[] = []): Settings
 {
     let raw: unknown = null;
     try {
@@ -27,7 +45,8 @@ export function loadSettings (store: KeyValueStore | null, key: string, steps: n
         typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= steps ? v : fallback;
     const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof Settings, unknown>>;
     const touch = TOUCH_MODES.includes(r.touch as TouchMode) ? r.touch as TouchMode : defaults.touch;
-    return { music: read(r.music, defaults.music), sfx: read(r.sfx, defaults.sfx), touch };
+    const language = LANGUAGES.includes(r.language as Language) ? r.language as Language : preferred.length ? languageFor(preferred) : defaults.language;
+    return { music: read(r.music, defaults.music), sfx: read(r.sfx, defaults.sfx), touch, language };
 }
 
 /** Stores the settings; a store that cannot be written changes nothing (they last for this visit only). */
@@ -46,6 +65,10 @@ export const stepVolume = (value: number, dir: number, steps: number): number =>
 /** The next touch mode after `mode` going `dir` (round and round). */
 export const stepTouchMode = (mode: TouchMode, dir: number): TouchMode =>
     TOUCH_MODES[(TOUCH_MODES.indexOf(mode) + dir + TOUCH_MODES.length) % TOUCH_MODES.length];
+
+/** The other language after `language` (round and round, for the Settings arrows). */
+export const stepLanguage = (language: Language, dir: number): Language =>
+    LANGUAGES[(LANGUAGES.indexOf(language) + dir + LANGUAGES.length) % LANGUAGES.length];
 
 /** Are the touch controls on: the setting, and for 'auto' whether this is a touch screen. */
 export const touchControlsOn = (mode: TouchMode, touchScreen: boolean): boolean => mode === 'always' || (mode === 'auto' && touchScreen);
@@ -67,4 +90,4 @@ export function clearProgress (store: KeyValueStore | null, keys: readonly strin
 }
 
 /** The settings in force (read once at the start, changed on the Settings screen); Music and Audio read them. */
-export const playerSettings: Settings = { music: 10, sfx: 10, touch: 'auto' };
+export const playerSettings: Settings = { music: 10, sfx: 10, touch: 'auto', language: 'sk' };

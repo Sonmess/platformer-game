@@ -12,8 +12,8 @@ and playtested; 6 (2026-11-26, level 4 "Plavba po rieke", a pseudo-3D boat ride,
 Milestone 7 (2026-12-04, level 5 "Svitanie": the last level, dawn, the owl boss, the cottage ending; ADR 0013 — the watch
 owls and bushes of steps 4–5 were dropped after playtest) complete and playtested: the game is playable start to end. Milestone 8 (2026-12-04, the title screen: a menu with Controls and Settings — music and sound volume, clearing progress —
 a background cycling through the platform levels, and our own digits for the font; ADR 0014) complete and playtested.
-Milestone 9 (mobile: touch buttons, screens by tap, landscape only, fullscreen; ready for free hosting; ADR 0015) is
-in progress (steps 1–5 done). Milestone 10 (Slovak / English switch) is planned right after M9. Other ideas are in `docs/backlog.md`. Checklists in
+Milestone 9 (2026-12-04, mobile: touch buttons, screens by tap, landscape only, fullscreen; ADR 0015) complete;
+deployed on Vercel at https://lost-cat-game.vercel.app/ (the real-phone playtest is still to come). Milestone 10 (2026-12-04, Slovak / English switch, ADR 0016) complete (the English playtest is still to come). Other ideas are in `docs/backlog.md`. Checklists in
 `docs/gameplan.md`.
 
 ## Stack
@@ -89,6 +89,20 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   `public/apple-touch-icon.png`) are drawn by `tools/sprites.mjs`. Deployment guide: README "Nasadenie" (the game goes to Vercel,
   https://lost-cat-game.vercel.app/). Link card: Open Graph tags in `index.html` (absolute URLs to that host) + `public/og-image.png`;
   promo images in `promo/` (not deployed); both drawn from the running dev game by `node tools/promo.mjs`.
+- Languages (M10): every text the player sees is in `src/config/texts.ts` (`TEXTS.sk`, `TEXTS.en`; `en` has the type of
+  `sk`, so a missing text fails the build; a unit test compares the shapes). Constants expose them through getters
+  (`TITLE.TEXT`, `PAUSE.TEXT`, `RESULTS.TEXT`, `GAME_OVER.TEXT`, `ENDING.TEXT`, `HUD.MEOW_LABEL`, `ORIENTATION.TEXT`,
+  `LevelDef.name`) that read `playerSettings.language`; never hard-code a player-facing string elsewhere, and add every new
+  text in both languages. First visit: `languageFor(navigator.languages)` (sk/cs → sk, else en). Playwright runs with
+  `locale: 'sk-SK'`, so specs compare with the Slovak texts; English specs use `test.use({ locale: 'en-US' })` + `TEXTS.en`.
+  Switching (step 2): Settings row `language` (SETTINGS_ROWS: music · sfx · touch · language · clear · back) and the title's
+  "SK | EN" (`TITLE.LANGUAGE`, taps `language-sk` / `language-en`) call `setLanguage()` (src/systems/language.ts: saves,
+  `syncPage()` = `<html lang>`, tab title `pageTitle`, the phone overlay text) and restart the Title.
+  Fit check (step 3): test API `texts()` (every visible text on screen with its box in game px);
+  `tests/e2e/language.spec.ts` walks every screen for sk/en × computer/phone and fails on a text sticking out.
+  The page (step 4): `index.html` is English (`lang="en"`, title 50–60 chars, description 120–160, og/twitter the same,
+  `og:locale` en_US + alternate sk_SK) for search engines and link cards; `syncPage()` switches lang/title at runtime.
+  `tests/prod/build.spec.ts` checks the raw HTML. README has an "In English" section (blurb for itch.io + controls).
 - Font: `HUD.FONT_FAMILY` = 'LostCatDigits, PixelifySans' — the digits 0–9 come from our own `fonts/LostCatDigits.otf`
   (`node tools/digits.mjs`, dev dependency opentype.js; loaded in Preload with `unicodeRange`), everything else from
   Pixelify Sans, whose 5/0/2 read as S/O/Z. Its capital Z still looks like a 2 (keep such words lowercase on screens).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MENU_ITEMS, SettingsMenu, TitleMenu, type MenuKeys } from '../../src/core/menu';
+import { MENU_ITEMS, SettingsMenu, TitleMenu, type MenuKeys, SETTINGS_ROWS } from '../../src/core/menu';
 
 const NONE: MenuKeys = { upPressed: false, downPressed: false, leftPressed: false, rightPressed: false, confirmPressed: false, backPressed: false };
 const press = (k: Partial<MenuKeys>): MenuKeys => ({ ...NONE, ...k });
@@ -87,6 +87,10 @@ describe('the Settings screen', () => {
         expect(s.handle(press({ rightPressed: true }))).toEqual([{ kind: 'touch', dir: 1 }]);
         expect(s.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'touch', dir: 1 }]);
         s.handle(press({ downPressed: true }));
+        expect(s.item).toBe('language');
+        expect(s.handle(press({ leftPressed: true }))).toEqual([{ kind: 'language', dir: -1 }]);
+        expect(s.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'language', dir: 1 }]);
+        s.handle(press({ downPressed: true }));
         expect(s.item).toBe('clear');
         expect(s.handle(press({ rightPressed: true }))).toEqual([]);
         s.handle(press({ downPressed: true }));
@@ -96,7 +100,7 @@ describe('the Settings screen', () => {
 
     it('clearing the progress asks first, with No chosen; left picks Yes, confirm clears', () => {
         const s = new SettingsMenu();
-        s.row = 3;
+        s.row = SETTINGS_ROWS.indexOf('clear');
         expect(s.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'ask' }]);
         expect(s).toMatchObject({ asking: true, yes: false });
         expect(s.handle(press({ downPressed: true }))).toEqual([]);                 // the rows wait while it asks
@@ -108,7 +112,7 @@ describe('the Settings screen', () => {
 
     it('No, or back, takes the question back without clearing', () => {
         const s = new SettingsMenu();
-        s.row = 3;
+        s.row = SETTINGS_ROWS.indexOf('clear');
         s.handle(press({ confirmPressed: true }));
         expect(s.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'cancel' }]);
         s.handle(press({ confirmPressed: true }));
@@ -120,7 +124,7 @@ describe('the Settings screen', () => {
     it('confirm on Back, or back on any row, closes the screen', () => {
         const s = new SettingsMenu();
         expect(s.handle(press({ backPressed: true }))).toEqual([{ kind: 'close' }]);
-        s.row = 4;
+        s.row = SETTINGS_ROWS.indexOf('back');
         expect(s.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'close' }]);
     });
 });

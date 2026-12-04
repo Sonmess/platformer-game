@@ -864,7 +864,8 @@ doteraz: po každom kroku testy, screenshot a tvoj playtest.
 
 ## Milestone 9 — „Na mobile“
 
-> Stav: **SCHVÁLENÉ** (2026-12-04). Rozsah: [ADR 0015](decisions/0015-rozsah-m9.md).
+> Stav: **HOTOVÉ** (2026-12-04), schválené 2026-12-04. Rozsah: [ADR 0015](decisions/0015-rozsah-m9.md). Nasadené na
+> https://lost-cat-game.vercel.app/. Playtest na skutočnom telefóne sa urobí neskôr (pripomienky pôjdu do backlogu / M10).
 
 Hra sa dá hrať aj na mobile (na šírku, dotykové tlačidlá, menu ťukaním) a je pripravená na verejný hosting zadarmo.
 Tým je hotová prvá jednoduchá verzia hry od začiatku po koniec. Postup ako doteraz: po každom kroku dotknuté testy,
@@ -952,8 +953,14 @@ screenshot (emulovaný telefón) a tvoj playtest; na konci aj na skutočnom tele
 
 ### Fáza C — záver
 
-- [ ] **6. Finálna kontrola M9** — testy, FPS na emulovanom telefóne, tvoj playtest na skutočnom telefóne po nasadení,
+- [x] **6. Finálna kontrola M9** — testy, FPS na emulovanom telefóne, tvoj playtest na skutočnom telefóne po nasadení,
   README (ovládanie na mobile) a dokumenty.
+  **Stav (2026-12-04):** hotové; M9 uzavretý bez playtestu na skutočnom telefóne (používateľ ho urobí neskôr). Celá sada: unit testy a 266 e2e,
+  265 prešlo hneď. Jeden test (`touch.spec`, „dlhší skok tlačidlom je vyšší“) pri plnej záťaži nameral nižší skok, lebo
+  vrchol vzorkoval z testu a vynechával snímky. Teraz ho meria priamo v hre v každom kroku a prešiel 6× za sebou aj
+  s celým `touch.spec`. Nové testy plynulosti na emulovanom telefóne (`performance.spec` „on a phone“: level 1 a plavba
+  s dotykovými tlačidlami) držia ~60 FPS. Nasadená verzia na `https://lost-cat-game.vercel.app/` beží na emulovanom
+  telefóne bez chýb. README: sekcia „Na mobile“ (tlačidlá, lodička, ťukanie, celá obrazovka).
 
 ### Predvolené rozhodnutia M9 (zmeníme, ak pri playteste nebudú sedieť)
 
@@ -962,19 +969,90 @@ screenshot (emulovaný telefón) a tvoj playtest; na konci aj na skutočnom tele
 - Myš na počítači tlačidlá nezobrazí; klávesnica funguje vždy, aj na tablete.
 - Bez vibrácií (haptika) a bez gamepadu (backlog).
 
-## Milestone 10 — „Slovensky aj po anglicky“ (plánované, po M9)
+## Milestone 10 — „Slovensky aj po anglicky“
 
-Hra sa dá prepnúť medzi slovenčinou a angličtinou. Dohodnuté 2026-12-04: robí sa hneď po M9, pred novými levelmi
-(každý nový level pridá texty). Podrobný plán krokov sa spíše na začiatku milníka; zatiaľ hrubý rozsah:
+> Stav: **HOTOVÉ** (2026-12-04), schválené 2026-12-04. Rozsah: [ADR 0016](decisions/0016-rozsah-m10.md). Tvoj playtest
+> v angličtine je ešte pred nami (pripomienky pôjdu do backlogu).
 
-- Texty pre hráča (~90 riadkov, dnes v `constants.ts`) do slovníka `sk` / `en` (`src/config/texts.ts`); TypeScript
-  stráži, aby žiadny preklad nechýbal.
-- Nastavenia: riadok **jazyk / language** < slovenčina / english >; prvé spustenie podľa jazyka prehliadača (sk, cs →
-  slovenčina, inak angličtina), potom sa pamätá ako hlasitosť; úvod sa pri zmene prekreslí.
-- Preklad (rovnaká nálada; levely napr. Forest, Cave, Forest at Dusk, River Ride, Dawn) a kontrola každej obrazovky
-  v oboch jazykoch na screenshote (iné dĺžky textov, veľké Z v písme vyzerá ako 2). Výzva na otočenie telefónu tiež.
-- Testy: Playwright s pevnou slovenčinou (headless prehliadač je anglický), nový test prepínača a „vojde sa“ v angličtine.
-- Dokumenty projektu ostávajú po slovensky; náhľad odkazu ostáva v jednom jazyku (názov a podtitul sú anglické).
+Hra sa dá prepnúť medzi slovenčinou a angličtinou. Robí sa hneď po M9, pred novými levelmi (každý nový level pridá
+texty). Postup ako doteraz: po každom kroku dotknuté testy a screenshoty (počítač aj emulovaný telefón), na konci celá sada.
+
+Dohodnuté 2026-12-04: prepínač v Nastaveniach **a** skratka „SK | EN“ na úvode; prvé spustenie podľa prehliadača
+(sk, cs → slovenčina, inak angličtina); stránka (názov, popis, karta odkazu) po anglicky.
+
+### Fáza A — jazyk v hre
+
+- [x] **1. Slovník a výber jazyka** — texty pre hráča z `constants.ts` do `src/config/texts.ts` (`sk` a `en` s rovnakým
+  typom; chýbajúci preklad = chyba buildu), scény ich berú cez jednu funkciu pre aktuálny jazyk. `playerSettings.language`
+  ('sk' | 'en'), uložené s ostatnými nastaveniami; prvé spustenie podľa `navigator.languages` (unit testy). Anglické texty
+  v tomto kroku ako prvý návrh. Playwright beží s pevnou slovenčinou (`locale: 'sk-SK'` alebo nastavenie v teste), takže
+  doterajšie testy sa nemenia. Test API `settings.language`.
+  Test: unit (výber jazyka podľa prehliadača, ukladanie, oba slovníky úplné); e2e — doterajšie testy úvodu a
+  nastavení prejdú bez zmeny (bežia po slovensky).
+  **Stav:** hotové. `src/config/texts.ts`: `TEXTS.sk` / `TEXTS.en` (typ `en` = typ `sk`), `texts()` = slovník jazyka
+  `playerSettings.language`. V `constants.ts` sú namiesto textov gettery (`TITLE.TEXT`, `PAUSE.TEXT`, `RESULTS.TEXT`,
+  `GAME_OVER.TEXT`, `ENDING.TEXT`, `HUD.MEOW_LABEL(_TOUCH)`, `ORIENTATION.TEXT`, `LevelDef.name`), takže scény sa nemenili.
+  `core/settings.ts`: `Language`, `languageFor()` (prvý jazyk prehliadača: sk/cs → sk, inak en), `stepLanguage()`;
+  `loadSettings(…, navigator.languages)` — uložená voľba má prednosť, nastavenia spred M10 idú podľa prehliadača.
+  Playwright (aj `test:prod`) beží s `locale: 'sk-SK'`. Test API `settings.language`. Unit 167/167 (nové: výber
+  jazyka, krokovanie, úplnosť oboch slovníkov), e2e úvod, nastavenia, otáčanie, ťukanie, plavba, domov, pauza, životy +
+  nový „prvé spustenie v anglickom prehliadači“ prešli. Screenshoty v angličtine (úvod, ovládanie, nastavenia, pauza):
+  všetko sa vojde.
+- [x] **2. Prepínač** — riadok **jazyk / language** < slovenčina / english > v Nastaveniach (šípky aj ťuk) a skratka
+  **SK | EN** v rohu úvodnej obrazovky (ťuk / klik; klávesom cez Nastavenia). Zmena prekreslí úvod na tom istom mieste.
+  Výzva „otoč telefón“ (HTML) aj `<html lang>` a názov v záložke sa menia s jazykom.
+  Test: e2e — prepnutie v Nastaveniach aj skratkou, úvod v angličtine, level a pauza v angličtine, voľba sa pamätá po
+  obnovení stránky; prvé spustenie s anglickým prehliadačom = angličtina.
+  **Stav:** hotové. Nastavenia: nový riadok **jazyk / language** (po anglicky „language / jazyk“, aby ho našiel aj cudzinec)
+  s hodnotou < slovenčina > / < English > (každý jazyk napísaný tak, ako ho píšu jeho ľudia), šípky, Enter aj ťuk; riadky
+  sa posunuli bližšie (`TITLE.SETTINGS.ROWS_Y`). Na úvode vpravo hore **SK | EN** (`TITLE.LANGUAGE`), platný jazyk
+  zvýraznený, ťuk / klik na druhý prepne (ťukacie ciele `language-sk`, `language-en`). Zmena uloží nastavenia a nakreslí
+  úvod znova (na riadku jazyka, alebo v menu). `src/systems/language.ts`: `setLanguage()`, `syncPage()` (`<html lang>`,
+  názov v záložke = `pageTitle` zo slovníka, text výzvy na otočenie cez `refreshOrientationText()`); Preload volá
+  `syncPage()` po načítaní nastavení. Testy: unit 167/167 (menu s riadkom jazyka), e2e úvod (prepnutie v Nastaveniach,
+  stránka sa prispôsobí, po obnovení ostane; skratka kliknutím, level po anglicky), ťukanie a otáčanie prešli; screenshoty
+  úvodu a nastavení v oboch jazykoch, počítač aj telefón.
+
+### Fáza B — preklad a rozloženie
+
+- [x] **3. Preklad a kontrola obrazoviek** — doladenie anglických textov (rovnaká nálada; levely napr. Forest, Cave,
+  Forest at Dusk, River Ride, Dawn; „Mačka je doma!“ → „The cat is home!“), hárok screenshotov všetkých obrazoviek v oboch
+  jazykoch (úvod, ovládanie klávesy aj dotyk, nastavenia, otázka na vymazanie, pauza, výsledky, posledný level, koniec
+  hry, záverečná obrazovka s titulkami, HUD, výzva na otočenie) na počítači aj telefóne; čo sa nevojde, sa skráti alebo
+  posunie. Tvoja kontrola anglických textov.
+  Test: e2e „vojde sa“ — v angličtine žiadny text nepresahuje obrazovku ani svoj panel (šírky z test API).
+  **Stav:** hotové. Hárky screenshotov všetkých obrazoviek v oboch jazykoch (počítač aj telefón, aj lodička a výzva na
+  otočenie): nič nepresahuje ani sa neprekrýva. Doladené anglické texty ovládania („movement“, „run: left and right on the
+  cross“, „climb: up and down on the cross at a vine“, „meow: the button with the cat head“, „the cross steers, jump hops,
+  meow“). Test API `texts()` = texty na obrazovke s rámčekmi v herných px (len viditeľné a aspoň čiastočne v zábere).
+  `tests/e2e/language.spec.ts`: pre sk/en × počítač/telefón prejde úvod, ovládanie, nastavenia s otázkou, level, pauzu,
+  výsledky, koniec hry, záverečnú obrazovku aj titulky a overí, že sa každý text zmestí (4 testy prešli). Známe: meno
+  „Luis Zuno“ v titulkoch má veľké Z, ktoré v písme vyzerá ako 2 (v oboch jazykoch, už od M7) — v backlogu.
+- [x] **4. Stránka po anglicky** — `index.html`: `lang="en"`, anglický názov (50–60 znakov) a popis (120–160 znakov)
+  pre záložku, vyhľadávače a kartu odkazu; README: krátky anglický popis hry (napr. pre itch.io) a ovládanie.
+  Test: `npm run test:prod` (názov, značky karty).
+  **Stav:** hotové. `index.html` má `lang="en"`, názov „Lost Cat — a pixel art platformer for browser and mobile“
+  (56 znakov) a popis (160 znakov), rovnaké aj v `og:` a `twitter:` značkách, anglický `og:image:alt`, `og:locale` `en_US`
+  + `og:locale:alternate` `sk_SK`. Keď sa hra načíta, `language.ts` prepne `lang` a názov záložky na jazyk hráča
+  (`pageTitle` v slovníku). README: odsek o jazykoch a sekcia **In English** (popis hry pre itch.io / zdieľanie a
+  ovládanie). `tests/prod/build.spec.ts` číta surové HTML a kontroluje jazyk, dĺžky názvu a popisu, zhodu kariet a
+  `og:locale`; `npm run test:prod` prechádza. Živá stránka sa zmení až po pushnutí.
+
+### Fáza C — záver
+
+- [x] **5. Finálna kontrola M10** — celá sada testov, hra prejdená v angličtine (bot route + tvoj playtest), dokumenty.
+  **Stav (2026-12-04):** hotové, okrem tvojho playtestu. Celá sada: 167 unit testov a 273 e2e; jediné zlyhanie bol
+  časový limit dlhého testu `language.spec.ts` (prechod všetkými obrazovkami + titulky, pri plnej záťaži nad 30 s) →
+  limit 90 s, po zmene prechádza. Bot v anglickom prehliadači (`locale: 'en-US'`) prešiel `route.spec.ts` (všetkých päť
+  levelov), `boss.spec.ts` a `home.spec.ts` bez chýb; jediný rozdiel bol očakávaný — test záverečnej obrazovky
+  porovnáva slovenské texty, po anglicky ukázala „Feathers: 0/438“. `npm run test:prod` prechádza. ADR 0016 prijaté.
+
+### Predvolené rozhodnutia M10 (zmeníme, ak pri playteste nebudú sedieť)
+
+- Názov hry „Lost Cat“ sa neprekladá; slovenský podtitul na kartách netreba (karta je anglická).
+- Klávesy a ich názvy ostávajú (Enter, Esc, medzerník → Space v angličtine).
+- Titulky (autori, licencie) v oboch jazykoch rovnaké, len slová „grafika“, „písmo“… preložené.
+- Ďalšie jazyky (čeština, nemčina…) až neskôr; slovník je na to pripravený.
 
 ## Rozhodnutia
 
@@ -1000,6 +1078,7 @@ Hra sa dá prepnúť medzi slovenčinou a angličtinou. Dohodnuté 2026-12-04: r
 | 18 | Rozsah M7 | Posledný level „Svitanie“: postupujúce svitanie, skrývanie v kríkoch, sova strážkyňa, balvan rozbitý pazúrikmi so zlatou rybičkou, chalúpka a záverečná scéna „Mačka je doma!“ | [0013](decisions/0013-rozsah-m7.md) |
 | 19 | Rozsah M8 | Úvodná obrazovka: menu (Hrať / Pokračovať, Ovládanie, Nastavenia), hlasitosť hudby a zvukov zvlášť, vymazanie postupu, pozadie prelínajúce sa cez plošinové levely | [0014](decisions/0014-rozsah-m8.md) |
 | 20 | Rozsah M9 | Hra na mobile: len na šírku, krížový ovládač + tlačidlá (aj na lodičke), menu a obrazovky ťukaním, tlačidlá automaticky + prepínač v nastaveniach, celá obrazovka; príprava na verejný hosting (GitHub Pages / itch.io) | [0015](decisions/0015-rozsah-m9.md) |
+| 21 | Rozsah M10 | Slovenčina a angličtina: slovník s kontrolou úplnosti, prvé spustenie podľa prehliadača (sk/cs → SK, inak EN), prepínač v Nastaveniach + „SK | EN“ na úvode, stránka a karta odkazu po anglicky; dokumenty ostávajú po slovensky | [0016](decisions/0016-rozsah-m10.md) |
 
 ## Mimo rozsahu M1
 

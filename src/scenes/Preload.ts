@@ -2,6 +2,7 @@ import { Scene } from 'phaser';
 import { ANIM, ASSETS, AUDIO, BOULDER, FEATHER_SHEET, FEATHERS, HOME, LEVELS, PLATFORM_LEVELS, RIVER, SETTINGS, TREASURE, levelScene } from '../config/constants';
 import { browserStore } from '../core/progress';
 import { loadSettings, playerSettings } from '../core/settings';
+import { syncPage } from '../systems/language';
 import { LEVEL_MAPS } from '../levels';
 import { bakeEffectTextures } from '../systems/Effects';
 import { allParallaxLayers, bakeParallaxTextures, parallaxSourceKey } from '../systems/Parallax';
@@ -85,7 +86,8 @@ export class Preload extends Scene
     create ()
     {
         // The player's saved settings (volumes) are in force from the first sound on.
-        Object.assign(playerSettings, loadSettings(browserStore(), SETTINGS.STORAGE_KEY, SETTINGS.STEPS, SETTINGS.DEFAULTS));
+        Object.assign(playerSettings, loadSettings(browserStore(), SETTINGS.STORAGE_KEY, SETTINGS.STEPS, SETTINGS.DEFAULTS, navigator.languages ?? [navigator.language]));
+        syncPage();             // the page's language, the tab's title and the phone overlay follow the setting
         this.createAnimations();
         bakeParallaxTextures(this.textures);
         bakeEffectTextures(this);

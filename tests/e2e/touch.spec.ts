@@ -46,18 +46,22 @@ test.describe('on a phone', () => {
     });
 
     test('the jump button jumps; held longer it jumps higher (the same jump feel as the keys)', async ({ page }) => {
+        // The highest point is tracked in the page on every game step (sampling from the test misses frames under load).
         const peak = async (holdMs: number) => {
             const y0 = (await state(page)).player!.y;
+            await page.evaluate(() => {
+                const g = window.__game!, w = window as unknown as { __top: number; __stopTop: () => void };
+                w.__top = g.getState().player!.y;
+                const step = () => { w.__top = Math.min(w.__top, g.getState().player!.y); };
+                g.game.events.on('step', step);
+                w.__stopTop = () => g.game.events.off('step', step);
+            });
             await fingers(page, cdp, [{ x: B.jump.x, y: B.jump.y }], 'touchStart');
             await wait(page, holdMs);
             await fingers(page, cdp, [], 'touchEnd');
-            let top = y0;
-            for (let t = 0; t < 1200; t += 16) {
-                const s = await state(page);
-                top = Math.min(top, s.player!.y);
-                if (t > 100 && s.player!.onGround) break;
-                await wait(page, 16);
-            }
+            await wait(page, 100);
+            await page.waitForFunction(() => window.__game!.getState().player!.onGround);
+            const top = await page.evaluate(() => { const w = window as unknown as { __top: number; __stopTop: () => void }; w.__stopTop(); return w.__top; });
             await wait(page, 200);
             return y0 - top;
         };

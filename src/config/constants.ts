@@ -1,4 +1,8 @@
 // All tunable values live here (see CLAUDE.md). Logical resolution per docs/decisions/0002.
+// Texts the player sees are in src/config/texts.ts (Slovak and English, M10); the `TEXT` getters here pick the language.
+import type { Settings } from '../core/settings';
+import { texts } from './texts';
+
 export const GAME = {
     WIDTH: 480,
     HEIGHT: 270,
@@ -349,25 +353,8 @@ export const ENDING = {
     SWAP_MS: 500,               // the summary fades out
     CREDITS_RISE_MS: 3500,
     CREDITS_SPACING: 6,         // px between credit lines
-    TEXT: {
-        TITLE: 'Mačka je doma!',
-        COINS: 'Pierka',
-        TREASURES: 'Zlaté rybičky',
-        LIVES: 'Životy',
-        TIME: 'Čas cesty',
-        BACK: 'Enter = úvodná obrazovka',
-        BACK_TOUCH: 'ťukni = úvodná obrazovka',
-        // Matches public/assets/CREDITS.md. The first line is the game's name (24px); the rest 16px, so no capitals with
-        // carons, and "cc0" in lowercase (a capital C reads as "0" in this font). Each fits the column on one line.
-        CREDITS: [
-            'Lost Cat',
-            'grafika, zvuky a hudba: vlastné',
-            'les a bodáky: Luis Zuno, cc0',
-            'písmo: Stefie Justprince, OFL',
-            'engine: Phaser 4',
-            'ďakujeme za hranie!'
-        ]
-    }
+    /** The texts in the language in force (src/config/texts.ts). */
+    get TEXT () { return texts().ending; }
 } as const;
 
 // Meow (X): scares enemies in front of the cat (see src/core/meow.ts).
@@ -606,7 +593,7 @@ export interface SunDef
 export interface PlatformLevelDef
 {
     kind: 'platform';
-    name: string;               // shown to the player (Slovak)
+    readonly name: string;      // shown to the player, in the language in force (src/config/texts.ts)
     map: string;                // tilemap cache key = key in LEVEL_MAPS
     tiles: { key: string; url: string };
     crumble: { key: string; url: string };
@@ -633,7 +620,7 @@ export interface PlatformLevelDef
 export interface RiverLevelDef
 {
     kind: 'river';
-    name: string;
+    readonly name: string;
     route: string;              // key in RIVER_ROUTES (src/levels/index.ts)
     skyColor: string;
     music: MusicTrack;
@@ -644,7 +631,7 @@ export type LevelDef = PlatformLevelDef | RiverLevelDef;
 export const LEVELS: readonly LevelDef[] = [
     {
         kind: 'platform',
-        name: 'Les',
+        get name () { return texts().levels.forest; },
         map: 'level1',
         tiles: { key: 'tiles-grass', url: 'assets/own/tiles/grass.png' },
         crumble: { key: 'crumble-strip-planks', url: 'assets/own/tiles/crumble-planks.png' },
@@ -655,7 +642,7 @@ export const LEVELS: readonly LevelDef[] = [
     {
         // Cave terrain (floors: top + middle rows; ceilings: middle + bottom rows, which hang stalactites), cave background.
         kind: 'platform',
-        name: 'Jaskyňa',
+        get name () { return texts().levels.cave; },
         map: 'level2',
         tiles: { key: 'tiles-cave', url: 'assets/own/tiles/cave.png' },
         crumble: { key: 'crumble-strip-cave', url: 'assets/own/tiles/crumble-cave.png' },
@@ -668,7 +655,7 @@ export const LEVELS: readonly LevelDef[] = [
         // The forest at dusk: moonlit grass, cool planks, the dusk sky and tinted forest; it starts at the cave's mouth
         // and ends at a lake, where a boat waits.
         kind: 'platform',
-        name: 'Les za súmraku',
+        get name () { return texts().levels.dusk; },
         map: 'level3',
         tiles: { key: 'tiles-dusk', url: 'assets/own/tiles/dusk.png' },
         crumble: { key: 'crumble-strip-dusk', url: 'assets/own/tiles/crumble-dusk.png' },
@@ -681,7 +668,7 @@ export const LEVELS: readonly LevelDef[] = [
     {
         // The boat ride down the river at night (M6): its own scene, route, art (tools/river.mjs) and boat song.
         kind: 'river',
-        name: 'Plavba po rieke',
+        get name () { return texts().levels.river; },
         route: 'level4',
         skyColor: '#0f0f2a',
         music: AUDIO.RIVER_MUSIC
@@ -690,7 +677,7 @@ export const LEVELS: readonly LevelDef[] = [
         // The last level (M7): the forest at dawn (dewy grass, honey planks), from the jetty where the boat landed to the
         // cottage on the hill.
         kind: 'platform',
-        name: 'Svitanie',
+        get name () { return texts().levels.dawn; },
         map: 'level5',
         tiles: { key: 'tiles-dawn', url: 'assets/own/tiles/dawn.png' },
         crumble: { key: 'crumble-strip-dawn', url: 'assets/own/tiles/crumble-dawn.png' },
@@ -913,8 +900,8 @@ export const HUD = {
     TEXT_STROKE: '#000000',
     TEXT_STROKE_WIDTH: 2,
     // Meow readiness under the cherries: label dims and a bar refills during the cooldown.
-    MEOW_LABEL: 'X mňau',
-    MEOW_LABEL_TOUCH: 'mňau',       // on a touch screen there is no X key: the meow has its button
+    get MEOW_LABEL () { return texts().hud.MEOW_LABEL; },
+    get MEOW_LABEL_TOUCH () { return texts().hud.MEOW_LABEL_TOUCH; },     // on a touch screen there is no X key
     MEOW_BAR: { WIDTH: 40, HEIGHT: 2, GAP: 2, COLOR: 0xffffff, COOLING_ALPHA: 0.4 },
     // Lives in the top-right corner: one cat head per life. A lost head pops and fades out, a gained one pops in.
     LIVES_GAP: 2,
@@ -933,23 +920,8 @@ export const RESULTS = {
     TITLE_Y: 40,
     LINES_Y: 84,                // first result line; hints follow the lines
     HINT_GAP: 12,
-    TEXT: {
-        TITLE: 'Level dokončený!',
-        FINAL_TITLE: 'Hra dokončená!',     // after the last level
-        COINS: 'Pierka',
-        TOTAL: 'Spolu',                    // feather points of the whole run
-        TREASURE: 'Poklad',                // only in levels that hide one
-        DEATHS: 'Smrti',
-        LIVES: 'Životy',
-        TIME: 'Čas',
-        NEXT_BUTTON: 'Ďalej',                  // the buttons on a touch screen
-        NEW_GAME_BUTTON: 'Od začiatku',
-        REPLAY_BUTTON: 'Opakovať',              // not "Znova": a capital Z reads as 2 in this font
-        BACK_BUTTON: 'Úvod',
-        NEXT: 'Enter = ďalší level, R = hrať znova',
-        NEW_GAME: 'Enter = hrať od začiatku, R = level znova',
-        BACK: 'Esc = úvodná obrazovka'
-    }
+    /** The texts in the language in force (src/config/texts.ts). */
+    get TEXT () { return texts().results; }
 } as const;
 
 // "Game over" screen after the last life; same look as the results.
@@ -957,14 +929,8 @@ export const GAME_OVER = {
     INPUT_DELAY_MS: 900,        // the jingle plays first, and a key mashed while dying must not skip it
     TITLE_SIZE: '32px',
     LINE_SIZE: '16px',
-    TEXT: {
-        TITLE: 'Koniec hry',
-        LINE: 'mačke došli všetky životy',     // lowercase: carons on 16px capitals read as dots
-        RETRY_BUTTON: 'Skúsiť znova',          // the buttons on a touch screen
-        BACK_BUTTON: 'Úvod',
-        RETRY: 'Enter alebo R = skúsiť znova',
-        BACK: 'Esc = úvodná obrazovka'
-    }
+    /** The texts in the language in force (src/config/texts.ts). */
+    get TEXT () { return texts().gameOver; }
 } as const;
 
 // Pause overlay over the frozen level.
@@ -974,14 +940,8 @@ export const PAUSE = {
     TITLE_SIZE: '32px',
     LINE_SIZE: '16px',
     LINE_SPACING: 24,
-    TEXT: {
-        TITLE: 'Pauza',
-        RESUME_BUTTON: 'Pokračovať',            // the buttons on a touch screen
-        QUIT_BUTTON: 'Úvodná obrazovka',
-        RESUME: 'Esc alebo P = pokračovať',
-        QUIT: 'Q = úvodná obrazovka',
-        MUSIC: 'M = hudba zap./vyp.'
-    }
+    /** The texts in the language in force (src/config/texts.ts). */
+    get TEXT () { return texts().pause; }
 } as const;
 
 // Title screen. Lines starting with a lowercase letter on purpose: carons on 16px capitals read as dots.
@@ -1018,14 +978,17 @@ export const TITLE = {
     // question before clearing (Yes on the left, No on the right) and a short "done" under the rows.
     SETTINGS: {
         LABEL_X: 112, BAR_X: 196, PERCENT_X: 352,
-        VALUE_X: 290,           // the touch controls' mode, between arrows (right of its long label)
-        ROWS_Y: { music: 48, sfx: 74, touch: 100, clear: 132, back: 156 },
+        VALUE_X: 290,           // the touch controls' mode and the language, between arrows (right of their long labels)
+        ROWS_Y: { music: 44, sfx: 66, touch: 88, language: 110, clear: 136, back: 158 },
         CELL: { W: 12, H: 10, GAP: 2, ON: 0xffe27a, OFF: 0x3a4a3e, EDGE: 0x000000 },
-        ASK_Y: 184, ASK_DETAIL_Y: 202, ANSWERS_Y: 226, ANSWER_DX: 44,
+        ASK_Y: 186, ASK_DETAIL_Y: 204, ANSWERS_Y: 226, ANSWER_DX: 44,
         STATUS_Y: 192, STATUS_MS: 2500,
         HINT_Y: 250
     },
     PANEL: { COLOR: 0x0d1410, ALPHA: 0.7, PADDING: 8 },
+    // The language shortcut (M10) in the main menu's top right corner: "SK | EN", the one in force highlighted; a tap or
+    // click on the other switches (keys: Settings → language). Each language named as its speakers write it.
+    LANGUAGE: { RIGHT_X: 470, Y: 12, GAP: 4, SEPARATOR: '|', CODES: { sk: 'SK', en: 'EN' }, NAMES: { sk: 'slovenčina', en: 'English' }, TAP_PAD: 6 },
     // The background (M8): the platform levels' backgrounds in turn (the boat ride has another view), each SHOW_MS, the
     // last FADE_MS fading into the next; the one fading in is drawn over the other (FRONT_DEPTH), ground strip and all.
     // Ground strips under every text (depth 0); the dawn shown just before full sunrise, so the sun sits beside the name.
@@ -1033,61 +996,8 @@ export const TITLE = {
     CAT_X: 72,                  // the cat runs in place on the ground strip, left of the menu
     GROUND_ROW: 15,             // same ground line as the level (feet at row 15)
     GROUND_TILES: { TOP: 38, FILL: 45 },    // tileset gids, as in level1.json
-    TEXT: {
-        NAME: 'Lost Cat',
-        PLAY: 'Hrať',
-        CONTINUE: 'Pokračovať',     // the highest unlocked level is chosen
-        CONTROLS_ITEM: 'Ovládanie',
-        SETTINGS_ITEM: 'Nastavenia',
-        HINT: 'šípky = výber, Enter = potvrdiť',
-        HINT_TOUCH: 'ťukni na položku',
-        BACK: 'Esc = späť',
-        BACK_TOUCH: '< späť',
-        // The Controls screen, top to bottom (y = the row's top). Z is a jump key too, but reads as "2" in this font, and
-        // a capital C reads as "0" (so the claw key is a lowercase c).
-        CONTROLS: [
-            { y: 38, label: 'pohyb' },
-            { y: 58, icon: 'run', text: 'beh: šípky alebo A, D' },
-            { y: 86, icon: 'jump', text: 'skok: medzerník alebo W, podrž = vyššie' },
-            { y: 112, icon: 'climb', text: 'šplhanie: W a S pri liane alebo kmeni' },
-            { y: 138, label: 'schopnosti' },
-            { y: 158, icon: 'meow', text: 'mňau: X, na chvíľu vyplaší nepriateľov' },
-            { y: 184, icon: 'claw', text: 'pazúriky: c, vyženú nepriateľa z levelu' },
-            { y: 210, label: 'na lodičke:', text: 'šípky kormidlujú, medzerník skok, X mňau' },
-            { y: 229, label: 'ostatné:', text: 'pauza Esc alebo P, hudba M' },
-            { y: 248, label: 'cieľ:', text: 'priveď mačku domov a zbieraj pierka' }
-        ] as readonly { y: number; label?: string; icon?: 'run' | 'jump' | 'climb' | 'meow' | 'claw'; text?: string }[],
-        // The same screen on a touch screen: the buttons instead of the keys.
-        CONTROLS_TOUCH: [
-            { y: 38, label: 'pohyb' },
-            { y: 58, icon: 'run', text: 'beh: kríž vľavo dole, do strán' },
-            { y: 86, icon: 'jump', text: 'skok: veľké tlačidlo vpravo, podrž = vyššie' },
-            { y: 112, icon: 'climb', text: 'šplhanie: kríž hore a dole pri liane' },
-            { y: 138, label: 'schopnosti' },
-            { y: 158, icon: 'meow', text: 'mňau: tlačidlo s mačkou' },
-            { y: 184, icon: 'claw', text: 'pazúriky: tlačidlo s tromi čiarkami' },
-            { y: 210, label: 'na lodičke:', text: 'kríž kormidluje, skok, mňau' },
-            { y: 229, label: 'ostatné:', text: 'pauza vpravo hore, hudba v nastaveniach' },
-            { y: 248, label: 'cieľ:', text: 'priveď mačku domov a zbieraj pierka' }
-        ] as readonly { y: number; label?: string; icon?: 'run' | 'jump' | 'climb' | 'meow' | 'claw'; text?: string }[],
-        // The Settings screen.
-        MUSIC_ROW: 'hudba',              // lowercase like the Controls rows (a capital Z reads as 2 in this font)
-        SFX_ROW: 'zvuky',
-        TOUCH_ROW: 'dotykové ovládanie',
-        touchMode: (mode: 'auto' | 'always' | 'never') => `<  ${({ auto: 'automaticky', always: 'vždy', never: 'nikdy' })[mode]}  >`,
-        CLEAR_ROW: 'vymazať postup',
-        BACK_ROW: 'späť',
-        ASK: 'Naozaj vymazať postup?',
-        ASK_DETAIL: 'odomknuté levely aj nájdené zlaté rybičky',
-        YES: 'Áno',
-        NO: 'Nie',
-        CLEARED: 'Postup je vymazaný.',
-        SETTINGS_HINT: 'hore a dole = výber, doľava a doprava = zmena',
-        SETTINGS_HINT_TOUCH: 'ťukni na riadok, na pruh = hlasitosť',
-        percent: (step: number, steps: number) => `${Math.round(step / steps * 100)} %`,
-        // Lowercase on purpose (16px). Arrows only where there is a level to step to.
-        level: (n: number, name: string, left: boolean, right: boolean) => `${left ? '<  ' : ''}level ${n}: ${name}${right ? '  >' : ''}`
-    }
+    /** The texts in the language in force (src/config/texts.ts). */
+    get TEXT () { return texts().title; }
 } as const;
 
 // Saved progress (src/core/progress.ts): the highest unlocked level, in the browser's localStorage.
@@ -1128,7 +1038,7 @@ export const TAP = {
 // turn the phone and a level pauses. The first tap on the title asks for full screen (and, where allowed, sideways).
 export const ORIENTATION = {
     ELEMENT_ID: 'turn-phone',
-    TEXT: 'Otoč telefón na šírku',
+    get TEXT () { return texts().orientation; },
     BACKGROUND: '#0d1410',
     COLOR: '#ffe27a',
     FONT: 'PixelifySans, sans-serif',
@@ -1140,7 +1050,7 @@ export const ORIENTATION = {
 export const SETTINGS = {
     STORAGE_KEY: 'lost-cat:settings',
     STEPS: 10,
-    DEFAULTS: { music: 10, sfx: 10, touch: 'auto' } as { music: number; sfx: number; touch: 'auto' | 'always' | 'never' }
+    DEFAULTS: { music: 10, sfx: 10, touch: 'auto', language: 'sk' } as Settings     // language: when the browser says nothing
 } as const;
 
 // Secret rooms (src/entities/Secret.ts): a Tiled rectangle of type "secret" marks rock that is not really there. Its

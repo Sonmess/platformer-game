@@ -46,6 +46,22 @@ test('the production build starts from a sub-folder and plays the start of level
     expect(image.ok()).toBe(true);
     expect(image.headers()['content-type']).toContain('image/png');
     expect(await page.locator('meta[name="viewport"]').getAttribute('content')).toContain('user-scalable=no');
+
+    // The page as search engines and link cards read it (M10 step 4): English, a title of 50–60 characters and a
+    // description of 120–160 (the game itself switches lang and the tab title to the player's language once it runs).
+    const html = await (await page.request.get(page.url())).text();
+    expect(html).toMatch(/<html lang="en">/);
+    const title = html.match(/<title>([^<]*)<\/title>/)![1];
+    const meta = (attr: string, name: string) => html.match(new RegExp(`<meta ${attr}="${name}" content="([^"]*)"`))?.[1];
+    expect(title.length).toBeGreaterThanOrEqual(50);
+    expect(title.length).toBeLessThanOrEqual(60);
+    const description = meta('name', 'description')!;
+    expect(description.length).toBeGreaterThanOrEqual(120);
+    expect(description.length).toBeLessThanOrEqual(160);
+    for (const [attr, name] of [['property', 'og:title'], ['name', 'twitter:title']]) expect(meta(attr, name)).toBe(title);
+    for (const [attr, name] of [['property', 'og:description'], ['name', 'twitter:description']]) expect(meta(attr, name)).toBe(description);
+    expect(meta('property', 'og:locale')).toBe('en_US');
+    expect(meta('property', 'og:locale:alternate')).toBe('sk_SK');
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(0, 0, 0)');
 
     await page.waitForTimeout(ASSETS_LOADED_MS);

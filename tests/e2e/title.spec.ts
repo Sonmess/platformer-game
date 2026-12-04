@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AUDIO, LEVELS, PLATFORM_LEVELS, PROGRESS, RESULTS, SETTINGS, TITLE } from '../../src/config/constants';
 import { GOAL } from './landmarks';
+import { TEXTS } from '../../src/config/texts';
 
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
 const wait = (page: Page, ms: number) => page.evaluate(m => window.__game!.wait(m), ms);
@@ -181,7 +182,7 @@ test('Settings: left and right change the music and sound volume (heard at once)
     await page.reload();
     await waitForScene(page, 'Title');
     s = await state(page);
-    expect(s.settings).toEqual({ music: SETTINGS.DEFAULTS.music - 3, sfx: 1, touch: 'auto' });
+    expect(s.settings).toEqual({ music: SETTINGS.DEFAULTS.music - 3, sfx: 1, touch: 'auto', language: 'sk' });
     expect(s.music.volume).toBeCloseTo(AUDIO.TITLE_MUSIC.volume * s.settings.music / SETTINGS.STEPS, 5);
 });
 
@@ -194,7 +195,7 @@ test('Settings: clearing the progress asks first; No keeps it, Yes clears the le
     await page.reload();
     await waitForScene(page, 'Title');
     await openSettings(page);
-    for (let i = 0; i < 3; i++) await key(page, 'ArrowDown');                // music, sounds, touch controls, clear
+    for (let i = 0; i < 4; i++) await key(page, 'ArrowDown');                // music, sounds, touch controls, language, clear
     await key(page, 'Enter');
     let s = await state(page);
     expect(s.title!.settings).toEqual({ row: 'clear', asking: true, yes: false });
@@ -211,7 +212,7 @@ test('Settings: clearing the progress asks first; No keeps it, Yes clears the le
     expect(s.title!.unlocked).toBe(1);
     expect(s.title!.selected).toBe(1);
     expect(s.treasures.saved).toEqual([]);
-    expect(s.settings).toEqual({ music: 5, sfx: 6, touch: 'auto' });
+    expect(s.settings).toEqual({ music: 5, sfx: 6, touch: 'auto', language: 'sk' });
     const stored = await page.evaluate(() => ({ ...localStorage }));
     expect(stored).toEqual({ [SETTINGS.STORAGE_KEY]: JSON.stringify({ music: 5, sfx: 6 }) });
 
@@ -249,4 +250,83 @@ test('the background goes through the platform levels in turn, fading from one i
     b = (await state(page)).title!.backdrop;
     expect(b).toMatchObject({ level: order[1], next: order[2] });
     expect(order).not.toContain(LEVELS.findIndex(l => l.kind === 'river') + 1);   // the boat ride has another view
+});
+
+// ── Language (M10 step 1) ───────────────────────────────────────────────────────────────────
+
+test.describe('a first visit from an English browser', () => {
+    test.use({ locale: 'en-US' });
+
+    test('plays in English: the title, the Controls screen and the level name', async ({ page }) => {
+        await page.goto('/');
+        await waitForScene(page, 'Title');
+        expect((await state(page)).settings.language).toBe('en');
+        await wait(page, TITLE.INPUT_DELAY_MS);
+        await page.keyboard.press('ArrowDown');
+        await wait(page, 60);
+        await page.keyboard.press('Enter');
+        await wait(page, 60);
+        const lines = (await state(page)).title!.screenLines;
+        expect(lines[0]).toBe(TEXTS.en.title.CONTROLS_ITEM);
+        for (const row of TEXTS.en.title.CONTROLS) if (row.text) expect(lines).toContain(row.text);
+
+        await page.goto('/?play');
+        await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
+        expect((await state(page)).levelName).toBe(TEXTS.en.levels.forest);
+    });
+});
+
+// ── Switching the language (M10 step 2) ─────────────────────────────────────────────────────
+
+const page_ = (page: Page) => page.evaluate(() => ({ lang: document.documentElement.lang, title: document.title, overlay: document.getElementById('turn-phone')!.textContent!.trim() }));
+
+/** Clicks the centre of a tap target (game px) on the canvas. */
+async function clickTarget (page: Page, scene: string, name: string)
+{
+    const at = (await state(page)).taps[scene]![name]!;
+    const r = await page.evaluate(() => { const b = document.querySelector('canvas')!.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; });
+    await page.mouse.click(r.x + at.x * r.w / 480, r.y + at.y * r.h / 270);
+    await wait(page, 60);
+}
+
+test('Settings: the language row switches Slovak ↔ English; the title redraws on that row, the page follows, a reload keeps it', async ({ page }) => {
+    expect(await page_(page)).toEqual({ lang: 'sk', title: TEXTS.sk.pageTitle, overlay: TEXTS.sk.orientation });
+    await openSettings(page);
+    for (let i = 0; i < 3; i++) await key(page, 'ArrowDown');                // music, sounds, touch controls, language
+    expect((await state(page)).title!.settings.row).toBe('language');
+    await key(page, 'ArrowRight');
+    await page.waitForFunction(() => window.__game!.getState().settings.language === 'en');
+    await wait(page, TITLE.INPUT_DELAY_MS + 100);
+    let s = await state(page);
+    expect(s.title!.menu.screen).toBe('settings');
+    expect(s.title!.settings.row).toBe('language');
+    expect(s.title!.screenLines).toContain(TEXTS.en.title.SETTINGS_ITEM);
+    expect(s.title!.screenLines).toContain(TEXTS.en.title.LANGUAGE_ROW);
+    expect(s.title!.screenLines).toContain(`<  ${TITLE.LANGUAGE.NAMES.en}  >`);
+    expect(await page_(page)).toEqual({ lang: 'en', title: TEXTS.en.pageTitle, overlay: TEXTS.en.orientation });
+
+    await page.reload();                                                       // saved: wins over the Slovak browser
+    await waitForScene(page, 'Title');
+    expect((await state(page)).settings.language).toBe('en');
+    await wait(page, TITLE.INPUT_DELAY_MS);
+    await openSettings(page);
+    for (let i = 0; i < 3; i++) await key(page, 'ArrowDown');
+    await key(page, 'Enter');                                                  // confirm steps it on: back to Slovak
+    await page.waitForFunction(() => window.__game!.getState().settings.language === 'sk');
+    expect((await page_(page)).title).toBe(TEXTS.sk.pageTitle);
+});
+
+test('the "SK | EN" shortcut in the corner switches by a click; the level is in that language', async ({ page }) => {
+    await wait(page, TITLE.INPUT_DELAY_MS);
+    expect(Object.keys((await state(page)).taps.Title!)).toEqual(expect.arrayContaining(['language-sk', 'language-en']));
+    await clickTarget(page, 'Title', 'language-en');
+    await page.waitForFunction(() => window.__game!.getState().settings.language === 'en');
+    await wait(page, TITLE.INPUT_DELAY_MS + 100);
+    expect((await state(page)).title!.menu.screen).toBe('menu');
+    await clickTarget(page, 'Title', 'language-en');                           // the one in force: nothing happens
+    expect((await state(page)).settings.language).toBe('en');
+
+    await page.goto('/?play');
+    await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
+    expect((await state(page)).levelName).toBe(TEXTS.en.levels.forest);
 });

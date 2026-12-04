@@ -9,6 +9,8 @@ import { touchControls } from './tap';
  */
 let pauseRequested = false;
 let portrait = false;
+/** The overlay's line of text (its language follows the game's, M10). */
+let overlayText: HTMLParagraphElement | null = null;
 
 /** A level scene asks once per frame: should it pause now (the phone was turned upright)? */
 export function takePauseRequest (): boolean
@@ -43,6 +45,7 @@ export function installOrientationGuard (game: Phaser.Game): void
         @keyframes turn-phone { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }`;
     document.head.appendChild(style);
     document.body.appendChild(overlay);
+    overlayText = overlay.querySelector('p');
 
     const check = () => {
         const upright = window.innerHeight > window.innerWidth && touchControls();
@@ -56,6 +59,12 @@ export function installOrientationGuard (game: Phaser.Game): void
     window.addEventListener('orientationchange', check);
     game.events.on(Phaser.Core.Events.STEP, check);       // also when the touch controls are switched on or off
     check();
+}
+
+/** The overlay's text in the language in force (after a switch of language). */
+export function refreshOrientationText (): void
+{
+    if (overlayText) overlayText.textContent = ORIENTATION.TEXT;
 }
 
 let fullscreenAsks = 0;

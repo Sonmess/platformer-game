@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="sk">
+<html lang="en">
 <head>
     <meta charset="UTF-8" />
-    <title>Lost Cat — pixelová plošinovka v prehliadači aj na mobile</title>
-    <meta name="description" content="Lost Cat je pixelová plošinovka v prehliadači: preveď mačku lesom, jaskyňou, po rieke a cez súboj so sovou až domov. Hrá sa zadarmo, aj na mobile." />
+    <title>Lost Cat — a pixel art platformer for browser and mobile</title>
+    <meta name="description" content="Lost Cat is a pixel art platformer in your browser: guide the cat through a forest, a cave, down a river and past an owl all the way home. Free, also on mobile." />
     <!-- Phones: no pinch or double-tap zoom, drawn under the notch (the game letterboxes itself), black bars. -->
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#000000" />
@@ -12,21 +12,24 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="apple-mobile-web-app-title" content="Lost Cat" />
     <meta name="application-name" content="Lost Cat" />
+    <!-- The page is in English for search engines and link cards (M10); once the game has loaded, src/systems/language.ts
+         sets lang and the tab's title to the player's language. -->
     <!-- The card shown when a link to the game is shared (Messenger, WhatsApp, Slack, Facebook, X …). Social sites need
          absolute addresses (the game is deployed at https://lost-cat-game.vercel.app/). -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Lost Cat" />
-    <meta property="og:title" content="Lost Cat — pixelová plošinovka v prehliadači aj na mobile" />
-    <meta property="og:description" content="Lost Cat je pixelová plošinovka v prehliadači: preveď mačku lesom, jaskyňou, po rieke a cez súboj so sovou až domov. Hrá sa zadarmo, aj na mobile." />
+    <meta property="og:title" content="Lost Cat — a pixel art platformer for browser and mobile" />
+    <meta property="og:description" content="Lost Cat is a pixel art platformer in your browser: guide the cat through a forest, a cave, down a river and past an owl all the way home. Free, also on mobile." />
     <meta property="og:url" content="https://lost-cat-game.vercel.app/" />
     <meta property="og:image" content="https://lost-cat-game.vercel.app/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Lost Cat — pixelová mačka a nápis „Lost Cat“" />
-    <meta property="og:locale" content="sk_SK" />
+    <meta property="og:image:alt" content="Lost Cat — a pixel cat at a cave exit under the words “help her find a way home”" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="sk_SK" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Lost Cat — pixelová plošinovka v prehliadači aj na mobile" />
-    <meta name="twitter:description" content="Lost Cat je pixelová plošinovka v prehliadači: preveď mačku lesom, jaskyňou, po rieke a cez súboj so sovou až domov. Hrá sa zadarmo, aj na mobile." />
+    <meta name="twitter:title" content="Lost Cat — a pixel art platformer for browser and mobile" />
+    <meta name="twitter:description" content="Lost Cat is a pixel art platformer in your browser: guide the cat through a forest, a cave, down a river and past an owl all the way home. Free, also on mobile." />
     <meta name="twitter:image" content="https://lost-cat-game.vercel.app/og-image.png" />
     <link rel="icon" type="image/png" href="./favicon.png" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
