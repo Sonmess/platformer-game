@@ -119,8 +119,172 @@ function fireflies (c, seed, count, area)
     }
 }
 
+// ── Level 1's way out (M12 step 6): a small hole at the foot of the rock, and the owl's tree ─────────────────────
+// The level's own soil (the grass style of tools/tiles.mjs), so the face joins the ground tiles above and beside it.
+const SOIL = { soil: '#3a2f45', soilD: '#2a2133', soilL: '#4e4160', stone: '#8a87a0', stoneL: '#b4b1c8', stoneD: '#5d5a72',
+    root: '#6b5545', g1: '#a6e05a', g2: '#6cbf3c', g3: '#3e8a34', g4: '#245c2a', cave: '#1b1622' };
+const HOLE = { W: 144, H: 96, FLOOR: 64, LEFT: 3, RIGHT: 31, ARCH_Y: 50, DARK_IN: 12 };
+
+/** A pebble or stone: an ellipse lit from the top left. */
+function stone (c, cx, cy, rx, ry)
+{
+    for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+        const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
+        if (d > 1) continue;
+        const lit = (cx - x) / rx + (cy - y) / ry;
+        c.put(x, y, d > 0.7 ? SOIL.stoneD : lit > 0.6 ? SOIL.stoneL : SOIL.stone);
+    }
+}
+
+/**
+ * The rock face at the end of level 1 with a small arched hole at its foot (144×96, anchored at the map's bottom-right;
+ * the floor is row FLOOR). Drawn in front of the cat: the hole's mouth fades into darkness, so the cat running in
+ * vanishes; the soil above joins the ground tiles of the rock's top.
+ */
+function hole ()
+{
+    const { W: w, H: h, FLOOR, LEFT, RIGHT, ARCH_Y, DARK_IN } = HOLE;
+    const c = canvas(w, h);
+    const cx = (LEFT + RIGHT) / 2, r = (RIGHT - LEFT) / 2;
+    const inMouth = (x, y) => x >= LEFT && x <= RIGHT && y < FLOOR && (y >= ARCH_Y || Math.hypot(x - cx, y - ARCH_Y) <= r);
+    const nearMouth = (x, y, d) => !inMouth(x, y) && [...Array(2 * d + 1).keys()].some(i => [...Array(2 * d + 1).keys()].some(j => inMouth(x + i - d, y + j - d)));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (inMouth(x, y)) continue;
+        const n = hash(x, y, 11);
+        c.put(x, y, n < 0.12 ? SOIL.soilD : n > 0.9 ? SOIL.soilL : SOIL.soil);
+    }
+    // Stones in the face, bigger ones round the mouth (its rim), a root or two.
+    for (let i = 0; i < 26; i++) {
+        const x = 8 + hash(i, 61) * (w - 12), y = 6 + hash(i, 62) * (h - 12);
+        if (!nearMouth(x, y, 6) && !inMouth(x, y)) stone(c, x, y, 1.5 + hash(i, 63) * 2, 1.2 + hash(i, 64) * 1.4);
+    }
+    for (let a = Math.PI * 1.02; a <= Math.PI * 2.0; a += 0.36) stone(c, cx + Math.cos(a) * (r + 3), ARCH_Y + Math.sin(a) * (r + 3), 3, 2.3);
+    for (const y of [ARCH_Y + 4, ARCH_Y + 10]) { stone(c, RIGHT + 4, y, 3, 2.5); stone(c, LEFT - 2, y, 2, 2.5); }
+    for (const [x0, y0, len] of [[60, 20, 9], [104, 44, 7], [126, 12, 8]]) for (let k = 0; k < len; k++) c.put(x0 + Math.round(Math.sin(k / 2) * 1.5), y0 + k, SOIL.root);
+    // The mouth: dim at the entrance, black a little way in (the cat fades into it).
+    for (let y = 0; y < FLOOR; y++) for (let x = LEFT; x <= RIGHT; x++) {
+        if (!inMouth(x, y)) continue;
+        const left = [...Array(x - LEFT + 1).keys()].findIndex(k => inMouth(LEFT + k, y));
+        const depth = x - (LEFT + Math.max(0, left));
+        c.put(x, y, SOIL.cave, Math.min(1, 0.2 + depth / DARK_IN));
+    }
+    // Roots hanging into the mouth from the arch.
+    for (const [x0, len] of [[12, 5], [19, 3], [24, 6]]) {
+        const top = Math.ceil(ARCH_Y - Math.sqrt(Math.max(0, r * r - (x0 - cx) ** 2)));
+        for (let k = 0; k < len; k++) c.put(x0 + (k > 2 ? 1 : 0), top + k, SOIL.root);
+    }
+    // The grass of the floor runs into the mouth a little; the face's left edge is the tiles' dark edge.
+    for (let x = 0; x < LEFT + 8; x++) for (let y = FLOOR; y < FLOOR + 4; y++) c.put(x, y, y === FLOOR ? SOIL.g1 : y === FLOOR + 1 ? SOIL.g2 : SOIL.g3, x < LEFT + 4 ? 1 : 0.5);
+    for (let y = 0; y < FLOOR; y++) if (!inMouth(0, y)) c.put(0, y, SOIL.soilD);
+    return c;
+}
+
+/**
+ * The old tree the owl sleeps in (64×240): a gnarled trunk from the ground up out of the view, roots at its foot, one
+ * long branch to the right (the owl's perch: its top at TREE.BRANCH) and a shorter one high up to the left.
+ */
+const TREE = { W: 64, H: 240, TRUNK_X: 20, BRANCH: { x: 44, y: 128 } };
+const BARK = { dark: '#2e2018', bark: '#4a3426', light: '#6b4c34', lit: '#8a6646', moss: '#3e8a34', mossL: '#6cbf3c', hole: '#140e0a' };
+function owlTree ()
+{
+    const { W: w, H: h, TRUNK_X, BRANCH } = TREE;
+    const c = canvas(w, h);
+    const half = y => 5 + (y / h) * 3 + (y > h - 14 ? (y - (h - 14)) * 0.7 : 0);       // wider down, flaring into roots
+    const wobble = y => Math.round(Math.sin(y / 23) * 1.5);
+    const barkAt = (x, y, left, right) => {
+        const t = (x - left) / Math.max(1, right - left), streak = hash(Math.floor(x / 2), Math.floor(y / 7), 81);
+        return t < 0.18 ? BARK.dark : t > 0.82 ? BARK.lit : streak < 0.25 ? BARK.dark : streak > 0.8 ? BARK.light : BARK.bark;
+    };
+    for (let y = 0; y < h; y++) {
+        const mid = TRUNK_X + wobble(y), hw = half(y), left = Math.round(mid - hw), right = Math.round(mid + hw);
+        for (let x = left; x <= right; x++) c.put(x, y, barkAt(x, y, left, right));
+    }
+    // Branches: thick at the trunk, thinner out to the tip, bending up a little; bark lit on top.
+    const branch = (x0, x1, yTop, thick, dir) => {
+        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
+            const t = Math.abs(x - x0) / Math.abs(x1 - x0), th = Math.max(2, Math.round(thick * (1 - t * 0.6)));
+            const top = yTop - Math.round(t * t * 4);
+            for (let k = 0; k < th; k++) c.put(x, top + k, k === 0 ? BARK.lit : k === th - 1 ? BARK.dark : BARK.bark);
+        }
+        const tipY = yTop - 4, tipX = x1;
+        for (let k = 1; k < 5; k++) c.put(tipX - dir * Math.floor(k / 2), tipY - k, BARK.bark);     // a twig up from the tip
+    };
+    branch(TRUNK_X + 4, w - 4, BRANCH.y, 6, 1);
+    branch(TRUNK_X - 4, 3, 44, 4, -1);
+    // Moss on the trunk and the branch, a knot hole, roots on the ground.
+    for (let y = 120; y < 200; y++) for (let x = 0; x < w; x++) if (c.get(x, y) > 0 && hash(x, Math.floor(y / 3), 82) < 0.08 && x < TRUNK_X) c.put(x, y, BARK.moss);
+    for (let x = TRUNK_X + 8; x < BRANCH.x + 10; x++) if (hash(x, 83) < 0.35) c.put(x, BRANCH.y, BARK.mossL);
+    for (let y = 176; y < 184; y++) for (let x = TRUNK_X - 2; x <= TRUNK_X + 1; x++) if (Math.hypot(x - TRUNK_X + 0.5, y - 180) < 3.6) c.put(x, y, BARK.hole);
+    return c;
+}
+
+// ── Level 2's way in (M12 step 7): the tunnel from level 1's hole opens high in the cave's left wall, and a slanted slab
+// of rock, worn smooth, leads down from it; the cat slides down it and drops off its lip onto the floor ─────────────────
+// 176×208, anchored with its bottom-left corner on the floor at the level's left edge (its top meets the ceiling tiles).
+// The slab's top surface runs from TOP to LIP (the cat's feet slide along it: keep CAVE_SLIDE in constants.ts in sync).
+const SLIDE = { W: 176, H: 208, TOP: { x: 14, y: 64 }, LIP: { x: 148, y: 182 }, HOLE: { x: 9, y: 50, rx: 14, ry: 15 } };
+const SLIDE_ROCK = { worn: '#4c4962', polish: '#77738f', under: '#1d1b27' };
+const PILLAR = { x: 124, half: 4 };
+function caveSlide ()
+{
+    const { W: w, H: h, TOP, LIP, HOLE: O } = SLIDE;
+    const c = canvas(w, h);
+    const k = (LIP.y - TOP.y) / (LIP.x - TOP.x);
+    const surface = x => TOP.y + (x - TOP.x) * k;                                   // the slab's top at x
+    const thick = x => { const t = (x - TOP.x) / (LIP.x - TOP.x); return 15 + t * 5 + Math.sin(t * Math.PI) * 4; };     // sags a little in the middle
+    const wallX = y => 7 + Math.round(Math.sin(y / 13) * 2 + Math.sin(y / 5) * 0.8);
+    const inHole = (x, y) => ((x - O.x) / O.rx) ** 2 + ((y - O.y) / O.ry) ** 2 <= 1;
+    const lipR = 9;                                                                 // the lip is rounded
+    const inSlab = (x, y) => {
+        if (x < 0 || x > LIP.x + lipR) return false;
+        const top = surface(Math.min(x, LIP.x)), bottom = top + thick(Math.min(x, LIP.x));
+        if (x > LIP.x) return Math.hypot(x - LIP.x, y - (LIP.y + lipR)) <= lipR + 0.5;
+        // A rough column of rock under its middle holds it up.
+        const col = Math.abs(x - PILLAR.x - Math.sin(y / 9) * 1.5) <= PILLAR.half + (y - top) / 20;
+        if (col && y > top && y < h) return true;
+        // Near the wall it grows out of the rock: a buttress under the slab.
+        const buttress = x < 34 ? (34 - x) * 1.4 : 0;
+        return y >= top && y <= bottom + buttress;
+    };
+    const rockCol = (x, y) => { const n = hash(Math.floor(x / 3), Math.floor(y / 3), 141) * 0.6 + hash(x, y, 142) * 0.4; return n < 0.33 ? ROCK.r3 : n < 0.72 ? ROCK.r1 : ROCK.r2; };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const wall = x <= wallX(y) || (y < 8 && x < 26 - y * 2);                   // the left wall, a little overhang at the top
+        if (inHole(x, y)) continue;
+        if (!wall && !inSlab(x, y)) continue;
+        let col = rockCol(x, y);
+        if (inSlab(x, y) && !wall) {
+            const top = surface(Math.min(x, LIP.x));
+            const d = y - top;
+            if (x <= LIP.x && d < 1) col = SLIDE_ROCK.polish;                       // the worn-smooth top, a sheen
+            else if (x <= LIP.x && d < 3) col = (x + y) % 7 === 0 ? SLIDE_ROCK.polish : SLIDE_ROCK.worn;
+            else if (!inSlab(x, y + 1)) col = SLIDE_ROCK.under;                     // its underside in shadow
+        }
+        c.put(x, y, col);
+    }
+    // The tunnel mouth: dark inside, darkest at the back (left), a rim of lighter rock round it.
+    for (let y = O.y - O.ry - 2; y <= O.y + O.ry + 2; y++) for (let x = 0; x <= O.x + O.rx + 2; x++) {
+        const d = ((x - O.x) / O.rx) ** 2 + ((y - O.y) / O.ry) ** 2;
+        if (d <= 1) c.put(x, y, mix('#050409', ROCK.r3, Math.min(1, Math.max(0, (x - 2) / (O.rx * 2)) * 0.8)));
+        else if (d <= 1.35 && c.get(x, y) > 0) c.put(x, y, d <= 1.15 ? ROCK.rim : mix(ROCK.r2, ROCK.rim, 0.45));
+    }
+    // A shadow on the floor under the slab, scree where things slid off its lip, a few drips of light on its edge.
+    for (let x = 30; x < LIP.x + 12; x++) for (let y = h - 3; y < h; y++) if ((x + y) % 2 === 0) c.put(x, y, '#0c0b12', 0.35);
+    for (const [x, y, rx, ry] of [[LIP.x + 14, h - 2, 2.5, 1.8], [LIP.x + 20, h - 1.5, 1.6, 1.3], [LIP.x + 6, h - 1.5, 1.8, 1.4], [LIP.x - 8, h - 1.5, 1.4, 1.1]]) {
+        for (let yy = Math.floor(y - ry); yy <= y + ry; yy++) for (let xx = Math.floor(x - rx); xx <= x + rx; xx++) {
+            const d = ((xx - x) / rx) ** 2 + ((yy - y) / ry) ** 2;
+            if (d <= 1 && yy < h) c.put(xx, yy, d > 0.6 ? ROCK.r3 : (xx < x ? ROCK.rim : ROCK.r2));
+        }
+    }
+    for (let i = 0; i < 5; i++) { const x = 40 + i * 22 + Math.floor(hash(i, 151) * 8); c.put(x, Math.round(surface(x)), '#9aa6e0'); }
+    return c;
+}
+
+const PROPS = { 'owl-tree': owlTree, 'cave-slide': caveSlide };
+
 // ── Variants ─────────────────────────────────────────────────────────────────────────────────
 const VARIANTS = {
+    // Level 1 (M12 step 6): the rock with a small hole the cat runs into, away from the owl.
+    hole,
     // A: an arch in the end wall looking out on the forest at dusk, a crescent moon, light slanting in.
     arch: () => {
         const c = canvas();
@@ -336,9 +500,15 @@ function png ({ data, w: W = 96, h: H = 208 })
 const OUT = process.argv[2] ?? 'public/assets/own/exit';
 mkdirSync(OUT, { recursive: true });
 // The game uses 'arch' (chosen 2026-11-20); name others to render them too: node tools/exit.mjs <outDir> fullMoon crack
-const names = process.argv.slice(3).length ? process.argv.slice(3) : ['arch', 'caveMouth', 'lake', 'jetty'];
+const names = process.argv.slice(3).length ? process.argv.slice(3) : ['arch', 'caveMouth', 'lake', 'jetty', 'hole', 'owl-tree', 'cave-slide'];
 for (const [name, draw] of Object.entries(VARIANTS).filter(([n]) => names.includes(n))) {
     const c = draw();
     writeFileSync(`${OUT}/exit-${name}.png`, png(c));
     console.log(`${OUT}/exit-${name}.png  ${c.w}×${c.h}`);
+}
+// Props that are not a level's way out (the owl's tree, M12) keep their own names.
+for (const [name, draw] of Object.entries(PROPS).filter(([n]) => names.includes(n))) {
+    const c = draw();
+    writeFileSync(`${OUT}/${name}.png`, png(c));
+    console.log(`${OUT}/${name}.png  ${c.w}×${c.h}`);
 }

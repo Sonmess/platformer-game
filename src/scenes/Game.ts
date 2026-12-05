@@ -1,5 +1,5 @@
 import Phaser, { Scene } from 'phaser';
-import { ASSETS, AUDIO, COIN, DEATH, DEPTH, GROUND_TILES, HAZARD, HOME, LEVEL, LEVELS, OWL_BOSS, PLATFORM, PLAYER, PROGRESS, SECRET, STALACTITE, TILE, TITLE, levelDef, levelNumber, type PlatformLevelDef } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, BIRD_PROP, COIN, CUTSCENE, CUTSCENES, DEATH, DIALOGUE, OWL_CHASE, STORY, DEPTH, GROUND_TILES, HAZARD, HOME, LEVEL, LEVELS, OWL_BOSS, PLATFORM, PLAYER, PROGRESS, SECRET, STALACTITE, TILE, TITLE, levelDef, levelNumber, type PlatformLevelDef } from '../config/constants';
 import { EV, events, type DeathCause } from '../core/events';
 import { clawHits, clawOutcome, type ClawSwipe } from '../core/claw';
 import { inMeowRange, type MeowWave } from '../core/meow';
@@ -7,6 +7,7 @@ import { state, type LevelEntry } from '../core/state';
 import { browserStore, loadFound, saveFound, unlockLevel } from '../core/progress';
 import { tileVariant } from '../core/tiles';
 import { Homecoming } from '../core/homecoming';
+import { Cutscene, endOf, openingPlays, resolvePlaces, type ScriptStep } from '../core/cutscene';
 import { CaveExit } from '../entities/CaveExit';
 import { Checkpoint } from '../entities/Checkpoint';
 import { Climbable } from '../entities/Climbable';
@@ -27,6 +28,8 @@ import { Treasure } from '../entities/Treasure';
 import { Yarn } from '../entities/Yarn';
 import { MovingPlatform, bakePlatformTextures, platformTexturePrefix } from '../entities/MovingPlatform';
 import { Player } from '../entities/Player';
+import { PerchOwl } from '../entities/PerchOwl';
+import { PerchBird } from '../entities/PerchBird';
 import { SoundEffects } from '../systems/Audio';
 import { CameraRig } from '../systems/CameraRig';
 import { takePauseRequest } from '../systems/orientation';
@@ -34,6 +37,8 @@ import { Effects } from '../systems/Effects';
 import { IDLE_INPUT, Input, type InputSnapshot } from '../systems/Input';
 import { music } from '../systems/Music';
 import { Parallax } from '../systems/Parallax';
+import { DialogueBox } from '../systems/DialogueBox';
+import { Snore } from '../systems/Snore';
 
 export class Game extends Scene
 {
@@ -54,6 +59,16 @@ export class Game extends Scene
     treasures: Phaser.Physics.Arcade.StaticGroup;
     /** The level's way out drawn around the goal, if it has one (the cave). */
     exit: CaveExit | null = null;
+    /** The owl asleep in its tree at the end of level 1 (M12 step 6), woken by its scene. */
+    perchOwl: PerchOwl | null = null;
+    /** The blue bird(s) of the level's little scenes (Tiled `bird` points). */
+    perchBirds: PerchBird[] = [];
+    /** Where the scenes' `glint` cue sparkles (Tiled `glint` points). */
+    private glints: { x: number; y: number }[] = [];
+    /** The goal's box (a skipped scene that ends in it ends the level). */
+    private goalBox: Phaser.Geom.Rectangle | null = null;
+    /** Named places a scene's walk may go to ('goal' = the goal's centre). */
+    private places: Record<string, number> = {};
     /** The cottage at the goal of the last level (`def.home`). */
     cottage: Cottage | null = null;
     /** The owl boss and its arena (level 5); null in levels without one. The walls close the arena during the fight. */
@@ -62,6 +77,21 @@ export class Game extends Scene
     private arenaWalls: Phaser.Physics.Arcade.Collider | null = null;
     /** The cat walking home through the cottage door (the goal of the last level touched); null otherwise. */
     homecoming: Homecoming | null = null;
+    /** A little scene playing (M12 step 4): the cat is the script's, nothing hurts it, the level's clock stands still. */
+    cutscene: Cutscene | null = null;
+    dialogue: DialogueBox;
+    private voicedAt = 0;          // letters of the line typed when the voice last spoke
+    /** Where the cat was as the scene began (a skip puts it where the script would leave it, counted from there). */
+    private cutsceneFrom: { x: number; facing: 1 | -1 } = { x: 0, facing: 1 };
+    /** The rock of the opening's `slide` step in level px (the cat's feet from top to lip), or null if the level has none. */
+    private slidePath: { top: { x: number; y: number }; lip: { x: number; y: number }; angle: number; length: number } | null = null;
+    /** How far the cat has slid since the last puff of dust. */
+    private slidDustPx = 0;
+    private cameraLooking = false;
+    /** zZz over the cat while a scene has it asleep (level 1's opening). */
+    snore!: Snore;
+    private entry: LevelEntry = 'new';
+    private skipOpening = false;
     coins: Phaser.Physics.Arcade.StaticGroup;
     yarns: Phaser.Physics.Arcade.StaticGroup;
     /** The level being played (1-based) and its definition. */
@@ -76,16 +106,20 @@ export class Game extends Scene
         super('Game');
     }
 
-    init (data?: { level?: number; entry?: LevelEntry })
+    init (data?: { level?: number; entry?: LevelEntry; skipOpening?: boolean })
     {
         this.level = levelNumber(data?.level ?? 1);
-        state.enter(data?.entry ?? 'new');
+        this.entry = data?.entry ?? 'new';
+        this.skipOpening = data?.skipOpening ?? false;      // "?play": straight into the game
+        state.enter(this.entry);
         const def = levelDef(this.level);
         if (def.kind !== 'platform') throw new Error(`level ${this.level} is not a platformer level: start it with levelScene()`);
         this.def = def;
         this.completed = false;
         this.respawnInMs = 0;
         this.homecoming = null;
+        this.cutscene = null;
+        this.cameraLooking = false;
     }
 
     create ()
@@ -113,6 +147,19 @@ export class Game extends Scene
         // Where the level starts (decoration, behind the cat): on the floor at the left edge, or on the level's bottom-left
         // corner (the jetty: it covers the tiles the cat stands on over the water).
         if (def.entrance) this.add.image(0, def.entrance.at === 'mapStart' ? h : spawn.y!, def.entrance.key).setOrigin(0, 1).setDepth(DEPTH.CLIMBABLES);
+        // The rock under the entrance's tunnel (level 2): its surface in level px, from the image's top-left corner.
+        this.slidePath = null;
+        if (def.entrance && def.slide) {
+            const imageTop = (def.entrance.at === 'mapStart' ? h : spawn.y!) - this.textures.get(def.entrance.key).getSourceImage().height;
+            const top = { x: def.slide.top.x, y: imageTop + def.slide.top.y }, lip = { x: def.slide.lip.x, y: imageTop + def.slide.lip.y };
+            this.slidePath = { top, lip, angle: Phaser.Math.RadToDeg(Math.atan2(lip.y - top.y, lip.x - top.x)), length: Math.hypot(lip.x - top.x, lip.y - top.y) };
+        }
+        // The thicket the cat slept in (level 1), over the tree's foot; its front tuft hides the sleeper's legs.
+        if (def.thicket) {
+            const x = spawn.x! + def.thicket.dx;
+            this.add.image(x, spawn.y! + 1, ASSETS.THICKET.key).setOrigin(0.5, 1).setDepth(DEPTH.CLIMBABLES + 1);
+            this.add.image(x + def.thicket.frontDx, spawn.y! + 2, ASSETS.THICKET_FRONT.key).setOrigin(0.5, 1).setDepth(DEPTH.FOREGROUND);
+        }
         const coinObjects = this.objectsOfType(LEVEL.COIN_TYPE);
         const valueOf = (o: Phaser.Types.Tilemaps.TiledObject) =>
             (o.properties as { name: string; value: number }[] | undefined)?.find(p => p.name === COIN.VALUE_PROPERTY)?.value ?? 1;
@@ -143,7 +190,29 @@ export class Game extends Scene
 
         this.coins = this.physics.add.staticGroup(coinObjects.map(o => new Coin(this, o.x!, o.y!, valueOf(o))));
         this.physics.add.overlap(this.player, this.coins, (_p, coin) => this.collectCoin(coin as Coin));
-        this.physics.add.overlap(this.player, this.createGoals(), () => this.completeLevel());
+        // Reached in a scene (the dash into the hole at the end of level 1), the goal counts once the scene is over.
+        const goals = this.createGoals();
+        this.physics.add.overlap(this.player, goals, () => {
+            // A scene whose last move goes into the goal (the jump into the boat) ends with the level; else it counts after.
+            if (this.cutscene?.finishing) this.endCutscene();
+            if (!this.cutscene) this.completeLevel();
+        });
+        const goal = goals[goals.length - 1];
+        this.goalBox = goal ? new Phaser.Geom.Rectangle(goal.x, goal.y, goal.width, goal.height) : null;
+        // Named places for the scenes: the goal's centre, the spawn, and Tiled `place` points by name.
+        this.places = { [CUTSCENE.PLACE]: spawn.x!, ...(goal ? { goal: goal.x + goal.width / 2 } : {}) };
+        for (const o of this.objectsOfType(LEVEL.PLACE_TYPE)) this.places[o.name] = o.x!;
+        this.glints = this.objectsOfType(LEVEL.GLINT_TYPE).map(o => ({ x: o.x!, y: o.y! }));
+        const openingNow = !!this.def.opening && !this.skipOpening && openingPlays(this.def.opening, this.entry);
+        this.perchBirds = this.objectsOfType(LEVEL.BIRD_TYPE).map(o => {
+            const props = (o.properties ?? []) as { name: string; value: unknown }[];
+            const flag = (name: string) => props.find(p => p.name === name)?.value === true;
+            const present = !flag(BIRD_PROP.ARRIVES_PROPERTY) && (!flag(BIRD_PROP.OPENING_PROPERTY) || openingNow);
+            return new PerchBird(this, o.name, { x: o.x!, y: o.y! }, present);
+        });
+        const perch = this.objectsOfType(LEVEL.OWL_TYPE)[0];
+        this.perchOwl = perch && goal ? new PerchOwl(this, { x: perch.x!, y: perch.y! },
+            { x: goal.x - OWL_CHASE.BRAKE.BEFORE_GOAL_PX, y: goal.y + goal.height - OWL_CHASE.BRAKE.HEIGHT_PX }) : null;
         this.yarns = this.physics.add.staticGroup(this.objectsOfType(LEVEL.YARN_TYPE).map(o => new Yarn(this, o.x!, o.y!)));
         this.physics.add.overlap(this.player, this.yarns, (_p, y) => this.collectYarn(y as Yarn));
 
@@ -173,6 +242,21 @@ export class Game extends Scene
         this.physics.add.collider([...hedgehogs, ...snakes], ground);     // crows fly a fixed path
         this.physics.add.overlap(this.player, this.enemies, (_p, e) => { if ((e as Enemy).harmful) this.killPlayer('enemy'); });
         this.createBoss(rect, h);
+        // Little scenes: one walked into plays once a level (the cat dying does not bring it back).
+        for (const o of this.objectsOfType(LEVEL.SCENE_TYPE)) {
+            const props = (o.properties ?? []) as { name: string; value: unknown }[];
+            const script = String(props.find(p => p.name === CUTSCENE.PROPERTY)?.value ?? '');
+            const landing = props.find(p => p.name === CUTSCENE.LANDING_PROPERTY)?.value === true;
+            const zone = this.add.zone(o.x!, o.y!, o.width!, o.height!).setOrigin(0);
+            this.physics.add.existing(zone, true);
+            const trigger = this.physics.add.overlap(this.player, zone, () => {
+                if (this.player.dying || this.cutscene || this.completed || (landing && !this.player.onGround)) return;
+                trigger.active = false;
+                this.startCutscene(script);
+            });
+        }
+        this.dialogue = new DialogueBox(this);
+        this.snore = new Snore(this, DEPTH.EFFECTS);
         // A meow scares every enemy within its reach (enemies never read the player directly).
         const onMeow = (wave: MeowWave) => this.enemies.forEach(e => { if (!e.gone && inMeowRange(wave, e.body.center)) e.scare(); });
         events.on(EV.PLAYER_MEOW, onMeow);
@@ -198,6 +282,8 @@ export class Game extends Scene
         const onResume = () => this.controls.reset();
         this.events.on(Phaser.Scenes.Events.RESUME, onResume);
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.RESUME, onResume));
+
+        if (openingNow) this.startCutscene(this.def.opening!.script);
     }
 
     update (_time: number, delta: number)
@@ -212,14 +298,27 @@ export class Game extends Scene
             for (const enemy of this.enemies) enemy.update(delta, this.player.getBounds());
             return;
         }
-        const input = keys;
+        let input = keys;
+        if (this.cutscene) {
+            // Esc (or P) skips the scene, Enter hurries its line; the cat walks and jumps as the script says.
+            if (keys.pausePressed || keys.backPressed) {
+                this.cutscene.skip();
+                this.endCutscene();
+                input = IDLE_INPUT;
+            } else {
+                if (keys.confirmPressed) this.cutscene.advance();
+                input = this.playCutscene(delta);
+            }
+        }
+        const sprite = this.player.sprite;
+        this.snore.update(delta, this.player.pose === ANIM.CAT_SLEEP ? { x: sprite.x, y: sprite.y, flip: sprite.flipX } : null);
         if (input.pausePressed || takePauseRequest()) {        // the pause key, or the phone turned upright
             this.scene.launch('Pause');
             this.scene.pause();     // freezes physics, timers, tweens, animations and particles
             this.scene.pause('Hud');    // the meow refill bar runs on the Hud's clock
             return;
         }
-        state.timeMs += delta;
+        if (!this.cutscene) state.timeMs += delta;
         if (this.player.dying) {
             // The controls are off; the world goes on while the death animation plays.
             this.respawnInMs -= delta;
@@ -238,8 +337,129 @@ export class Game extends Scene
         for (const s of this.secrets) s.update(delta, playerBounds);
         if (this.stalactites.some(s => s.hurts(playerBounds))) this.killPlayer('stalactite');
         for (const enemy of this.enemies) enemy.update(delta, playerBounds);
+        this.perchOwl?.update(delta);
+        for (const bird of this.perchBirds) bird.update(delta);
         if (this.enemies.some(e => e.poisons(playerBounds))) this.killPlayer('poison');
         this.updateBoss(delta);
+    }
+
+    /** Starts a little scene (a key of CUTSCENES; the test API may pass its own steps). Not while one plays or the cat is down. */
+    startCutscene (id: string, steps: readonly ScriptStep[] | undefined = CUTSCENES[id]): boolean
+    {
+        if (!steps || this.cutscene || this.completed || this.player.dying) return false;
+        this.cutscene = new Cutscene(id, resolvePlaces(steps, this.places), {
+            typeCps: STORY.TYPE_CPS, holdMs: STORY.HOLD_MS, readMsPerChar: STORY.READ_MS_PER_CHAR,
+            arrivePx: CUTSCENE.ARRIVE_PX, maxWalkMs: CUTSCENE.MAX_WALK_MS, maxJumpMs: CUTSCENE.MAX_JUMP_MS
+        }, key => this.dialogue.wrap(CUTSCENE.TEXT[key] ?? '').length);
+        this.cutsceneFrom = { x: this.player.body.center.x, facing: this.player.facing };
+        this.player.awaitingRelease = false;        // the script's arrows count at once
+        state.inCutscene = true;
+        events.emit(EV.CUTSCENE_START, { id });
+        return true;
+    }
+
+    /** One frame of the scene: each step's side effect as it starts, the dialogue box; returns the cat's "keys". */
+    private playCutscene (delta: number): InputSnapshot
+    {
+        const c = this.cutscene!;
+        const { input, started } = c.update(delta, { x: this.player.body.center.x, onGround: this.player.onGround });
+        this.player.sprint = c.run;
+        const along = c.slideAt;
+        if (along !== null) this.slideCat(along);
+        else if (this.player.slideAngle !== null) this.offTheLip(c);
+        if (started?.do === 'pose') this.player.pose = started.anim;
+        else if (started?.do === 'face') this.player.facing = started.dir;
+        else if (started?.do === 'place') this.placeCat(started.x);
+        else if (started?.do === 'camera') {
+            this.cameraRig.look(this.player.body.center.x + started.dx, started.ms);
+            this.cameraLooking = true;
+        } else if (started?.do === 'cue') {
+            events.emit(EV.CUTSCENE_CUE, { id: c.id, cue: started.cue, skipped: false });
+            if (started.cue === CUTSCENE.GLINT_CUE) for (const g of this.glints) events.emit(EV.STORY_GLINT, g);
+        }
+        const line = c.line;
+        if (line && this.dialogue.key !== line.text) {
+            this.dialogue.show(line.text, line.who, line.mood, CUTSCENE.TEXT[line.text] ?? '');
+            this.voicedAt = 0;
+            events.emit(EV.DIALOGUE_SHOW, { text: line.text, who: line.who, mood: line.mood });
+        } else if (!line && this.dialogue.key) this.dialogue.hide();
+        if (line) {
+            this.dialogue.update(delta, line.shown, line.shown >= line.length);
+            // The voice babbles as the letters come: a syllable every few letters (not on a space; Enter = no burst).
+            if (line.shown >= this.voicedAt + DIALOGUE.VOICE_EVERY && line.shown < line.length) {
+                this.voicedAt = line.shown;
+                const letter = this.dialogue.wrap(CUTSCENE.TEXT[line.text] ?? '')[line.shown - 1] ?? ' ';
+                if (letter.trim() !== '') events.emit(EV.DIALOGUE_VOICE, { who: line.who, mood: line.mood });
+            }
+        }
+        if (c.done) this.endCutscene();
+        return { ...IDLE_INPUT, ...input, jumpButtonPressed: input.jumpPressed };
+    }
+
+    /** A `place` step: the cat stands at `x` (on the ground there), as if it had always been there. */
+    private placeCat (x: number): void
+    {
+        const feetY = this.surfaceBelow(x, this.player.body.bottom - CUTSCENE.SKIP_SCAN_TILES * TILE);
+        this.player.teleport(x, feetY - PLAYER.HEIGHT / 2);
+        this.cameraRig.snap();
+    }
+
+    /** A `slide` step: the cat's feet `along` the rock (0 = top, 1 = lip), tilted to it, a puff of dust now and then. */
+    private slideCat (along: number): void
+    {
+        const path = this.slidePath;
+        if (!path) return;
+        const x = path.top.x + (path.lip.x - path.top.x) * along, y = path.top.y + (path.lip.y - path.top.y) * along;
+        if (this.player.slideAngle === null) {
+            this.player.facing = 1;
+            this.player.pose = ANIM.CAT_SLIDE;
+            this.slidDustPx = 0;
+            events.emit(EV.SLIDE_START, { x, y });
+        } else {
+            this.slidDustPx += Math.hypot(x - this.player.body.center.x, y - this.player.body.bottom);
+        }
+        this.player.slideTo(x, y, path.angle);
+        if (this.slidDustPx >= CUTSCENE.SLIDE.DUST_EVERY_PX) {
+            this.slidDustPx = 0;
+            events.emit(EV.SLIDE_DUST, { x, y });
+        }
+    }
+
+    /** Off the lip: the cat flies on at the speed it reached (eased t²: twice the average), gravity brings it down. */
+    private offTheLip (c: Cutscene): void
+    {
+        const path = this.slidePath, step = c.step;
+        this.player.pose = null;
+        if (!path || step?.do !== 'slide') { this.player.endSlide(0, 0); return; }
+        const speed = 2 * path.length / (step.ms / 1000), a = Phaser.Math.DegToRad(path.angle);
+        this.player.endSlide(Math.cos(a) * speed, Math.sin(a) * speed);
+    }
+
+    /** The scene is over (played through, or skipped: then the cat is put where the script would leave it). */
+    private endCutscene (): void
+    {
+        const c = this.cutscene!;
+        this.player.endSlide(0, 0);
+        if (c.skipped) {
+            events.emit(EV.CUTSCENE_SKIP, { id: c.id });
+            for (const cue of c.cuesLeft) events.emit(EV.CUTSCENE_CUE, { id: c.id, cue, skipped: true });
+            const end = endOf(c.steps, this.cutsceneFrom);
+            const feetY = this.surfaceBelow(end.x, this.player.body.bottom - CUTSCENE.SKIP_SCAN_TILES * TILE);
+            this.player.teleport(end.x, feetY - PLAYER.HEIGHT / 2);
+            this.player.facing = end.facing;
+        }
+        const endsInGoal = c.skipped && this.goalBox?.contains(this.player.body.center.x, this.goalBox.centerY);
+        this.cutscene = null;
+        this.player.pose = null;
+        this.player.sprint = 1;
+        this.dialogue.hide();
+        if (this.cameraLooking) this.cameraRig.release();
+        this.cameraLooking = false;
+        this.player.awaitingRelease = true;         // arrows held through the scene wait to be let go
+        this.controls.reset();
+        state.inCutscene = false;
+        events.emit(EV.CUTSCENE_END, { id: c.id, skipped: c.skipped });
+        if (endsInGoal) this.completeLevel();       // skipped on the way into the goal: the level is over
     }
 
     /** The owl boss: Tiled rectangle `arena` + point `owlBoss` (where it waits, its feet). Walls at both sides, off for now. */
@@ -367,7 +587,7 @@ export class Game extends Scene
         // The cottage: its door on the goal's centre, standing on the goal's bottom.
         this.cottage = this.def.home && last ? new Cottage(this, last.x! + last.width! / 2, last.y! + last.height!) : null;
         this.exit = exit && last ? new CaveExit(this, exit.key,
-            atMapEnd ? this.map.widthInPixels : last.x! + last.width!, atMapEnd ? this.map.heightInPixels : last.y! + last.height!) : null;
+            atMapEnd ? this.map.widthInPixels : last.x! + last.width!, atMapEnd ? this.map.heightInPixels : last.y! + last.height!, exit.front) : null;
         return goals.map(o => new Goal(this, o.x!, o.y!, o.width!, o.height!));
     }
 
@@ -387,7 +607,7 @@ export class Game extends Scene
         unlockLevel(browserStore(), PROGRESS.STORAGE_KEY, this.level + 1, LEVELS.length);     // saved for the title screen
         events.emit(EV.LEVEL_COMPLETE, { coins: state.coins, coinsTotal: state.coinsTotal, deaths: state.deaths, timeMs: state.timeMs });
         if (this.cottage) {
-            // The last level: the cat walks home through the cottage door (walkHome), then the Ending scene.
+            // The last level: the cat walks home through the cottage door (walkHome), then the epilogue and the Ending.
             this.homecoming = new Homecoming(this.cottage.doorX, HOME);
             this.player.awaitingRelease = false;
             return;
@@ -417,7 +637,7 @@ export class Game extends Scene
         } else if (entered === 'home') {
             this.scene.stop('Hud');
             const camera = this.cameras.main;
-            camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Ending'));
+            camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Story', { story: STORY.EPILOGUE.id }));
             camera.fadeOut(HOME.FADE_MS);
         }
         return { ...IDLE_INPUT, left: walk < 0, right: walk > 0 };
@@ -473,7 +693,7 @@ export class Game extends Scene
     private killPlayer (cause: DeathCause): void
     {
         // Already down (several hazards in one step count once), or just respawned (a pit still counts). Home: safe.
-        if (this.completed || this.player.dying || (this.player.invulnerable && cause !== 'pit')) return;
+        if (this.completed || this.cutscene || this.player.dying || (this.player.invulnerable && cause !== 'pit')) return;
         // Big (yarn): a hit only shrinks the cat. A pit is always the end.
         if (this.player.big && cause !== 'pit') {
             this.player.shrink();

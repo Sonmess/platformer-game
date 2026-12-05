@@ -1,9 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
-import { ENDING, GAME, TITLE } from '../../src/config/constants';
+import { DIALOGUE, ENDING, GAME, STORY, TITLE } from '../../src/config/constants';
+import { TEXTS } from '../../src/config/texts';
 
 // Every screen in both languages, on a computer and a phone (M10 step 3): no text sticks out of the screen, and on the
 // title's Controls and Settings screens none sticks out of their panel. The texts are found through the test API, with
-// their boxes in game px.
+// their boxes in game px. The story (M12 step 11): every sentence of every story scene stays in the dark band, every line
+// of the little scenes in the dialogue box; on the phone the "Preskočiť" button is on screen too.
 
 type Box = { scene: string; text: string; left: number; right: number; top: number; bottom: number };
 const wait = (page: Page, ms: number) => page.evaluate(m => window.__game!.wait(m), ms);
@@ -76,6 +78,64 @@ for (const [language, locale] of [['sk', 'sk-SK'], ['en', 'en-US']] as const) fo
             out.push(...await sticking(page, 'ending'));
             await wait(page, ENDING.SUMMARY_MS + ENDING.CREDITS_RISE_MS);
             out.push(...await sticking(page, 'credits'));
+            expect(out).toEqual([]);
+        });
+
+        test('every story sentence fits in the band, every line of the little scenes in the dialogue box', async ({ page }) => {
+            const out: string[] = [];
+            const T = TEXTS[language];
+            const inside = (b: Box, where: string, area: { left: number; right: number; top: number; bottom: number }) =>
+                b.left < area.left - 0.5 || b.right > area.right + 0.5 || b.top < area.top - 0.5 || b.bottom > area.bottom + 0.5
+                    ? [`${where}: "${b.text}" ${Math.round(b.left)}..${Math.round(b.right)} × ${Math.round(b.top)}..${Math.round(b.bottom)}`] : [];
+            const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+            await page.goto('/');
+            await page.waitForFunction(() => window.__game?.getState().scene === 'Title');
+            const ids = [...STORY.SCENES.map(s => s.id), STORY.EPILOGUE.id];
+            for (const id of ids) {
+                await page.evaluate(story => {
+                    const active = window.__game!.game.scene.getScenes(true).find(s => ['Title', 'Story'].includes(s.scene.key))!;
+                    active.scene.start('Story', { story });
+                }, id);
+                await page.waitForFunction(i => window.__game!.getState().story?.id === i && window.__game!.getState().scene === 'Story', id);
+                await wait(page, STORY.INPUT_DELAY_MS);
+                const lines = T.story[id as keyof typeof T.story];
+                for (let i = 0; i < lines.length; i++) {
+                    await page.waitForFunction(n => window.__game!.getState().story?.line === n, i);
+                    await page.evaluate(() => window.__game!.press(['confirm'], 50));
+                    await page.waitForFunction(() => window.__game!.getState().story?.typed === true);
+                    out.push(...await sticking(page, `story ${id} ${i + 1}`));
+                    const boxes: Box[] = await page.evaluate(() => window.__game!.texts());
+                    const sentence = boxes.find(b => b.scene === 'Story' && flat(b.text) === lines[i]);
+                    expect(sentence, `story ${id} ${i + 1} is on screen`).toBeTruthy();
+                    out.push(...inside(sentence!, `story ${id} ${i + 1}`, { left: 0, right: GAME.WIDTH, top: STORY.BAND.Y, bottom: GAME.HEIGHT }));
+                    if (device === 'phone') expect(boxes.some(b => b.scene === 'Story' && b.text === T.skip), 'the skip button').toBe(true);
+                    if (i < lines.length - 1) await page.evaluate(() => window.__game!.press(['confirm'], 50));
+                }
+            }
+
+            await page.goto('/?play');
+            await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
+            const B = DIALOGUE.BOX;
+            for (const [key, line] of Object.entries(T.dialogue)) {
+                await page.evaluate(k => window.__game!.playCutscene('fit', [{ do: 'say', text: k }]), key);
+                await page.waitForFunction(k => window.__game!.getState().cutscene?.line?.text === k, key);
+                await page.evaluate(() => window.__game!.press(['confirm'], 50));
+                await page.waitForFunction(() => { const l = window.__game!.getState().cutscene?.line; return !!l && l.shown === l.length; });
+                await wait(page, DIALOGUE.FADE_MS);
+                out.push(...await sticking(page, `line ${key}`));
+                const boxes: Box[] = await page.evaluate(() => window.__game!.texts());
+                const said = boxes.find(b => b.scene === 'Game' && flat(b.text) === line);
+                expect(said, `line ${key} is on screen`).toBeTruthy();
+                out.push(...inside(said!, `line ${key}`, { left: B.X, right: B.X + B.W, top: B.Y, bottom: B.Y + B.H }));
+                if (device === 'phone') {
+                    const skip = boxes.find(b => b.scene === 'Touch' && b.text === T.skip);
+                    expect(skip, 'the skip button').toBeTruthy();
+                    expect(skip!.top, 'the skip button under the box').toBeGreaterThan(B.Y + B.H);
+                }
+                await page.evaluate(() => window.__game!.press(['back'], 50));
+                await page.waitForFunction(() => window.__game!.getState().cutscene === null);
+            }
             expect(out).toEqual([]);
         });
     });

@@ -63,6 +63,11 @@
       "preroll": 0,
       "postroll": 1024
     },
+    "assets/own/sfx/chirp": {
+      "samples": 7056,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/claw": {
       "samples": 2205,
       "preroll": 0,
@@ -223,6 +228,11 @@
       "preroll": 0,
       "postroll": 1024
     },
+    "assets/own/sfx/shake": {
+      "samples": 9041,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/shatter": {
       "samples": 5072,
       "preroll": 0,
@@ -230,6 +240,11 @@
     },
     "assets/own/sfx/shrink": {
       "samples": 6615,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/slide": {
+      "samples": 23153,
       "preroll": 0,
       "postroll": 1024
     },
@@ -255,6 +270,61 @@
     },
     "assets/own/sfx/treasure": {
       "samples": 18743,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/voice-bird-1": {
+      "samples": 993,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/voice-bird-2": {
+      "samples": 882,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/voice-bird-3": {
+      "samples": 1323,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/voice-cat-1": {
+      "samples": 1654,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/voice-cat-2": {
+      "samples": 1985,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/voice-cat-3": {
+      "samples": 2426,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/voice-chatter-1": {
+      "samples": 1985,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/voice-chatter-2": {
+      "samples": 2426,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/voice-owl-1": {
+      "samples": 2426,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/voice-owl-2": {
+      "samples": 2867,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/voice-owl-3": {
+      "samples": 3528,
       "preroll": 0,
       "postroll": 1024
     },

@@ -15,7 +15,8 @@ a background cycling through the platform levels, and our own digits for the fon
 Milestone 9 (2026-12-04, mobile: touch buttons, screens by tap, landscape only, fullscreen; ADR 0015) complete;
 deployed on Vercel at https://lost-cat-game.vercel.app/ (the real-phone playtest is still to come). Milestone 10 (2026-12-04, Slovak / English switch, ADR 0016) complete (the English playtest is still to come).
 Milestone 11 (2026-12-04, a lighter build: OGG + MP3 instead of WAV, level music loaded in the background; ADR 0017) complete
-(the sound playtest, mainly loop seams on an iPhone, is still to come). Other ideas are in `docs/backlog.md`. Checklists in
+(the sound playtest, mainly loop seams on an iPhone, is still to come). Milestone 12 (story: the blue bird, scenes between
+levels and short scenes inside levels; ADR 0018) complete (2026-12-05; the playtest of texts and pacing is still to come). Other ideas are in `docs/backlog.md`. Checklists in
 `docs/gameplan.md`.
 
 ## Stack
@@ -85,6 +86,12 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   (`ORIENTATION`) when upright with touch controls on; a playing level pauses via `takePauseRequest()` (Game/River check
   it with the pause key). The title's first tap calls `goFullscreen()`. In specs, leave fullscreen
   (`document.exitFullscreen()`) before `setViewportSize`, or Chromium refuses to resize.
+- Visible area (2026-12-05, after M12): no browser on an iPhone can go full screen, and Firefox there lays its bar over
+  the page, so the game was cut off top and bottom. `src/systems/viewport.ts` (`fitToVisibleArea()`, called in main.ts)
+  sizes and places `#app` (fixed, padded by the safe area in `public/style.css`) from `window.visualViewport` and makes
+  Phaser re-measure at once (`getParentBounds()` + `refresh()`). `tests/e2e/viewport.spec.ts` fakes `visualViewport` (a
+  bar over the page). Full screen on an iPhone = Add to Home Screen: `public/manifest.webmanifest` (`display:
+  fullscreen`, landscape), linked from index.html; `tests/prod/build.spec.ts` checks it and its icons.
 - Production build (M9 step 5): `npm run test:prod` (`playwright.prod.config.ts`, specs in `tests/prod/`, not part of
   `npm test`) builds and serves `dist/` from the sub-folder `/lost-cat/` via `vite preview --base`; no test API there, so
   it checks the page (title, icons, no errors / 404s) and plays by touch. Page icons (`public/favicon.png`,
@@ -124,6 +131,59 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   ~60 ms between presses when the order matters. Play is the default item, so Enter on the title still starts the game.
 - The game boots into the `Title` scene; level specs open `/?play` (dev-only, handled in `Preload`) to start
   straight in `Game` (level 1; `/?play=2` = level 2). Only `boot.spec.ts` and `title.spec.ts` open `/`.
+- Story (M12, ADR 0018): every level start from the title or the results goes through `startLevel(scene, level, entry)`
+  (`src/scenes/Story.ts`); `storyBefore()` (`src/core/story.ts`, pure) puts the `Story` scene first for 'new' / 'next'
+  when `STORY.SCENES` has one before that level (texts `texts().story[id]`), never for 'replay' / 'retry' / `?play`.
+  `StoryPlayer` types the sentences out (Enter / tap = whole sentence or next, Esc = skip). Test API `story`. The animated shot (step 3): one `BeatDef` per
+  sentence in `STORY_SHOTS[id]` (set from `STORY_SETS`, keyframed actors cat/bird/feather, `dark`, `cues` → events),
+  drawn by `Story` from `shotAt()` / `actorAt()` / `cuesBetween()`; a sentence lasts at least its beat (`minMs`). zZz over a
+  sleeper: `src/systems/Snore.ts` (`SNORE`). Test API `story.shot`. On a touch screen (step 11) a tap = Enter and
+  "Preskočiť" (`skipButton()` in tap.ts, `TAP.SKIP`, text `skip`) = Esc: top-right in `Story` (`taps.Story.skip`); in a
+  level scene the `Touch` scene drops the cross for that button under the dialogue box (`touch.mode` 'scene',
+  `taps.Touch.skip`), only taps begun during the scene count. `language.spec.ts` checks every sentence and line fits. Specs that
+  are not about the story call `skipStory(page)` (`tests/e2e/flow.ts`) after starting a level from a screen.
+  The epilogue (step 10): `STORY.EPILOGUE` (`StorySceneDef`, before no level) — after the cottage door shuts, Game starts
+  `Story` with `{ story: 'epilogue' }`, which leads into `Ending` (set `homecoming`: the cottage + `bowl`, `HOME.BOWL`;
+  the cat `cat-eat`, the bird lands on the windowsill). Specs that reach the Ending call `skipEpilogue(page)`.
+- Little scenes inside a level (M12 step 4): `Cutscene` in `src/core/cutscene.ts` (pure; steps `CutStep`: wait, pose, face,
+  walk, jump, say, camera, cue) returns the cat's keys and the step just started; `Game.startCutscene(id)` /
+  `playCutscene()` / `endCutscene()` do each step's side effect (`Player.pose` = an animation instead of its own,
+  `CameraRig.look()` / `release()`, `cutscene:cue`, the `DialogueBox` in `src/systems/`). Meanwhile `killPlayer` does
+  nothing, `state.timeMs` stands still and the Hud fades out (`state.inCutscene`); Enter hurries a line, Esc / P skips
+  (`endOf()` = where the cat ends up; the cues left come with `skipped: true`). Scripts: `CUTSCENES`; lines
+  `texts().dialogue`. Dialogue box (`DIALOGUE`): top of the screen (the cat stands near the bottom), the speaker's portrait
+  left (`SPEAKERS`: portrait sheet, first frame per mood, mouth open = +1; no name plate), 24px text typing at the story's
+  pace, the voice babbling (`dialogue:voice` every `VOICE_EVERY` letters → a random syllable of the speaker's voice).
+  Portraits are drawn from shapes in `tools/sprites.mjs` (`catPortrait()`). Started by
+  `PlatformLevelDef.opening` (`on`: the entries; `?play` passes `skipOpening`) and Tiled rectangles `scene` (property
+  `script`, once a level). Level 1's opening (step 5) `forest-wake` (new game only): the cat asleep in the thicket
+  (`PlatformLevelDef.thicket`, drawn on every start), zZz from `Snore` while `player.pose` is `ANIM.CAT_SLEEP` (test API
+  `zzz`), wake (`cat-wake`), look round, stretch (`cat-stretch`), the `wake` line. `skipStory()` in flow.ts also
+  skips a level opening (`skipOpening()`); `tests/e2e/opening.spec.ts` plays it. Level 1's ending (step 6) `owl-chase`:
+  a Tiled `scene` just past the clearing's pit (cols 241–243, rows 13–14) with the bool property `landing`
+  (`CUTSCENE.LANDING_PROPERTY`: starts only once the cat stands in it, so the thud of the jump wakes the owl), the owl's line
+  `owlPrey` (speaker `owl` in `SPEAKERS`: `portrait-owl` from `owlPortrait()`, voice `voice-owl-1..3`), and a Tiled point `owl`
+  → `src/entities/PerchOwl.ts` (its tree `ASSETS.OWL_TREE`, the boss sprite's `sleep` frame, its own `Snore`) over
+  `OwlChase` (`src/core/owlChase.ts`, pure: asleep → waking → hooting → awake → diving → braking → leaving → gone), moved by
+  the cues `owl-wake` / `owl-dive` (a skipped cue = gone); events `owl:wake` / `owl:swoop`; test API `perchOwl`;
+  `tests/e2e/owlchase.spec.ts`. A walk step may go to a named place (`x: 'goal'`, `resolvePlaces()`) and dash (`run` →
+  `Player.sprint`). The goal does not count during a scene; it does on the next step after. Level 1's `exit` is the rock with
+  the hole (`exit-hole`, `at: 'mapEnd'`, `front`: in front of the cat, no fireflies), drawn over the old tile cave. Test API `cutscene` (`line`), `cutsceneLog`, `hud.shown`, `playCutscene(id, steps?)`; `tests/e2e/cutscene.spec.ts`.
+  Level 2's opening (step 7) `cave-slide` (`on: ['new', 'next']`): a `slide` step (`Cutscene.slideAt` = 0..1 down the rock, t²;
+  Game puts the cat on it with `Player.slideTo()` — gravity off, sprite tilted, `cat-slide` — and lets it fly off the lip with
+  `endSlide()`; the step lasts until it lands) along `PlatformLevelDef.slide` (top/lip in px of the `entrance` image
+  `cave-slide`, tools/exit.mjs `SLIDE`), then the `shake` cue + `cat-shake` and two lines. Events `slide:start`, `slide:dust`;
+  test API `player.sliding`; `tests/e2e/slide.spec.ts`. The level's spawn (col 10) is where the cat lands.
+  Seeds for levels 3–5 (step 9; no story scene before level 5, and level 3's opening has no line: the scene before it speaks):
+  openings `dusk-arrive` (level 3: a `place` step puts the cat in the cave mouth, cue
+  `emerge` fades it in, cue `glint` sparkles the Tiled `glint` points → `story:glint`) and `jetty-home` (level 5: from the
+  boat, `sniff` cue + `cat-sniff`), both `['new', 'next']`; level 3's Tiled `scene` `boat-bird` (col 184). Named places:
+  `goal`, `spawn` (`CUTSCENE.PLACE`) and Tiled `place` points by name. The blue bird in a level: Tiled point `bird` (name =
+  id; bools `arrives`, `opening`) → `src/entities/PerchBird.ts` over `BirdFlight` (`src/core/birdFlight.ts`), cues
+  `<id>:in|chirp|off` (`BIRD_PROP`). A scene whose last step walks / jumps into the goal ends with the level
+  (`Cutscene.finishing`); a skip that ends in the goal completes it too. Speaker `bird`; the cat's moods `chatter`, `happy`
+  and `SpeakerDef.moodVoice` (`dialogue:voice` carries the mood). Test API `birds`, `cutsceneLog.glints`;
+  `tests/e2e/levelscenes.spec.ts`.
 - Levels are data (M4): `LEVELS` in constants (map key, ground tiles, crumble strip, parallax layers, sky colour, name),
   maps imported in `src/levels/index.ts`. `Game.init({ level })` (1-based, clamped by `levelNumber()`), `state.level`
   carries it; results and game over restart `state.level`. Platform textures are baked per level in `Game.create`
@@ -295,7 +355,7 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   swap plain centre tiles for variants by position (`tileVariant()` in `src/core/tiles.ts`, `GROUND_TILES` in constants;
   a unit test checks the gids against the generator's JSON). Swap `tile.index` after the collision setup: the tile keeps
   its collision flags.
-- Level 2 `src/levels/level2.json` "Jaskyňa" (ADR 0010): 200 cols, `cave` tile style; 0–29 entrance (first stalactite), 30–61 hedgehog + stalactites + pit 52–55, 62–99 chasm 66–84 (platform row 13, limestone crumbles,
+- Level 2 `src/levels/level2.json` "Jaskyňa" (ADR 0010): 200 cols, `cave` tile style; 0–29 entrance (the slide rock at cols 0–10, spawn col 10, first stalactite), 30–61 hedgehog + stalactites + pit 52–55, 62–99 chasm 66–84 (platform row 13, limestone crumbles,
   ledge 85–88, snake 92–95), 100–134 roots (cliff 107–118 only via the root at col 105, a secret room inside it at cols 113–118 rows 12–14 entered
   from the floor on its right, root over pit 123–128),
   135–171 snake, pit 148–151, stalactite corridor 156–168, 172–199 two hedgehogs side by side (174–177, 179–183), crumbles over pit 184–191, goal at 198–199
@@ -381,11 +441,12 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   108, 144, 172. `route.spec.ts` has a "level 3" describe (six tests).
 - Level `src/levels/level1.json` uses that tileset (autotiled 3×3 block); it opens in Tiled because the
   tileset image path is relative to the map. The JSON is the source of truth (edit it in Tiled or with a script).
-  230 columns: cols 0–113 are the M1 course (run, pits, wall, climb); 113–136 hedgehogs (ground + ledge),
+  260 columns: cols 0–113 are the M1 course (run, pits, wall, climb); 113–136 hedgehogs (ground + ledge),
   136–157 moving platforms over a wide pit up to a cliff, 157–190 a crumbling bridge under a crow, 190–229 the
-  finale (spikes, an up-and-down crow, a hedgehog) and the cave. Checkpoints at 56, 73, 113, 136, 157, 190; a checkpoint's trigger reaches `CHECKPOINT.TRIGGER_TILES` above its campfire
+  finale (M12 step 6 rework: off the snake's cliff, hedgehog 200–206, an up-and-down crow at col 210, hedgehog 214–220, pit
+  224–226 with a silver feather), 230–259 the owl's clearing (campfire 230, the owl's tree at col 234, pit 238–240, the scene
+  241–243, the rock with the small hole, `exit-hole`, cols 251–259, goal 253–254). Checkpoints at 56, 73, 113, 136, 157, 190, 230; a checkpoint's trigger reaches `CHECKPOINT.TRIGGER_TILES` above its campfire
   (a jump over it counts).
   M3 additions: at the start a trunk (col 1, ledge row 7 cols 3–5, silver feather) and a vine (col 7, three blue
   feathers); a trunk at col 59 up to a ledge (row 7, cols 61–63, gold feather) over the wide pit; snakes at 76–79 and on
-  the finale cliff 193–195; a vine at col 219 (ends at row 13: reached by jumping with up held) to the cave roof (silver).
-  84 feather points in all.
+  the finale cliff 193–195. 84 feather points in all.

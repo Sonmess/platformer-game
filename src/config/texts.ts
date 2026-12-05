@@ -25,6 +25,36 @@ const sk = {
         MEOW_LABEL_TOUCH: 'mňau'        // on a touch screen there is no X key: the meow has its button
     },
     orientation: 'Otoč telefón na šírku',
+    // The button that skips a story scene or a little scene in a level (M12 step 11), on a touch screen.
+    skip: 'Preskočiť',
+    // The story (M12): the scenes between the levels, one sentence per page (24px, it wraps into at most two rows).
+    // Lines spoken in the dialogue box in the little scenes inside the levels (CUTSCENES): two rows at most.
+    dialogue: {
+        wake: 'Kde som sa to zobudila? Bojím sa a chcem ísť domov do peliešku.',
+        owlPrey: 'Húhú, vidím ľahkú korisť, húúhú.',
+        slideClose: 'Uf, to bolo tesné!',
+        slideLucky: 'Ešte šťastie, že tu bol ten otvor.',
+        birdChip: 'Čip čip čip!',
+        catChatter: 'Ekekek kekeke!',
+        smellHome: 'Cítim vôňu domova.'
+    } as Record<string, string>,
+    story: {
+        intro: [
+            'Jedno tiché popoludnie pristál pri chalúpke modrý vtáčik.',
+            'Mačka sa za ním rozbehla — až hlboko do lesa.',
+            'Keď sa zotmelo, schúlila sa v húštine a zaspala.'
+        ] as readonly string[],
+        dusk: [
+            'Vonku sa stmievalo. Tento les mačka vôbec nepoznala.'
+        ] as readonly string[],
+        river: [
+            'Pri jazere čakala lodička. Vtáčik si na ňu sadol, akoby ju volal.'
+        ] as readonly string[],
+        epilogue: [
+            'Doma bola teplá miska a svetlo v okne.',
+            'A na parapete sedel modrý vtáčik — tentoraz ako kamarát.'
+        ] as readonly string[]
+    },
     // The browser tab (set when the language changes; index.html holds the English one for search engines and link cards).
     pageTitle: 'Lost Cat — pixelová plošinovka v prehliadači aj na mobile',
     ending: {
@@ -147,6 +177,33 @@ const en: Texts = {
         MEOW_LABEL_TOUCH: 'meow'
     },
     orientation: 'Turn your phone sideways',
+    skip: 'Skip',
+    dialogue: {
+        wake: "Where did I wake up? I'm scared. I want to go home to my bed.",
+        owlPrey: 'Hoo-hoo, I see easy prey, hoo-hooo.',
+        slideClose: 'Phew, that was close!',
+        slideLucky: 'Lucky that hole was there.',
+        birdChip: 'Chip chip chip!',
+        catChatter: 'Ekekek kekeke!',
+        smellHome: 'I can smell home.'
+    },
+    story: {
+        intro: [
+            'One quiet afternoon, a little blue bird landed by the cottage.',
+            'The cat ran after it — deep, deep into the forest.',
+            'When night fell, the cat curled up in a thicket and fell asleep.'
+        ],
+        dusk: [
+            'Dusk was falling. The cat had never seen this forest before.'
+        ],
+        river: [
+            'A little boat waited by the lake. The blue bird sat on it, as if calling.'
+        ],
+        epilogue: [
+            'At home there was a warm bowl and a light in the window.',
+            'And on the windowsill sat the little blue bird — a friend this time.'
+        ]
+    },
     pageTitle: 'Lost Cat — a pixel art platformer for browser and mobile',
     ending: {
         TITLE: 'The cat is home!',

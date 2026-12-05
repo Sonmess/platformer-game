@@ -52,7 +52,7 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
 ### Vlastná grafika projektu — `own/`
 
 - **Mačka** (`cat-idle`, `cat-run`, `cat-jump`, `cat-meow`, `cat-hurt`, `cat-claw`, hlávka do HUD `cat-head`), **pierka** (`feather-normal`, `feather-silver`, `feather-gold`), **klbko vlny** (`yarn`), **ohnisko** (`campfire-unlit`, `campfire-lit`),
-  **stalaktit** (`stalactite`), **zlatá rybička** (`golden-fish`), **netopier** (`bat-hang`, `bat-fly`, `bat-scared`, `bat-branch`), **prasklina** (`secret-crack`), **ježko** (`hedgehog-walk`, `hedgehog-scared`), **vrana** (`crow-fly`, `crow-scared`) a **hadík** (`snake-slither`, `snake-warn`, `snake-spray`) nakreslené pre tento projekt
+  **stalaktit** (`stalactite`), **zlatá rybička** (`golden-fish`), **netopier** (`bat-hang`, `bat-fly`, `bat-scared`, `bat-branch`), **prasklina** (`secret-crack`), **ježko** (`hedgehog-walk`, `hedgehog-scared`), **vrana** (`crow-fly`, `crow-scared`), **modrý vtáčik z príbehu** (`bird`, sojka modrá — vlastná kresba podľa vzhľadu tohto vtáka), **spiaca, prebúdzajúca sa a naťahujúca sa mačka, mačka na šmykľavke, otriasajúca sa a ňuchajúca a jediaca mačka a zZz** (`cat-sleep`, `cat-wake`, `cat-stretch`, `cat-slide`, `cat-shake`, `cat-sniff`, `cat-eat`, `zzz`), **portréty mačky, sovy a sojky do dialógov** (`portrait-cat`, `portrait-owl`, `portrait-bird`), **húština** (`thicket`, `thicket-front`) a **hadík** (`snake-slither`, `snake-warn`, `snake-spray`) nakreslené pre tento projekt
   ako textový pixel art v `tools/sprites.mjs`; PNG generuje `node tools/sprites.mjs`. Bez cudzej licencie, patrí projektu.
 - **Dlaždice terénu** (`tiles/grass.png` v leveli 1, `tiles/cave.png` v jaskyni, `tiles/dusk.png` v lese za súmraku; `tiles/bricks.png` a `tiles/rock.png` pripravené pre ďalšie levely; prepadávacie plošiny `tiles/crumble-*.png`) —
   kreslené procedurálne pre tento projekt skriptom `tools/tiles.mjs`; PNG generuje `node tools/tiles.mjs`. Bez cudzej
@@ -61,7 +61,7 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
   (`cat-climb`) — textový pixel art v `tools/sprites.mjs`, ako ostatné postavy.
 - **Obloha za súmraku** (`parallax/dusk-sky.png`) — vrstva kreslená procedurálne skriptom `tools/parallax.mjs`; v leveli 3
   ju dopĺňajú vrstvy lesa Tall Forest, len tónované. Bez cudzej licencie, patrí projektu.
-- **Rekvizity za svitania** (`dawn/`: sova z boku (boss), balvan s puklinou, chalúpka a plôtik) — kreslené procedurálne pre tento projekt skriptom
+- **Rekvizity za svitania** (`dawn/`: sova z boku (boss, aj spiaca na konci levelu 1), balvan s puklinou, chalúpka, plôtik a mačacia miska s parou) — kreslené procedurálne pre tento projekt skriptom
   `tools/dawn.mjs`; bez cudzej licencie, patria projektu. Zvuky strmhlavého letu sovy a dverí chalúpky (`sfx/screech`, `sfx/door`, `sfx/door-shut`) zo `tools/sfx.mjs`.
 - **Terén a dosky za svitania** (`tiles/dawn.png`, `tiles/crumble-dawn.png`) — prefarbené vlastné dlaždice, skript
   `tools/tiles.mjs`; bez cudzej licencie, patria projektu.
@@ -73,9 +73,10 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
   procedurálne pre tento projekt skriptom `tools/river.mjs`; bez cudzej licencie, patria projektu.
 - **Východ z jaskyne** (`exit/exit-arch.png`), **ústie jaskyne** na začiatku levelu 3 (`exit/exit-caveMouth.png`) a
   **jazero s lodičkou** na jeho konci (`exit/exit-lake.png`) a **mólo s lodičkou** na začiatku levelu 5
-  (`exit/exit-jetty.png`) — kreslené procedurálne pre tento projekt skriptom
+  (`exit/exit-jetty.png`), **skala s malým otvorom** na konci levelu 1 (`exit/exit-hole.png`), **starý strom sovy**
+  (`exit/owl-tree.png`) a **skalná šmykľavka z tunela** na začiatku levelu 2 (`exit/cave-slide.png`) — kreslené procedurálne pre tento projekt skriptom
   `tools/exit.mjs` (ďalšie dva návrhy oblúka sa dajú vyrobiť tým istým skriptom); bez cudzej licencie, patria projektu.
-- **Zvukové efekty** (`sfx/`: skok, dopad, pierko, život späť, klbko (nafúknutie / zmenšenie), ohnisko, smrť, cieľ, mňau, švihnutie pazúrikmi, útek nepriateľa, syčanie a striekanie jedu hadíka, chytenie a šplhanie, uvoľnenie a rozbitie stalaktitu, objavenie tajnej miestnosti, zlatá rybička, pišťanie netopiera, vystrašenie, praskanie a zrútenie plošiny, koniec hry, skok a šplechnutie lodičky, náraz, zvonček bóje, pád z vodopádu a dopad, štebot a ponor bobra, žblnkanie víru, prasknutie povrazu, oňuchávanie ježka, hryzenie bobra, pitie srnky, húkanie sovy, kliknutia v menu) — 8-bitové zvuky syntetizované pre tento
+- **Zvukové efekty** (`sfx/`: skok, dopad, pierko, život späť, klbko (nafúknutie / zmenšenie), ohnisko, smrť, cieľ, mňau, švihnutie pazúrikmi, útek nepriateľa, syčanie a striekanie jedu hadíka, chytenie a šplhanie, uvoľnenie a rozbitie stalaktitu, objavenie tajnej miestnosti, zlatá rybička, pišťanie netopiera, vystrašenie, praskanie a zrútenie plošiny, koniec hry, skok a šplechnutie lodičky, náraz, zvonček bóje, pád z vodopádu a dopad, štebot a ponor bobra, žblnkanie víru, prasknutie povrazu, oňuchávanie ježka, hryzenie bobra, pitie srnky, húkanie sovy, čvirikanie modrého vtáčika, hlas mačky, sovy a sojky v dialógoch, cvakanie mačky na vtáčika, šmýkanie po skale a otriasanie srsti, kliknutia v menu) — 8-bitové zvuky syntetizované pre tento
   projekt skriptom `tools/sfx.mjs`; súbory .ogg + .mp3 generuje `node tools/sfx.mjs` (cez `tools/encode.mjs`). Bez cudzej licencie, patrí projektu.
 - **Hudba** (`music/forest`, `cave`, `dusk`, `river`, `dawn`, `boss`, `title` a `ending`, každá ako .ogg aj .mp3) — pokojné 8-bitové slučky (~30 s) skomponované pre tento projekt v
   `tools/music.mjs`; súbory .ogg + .mp3 generuje `node tools/music.mjs` (cez `tools/encode.mjs`, kódovač `wasm-media-encoders`, MIT,

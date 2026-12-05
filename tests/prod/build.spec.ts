@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { test, expect, type CDPSession, type Page } from '@playwright/test';
-import { GAME, TITLE, TOUCH } from '../../src/config/constants';
+import { GAME, TAP, TITLE, TOUCH } from '../../src/config/constants';
+import { TEXTS } from '../../src/config/texts';
 import { PROD_BASE } from '../../playwright.prod.config';
 
 // The production build as a player gets it (M9 step 5): served from a sub-folder, on a phone held sideways. There is no
@@ -44,6 +45,12 @@ test('the production build starts from a sub-folder and plays the start of level
         const href = await page.locator(`link[rel="${rel}"]`).getAttribute('href');
         expect((await page.request.get(new URL(href!, page.url()).href)).ok()).toBe(true);
     }
+    // The web app manifest: added to a phone's home screen, the game opens full screen and sideways (on an iPhone the only
+    // way to full screen); its icons are deployed too.
+    const manifestUrl = new URL((await page.locator('link[rel="manifest"]').getAttribute('href'))!, page.url()).href;
+    const manifest = await (await page.request.get(manifestUrl)).json();
+    expect(manifest).toMatchObject({ name: 'Lost Cat', display: 'fullscreen', orientation: 'landscape', start_url: './' });
+    for (const icon of manifest.icons) expect((await page.request.get(new URL(icon.src, manifestUrl).href)).ok()).toBe(true);
     // The link card: an absolute address (social sites need one) to an image that is deployed with the game.
     const card = await page.locator('meta[property="og:image"]').getAttribute('content');
     expect(card).toMatch(/^https:\/\/.+\/og-image\.png$/);
@@ -78,6 +85,21 @@ test('the production build starts from a sub-folder and plays the start of level
     await page.touchscreen.tap(play.x, play.y);
     await page.evaluate(() => document.fullscreenElement ? document.exitFullscreen() : undefined);
     await page.waitForTimeout(1500);
+    // The story's intro (M12): each tap shows a sentence whole, the next tap goes on (three sentences).
+    await page.screenshot({ path: info.outputPath('story.png') });
+    await info.attach('story', { path: info.outputPath('story.png'), contentType: 'image/png' });
+    const middle = await toPage(page, GAME.WIDTH / 2, GAME.HEIGHT / 3);
+    for (let i = 0; i < 2 * TEXTS.sk.story.intro.length; i++) {
+        await page.touchscreen.tap(middle.x, middle.y);
+        await page.waitForTimeout(300);
+    }
+    await page.waitForTimeout(1500);
+    // Level 1's opening (the cat wakes up in the thicket): "Preskočiť" in the top-right corner skips it (M12 step 11).
+    await page.screenshot({ path: info.outputPath('opening.png') });
+    await info.attach('opening', { path: info.outputPath('opening.png'), contentType: 'image/png' });
+    const skip = await toPage(page, GAME.WIDTH - TAP.SKIP.MARGIN - TAP.BUTTON.MIN_W / 4, TAP.SKIP.LEVEL_TOP + TAP.BUTTON.PAD_Y + 4);
+    await page.touchscreen.tap(skip.x, skip.y);
+    await page.waitForTimeout(1000);
 
     // Run right on the cross, jump on the way.
     const cdp = await page.context().newCDPSession(page);
@@ -107,3 +129,4 @@ test('the production build starts from a sub-folder and plays the start of level
     info.annotations.push({ type: 'downloaded', description: `${(total / 1024 / 1024).toFixed(2)} MB in ${got.length} files` });
     expect(total).toBeLessThan(DOWNLOAD_LIMIT_BYTES);
 });
+

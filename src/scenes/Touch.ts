@@ -1,15 +1,18 @@
 import Phaser, { Scene } from 'phaser';
-import { ASSETS, TOUCH } from '../config/constants';
+import { ASSETS, DIALOGUE, TAP, TOUCH } from '../config/constants';
+import { state } from '../core/state';
 import { buttonAt, landsOnDpad, touchKeys, type TouchButton, type TouchKey } from '../core/touch';
-import { touchHeld } from '../systems/Input';
-import { touchControls } from '../systems/tap';
+import { touchHeld, type VirtualKey } from '../systems/Input';
+import { skipButton, touchControls } from '../systems/tap';
 
 /**
  * On-screen touch controls (M9): a scene that runs over every other one from the start (launched by Preload) and, on a
  * touch screen while a level is played, draws the cross and the buttons and writes the keys the fingers hold into
  * `touchHeld` — Input merges them with the keyboard, so the game cannot tell them apart. On the boat (the River scene)
- * the cross only steers sideways and there are no claws. While paused only the pause button shows (to go on). Nothing
- * else here: no gameplay, no events.
+ * the cross only steers sideways and there are no claws. While paused only the pause button shows (to go on). During a
+ * little scene in the level (M12 step 11, `state.inCutscene`) the cat is not the player's: no cross and no buttons, only
+ * "Preskočiť" (= Esc) under the dialogue box, and a tap anywhere else = Enter (hurries the line). Nothing else here: no
+ * gameplay, no events.
  */
 /** Keys that do nothing on the boat: there is nothing to climb and nothing to claw. */
 const NOT_ON_BOAT: readonly TouchKey[] = ['up', 'down', 'claw'];
@@ -25,9 +28,14 @@ export class Touch extends Scene
     /** Shown now, and the keys held (for the test API). */
     visible = false;
     held: TouchKey[] = [];
-    /** Which controls: a platform level's, or the boat's. */
-    mode: 'level' | 'boat' = 'level';
+    /** Which controls: a platform level's, the boat's, or a little scene's (only "Preskočiť"). */
+    mode: 'level' | 'boat' | 'scene' = 'level';
     private drawn = '';
+    private skip!: Phaser.GameObjects.Container;
+    /** Keys a tap pressed during a little scene, held for one frame (Enter, or Esc from the button). */
+    private readonly sceneKeys = new Set<VirtualKey>();
+    /** Fingers that touched down during the scene: only their taps count (not a thumb lifted off the cross). */
+    private readonly sceneFingers = new Set<number>();
 
     constructor ()
     {
@@ -42,6 +50,12 @@ export class Touch extends Scene
         this.gfx = this.add.graphics();
         const m = TOUCH.LAYOUT.buttons.meow;
         this.meowIcon = this.add.image(m.x, m.y, ASSETS.CAT.head.key).setAlpha(TOUCH.ICON_ALPHA).setVisible(false);
+        this.skip = skipButton(this, TAP.SKIP.LEVEL_TOP, () => this.sceneKeys.add('back'), DIALOGUE.DEPTH).setVisible(false);
+        this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => { if (this.mode === 'scene') this.sceneFingers.add(p.id); });
+        this.input.on(Phaser.Input.Events.POINTER_UP, (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+            if (this.mode === 'scene' && this.sceneFingers.has(p.id) && over.length === 0) this.sceneKeys.add('confirm');
+            this.sceneFingers.delete(p.id);
+        });
     }
 
     update ()
@@ -49,12 +63,16 @@ export class Touch extends Scene
         const boat = this.scene.isActive('River') || this.scene.isPaused('River');
         const paused = this.scene.isPaused('Game') || this.scene.isPaused('River');
         const show = touchControls() && (boat || this.scene.isActive('Game') || paused);
-        this.mode = boat ? 'boat' : 'level';
-        if (!show) this.taps.length = 0;           // taps on other screens (the menu) are not button presses
-        const keys = show ? this.read(paused) : new Set<TouchKey>();
+        const inScene = show && !paused && !boat && state.inCutscene;
+        this.mode = boat ? 'boat' : inScene ? 'scene' : 'level';
+        if (!show || inScene) this.taps.length = 0;     // taps on other screens (the menu) are not button presses
+        const keys = show && !inScene ? this.read(paused) : new Set<TouchKey>();
         if (boat) for (const k of NOT_ON_BOAT) keys.delete(k);
         touchHeld.clear();
         for (const k of keys) touchHeld.add(k);
+        if (inScene) for (const k of this.sceneKeys) touchHeld.add(k);
+        this.sceneKeys.clear();
+        this.skip.setVisible(inScene);
         this.visible = show;
         this.held = [...keys].sort();
         this.draw(show, paused, keys);
@@ -83,8 +101,8 @@ export class Touch extends Scene
         if (state === this.drawn) return;
         this.drawn = state;
         const g = this.gfx.clear(), T = TOUCH, L = T.LAYOUT;
-        this.meowIcon.setVisible(show && !paused);
-        if (!show) return;
+        this.meowIcon.setVisible(show && !paused && this.mode !== 'scene');
+        if (!show || this.mode === 'scene') return;
         const disc = (x: number, y: number, r: number, on: boolean) => {
             g.fillStyle(T.FILL, on ? T.PRESSED_ALPHA : T.ALPHA).fillCircle(x, y, r);
             g.lineStyle(1, T.EDGE, on ? T.PRESSED_EDGE_ALPHA : T.EDGE_ALPHA).strokeCircle(x, y, r);

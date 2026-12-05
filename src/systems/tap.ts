@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { HUD, TAP } from '../config/constants';
+import { GAME, HUD, TAP } from '../config/constants';
 import { isTouchDevice } from '../core/touch';
 import { playerSettings, touchControlsOn } from '../core/settings';
 
@@ -70,4 +70,15 @@ export function tapButton (scene: Phaser.Scene, x: number, y: number, label: str
     const button = scene.add.container(x, y, [panel, text]).setDepth(depth);
     onTap(scene, panel as unknown as Tappable, name, fn);
     return button;
+}
+
+/**
+ * "Preskočiť" (M12 step 11): a button in the screen's top-right corner, its top at `top`; tapping it calls `fn`. Listed
+ * for the test API as `skip`.
+ */
+export function skipButton (scene: Phaser.Scene, top: number, fn: () => void, depth = 0): Phaser.GameObjects.Container
+{
+    const button = tapButton(scene, 0, 0, TAP.SKIP.TEXT, 'skip', fn, depth);
+    const panel = button.list[0] as Phaser.GameObjects.Rectangle;
+    return button.setPosition(GAME.WIDTH - TAP.SKIP.MARGIN - panel.width / 2, top + panel.height / 2);
 }

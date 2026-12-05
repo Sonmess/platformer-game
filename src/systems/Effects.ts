@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEATH, DEPTH, JUICE, MEOW, PLAYER_FEEL, POWER, STALACTITE, type FeatherKind } from '../config/constants';
+import { CUTSCENE, DEATH, DEPTH, JUICE, MEOW, PLAYER_FEEL, POWER, STALACTITE, type FeatherKind } from '../config/constants';
 import { EV, events, type DeathCause } from '../core/events';
 import type { ClimbKind } from '../core/climb';
 import type { ClawSwipe } from '../core/claw';
@@ -41,6 +41,8 @@ export class Effects
     private readonly climbBits: Record<ClimbKind, Phaser.GameObjects.Particles.ParticleEmitter>;
     /** Stone bits: pebbles trickling from a shaking stalactite, pieces where one shatters. */
     private readonly stoneBits: Phaser.GameObjects.Particles.ParticleEmitter;
+    private readonly shakeBits: Phaser.GameObjects.Particles.ParticleEmitter;
+    private readonly glintSparks: Phaser.GameObjects.Particles.ParticleEmitter;
     private readonly pebbleTimers: Phaser.Time.TimerEvent[] = [];
     private readonly treasureSparks: Phaser.GameObjects.Particles.ParticleEmitter;
     private readonly handlers: [string, (...args: never[]) => void][];
@@ -101,7 +103,9 @@ export class Effects
         }).setDepth(DEPTH.EFFECTS);
         this.climbBits = { trunk: bits(JUICE.CLIMB.TINT.trunk), vine: bits(JUICE.CLIMB.TINT.vine) };
         this.stoneBits = bits(JUICE.STALACTITE.TINT);
+        this.shakeBits = bits(JUICE.SLIDE.SHAKE_TINT);
         this.treasureSparks = sparks(JUICE.TREASURE.tint);
+        this.glintSparks = sparks(JUICE.GLINT.TINT);
 
         this.handlers = [
             [EV.PLAYER_JUMP, this.onJump],
@@ -112,6 +116,22 @@ export class Effects
             [EV.STALACTITE_SHATTER, this.onStalactiteShatter],
             [EV.PLAYER_RESPAWN, this.stopPebbles],
             [EV.PLAYER_LAND, this.onLand],
+            // Level 2's opening: out of the dark tunnel (the cat fades in), dust off the rock, the dust shaken out of the fur.
+            [EV.SLIDE_START, () => {
+                this.player.sprite.setAlpha(0);
+                this.scene.tweens.add({ targets: this.player.sprite, alpha: 1, duration: CUTSCENE.SLIDE.FADE_IN_MS });
+            }],
+            [EV.SLIDE_DUST, ({ x, y }: { x: number; y: number }) => this.dust.explode(JUICE.SLIDE.DUST, x, y)],
+            [EV.CUTSCENE_CUE, ({ cue, skipped }: { cue: string; skipped: boolean }) => {
+                const body = this.player.body;
+                if (cue === CUTSCENE.SLIDE.SHAKE_CUE && !skipped) this.shakeBits.explode(JUICE.SLIDE.SHAKE_BITS, body.center.x, body.center.y);
+                if (cue === CUTSCENE.EMERGE.CUE && !skipped) {
+                    // Out of the dark (the cave mouth behind it): the cat fades in as it walks out.
+                    this.player.sprite.setAlpha(0);
+                    this.scene.tweens.add({ targets: this.player.sprite, alpha: 1, duration: CUTSCENE.EMERGE.MS });
+                }
+            }],
+            [EV.STORY_GLINT, this.onGlint],
             [EV.PLAYER_DIE, this.onDie],
             [EV.PLAYER_RESPAWN, this.onRespawn],
             [EV.COIN_COLLECT, this.onCoin],
@@ -148,7 +168,7 @@ export class Effects
     /** Live particles across all emitters; exposed to the test API. */
     get particles (): number
     {
-        return [this.dust, ...Object.values(this.coinSparks), this.lifeSparks, this.powerSparks, this.fireSparks, this.deathBits, this.scareDrops, this.furPuff, this.poisonDrops, ...Object.values(this.climbBits), this.stoneBits, this.treasureSparks]
+        return [this.dust, ...Object.values(this.coinSparks), this.lifeSparks, this.powerSparks, this.fireSparks, this.deathBits, this.scareDrops, this.furPuff, this.poisonDrops, ...Object.values(this.climbBits), this.stoneBits, this.shakeBits, this.treasureSparks, this.glintSparks]
             .reduce((n, e) => n + e.getAliveParticleCount(), 0);
     }
 
@@ -397,6 +417,27 @@ export class Effects
             },
             onComplete: () => sprite.setScale(to)
         });
+    }
+
+    /** A scene's `glint` cue: a star of light swells and shrinks (twice) over the point, a few sparks fly off it. */
+    private onGlint ({ x, y }: { x: number; y: number }): void
+    {
+        const G = JUICE.GLINT;
+        const star = this.scene.add.graphics().setDepth(DEPTH.EFFECTS);
+        const size = { k: 0 };
+        const draw = () => {
+            const arm = G.ARM_PX * size.k, tip = arm / 3;
+            star.clear();
+            star.fillStyle(G.COLOR, G.HALO_ALPHA).fillCircle(x, y, G.HALO_PX * size.k);
+            star.lineStyle(G.LINE, G.COLOR, 1);
+            star.lineBetween(x - arm, y, x + arm, y).lineBetween(x, y - arm, x, y + arm);
+            star.lineBetween(x - tip, y - tip, x + tip, y + tip).lineBetween(x - tip, y + tip, x + tip, y - tip);
+        };
+        this.scene.tweens.add({
+            targets: size, k: 1, duration: G.MS / (2 * G.TWINKLES), yoyo: true, repeat: G.TWINKLES - 1,
+            onUpdate: draw, onComplete: () => star.destroy()
+        });
+        this.glintSparks.explode(G.SPARKS, x, y);
     }
 
     /** Hit while big: the same flicker, and blink while invulnerable. */

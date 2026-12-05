@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
-import { AUDIO, JUICE, PLAYER_FEEL, SETTINGS, type FeatherKind } from '../config/constants';
+import { AUDIO, CUTSCENE, JUICE, PLAYER_FEEL, SETTINGS, SPEAKERS, type FeatherKind } from '../config/constants';
 import { playerSettings, volumeFactor } from '../core/settings';
 import { EV, events } from '../core/events';
 import { nearView } from './view';
 
-type Sfx = typeof AUDIO.SFX[keyof typeof AUDIO.SFX];
+type Sfx = { readonly key: string; readonly volume: number; readonly detune: number };
 
 /**
  * Keys of recently played sounds, newest last; read by the test API. Module-level, because the
@@ -64,6 +64,20 @@ export class SoundEffects
             [EV.SHORE_ACT, ({ animal }: { animal: string }) => this.play(animal === 'beaver' ? AUDIO.SFX.GNAW : animal === 'deer' ? AUDIO.SFX.DRINK : AUDIO.SFX.SNIFF)],
             [EV.SHORE_SPLASH, () => this.play(AUDIO.SFX.DIVE)],
             [EV.OWL_HOOT, () => this.play(AUDIO.SFX.HOOT)],
+            [EV.OWL_WAKE, () => this.play(AUDIO.SFX.HOOT)],
+            [EV.SLIDE_START, () => this.play(AUDIO.SFX.SLIDE)],
+            [EV.CUTSCENE_CUE, ({ cue, skipped }: { cue: string; skipped: boolean }) => {
+                if (skipped) return;
+                if (cue === CUTSCENE.SLIDE.SHAKE_CUE) this.play(AUDIO.SFX.SHAKE);
+                else if (cue === CUTSCENE.SNIFF_CUE) this.play(AUDIO.SFX.SNIFF);
+            }],
+            [EV.OWL_SWOOP, () => this.play(AUDIO.SFX.SCREECH)],
+            [EV.BIRD_CHIRP, () => this.play(AUDIO.SFX.CHIRP)],
+            [EV.DIALOGUE_VOICE, ({ who, mood }: { who: string; mood?: string }) => {
+                const speaker = SPEAKERS[who];
+                const voice = (mood !== undefined ? speaker?.moodVoice?.[mood] : undefined) ?? speaker?.voice ?? [];
+                if (voice.length) this.play(voice[Math.floor(Math.random() * voice.length)]);
+            }],
             [EV.BOULDER_HIT, () => this.play(AUDIO.SFX.CRACK)],
             [EV.MENU_MOVE, () => this.play(AUDIO.SFX.MENU_MOVE)],
             [EV.MENU_SELECT, () => this.play(AUDIO.SFX.MENU_SELECT)],

@@ -1,5 +1,5 @@
 import Phaser, { Scene } from 'phaser';
-import { ASSETS, FEATHERS, GAME, HUD, JUICE, LIVES, OWL_BOSS } from '../config/constants';
+import { ASSETS, CUTSCENE, FEATHERS, GAME, HUD, JUICE, LIVES, OWL_BOSS } from '../config/constants';
 import { EV, events } from '../core/events';
 import { state } from '../core/state';
 import { touchControls } from '../systems/tap';
@@ -72,6 +72,10 @@ export class Hud extends Scene
         events.on(EV.BOSS_DEFEAT, this.onBossDefeat, this);
         events.on(EV.PLAYER_MEOW, this.onMeow, this);
         events.on(EV.LIVES_CHANGE, this.onLives, this);
+        // A little scene in the level: the dialogue box takes the top of the screen, the HUD steps aside meanwhile.
+        this.cameras.main.setAlpha(state.inCutscene ? 0 : 1);
+        events.on(EV.CUTSCENE_START, this.onCutsceneStart, this);
+        events.on(EV.CUTSCENE_END, this.onCutsceneEnd, this);
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
             events.off(EV.COIN_COLLECT, this.onCoin, this);
             events.off(EV.BOSS_START, this.onBossLives, this);
@@ -80,7 +84,32 @@ export class Hud extends Scene
             events.off(EV.BOSS_DEFEAT, this.onBossDefeat, this);
             events.off(EV.PLAYER_MEOW, this.onMeow, this);
             events.off(EV.LIVES_CHANGE, this.onLives, this);
+            events.off(EV.CUTSCENE_START, this.onCutsceneStart, this);
+            events.off(EV.CUTSCENE_END, this.onCutsceneEnd, this);
         });
+    }
+
+    private onCutsceneStart (): void
+    {
+        this.fadeTo(0);
+    }
+
+    private onCutsceneEnd (): void
+    {
+        this.fadeTo(1);
+    }
+
+    private fadeTo (alpha: number): void
+    {
+        const camera = this.cameras.main;
+        this.tweens.killTweensOf(camera);
+        this.tweens.add({ targets: camera, alpha, duration: CUTSCENE.HUD_FADE_MS });
+    }
+
+    /** The HUD is shown (not faded out for a little scene); exposed to the test API. */
+    get shownNow (): boolean
+    {
+        return this.cameras.main.alpha > 0;
     }
 
     get coinsLabel (): string

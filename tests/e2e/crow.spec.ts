@@ -2,8 +2,8 @@ import { test, expect, type Page } from '@playwright/test';
 import { ENEMY, PLAYER, TILE } from '../../src/config/constants';
 import { CROWS } from './landmarks';
 
-// The up-and-down crow of the finale (src/levels/level1.json), above flat ground (row 15): spikes end two tiles
-// to its left and a hedgehog patrols from four tiles to its right, so the cat stays within 3 tiles of it.
+// The up-and-down crow of the finale (src/levels/level1.json, col 210), above flat ground (row 15) between two hedgehogs:
+// one patrols up to three tiles to its left, the other from four tiles to its right, so the cat stays within 2 tiles of it.
 const VERTICAL = CROWS.findIndex(c => c.vertical);
 const PATH = { x: CROWS[VERTICAL].x + CROWS[VERTICAL].width / 2, top: CROWS[VERTICAL].y, bottom: CROWS[VERTICAL].y + CROWS[VERTICAL].height };
 const GROUND_Y = 15 * TILE - PLAYER.HEIGHT / 2;
@@ -24,7 +24,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('the crow flies up and down its path and turns to face the cat', async ({ page }) => {
-    await teleport(page, PATH.x - 3 * TILE);
+    await teleport(page, PATH.x - 2 * TILE);
     const ys: number[] = [];
     for (let i = 0; i < 14; i++) {
         const c = await crow(page);
@@ -37,7 +37,7 @@ test('the crow flies up and down its path and turns to face the cat', async ({ p
     expect(Math.max(...ys)).toBeLessThanOrEqual(PATH.bottom);
     expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(4 * TILE);
 
-    await teleport(page, PATH.x + 3 * TILE);
+    await teleport(page, PATH.x + 2 * TILE);
     await wait(page, 100);
     expect((await crow(page)).dir).toBe(1);
 });
@@ -50,7 +50,7 @@ test('touching the crow kills the cat', async ({ page }) => {
 
 test('a meow scares it in mid-air: it freezes, harmless, then flies on', async ({ page }) => {
     await page.evaluate(() => window.__game!.press(['right'], 30));        // face right
-    await teleport(page, PATH.x - 3 * TILE);
+    await teleport(page, PATH.x - 2 * TILE);
     await waitForCrow(page, 'low');
     await page.evaluate(() => window.__game!.press(['meow'], 50));
     await page.waitForFunction(i => window.__game!.getState().enemies.filter(e => e.kind === 'crow')[i].scared, VERTICAL);
@@ -65,7 +65,7 @@ test('a meow scares it in mid-air: it freezes, harmless, then flies on', async (
     await teleport(page, frozen.x, frozen.y);
     await wait(page, 300);
     expect((await state(page)).deaths).toBe(0);
-    await teleport(page, PATH.x - 3 * TILE);                               // off it again, so it may recover
+    await teleport(page, PATH.x - 2 * TILE);                               // off it again, so it may recover
 
     await wait(page, ENEMY.SCARE_MS);
     const after = await crow(page);

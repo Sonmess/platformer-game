@@ -14,12 +14,27 @@ html, body {
     -webkit-tap-highlight-color: transparent;
 }
 
+/* The game's box: the part of the page on screen. src/systems/viewport.ts sets its size and place from the visual
+   viewport (a browser's bars may lie over the page, or it may be zoomed in); these are the values before it runs. The
+   padding keeps the game clear of the notch, the rounded corners and the home bar (the page is drawn under them:
+   viewport-fit=cover). */
 #app {
+    position: fixed;
+    left: 0;
+    top: 0;
     width: 100%;
     height: 100vh;
     height: 100dvh;   /* the visible height on phones (without the browser's bars) */
+    box-sizing: border-box;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    transform-origin: 0 0;
     overflow: hidden;
     display: flex;
     justify-content: center;
     align-items: center;
+}
+
+#game-container {
+    width: 100%;
+    height: 100%;
 }

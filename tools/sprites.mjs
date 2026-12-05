@@ -58,7 +58,13 @@ const PALETTE = {
     1: '#5a4673',   // bat: body and ears
     2: '#33273f',   //   wing membrane
     3: '#ffd85a',   //   eyes
-    4: '#d18cab'    //   inside the ears, the mouth
+    4: '#d18cab',   //   inside the ears, the mouth
+    5: '#24569c',   // blue bird (story, M12): wings and tail; its body is the blue feathers' own blue (F, f)
+    6: '#7a6a58',   // owl (its portrait, M12; the same browns as the side owl of tools/dawn.mjs): feathers
+    7: '#b8a488',   //   breast
+    8: '#4a3e34',   //   dark bars, brows, tuft edges
+    9: '#d8c8a8',   //   facial disc
+    0: '#e0a040'    //   beak (eyes: the golden fish's gold V)
 };
 
 // ── Cat: 32×22 frames, facing right, feet on the bottom row ────────────────────────────────
@@ -201,6 +207,162 @@ const CAT = {
         catFrame({ legs: [leg(1, BACK, true), leg(3, BACK, false), leg(13, FWD, true), leg(15, FWD, false)], head: HEAD_HURT, tail: TAIL_LOW })
     ]
 };
+
+// ── Sleeping cat (the story, M12): 32×22 frames, lying curled up on the bottom rows, facing right ──────────────
+// The body lies on the ground (no legs), the head rests low on the front with the eye shut, the tail curls down round
+// its back. Frame 2 = breathing in: the back rises a pixel.
+const HEAD_ASLEEP = HEAD.map((r, y) => y === 4 ? 'gggggddggg' : r);
+function catSleepFrame (breath)
+{
+    const grid = Array.from({ length: H }, () => Array(W).fill('.'));
+    const put = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H && c !== '.') grid[y][x] = c; };
+    const bodyX = 6, bodyY = H - BODY.length;
+    BODY.forEach((row, y) => [...row].forEach((c, x) => put(bodyX + x, bodyY + y, c)));
+    if (breath) for (let x = 3; x <= 12; x++) put(bodyX + x, bodyY - 1, x % 5 === 2 ? 'd' : 'g');
+    HEAD_ASLEEP.forEach((row, y) => [...row].forEach((c, x) => put(bodyX + 13 + x, bodyY - 3 + y, c)));
+    for (const [x, y] of [[-1, 1], [-2, 2], [-3, 3], [-3, 4], [-2, 5]]) { put(bodyX + x, bodyY + y, 'g'); put(bodyX + x + 1, bodyY + y + 1, 'g'); }
+    return grid.map(r => r.join(''));
+}
+const CAT_SLEEP = [catSleepFrame(false), catSleepFrame(true)];
+
+// ── Waking up (level 1's opening, M12): still lying, the head lifts — a big yawn with the eyes shut, then eyes open ──
+const HEAD_YAWN = HEAD_MEOW.map((r, y) => y === 4 ? 'gggggddggg' : r);
+function catWakeFrame (head, lift)
+{
+    const grid = Array.from({ length: H }, () => Array(W).fill('.'));
+    const put = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H && c !== '.') grid[y][x] = c; };
+    const bodyX = 6, bodyY = H - BODY.length;
+    BODY.forEach((row, y) => [...row].forEach((c, x) => put(bodyX + x, bodyY + y, c)));
+    head.forEach((row, y) => [...row].forEach((c, x) => put(bodyX + 13 + x, bodyY - 3 - lift + y, c)));
+    // The neck under a lifted head.
+    for (let y = bodyY - lift + 4; y < bodyY; y++) for (let x = bodyX + 13; x <= bodyX + 17; x++) put(x, y, 'g');
+    for (const [x, y] of [[-1, 1], [-2, 2], [-3, 3], [-3, 4], [-2, 5]]) { put(bodyX + x, bodyY + y, 'g'); put(bodyX + x + 1, bodyY + y + 1, 'g'); }
+    return grid.map(r => r.join(''));
+}
+// 0 = head up, eyes still shut; 1 = the yawn; 2 = awake, looking ahead.
+const CAT_WAKE = [catWakeFrame(HEAD_ASLEEP, 2), catWakeFrame(HEAD_YAWN, 3), catWakeFrame(HEAD, 2)];
+
+// ── The stretch: front paws reaching forward along the ground, chest down, rump and tail up, eyes squeezed shut ──
+// `dip` = how far the front of the body comes down (the back stays up on the hind legs).
+function catStretchFrame (dip)
+{
+    const grid = Array.from({ length: H }, () => Array(W).fill('.'));
+    const put = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H && c !== '.') grid[y][x] = c; };
+    const bodyX = 5, bodyY = 10;
+    const drop = x => Math.round(dip * Math.min(1, Math.max(0, (x - 4) / 10)));     // per body column
+    // Hind legs standing (far first); front legs short and reaching forward along the ground.
+    for (const l of [leg(2, STAND, true), leg(4, STAND, false)]) l.shifts.forEach((dx, i) => {
+        const y = bodyY + BODY.length + i, paw = i === l.shifts.length - 1, c = paw ? 'w' : l.far ? 'd' : 'g';
+        put(bodyX + l.x + dx, y, c); put(bodyX + l.x + dx + 1, y, c); if (paw) put(bodyX + l.x + dx + 2, y, c);
+    });
+    const frontTop = bodyY + BODY.length + dip;
+    for (const [lx, far] of [[12, true], [14, false]]) {
+        const rows = H - frontTop;
+        for (let i = 0; i < rows; i++) {
+            const y = frontTop + i, paw = i === rows - 1, dx = Math.round(i * dip * 0.9), c = paw ? 'w' : far ? 'd' : 'g';
+            put(bodyX + lx + dx, y, c); put(bodyX + lx + dx + 1, y, c);
+            if (paw) for (let k = 2; k <= 2 + dip; k++) put(bodyX + lx + dx + k, y, c);
+        }
+    }
+    BODY.forEach((row, y) => [...row].forEach((c, x) => put(bodyX + x, bodyY + y + drop(x), c)));
+    const head = dip >= 3 ? HEAD_ASLEEP : HEAD;
+    head.forEach((row, y) => [...row].forEach((c, x) => put(bodyX + 13 + Math.ceil(dip / 2) + x, bodyY - 6 + 2 * dip + y, c)));
+    for (const [x, y] of TAIL_UP) { put(bodyX + x, bodyY + y - 1, 'g'); put(bodyX + x, bodyY + y, 'g'); }
+    return grid.map(r => r.join(''));
+}
+// 0 = going down, 1 = the full stretch.
+const CAT_STRETCH = [catStretchFrame(2), catStretchFrame(4)];
+
+// ── Sliding down the rock (level 2's opening, M12 step 7): flat on its belly, front paws stretched ahead, hind legs back,
+// ears and tail streaming behind, mouth open. Drawn level; the game tilts it to the slope.
+function catSlideFrame ()
+{
+    const grid = Array.from({ length: H }, () => Array(W).fill('.'));
+    const put = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H && c !== '.') grid[y][x] = c; };
+    const bodyX = 6, bodyY = H - BODY.length - 1;
+    // Hind legs stretched back along the rock (far one darker), front paws reaching ahead of the chin.
+    for (let x = 0; x <= 6; x++) { put(x, H - 1, x < 2 ? 'w' : 'd'); put(x, H - 2, x < 2 ? 'w' : 'g'); }
+    for (let x = bodyX + 15; x <= bodyX + 22; x++) { put(x, H - 1, x >= bodyX + 20 ? 'w' : 'g'); put(x, H - 2, x >= bodyX + 21 ? 'w' : 'd'); }
+    BODY.forEach((row, y) => [...row].forEach((c, x) => put(bodyX + x, bodyY + y, c)));
+    HEAD_MEOW.forEach((row, y) => [...row].forEach((c, x) => put(bodyX + 13 + x, bodyY - 4 + y, c)));
+    // The tail streams back, a little up.
+    for (const [x, y] of [[-1, 1], [-2, 0], [-3, 0], [-4, -1], [-5, -1], [-6, -2]]) { put(bodyX + x, bodyY + y, 'g'); put(bodyX + x, bodyY + y + 1, 'g'); }
+    return grid.map(r => r.join(''));
+}
+const CAT_SLIDE = [catSlideFrame()];
+
+// ── Shaking off the dust (after the slide): standing, eyes squeezed shut, body and head swinging a pixel left and right,
+// the fur sticking out in tufts on the back.
+function catShakeFrame (dx, tufts)
+{
+    const base = catFrame({ legs: legsStanding, head: HEAD_ASLEEP, tail: dx > 0 ? TAIL_UP : TAIL_UP.map(([x, y], i) => i >= 4 ? [x + 1, y] : [x, y]) });
+    const grid = base.map(r => [...r]);
+    const out = Array.from({ length: H }, () => Array(W).fill('.'));
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const shift = y < 17 ? dx : 0;                                             // the legs stay put
+        const sx = x - shift;
+        if (sx >= 0 && sx < W && grid[y][sx] !== '.') out[y][x] = grid[y][sx];
+    }
+    for (const [x, y] of tufts) if (out[y + 1]?.[x] && out[y + 1][x] !== '.') out[y][x] = 'g';
+    return out.map(r => r.join(''));
+}
+// ── Sniffing the air (level 5's opening): standing, the head raised on a stretched neck, eyes shut, the nose up; two frames
+// (the head a pixel higher in the second) for the twitch of the nose.
+function catSniffFrame (lift)
+{
+    const grid = catFrame({ legs: legsStanding, head: [], tail: TAIL_UP }).map(r => [...r]);
+    const put = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H && c !== '.') grid[y][x] = c; };
+    const bodyX = 5, bodyY = 10;
+    for (let y = bodyY - 6 - lift + 6; y <= bodyY; y++) for (let x = bodyX + 13; x <= bodyX + 17; x++) put(x, y, 'g');
+    HEAD_ASLEEP.forEach((row, y) => [...row].forEach((c, x) => put(bodyX + 14 + x, bodyY - 6 - lift + y, c)));
+    return grid.map(r => r.join(''));
+}
+const CAT_SNIFF = [catSniffFrame(2), catSniffFrame(3)];
+
+// ── Eating from the bowl (the epilogue, M12 step 10): standing, the head lowered on its neck in front of the front paws,
+// eyes shut; two frames (the head a pixel lower in the second) for the lapping.
+function catEatFrame (dip)
+{
+    const grid = catFrame({ legs: legsStanding, head: [], tail: TAIL_UP }).map(r => [...r]);
+    const put = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H && c !== '.') grid[y][x] = c; };
+    const bodyX = 5, bodyY = 10, headX = bodyX + 15, headY = bodyY - 2 + dip;
+    for (let y = bodyY; y <= headY + 3; y++) for (let x = bodyX + 14; x <= bodyX + 17; x++) put(x, y, 'g');
+    HEAD_ASLEEP.forEach((row, y) => [...row].forEach((c, x) => put(headX + x, headY + y, c)));
+    return grid.map(r => r.join(''));
+}
+const CAT_EAT = [catEatFrame(1), catEatFrame(2)];
+
+const CAT_SHAKE = [
+    catShakeFrame(-1, [[9, 9], [14, 9], [19, 9], [12, 8]]),
+    catShakeFrame(1, [[11, 9], [16, 9], [21, 9], [17, 8]])
+];
+
+// ── "zZz" over a sleeper: 9×9 frames, a small z and a big Z (white, outlined) ─────────────────────────────────────
+const ZZZ = [
+    ['.........', '.........', '.........', '..wwww...', '....w....', '...w.....', '..wwww...', '.........', '.........'],
+    ['.........', '.wwwwww..', '.....w...', '....w....', '...w.....', '..w......', '.wwwwww..', '.........', '.........']
+];
+
+/** A lumpy cluster of leaves `w`×`h` from overlapping circles [x, y, r], lit from the upper left (as the trunk's crown). */
+function leafClump (w, h, blobs)
+{
+    const inside = (x, y) => blobs.find(([bx, by, r]) => (x - bx) ** 2 + (y - by) ** 2 <= r * r);
+    return Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => {
+        const b = inside(x, y);
+        if (!b) return '.';
+        const [bx, by, r] = b;
+        const d = Math.hypot(x - bx + r * 0.35, y - by + r * 0.35) / r;
+        const speckle = (x * 7 + y * 13) % 11 === 0;
+        if (d < 0.55) return speckle ? 'O' : 'Q';
+        if (d < 1.05) return speckle ? 'N' : 'O';
+        return speckle ? 'O' : 'N';
+    }).join(''));
+}
+// ── Thicket (the story, M12): a low dense bush the cat sleeps at (72×40, standing on its bottom row), and a tuft of
+// leaves (44×14) drawn in front of the sleeper, so it lies in the bush rather than beside it. ─────────────────────
+const THICKET = leafClump(72, 40, [[36, 30, 16], [18, 32, 12], [54, 32, 12], [26, 19, 11], [46, 18, 11], [36, 12, 9],
+    [8, 35, 7], [64, 35, 7], [36, 36, 12]]);
+const THICKET_FRONT = leafClump(44, 14, [[8, 11, 6], [19, 10, 6], [30, 11, 6], [39, 12, 5], [14, 13, 4], [25, 13, 4]]);
 
 // ── Climbing cat: 32×22 frames, seen from behind, hugging a vine or trunk ─────────────────────────
 // Back of the head with both ears, a striped back, the tail hanging down; the paws reach out to the sides. Frame 1
@@ -524,6 +686,63 @@ const CROW = {
     ].map(fit)]
 };
 
+// ── Blue bird (the story, M12): a blue jay, 20×16 frames in one sheet, facing right, feet on the bottom row ───────
+// A bold crest swept up and back (light streak f), a blue crown and back in the blue of the feathers it drops (F), a
+// white face with a black necklace and a black line from the grey beak, wings barred black (o) and dark blue (5) with
+// white spots, a barred tail with a white tip, a white belly, grey legs. Frames: sit, blink, chirp (beak open), crouch
+// (before a hop), hop (in the air), fly with the wings up / down, ruffle (crest up, puffed, shaking a feather loose).
+const BIRD_SIT = [
+    '........F...........',
+    '........FFF.........',
+    '.........FfFF.......',
+    '..........FfFFF.....',
+    '..........FFFFFF....',
+    '..........FFwwKww...',
+    '.........FFowwwwoss.',
+    '.........FFowwwwo...',
+    '........FFFFooooo...',
+    '.......FFFFFFwwww...',
+    '......F5o5F5Fwwww...',
+    '.....F5w5o5FFwwww...',
+    '....F5o5w5oFwwww....',
+    '...55o5o5FFwww......',
+    '.5o5o5.....S.S......',
+    'ww5o.......SS.SS....'
+];
+/** `frame` with `[x, y, char]` pixels drawn over it ('.' clears one). */
+const paint = (frame, points) => {
+    const grid = frame.map(r => [...r]);
+    for (const [x, y, ch] of points) grid[y][x] = ch;
+    return grid.map(r => r.join(''));
+};
+const BIRD_EMPTY = '.'.repeat(20);
+const BIRD_FLY = [
+    BIRD_EMPTY, BIRD_EMPTY, BIRD_EMPTY, BIRD_EMPTY,
+    '............F.......',
+    '............FfF.....',
+    '.............FFFF...',
+    '...........FFFwKwss.',
+    '.5o5FFFFFFFFFowwwo..',
+    'ww5o5FFFFFFFFooooo..',
+    '.5o5..wwwwwwwww.....',
+    BIRD_EMPTY, BIRD_EMPTY, BIRD_EMPTY, BIRD_EMPTY, BIRD_EMPTY
+];
+/** A wing as rows of [first x, pixels] from row `top` down. */
+const wing = (top, rows) => rows.flatMap(([x0, px], i) => [...px].map((ch, j) => [x0 + j, top + i, ch]));
+const BIRD_WING_UP = wing(1, [[5, '55'], [5, '5F5'], [5, 'w5FF'], [6, '5o5F'], [6, 'w5FFF'], [7, '5o5FF'], [7, 'FFFFF']]);
+const BIRD_WING_DOWN = wing(10, [[5, '5FFFF5'], [5, '5o5FF'], [5, 'w5o5'], [5, 'w5o'], [5, 'w5']]);
+const BIRD = [
+    BIRD_SIT,
+    paint(BIRD_SIT, [[14, 5, 'S']]),                                                    // blink: the eye shut
+    paint(BIRD_SIT, [[17, 5, 's'], [18, 5, 's'], [17, 6, '.'], [18, 6, '.'], [17, 7, 's'], [18, 7, 's']]),  // chirp: beak open
+    [BIRD_EMPTY, ...BIRD_SIT.slice(0, 14), '.5o5o5....SSSSS.....'],                   // crouch: down a pixel, legs bent
+    [...BIRD_SIT.slice(1, 15), 'ww5o................', BIRD_EMPTY],                     // hop: up a pixel, legs hang
+    paint(BIRD_FLY, BIRD_WING_UP),
+    paint(BIRD_FLY, BIRD_WING_DOWN),
+    paint(BIRD_SIT, [[7, 0, 'F'], [7, 1, 'f'], [6, 1, 'F'], [9, 0, 'F'], [6, 9, 'F'], [5, 10, 'F'],     // ruffle: crest up,
+        [17, 9, 'w'], [17, 10, 'w'], [17, 11, 'w'], [16, 12, 'w'], [4, 11, '5'], [3, 12, '5']])         // feathers puffed
+];
+
 // ── Snake (enemy): 24×12 frames, facing right, lying on the bottom row ───────────────────────────
 // The body is a wave along the ground (tail on the left), drawn from a sine so the two slither frames only shift
 // its phase; the neck rises at the right into a head. Warning: a cobra hood with purple spots flares out and the
@@ -671,6 +890,175 @@ const FIRE = {
     lit: [0, 1, 2, 3].map(f => [...Array(4).fill(blank), ...flameFrame(f), ...FIRE_BASE])
 };
 
+// ── Portraits for the dialogue box (M12): 40×40, a face seen from the front ─────────────────────────────────────
+// Drawn from shapes (ellipses, triangles, pixels) rather than rows, so a mood is a few changed lines. Symmetric about
+// x = 20 (the pixel pairs 19/20): `m(x)` is the mirror column. Frames: calm (mouth shut, open), sad (shut, open) — the
+// box alternates shut/open while the text types.
+const PW = 40, PH = 40;
+const m = x => PW - 1 - x;
+function pcanvas () { return Array.from({ length: PH }, () => Array(PW).fill('.')); }
+function pput (g, x, y, c) { if (y >= 0 && y < PH && x >= 0 && x < PW) g[y][x] = c; }
+function pboth (g, x, y, c) { pput(g, x, y, c); pput(g, m(x), y, c); }
+function pellipse (g, cx, cy, rx, ry, c)
+{
+    for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
+        if (((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1) pput(g, x, y, c);
+    }
+}
+function ptri (g, a, b, c, ch)
+{
+    const side = (p, q, x, y) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]);
+    for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
+        const px = x + 0.5, py = y + 0.5;
+        const s1 = side(a, b, px, py), s2 = side(b, c, px, py), s3 = side(c, a, px, py);
+        if ((s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0)) pput(g, x, y, ch);
+    }
+}
+const mirrorPt = ([x, y]) => [PW - x, y];
+
+function catPortrait ({ sad, open, chatter = false, happy = false })
+{
+    const g = pcanvas();
+    // Ears: perked up, or drooping outwards when sad; pink inside.
+    const ear = sad ? [[3, 22], [4, 7], [16, 13]] : [[5, 19], [8, 3], [17, 12]];
+    const inner = sad ? [[6, 18], [6, 10], [13, 14]] : [[8, 16], [9, 7], [14, 13]];
+    ptri(g, ...ear, 'g');
+    ptri(g, ...ear.map(mirrorPt), 'g');
+    ptri(g, ...inner, 'p');
+    ptri(g, ...inner.map(mirrorPt), 'p');
+    // Head, fuller cheeks, the neck and white chest at the bottom.
+    pellipse(g, 20, 41, 13, 6, 'g');
+    pellipse(g, 20, 42, 7, 5, 'w');
+    pellipse(g, 20, 23.5, 15, 12.5, 'g');
+    pellipse(g, 20, 28, 16.5, 8, 'g');
+    // Tabby marks: three on the forehead, two on each cheek.
+    for (let y = 12; y <= 15; y++) { pput(g, 19, y, 'd'); pput(g, 20, y, 'd'); }
+    for (let y = 13; y <= 15; y++) pboth(g, 16, y, 'd');
+    for (let x = 4; x <= 6; x++) pboth(g, x, 24, 'd');
+    for (let x = 4; x <= 5; x++) pboth(g, x, 26, 'd');
+    // White muzzle (two lobes and a chin), whiskers, the pink nose.
+    pellipse(g, 17.5, 31, 4.5, 3.5, 'w');
+    pellipse(g, 22.5, 31, 4.5, 3.5, 'w');
+    pellipse(g, 20, 34, 4, 2.5, 'w');
+    for (const [x, y] of [[8, 28], [9, 28], [10, 28], [11, 29], [8, 32], [9, 32], [10, 32], [11, 31]]) pboth(g, x, y, 'w');
+    for (let x = 18; x <= 21; x++) pput(g, x, 28, 'p');
+    pput(g, 19, 29, 'p'); pput(g, 20, 29, 'p');
+    // Eyes: green almonds with tall pupils and a glint (top left on both), a dark lid line.
+    for (const [x0, x1, y] of [[12, 15, 21], [11, 16, 22], [11, 16, 23], [12, 15, 24]]) for (let x = x0; x <= x1; x++) pboth(g, x, y, 'e');
+    for (let x = 12; x <= 15; x++) pboth(g, x, 20, 'o');
+    const pupil = sad ? [22, 24] : [21, 24];
+    for (let y = pupil[0]; y <= pupil[1]; y++) for (const x of [13, 14]) pboth(g, x, y, 'K');
+    pput(g, 12, 22, 'w'); pput(g, 24, 22, 'w');
+    if (sad) {
+        // Worried: the lids come down at the outer corners, brows go up towards the middle.
+        for (const x of [11, 12]) pboth(g, x, 21, 'o');
+        for (const [x, y] of [[12, 18], [13, 18], [14, 17], [15, 16], [16, 16]]) pboth(g, x, y, 'd');
+    }
+    // Mouth: a little "ω" (calm) or a frown (sad); open = a dark mouth with the tongue.
+    if (!sad) {
+        for (const [x, y] of [[16, 30], [17, 31], [18, 31], [19, 30]]) pboth(g, x, y, 'o');
+        if (open) {
+            for (let y = 31; y <= 33; y++) for (let x = 18; x <= 21; x++) pput(g, x, y, 'K');
+            pput(g, 19, 33, 'p'); pput(g, 20, 33, 'p');
+        }
+    } else {
+        for (const [x, y] of [[19, 30], [18, 31], [17, 32]]) pboth(g, x, y, 'o');
+        if (open) for (let y = 31; y <= 32; y++) for (let x = 19; x <= 20; x++) pput(g, x, y, 'K');
+    }
+    if (chatter) {
+        // Eyes on the bird: pupils wide and round; the jaw chattering, little fangs showing (open = the jaw dropped).
+        for (let y = 21; y <= 24; y++) for (let x = 12; x <= 15; x++) if (!((y === 21 || y === 24) && (x === 12 || x === 15))) pboth(g, x, y, 'K');
+        pput(g, 13, 21, 'w'); pput(g, 26, 21, 'w');
+        const bottom = open ? 34 : 32;
+        for (let y = 31; y <= bottom; y++) for (let x = 17; x <= 22; x++) pput(g, x, y, 'K');
+        for (const x of [17, 22]) { pput(g, x, 31, 'w'); if (open) pput(g, x, bottom, 'w'); }
+        if (open) { pput(g, 19, bottom, 'p'); pput(g, 20, bottom, 'p'); }
+    }
+    if (happy) {
+        // Eyes shut in a smile (arcs), the mouth a contented "ω".
+        for (let y = 20; y <= 24; y++) for (let x = 11; x <= 16; x++) pboth(g, x, y, 'g');
+        for (const [x, y] of [[11, 23], [12, 22], [13, 21], [14, 21], [15, 22], [16, 23]]) pboth(g, x, y, 'o');
+    }
+    return g.map(r => r.join(''));
+}
+// The owl from the front: ear tufts, round head, pale facial discs, big golden eyes, a hooked beak, a barred breast.
+// Moods: calm, sly (the lids half down, brows slanting in: it has seen its prey).
+function owlPortrait ({ sly, open })
+{
+    const g = pcanvas();
+    ptri(g, [6, 15], [8, 2], [16, 10], '6');
+    ptri(g, ...[[6, 15], [8, 2], [16, 10]].map(mirrorPt), '6');
+    for (const [x, y] of [[8, 3], [8, 4], [9, 5], [9, 6]]) pboth(g, x, y, '8');
+    pellipse(g, 20, 40, 15, 8, '7');
+    for (let y = 33; y < PH; y += 2) for (let x = 8; x <= 19; x++) if ((x + y) % 4 === 0) pboth(g, x, y, '8');
+    pellipse(g, 20, 21, 16.5, 14, '6');
+    pellipse(g, 13.5, 21.5, 7, 6.8, '9');
+    pellipse(g, 26.5, 21.5, 7, 6.8, '9');
+    for (const [x, y] of [[5, 26], [6, 28], [7, 30], [10, 31]]) pboth(g, x, y, '8');                      // speckles on the head
+    // Eyes: big and round, gold with a dark pupil and a glint (top left on both).
+    pellipse(g, 13.5, 21.5, 4.5, 4.5, 'V');
+    pellipse(g, 26.5, 21.5, 4.5, 4.5, 'V');
+    pellipse(g, 13.5, 22, 2.2, 2.4, 'K');
+    pellipse(g, 26.5, 22, 2.2, 2.4, 'K');
+    pput(g, 12, 20, 'w'); pput(g, 25, 20, 'w');
+    if (sly) {
+        // Lids half down over the eyes, brows slanting down towards the beak.
+        for (let y = 17; y <= 20; y++) for (let x = 9; x <= 18; x++) if (((x + 0.5 - 13.5) / 4.6) ** 2 + ((y + 0.5 - 21.5) / 4.6) ** 2 <= 1) pboth(g, x, y, '6');
+        for (let x = 9; x <= 18; x++) if (((x + 0.5 - 13.5) / 4.6) ** 2 + ((21 + 0.5 - 21.5) / 4.6) ** 2 <= 1) pboth(g, x, 20, '8');
+        for (const [x, y] of [[9, 14], [10, 14], [11, 15], [12, 15], [13, 16], [14, 16], [15, 17], [16, 17], [17, 18]]) pboth(g, x, y, '8');
+    } else {
+        for (const [x, y] of [[10, 15], [11, 15], [12, 14], [13, 14], [14, 14], [15, 15], [16, 15]]) pboth(g, x, y, '8');
+    }
+    // The beak: a hook between the eyes; open = the lower half drops and the mouth shows.
+    ptri(g, [17.5, 24], [22.5, 24], [20, open ? 28 : 31], '0');
+    if (open) {
+        for (let x = 19; x <= 20; x++) for (let y = 28; y <= 29; y++) pput(g, x, y, 'K');
+        pput(g, 19, 30, '0'); pput(g, 20, 30, '0');
+    }
+    return g.map(r => r.join(''));
+}
+const PORTRAIT_OWL = [
+    owlPortrait({ sly: false, open: false }), owlPortrait({ sly: false, open: true }),
+    owlPortrait({ sly: true, open: false }), owlPortrait({ sly: true, open: true })
+];
+
+const PORTRAIT_CAT = [
+    catPortrait({ sad: false, open: false }), catPortrait({ sad: false, open: true }),
+    catPortrait({ sad: true, open: false }), catPortrait({ sad: true, open: true }),
+    catPortrait({ sad: false, open: false, chatter: true }), catPortrait({ sad: false, open: true, chatter: true }),       // 4, 5: chattering at the bird
+    catPortrait({ sad: false, open: false, happy: true }), catPortrait({ sad: false, open: true, happy: true })            // 6, 7: happy
+];
+
+// The blue jay from the front (level 3's ending, M12 step 9): its crest up, a blue crown and cheeks, a white face with the
+// black necklace, a bright round eye on each side, a short grey beak (open = the lower half drops).
+function birdPortrait ({ open })
+{
+    const g = pcanvas();
+    // The crest: a tuft swept up from the crown, light streaks in it.
+    ptri(g, [11, 14], [25, 12], [31, 2], 'F');
+    ptri(g, [17, 10], [24, 9], [29, 4], 'f');
+    for (const [x, y] of [[22, 9], [25, 7], [27, 5]]) pput(g, x, y, '5');
+    // Body at the bottom: blue wings at the sides, the white breast.
+    pellipse(g, 20, 41, 17, 9, '5');
+    for (let y = 35; y < PH; y += 2) for (let x = 4; x <= 9; x++) if ((x + y) % 3 === 0) pboth(g, x, y, 'K');
+    pellipse(g, 20, 41, 9, 8, 'w');
+    // The head: blue, a white face, the black necklace round it.
+    pellipse(g, 20, 22, 14, 12, 'F');
+    pellipse(g, 20, 25, 10, 8.5, 'w');
+    for (let x = 9; x <= 31; x++) { const y = Math.round(31 + Math.abs(x - 20) * -0.25 + 2); pput(g, x, y, 'K'); pput(g, x, y + 1, 'K'); }
+    for (const [x, y] of [[9, 26], [10, 28], [11, 30]]) pboth(g, x, y, 'K');
+    // Eyes: round and black, a glint; a dark line from each to the beak.
+    pellipse(g, 13.5, 21.5, 2.6, 2.8, 'K');
+    pellipse(g, 26.5, 21.5, 2.6, 2.8, 'K');
+    pput(g, 12, 20, 'w'); pput(g, 25, 20, 'w');
+    for (const [x, y] of [[16, 23], [17, 24]]) pboth(g, x, y, 'K');
+    // The beak: short and grey, pointing down a little; open = a gap and a pink tongue.
+    ptri(g, [17, 24], [23, 24], [20, open ? 27.5 : 29], 'a');
+    if (open) { for (let x = 18; x <= 21; x++) pput(g, x, 28, 'K'); pput(g, 19, 28, '4'); pput(g, 20, 28, '4'); ptri(g, [17.5, 29], [22.5, 29], [20, 32], 'a'); }
+    return g.map(r => r.join(''));
+}
+const PORTRAIT_BIRD = [birdPortrait({ open: false }), birdPortrait({ open: true })];
+
 // ── Rendering ─────────────────────────────────────────────────────────────────────────────
 const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16), 255];
 
@@ -731,6 +1119,19 @@ write('cat-meow', CAT.meow, true);
 write('cat-hurt', CAT.hurt, true);
 write('cat-claw', CAT.claw, true);
 write('cat-climb', CAT.climb, true);
+write('cat-sleep', CAT_SLEEP, true);
+write('cat-wake', CAT_WAKE, true);
+write('cat-stretch', CAT_STRETCH, true);
+write('cat-slide', CAT_SLIDE, true);
+write('cat-shake', CAT_SHAKE, true);
+write('cat-sniff', CAT_SNIFF, true);
+write('cat-eat', CAT_EAT, true);
+write('zzz', ZZZ, true);
+write('portrait-cat', PORTRAIT_CAT, true);
+write('portrait-owl', PORTRAIT_OWL, true);
+write('portrait-bird', PORTRAIT_BIRD, true);
+write('thicket', [THICKET], true);
+write('thicket-front', [THICKET_FRONT], true);
 write('trunk-bark', [TRUNK_BARK], false);
 write('trunk-roots', [TRUNK_ROOTS], false);
 write('trunk-crown', [TRUNK_CROWN], true);
@@ -757,6 +1158,7 @@ write('hedgehog-scared', HEDGEHOG.scared, true);
 // A black bird vanishes against the dark bushes: a light rim keeps it readable as a hazard.
 write('crow-fly', CROW.fly, true, '', 'L');
 write('crow-scared', CROW.scared, true, '', 'L');
+write('bird', BIRD, true);
 write('snake-slither', SNAKE.slither, true);
 write('snake-warn', SNAKE.warn, true);
 write('snake-spray', SNAKE.spray, true);

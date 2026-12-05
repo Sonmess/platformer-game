@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { PLAYER, TILE } from '../../src/config/constants';
+import { skipStory } from './flow';
 
 // Landmark in src/levels/level1.json: columns 90-107 are flat ground.
 const GROUND_Y = 15 * TILE - PLAYER.HEIGHT / 2;
@@ -70,6 +71,7 @@ test('Q in the pause menu goes to the title, and a new game starts clean', async
 
     await wait(page, 400);
     await page.keyboard.press('Enter');
+    await skipStory(page);
     await page.waitForFunction(() => window.__game!.getState().player?.onGround === true);
     const s = await state(page);
     expect(s.listeners).toEqual(listeners);

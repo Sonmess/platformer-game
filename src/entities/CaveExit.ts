@@ -9,11 +9,13 @@ import { DEPTH, EXIT, JUICE } from '../config/constants';
 export class CaveExit
 {
     readonly image: Phaser.GameObjects.Image;
-    readonly fireflies: Phaser.GameObjects.Particles.ParticleEmitter;
+    readonly fireflies: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
 
-    constructor (scene: Phaser.Scene, textureKey: string, right: number, bottom: number)
+    /** `front`: drawn in front of the cat (the rock the cat runs into at the end of level 1), with no fireflies. */
+    constructor (scene: Phaser.Scene, textureKey: string, right: number, bottom: number, front = false)
     {
-        this.image = scene.add.image(right, bottom, textureKey).setOrigin(1, 1).setDepth(DEPTH.CLIMBABLES);
+        this.image = scene.add.image(right, bottom, textureKey).setOrigin(1, 1).setDepth(front ? DEPTH.FOREGROUND : DEPTH.CLIMBABLES);
+        if (front) return;
         const { AREA } = EXIT;
         this.fireflies = scene.add.particles(0, 0, JUICE.SPARK.key, {
             // In front of the opening, in the moonlight.

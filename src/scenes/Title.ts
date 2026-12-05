@@ -1,5 +1,5 @@
 import Phaser, { Scene } from 'phaser';
-import { ANIM, ASSETS, AUDIO, GAME, GROUND_TILES, HUD, LEVELS, PLATFORM_LEVELS, PROGRESS, SETTINGS, TILE, TITLE, levelDef, levelScene, type PlatformLevelDef } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, GAME, GROUND_TILES, HUD, LEVELS, PLATFORM_LEVELS, PROGRESS, SETTINGS, TILE, TITLE, levelDef, type PlatformLevelDef } from '../config/constants';
 import { EV, events } from '../core/events';
 import { MENU_ITEMS, NO_KEYS, SETTINGS_ROWS, TitleMenu, type MenuAction, type MenuKeys, type SettingsRow, type TitleScreen } from '../core/menu';
 import { backdropAt } from '../core/backdrop';
@@ -13,6 +13,7 @@ import { music } from '../systems/Music';
 import { Parallax } from '../systems/Parallax';
 import { onTap, touchControls } from '../systems/tap';
 import { goFullscreen } from '../systems/orientation';
+import { startLevel } from './Story';
 
 /**
  * Title screen: the platform levels' backgrounds drift by in turn, fading from one into the next (`backdropAt()` in
@@ -207,7 +208,7 @@ export class Title extends Scene
                 this.starting = true;
                 events.emit(EV.MENU_SELECT, {});
                 const camera = this.cameras.main;
-                camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(levelScene(this.selected), { level: this.selected, entry: 'new' }));
+                camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => startLevel(this, this.selected, 'new'));
                 camera.fadeOut(TITLE.FADE_MS);
                 break;
             }

@@ -46,6 +46,8 @@ export const EV = {
     SHORE_ACT: 'shore:act',             // { animal, side, z } (an animal on the bank reached the water: sniffs, drinks…)
     SHORE_SPLASH: 'shore:splash',       // { animal, side, z } (a beaver from the bank leapt into the water)
     OWL_HOOT: 'owl:hoot',               // { side, z } (an owl on the bank hoots as the boat comes)
+    OWL_WAKE: 'owl:wake',               // { x, y } (the owl at the end of level 1 wakes and hoots, M12)
+    OWL_SWOOP: 'owl:swoop',             // { x, y } (… and dives at the cat)
     MENU_MOVE: 'menu:move',             // {} (the title menu's selection moved, or the level choice changed)
     MENU_SELECT: 'menu:select',         // {} (an item was chosen: a screen opens or closes, the game starts)
     BOSS_START: 'boss:start',           // { hp } (the cat walked into the arena: the screen locks, the fight is on)
@@ -58,7 +60,17 @@ export const EV = {
     BOULDER_HIT: 'boulder:hit',         // { x, y, hits } (a claw cracked it more)
     BOULDER_BREAK: 'boulder:break',     // { x, y } (the last hit: it bursts and the hidden room is open)
     HOME_DOOR_OPEN: 'home:door-open',   // { x, y } (the cat is at the cottage door: it opens)
-    HOME_DOOR_SHUT: 'home:door-shut'    // { x, y } (the cat is inside: the door shuts, the game ends)
+    HOME_DOOR_SHUT: 'home:door-shut',   // { x, y } (the cat is inside: the door shuts, the game ends)
+    BIRD_CHIRP: 'bird:chirp',           // {} (the blue bird of the story sings, M12; in a level { x, y })
+    STORY_GLINT: 'story:glint',         // { x, y } (a scene's `glint` cue: something far off catches the light, M12 step 9)
+    CUTSCENE_START: 'cutscene:start',   // { id } (a little scene inside the level takes the cat over, M12 step 4)
+    CUTSCENE_END: 'cutscene:end',       // { id, skipped } (the controls are back)
+    CUTSCENE_SKIP: 'cutscene:skip',     // { id } (Esc: just before the end)
+    SLIDE_START: 'slide:start',         // { x, y } (level 2's opening: the cat comes out of the tunnel onto the rock)
+    SLIDE_DUST: 'slide:dust',           // { x, y } (every CUTSCENE.SLIDE.DUST_EVERY_PX of the slide: the cat's feet)
+    CUTSCENE_CUE: 'cutscene:cue',       // { id, cue, skipped } (a prop's moment; on a skip the cues left come at once, skipped: true)
+    DIALOGUE_SHOW: 'dialogue:show',     // { text, who, mood } (a line in the dialogue box: text = a key of texts().dialogue)
+    DIALOGUE_VOICE: 'dialogue:voice'    // { who, mood } (a syllable of the speaker's voice while the line types)
 } as const;
 
 export type DeathCause = 'pit' | 'spikes' | 'enemy' | 'poison' | 'stalactite' | 'crash';

@@ -58,6 +58,13 @@ export class Player extends Phaser.GameObjects.Rectangle
     private regrabMs = 0;
     /** Distance climbed since the last climbing step (sound, bits). */
     private climbedPx = 0;
+    /** An animation a little scene puts on the cat (sleeping, stretching …) instead of its own; null = its own. */
+    pose: string | null = null;
+    /** × the run speed (a scene makes the cat dash, M12): its top speed and how fast it gets there. */
+    sprint = 1;
+    private shownPose: string | null = null;
+    /** Sliding down a rock in a scene (level 2's opening): the slope's angle (degrees) the sprite is tilted by; null = not. */
+    slideAngle: number | null = null;
 
     constructor (scene: Phaser.Scene, x: number, y: number)
     {
@@ -181,8 +188,9 @@ export class Player extends Phaser.GameObjects.Rectangle
             this.jump.reset();
         } else if (dir !== 0) {
             this.facing = dir > 0 ? 1 : -1;
+            body.setMaxVelocityX(PLAYER_FEEL.runSpeed * this.sprint);
             if (onGround && Math.sign(body.velocity.x) === -dir) body.setVelocityX(0); // snap-turn
-            body.setAccelerationX(dir * PHYSICS.groundAccel * (onGround ? 1 : PLAYER_FEEL.airControl));
+            body.setAccelerationX(dir * PHYSICS.groundAccel * this.sprint * (onGround ? 1 : PLAYER_FEEL.airControl));
             body.setDragX(0);
         } else {
             body.setAccelerationX(0);
@@ -362,13 +370,45 @@ export class Player extends Phaser.GameObjects.Rectangle
             this.sprite.setPosition(body.center.x, body.bottom);
         }
         this.sprite.setFlipX(this.facing < 0);
+        if (this.slideAngle !== null) this.sprite.setAngle(this.slideAngle);
 
+        if (this.pose) {
+            // Started once: a pose that plays once (stretching) must not start over every frame.
+            if (this.shownPose !== this.pose) this.sprite.play(this.pose);
+            this.shownPose = this.pose;
+            return;
+        }
+        this.shownPose = null;
         let anim: string;
         if (this.clawPoseMs > 0) anim = ANIM.CAT_CLAW;
         else if (this.meowPoseMs > 0) anim = ANIM.CAT_MEOW;
         else if (!this.onGround) anim = body.velocity.y < 0 ? ANIM.CAT_JUMP : ANIM.CAT_FALL;
         else anim = Math.abs(body.velocity.x) > RUN_ANIM_THRESHOLD ? ANIM.CAT_RUN : ANIM.CAT_IDLE;
         this.sprite.play(anim, true);
+    }
+
+    /**
+     * A scene slides the cat down a rock: its feet at (x, y) on the surface, the sprite tilted to the slope. Gravity is off
+     * and it does not move by itself; the scene puts it a little further each frame.
+     */
+    slideTo (feetX: number, feetY: number, angleDeg: number): void
+    {
+        this.slideAngle = angleDeg;
+        this.standingOn = this.contact = null;
+        this.body.setAllowGravity(false);
+        this.body.setGravityY(0);
+        this.body.setAcceleration(0, 0);
+        this.body.reset(feetX, feetY - PLAYER.HEIGHT / 2);
+    }
+
+    /** Off the slide's lip (or the scene skipped): gravity back, flying on at this speed; the sprite straight again. */
+    endSlide (vx: number, vy: number): void
+    {
+        if (this.slideAngle === null) return;
+        this.slideAngle = null;
+        this.sprite.setAngle(0);
+        this.body.setAllowGravity(true);
+        this.body.setVelocity(vx, vy);
     }
 
     teleport (x: number, y: number): void

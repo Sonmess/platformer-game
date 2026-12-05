@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME, PROGRESS, RIVER, levelDef } from './config/constants';
+import { CUTSCENES, GAME, PROGRESS, RIVER, levelDef } from './config/constants';
 import { browserStore, loadFound } from './core/progress';
 import { state } from './core/state';
 import type { Game } from './scenes/Game';
@@ -7,9 +7,11 @@ import type { River } from './scenes/River';
 import type { Hud } from './scenes/Hud';
 import type { LevelComplete } from './scenes/LevelComplete';
 import type { Ending } from './scenes/Ending';
+import type { Story } from './scenes/Story';
 import type { Title } from './scenes/Title';
 import type { Touch } from './scenes/Touch';
 import { EV, events } from './core/events';
+import type { CutStep } from './core/cutscene';
 import { Snake } from './entities/Snake';
 import { Bat } from './entities/Bat';
 import { sfxLog } from './systems/Audio';
@@ -42,6 +44,8 @@ export interface GameState {
         big: boolean; spriteScale: number;
         /** Holding on to a vine or trunk (gravity off), and which kind (null when not climbing). */
         climbing: boolean; climbKind: string | null;
+        /** Sliding down a rock in a scene (level 2's opening, M12 step 7): gravity off, the sprite tilted. */
+        sliding: boolean;
     } | null;
     level: { width: number; height: number } | null;
     camera: { scrollX: number; scrollY: number; width: number; height: number } | null;
@@ -61,7 +65,8 @@ export interface GameState {
     /** Yarn balls still in the level. */
     yarnsLeft: number;
     /** `livesShown`: cat heads in the top-right corner (one per life). */
-    hud: { coinsText: string; meowReady: boolean; livesShown: number; bossShown: number } | null;
+    /** `shown`: not faded out (it steps aside during a little scene in the level). */
+    hud: { coinsText: string; meowReady: boolean; livesShown: number; bossShown: number; shown: boolean } | null;
     /** Meow: cooldown left (ms), how many meows this page has seen, and the last one's reach. */
     meow: { cooldownMs: number; count: number; last: MeowWave | null };
     /** Claw (C): cooldown left (ms), how many swipes this page has seen, and the last one's reach. */
@@ -144,8 +149,31 @@ export interface GameState {
      * (`phase`: walking / opening / entering / closing / home, null before).
      */
     home: { doorX: number; open: boolean; phase: string | null; catAlpha: number } | null;
+    /**
+     * A little scene playing in the level (M12 step 4), or null: the step (index and kind), the cat's pose, the line in
+     * the dialogue box (text key, speaker, mood, letters shown of `length`, the portrait's frame, ▸ shown).
+     * `cutsceneLog`: scenes started / ended, cues, across restarts.
+     */
+    cutscene: { id: string; step: number; do: string | null; pose: string | null;
+        line: { text: string; who: string; mood: string; shown: number; length: number; portraitFrame: number; next: boolean } | null } | null;
+    cutsceneLog: { started: string[]; ended: { id: string; skipped: boolean }[]; cues: { cue: string; skipped: boolean }[]; glints: number };
+    /** zZz letters in the air over the cat asleep in a level scene (level 1's opening). */
+    zzz: number;
+    /** The owl asleep in its tree at the end of level 1 (M12 step 6): phase, feet, frame, facing, its zZz; null elsewhere. */
+    perchOwl: { phase: string; x: number; y: number; frame: string; facing: number; visible: boolean; zzz: number } | null;
+    /** The blue bird(s) of the level's little scenes (M12 step 9), in map order. */
+    birds: { id: string; phase: string; x: number; y: number; facing: number; visible: boolean }[];
     /** "Mačka je doma!" (the Ending scene) while shown: the journey's summary lines, and whether the credits replaced it. */
     ending: { lines: string[]; credits: boolean } | null;
+    /**
+     * The story scene between levels (M12) while shown: its id, sentences, the one shown (`line`) and how many letters of
+     * it (`shown`, of the wrapped text), whether it is fully typed, and whether the scene is over (`done`, `skipped` = by Esc).
+     */
+    story: {
+        id: string; lines: string[]; line: number; shown: number; typed: boolean; done: boolean; skipped: boolean;
+        /** The animated shot (null for a scene without one): its set, each actor's pose (y = feet), the night, the "zZz" in the air. */
+        shot: { set: string; actors: Record<string, { x: number; y: number; anim: string | null; visible: boolean }>; dark: number; snoring: number } | null;
+    } | null;
     /** Game time of the whole run (earlier levels + this one), ms. */
     totalTimeMs: number;
     /** Event-bus subscriber counts; must not grow across restarts (listener leaks). */
@@ -190,6 +218,8 @@ export interface GameTestApi {
     teleport(x: number, y: number): void;
     /** Resolve after `ms` of game time (robust when the machine or the tab runs slowly). */
     wait(ms: number): Promise<void>;
+    /** Starts a little scene in the level: a key of CUTSCENES, or any id with steps of the spec's own. False if it cannot start. */
+    playCutscene(id: string, steps?: CutStep[]): boolean;
     /** Every text on screen now (visible, in a running scene, at least partly in view), with its box in game px (M10: do
      *  the texts fit?). */
     texts(): { scene: string; text: string; left: number; right: number; top: number; bottom: number }[];
@@ -213,6 +243,11 @@ export function installTestApi (game: Phaser.Game): void
     events.on(EV.PLAYER_LET_GO, ({ how }: { how: string }) => { climbLog.lastLetGo = how; });
     const clawLog = { count: 0, last: null as ClawSwipe | null };
     events.on(EV.PLAYER_CLAW, (s: ClawSwipe) => { clawLog.count++; clawLog.last = { x: s.x, y: s.y, dir: s.dir, reach: s.reach, behind: s.behind, halfHeight: s.halfHeight }; });
+    const cutsceneLog: GameState['cutsceneLog'] = { started: [], ended: [], cues: [], glints: 0 };
+    events.on(EV.STORY_GLINT, () => { cutsceneLog.glints++; });
+    events.on(EV.CUTSCENE_START, ({ id }: { id: string }) => { cutsceneLog.started.push(id); });
+    events.on(EV.CUTSCENE_END, ({ id, skipped }: { id: string; skipped: boolean }) => { cutsceneLog.ended.push({ id, skipped }); });
+    events.on(EV.CUTSCENE_CUE, ({ cue, skipped }: { cue: string; skipped: boolean }) => { cutsceneLog.cues.push({ cue, skipped }); });
     const gameScene = () => game.scene.getScene('Game') as Game;
     const riverScene = () => game.scene.getScene('River') as River;
     // No fallback: while Preload is still loading no scene is running, and that must not read as 'Game'.
@@ -243,6 +278,7 @@ export function installTestApi (game: Phaser.Game): void
             const hud = game.scene.getScene('Hud') as Hud | null;
             const results = game.scene.getScene('LevelComplete') as LevelComplete | null;
             const ending = game.scene.getScene('Ending') as Ending | null;
+            const story = game.scene.getScene('Story') as Story | null;
             const title = game.scene.getScene('Title') as Title | null;
             const touch = game.scene.getScene('Touch') as Touch | null;
             const rs = riverScene();
@@ -261,7 +297,7 @@ export function installTestApi (game: Phaser.Game): void
                     spriteX: p.sprite.x, spriteY: p.sprite.y,
                     dying: p.dying, invulnerable: p.invulnerable, awaitingRelease: p.awaitingRelease,
                     big: p.big, spriteScale: p.sprite.scaleX,
-                    climbing: p.climbing, climbKind: p.climbingOn?.kind ?? null,
+                    climbing: p.climbing, climbKind: p.climbingOn?.kind ?? null, sliding: p.slideAngle !== null,
                     spriteAlpha: p.sprite.alpha, spriteAngle: p.sprite.angle
                 } : null,
                 level: map ? { width: map.widthInPixels, height: map.heightInPixels } : null,
@@ -276,7 +312,7 @@ export function installTestApi (game: Phaser.Game): void
                 totalPoints: state.totalPoints,
                 coinsLeft: g?.coins.countActive() ?? (r ? r.route.things.filter((t, i) => t.type === 'feather' && !r.collected.has(i)).length : 0),
                 yarnsLeft: g?.yarns.countActive() ?? (r ? r.route.things.filter((t, i) => t.type === 'yarn' && !r.collected.has(i)).length : 0),
-                hud: hud?.sys.isActive() || hud?.sys.isPaused() ? { coinsText: hud.coinsLabel, meowReady: hud.meowReady, livesShown: hud.livesShown, bossShown: hud.bossShown } : null,
+                hud: hud?.sys.isActive() || hud?.sys.isPaused() ? { coinsText: hud.coinsLabel, meowReady: hud.meowReady, livesShown: hud.livesShown, bossShown: hud.bossShown, shown: hud.shownNow } : null,
                 meow: { cooldownMs: p?.meowCooldown.remainingMs ?? r?.meowCooldown.remainingMs ?? 0, count: meowLog.count, last: meowLog.last },
                 claw: { cooldownMs: p?.clawCooldown.remainingMs ?? 0, count: clawLog.count, last: clawLog.last },
                 checkpoint: { ...state.checkpoint },
@@ -288,7 +324,7 @@ export function installTestApi (game: Phaser.Game): void
                 stalactites: g?.stalactites.map(s => ({ x: s.x, y: s.y, phase: s.phase, dropPx: s.dropPx, visible: s.image.visible })) ?? [],
                 treasures: { found: state.treasures, total: state.treasuresTotal, saved: loadFound(browserStore(), PROGRESS.TREASURES_KEY), left: g?.treasures.countActive() ?? 0 },
                 secrets: g?.secrets.map(s => ({ inside: s.inside, alpha: s.alpha, dust: s.dust.getAliveParticleCount() })) ?? [],
-                exit: g?.exit ? (() => { const b = g.exit.image.getBounds(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, fireflies: g.exit.fireflies.getAliveParticleCount() }; })() : null,
+                exit: g?.exit ? (() => { const b = g.exit.image.getBounds(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, fireflies: g.exit.fireflies?.getAliveParticleCount() ?? 0 }; })() : null,
                 campfiresLit: g?.checkpoints.map(c => c.lit) ?? [],
                 boulders: g?.boulders.map(b => ({ hits: b.hits, broken: b.broken })) ?? [],
                 boss: g?.boss && g.arena ? {
@@ -313,7 +349,19 @@ export function installTestApi (game: Phaser.Game): void
                 results: results?.sys.isActive() ? [...results.lines] : null,
                 finalScreen: results?.sys.isActive() ? results.final : false,
                 home: g?.cottage ? { doorX: g.cottage.doorX, open: g.cottage.open, phase: g.homecoming?.phase ?? null, catAlpha: g.player.sprite.alpha } : null,
+                cutscene: g?.cutscene ? (() => {
+                    const c = g.cutscene, l = c.line, d = g.dialogue;
+                    return {
+                        id: c.id, step: c.index, do: c.step?.do ?? null, pose: g.player.pose,
+                        line: l ? { text: l.text, who: l.who, mood: l.mood, shown: l.shown, length: l.length, portraitFrame: d.frame, next: d.nextShown } : null
+                    };
+                })() : null,
+                zzz: g?.snore?.count ?? 0,
+                perchOwl: g?.perchOwl ? { phase: g.perchOwl.logic.phase, x: g.perchOwl.logic.x, y: g.perchOwl.logic.y, frame: g.perchOwl.logic.frame, facing: g.perchOwl.logic.facing, visible: g.perchOwl.sprite.visible, zzz: g.perchOwl.zzz } : null,
+                cutsceneLog: { started: [...cutsceneLog.started], ended: cutsceneLog.ended.map(e => ({ ...e })), cues: cutsceneLog.cues.map(e => ({ ...e })), glints: cutsceneLog.glints },
+                birds: (g?.perchBirds ?? []).map(b => ({ id: b.id, phase: b.logic.phase, x: b.logic.x, y: b.logic.y, facing: b.logic.facing, visible: b.sprite.visible })),
                 ending: ending?.sys.isActive() ? { lines: [...ending.lines], credits: ending.creditsShown } : null,
+                story: story?.sys.isActive() ? story.info : null,
                 totalTimeMs: state.totalTimeMs,
                 listeners: Object.fromEntries(Object.values(EV).map(e => [e, events.listenerCount(e)])),
                 river: r ? { x: r.boat.x, z: r.boat.z, vx: r.boat.vx, height: r.hop.height, airborne: r.hop.airborne, length: r.route.length, width: RIVER.WIDTH,
@@ -351,6 +399,7 @@ export function installTestApi (game: Phaser.Game): void
         wait: ms => new Promise(resolve => {
             afterGameTime(ms, resolve);
         }),
+        playCutscene: (id, steps) => gameScene().startCutscene(id, steps ?? CUTSCENES[id]),
         audio: () => {
             const cache = window.__game!.game.cache.audio;
             const lengths: Record<string, number> = {};
@@ -372,7 +421,13 @@ export function installTestApi (game: Phaser.Game): void
                     for (const o of list) {
                         if (o instanceof Phaser.GameObjects.Container) visit(o.list);
                         else if (o instanceof Phaser.GameObjects.Text && o.text.trim() !== '' && shown(o)) {
-                            const b = o.getBounds();
+                            // In view: a text in the level moves with the camera (one fixed to the screen does not). Inside a
+                            // container, the outermost container's scroll factor is the one that counts.
+                            let top: { scrollFactorX: number; scrollFactorY: number } = o;
+                            for (let p = o.parentContainer; p; p = p.parentContainer) top = p;
+                            const w = o.getBounds(), cam = scene.cameras.main;
+                            const dx = cam.scrollX * top.scrollFactorX, dy = cam.scrollY * top.scrollFactorY;
+                            const b = { left: w.left - dx, right: w.right - dx, top: w.top - dy, bottom: w.bottom - dy };
                             // Wholly off screen (e.g. the credits waiting below before they rise) is not on screen.
                             if (b.right <= 0 || b.left >= GAME.WIDTH || b.bottom <= 0 || b.top >= GAME.HEIGHT) continue;
                             out.push({ scene: scene.scene.key, text: o.text, left: b.left, right: b.right, top: b.top, bottom: b.bottom });

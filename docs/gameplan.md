@@ -1131,6 +1131,418 @@ hudba a zvuky znejú rovnako (slučky bez medzery na švoch). Hudba a zvuky ďal
 - Dva formáty (OGG + MP3) namiesto jedného, aby hudba hrala aj na starších iPhonoch.
 - WAV sa necommitujú ani nenasadzujú; zdrojom hudby a zvukov ostávajú skripty v `tools/`.
 
+## Milestone 12 — „Príbeh“
+
+> Stav: **HOTOVÉ** (2026-12-05), navrhnuté a schválené 2026-12-05, s tvojimi nápadmi. Rozsah: [ADR 0018](decisions/0018-rozsah-m12.md).
+> Tvoj playtest (čítanie textov, tempo scén a scénok, ťukanie na telefóne) ostáva.
+
+Hra dostane príbehovú linku dvoch druhov:
+- **Scény medzi levelmi**, napríklad animovaný úvod pred levelom 1 a epilóg na konci. Sú to samostatné obrazovky
+  oživené z grafiky hry (pozadia, mačka, modrý vtáčik, rekvizity) s 1–2 vetami textu dole.
+- **Scénky priamo v leveli** („príbehové semienka“). Hra na chvíľu prevezme mačku, ovládanie je vypnuté a mačka hovorí
+  v dialógovom okne s portrétom. Napríklad zobudenie na začiatku levelu 1, útek pred sovou na jeho konci a skĺznutie do jaskyne na
+  začiatku levelu 2.
+
+Dohodnuté 2026-12-05:
+- Mačka sa stratí, keď naháňa **modrého vtáčika**, ktorý stráca pierka. Pierka v leveloch sú jeho stopa.
+- Doma sa **nikto neukáže**: svetlo v okne, miska, otvorené dvere.
+- Mačka **nemá meno**.
+- **Sova** (boss z levelu 5) sa objaví už na konci levelu 1. Mačku vyženie do jaskyne a na konci cesty ju mačka porazí.
+- Zvieratá hovoria v **dialógovom okne** hore na obrazovke: vľavo portrét, bez menovky. Počas písania textu znie hlas
+  zvieraťa ako bľabotanie (mačka kňučí a mňauká). Okno nahradilo pôvodné bubliny nad mačkou (krok 4).
+
+Ďalšie semienka pre levely 3–5 doplníš. Pre ne je pripravený krok 9 a systém scénok z kroku 4 bude na ne stačiť.
+
+### Príbeh v poradí (návrh textov; doladíme ich v krokoch, kde vznikajú)
+
+| # | Kde | Druh | Čo vidno | Text (sk) |
+|---|---|---|---|---|
+| 1 | po „Hrať“, pred levelom 1 | scéna | Popoludnie pri chalúpke, mačka drieme na prahu. Priletí modrý vtáčik, pustí pierko a odletí do lesa, mačka za ním. Les tmavne. | „Jedno tiché popoludnie pristál pri chalúpke modrý vtáčik.“ · „Mačka sa za ním rozbehla — až hlboko do lesa.“ · „Keď sa zotmelo, schúlila sa v húštine a zaspala.“ |
+| 2 | začiatok levelu 1 | scénka | Mačka spí stočená v kríku pod stromom a vychádzajú z nej „zZz“. Zobudí sa, rozhliadne, vstane, natiahne sa a prehovorí. Potom sa začne hrať. | dialóg: „Kde som sa to zobudila? Bojím sa a chcem ísť domov do peliešku.“ |
+| 3 | koniec levelu 1 | scénka | Na strome pred východom spí sova. Keď sa mačka priblíži k východu, sova otvorí oči, zahúka, vzlietne a strmhlav letí za mačkou. Mačka uteká a vbehne malým otvorom v skale do jaskyne. Sova sa k nej nezmestí. | (bez textu, alebo krátke „Hú-húú!“) |
+| 4 | začiatok levelu 2 | scénka | Mačka sa skĺzne po naklonenej skale z otvoru dolu do jaskyne, dopadne a otrasie sa. Potom sa začne hrať. | dialóg: „Uf, to bolo tesné!“ · „Ešte šťastie, že tu bol ten otvor.“ |
+| 5 | začiatok levelu 3 | scénka | Mačka vyjde z ústia jaskyne do súmraku. Ďaleko pred ňou sa zaleskne modré pierko a pri ňom sedí modrý vtáčik (sojka). Vtáčik zaštebotá a odletí hlbšie do lesa. | (bez textu: hovorí scéna `dusk` tesne pred levelom) |
+| 6 | koniec levelu 3 | scénka | Pri brehu jazera priletí vtáčik a sadne si na špic lodičky. Zaštebotá, mačka mu „odpovie“ (cvakanie zubami, ako mačky na vtáky) a skočí do lodičky. | dialóg: vtáčik „Čip čip čip!“ · mačka „Ekekek kekeke!“ |
+| 7 | začiatok levelu 5 | scénka | Ráno. Mačka vyskočí z lodičky na mólo, ovonia vzduch (dym z komína). | dialóg: „Cítim vôňu domova.“ |
+| 8 | po vstupe do chalúpky, pred „Mačka je doma!“ | scéna | Svetlo v okne, miska pri dverách, na parapete pristane modrý vtáčik. | „Doma bola teplá miska a svetlo v okne.“ · „A na parapete sedel modrý vtáčik — tentoraz ako kamarát.“ |
+
+Riadky 5–7 si vybral 2026-12-05 (krok 9): všetky tri sú scénky v leveli, nie scény medzi levelmi. Anglické
+znenie vznikne v tom istom kroku ako slovenské, v rovnakej nálade, nie doslovne.
+
+Upravené 2026-12-05 (po kroku 9): scéna medzi levelmi a replika mačky hneď za ňou hovorili to isté. Medzi levelmi 2 a 3
+ostala len scéna `dusk` (scénka levelu 3 je bez repliky), medzi levelmi 4 a 5 ostala len replika mačky (scéna `dawn`
+s vetami o dyme z komína a o sove je preč).
+
+### Fáza A — scény medzi levelmi
+
+- [x] **1. Scéna `Story` a texty**
+  - Dáta `STORY` (ktorá scéna kam patrí, jej riadky v `texts.ts` po slovensky aj po anglicky).
+  - Čistá logika v `src/core/story.ts`:
+    - `storyBefore(level, entry)`: scéna len pri `'new'` a `'next'`, nie pri `'replay'`, `'retry'` ani `?play`.
+    - `StoryPlayer`: riadky po jednom, text sa vypisuje. Enter / ťuk = dopísať alebo ďalší riadok, Esc = preskočiť celú scénu.
+  - Nová scéna `Story` (zatiaľ len pozadie a text). Cesty z úvodu a z výsledkov idú cez ňu.
+  - Test API `story`.
+  - Test:
+    - unit: `storyBefore`, `StoryPlayer`;
+    - e2e: Hrať → úvodná scéna → level 1; R / game over / `?play` bez scény; Esc preskočí.
+
+  Stav (2026-12-05):
+  - Hotové sú scény `intro` (pred levelom 1), `dusk` (pred 3), `river` (pred 4) a `dawn` (pred 5); dáta sú v
+    `STORY.SCENES`.
+  - Pred levelom 2 scéna nie je, ten sa začne scénkou v leveli (krok 7). Scéna `dawn` (pred 5) bola po kroku 9 zrušená:
+    level 5 sa začne scénkou v leveli s replikou mačky.
+  - Cez scénu ide každý štart levelu z úvodu a z výsledkov. Zabezpečuje to `startLevel()` v `src/scenes/Story.ts`.
+  - Pozadie scény je parallax levelu, ktorý pomaly ubieha. Dole je tmavý pás a vety sa vypisujú ako na písacom stroji.
+    Každá veta sa zalomí naraz celá, takže slovo počas písania neskáče na ďalší riadok.
+  - Na obrazovke nie je žiadna nápoveda (rozhodnuté 2026-12-05: vyzerá to lepšie). Enter / ťuk a Esc fungujú ako na
+    ostatných obrazovkách. Veta je v strede tmavého pásu.
+  - Hudba: úvod pokračuje témou úvodnej obrazovky, ostatné scény púšťajú hudbu nasledujúceho levelu.
+  - Testy:
+    - unit `tests/unit/story.test.ts`;
+    - e2e `tests/e2e/story.spec.ts`.
+  - Ostatné testy idúce z úvodu alebo z výsledkov preskočia scénu cez `skipStory()` (`tests/e2e/flow.ts`).
+  - `npm run test:prod` ťuká cez úvod.
+- [x] **2. Modrý vtáčik** — vlastný sprite v `tools/sprites.mjs` (let, sedenie, poskok, pustenie pierka), animácie v
+  Preload, zvuk čvirikania v `tools/sfx.mjs`. Test: e2e (animácie existujú, zvuk sa načíta); screenshot.
+
+  Stav (2026-12-05):
+  - Sprite: **sojka modrá** (blue jay, podľa predlohy od teba), jeden hárok `bird.png`, 8 póz 20×16 (sedí, žmurkne,
+    čviriká, prikrčí sa, vo vzduchu, krídlo hore / dole, načuchraná so vztýčeným chocholom).
+  - Výrazný chochol dozadu hore so svetlým pruhom. Temeno a chrbát majú modrú farbu pierok, ktoré mačka zbiera
+    (paleta `F` / `f`).
+  - Biela tvár s čiernym golierom a čiarou od zobáka, sivý zobák a nôžky, biele brucho.
+  - Krídla a dlhý chvost s čiernymi pásikmi a bielymi škvrnami, chvost má biely koniec.
+  - Pózy sú v `ASSETS.BIRD.FRAME`, animácie v `BIRD_ANIMS`: sedenie so žmurknutím, čvirikanie, poskok, let, otrasenie
+    (pri ňom vypadne pierko; samotné pierko dorobí krok 3).
+  - Zvuk `sfx/chirp` (vysoké „ci-ci-tvíít“). Prehrá sa na udalosť `bird:chirp`.
+  - Test `tests/e2e/bird.spec.ts`.
+- [x] **3. Réžia úvodnej scény (#1)**
+  - Scéna je krátky „záber“ podľa časovej osi v dátach (`STORY.SHOTS`: pozadie, pás zeme, chalúpka, kam a kedy beží
+    mačka, kade letí vtáčik, stmievanie).
+  - Čistá funkcia `shotAt(shot, t)` dáva polohy a animácie v čase; scéna `Story` ju len kreslí.
+  - Hudba: téma úvodnej obrazovky.
+  - Test: unit `shotAt`; e2e (scéna dobehne a skončí v leveli 1); screenshoty.
+
+  Stav (2026-12-05):
+  - Každá veta má svoj „takt“ (`BeatDef` v `src/core/story.ts`): kulisa (`STORY_SETS`), dĺžka, kľúčové snímky hercov
+    (`Keyframe`: čas, poloha nôh, animácia, otočenie, skrytie), stmievanie `dark` a zvukové podnety `cues`.
+    Úvod je v `STORY_SHOTS.intro` (constants).
+  - Čisté funkcie `actorAt` (priamky medzi kľúčmi), `shotAt` (všetci herci + tma), `cuesBetween` (podnety, ktorých čas
+    práve prešiel). `StoryPlayer` drží vetu aspoň tak dlho ako jej takt (`minMs`), Enter ide ďalej aj skôr.
+  - Takt 1, doma: kulisa `home` je pozadie levelu 5 na konci svitania, chalúpka s otvorenými dverami a plotom. Mačka spí
+    na prahu, priletí sojka, pristane a dvakrát začviriká.
+  - Takt 2, doma: sojka sa otrasie a vypadne jej pierko, ktoré sa znesie k zemi. Mačka sa zobudí, sojka odletí doprava
+    a mačka sa rozbehne za ňou.
+  - Takt 3, les: strih cez čiernu na kulisu `forest` (pozadie levelu 1, húština `thicket` + predný trs
+    `thicket-front`). Mačka pribehne, zastaví sa, schúli sa a zaspí; les sa stmieva (`dark` 0,1 → 0,72).
+  - Spánok: `cat-sleep` (2 snímky dýchania, zatvorené oči) a rozprávkové zZz (`src/systems/Snore.ts`, `SNORE`):
+    písmenká striedavo malé a veľké stúpajú z hlavy a miznú. Pripravené aj pre začiatok levelu 1 (krok 5).
+  - Test API `story.shot` (kulisa, herci, tma, počet zZz). Testy: unit (`actorAt` / `shotAt` / `cuesBetween`,
+    takt na každú vetu v oboch jazykoch, známe kulisy a animácie), e2e `story.spec.ts` (doma → les, sojka pristane,
+    čvirikanie v logu, mačka spí a chrápe, scéna skončí v leveli 1).
+  - Vzhľad a dĺžka (asi 19 s bez preskakovania): čaká na playtest. Obloha doma pôsobí skôr ako svitanie než popoludnie.
+
+### Fáza B — scénky v leveloch
+
+- [x] **4. Systém scénok v leveli**
+  - Čistá časová os `src/core/cutscene.ts` s krokmi:
+    - čakaj;
+    - animácia mačky;
+    - choď / bež / skoč na miesto;
+    - replika v dialógovom okne;
+    - pohyb kamery;
+    - udalosť pre rekvizitu, napríklad „sova vzlietne“.
+  - `Game` ju spúšťa ako `Homecoming`: hráčovi dáva `IDLE_INPUT` a vstup zo scénky.
+  - Počas scénky:
+    - mačka nemôže zomrieť;
+    - čas levelu nebeží;
+    - nepriatelia ďalej patrolujú, ale mačke neublížia.
+  - Enter / ťuk zrýchli repliku, Esc preskočí celú scénku a mačka skončí tam, kde by po nej stála.
+  - **Dialógové okno** (`src/systems/DialogueBox.ts`): pôvodne bublina nad mačkou; 2026-12-05 sme ju nahradili oknom
+    hore na obrazovke s portrétom hovoriaceho zvieraťa a jeho hlasom (podľa tvojej predlohy z vizuálnej novely).
+  - Spúšťanie z dát levelu: `LevelDef.opening` (scénka na začiatku) a Tiled obdĺžnik `scene` s vlastnosťou `script`
+    (scénka, keď doň mačka vojde).
+  - Udalosti `cutscene:start|end|skip`, `dialogue:show`; test API `cutscene` (id, krok, replika).
+  - Test:
+    - unit: časová os, preskočenie, koncová poloha;
+    - e2e: scénka sa spustí a skončí, Esc preskočí, počas nej sa nedá zomrieť.
+
+  Stav (2026-12-05):
+  - Kroky scénky (`CutStep` v `src/core/cutscene.ts`):
+    - `wait`;
+    - `pose`: animácia mačky namiesto jej vlastnej, napríklad spánok; `null` vráti jej vlastnú;
+    - `face`: otočenie;
+    - `walk`: dôjde na x;
+    - `jump`: skok, voliteľne smerom k x, čaká na dopad;
+    - `say`: replika v dialógovom okne; text je kľúč z `texts().dialogue`, `who` je hovoriaci (`SPEAKERS`, predvolene
+      mačka), `mood` jeho tvár (`calm` / `sad`);
+    - `camera`: pohľad sa presunie o `dx` od mačky;
+    - `cue`: udalosť `cutscene:cue` pre rekvizitu.
+  - Trieda `Cutscene` vracia „klávesy“ mačky a krok, ktorý práve začal. `Game` urobí jeho účinok raz (póza, kamera,
+    replika, podnet). Chôdza ani skok nikdy nezaseknú scénku, lebo majú časový limit.
+  - Replika sa vypisuje cez `StoryPlayer`, rovnako rýchlo ako vety úvodnej scény (`STORY.TYPE_CPS` …).
+  - Počas scénky:
+    - mačku nič nezraní (`killPlayer` nič nerobí);
+    - čas levelu stojí;
+    - nepriatelia chodia ďalej;
+    - HUD sa skryje (`state.inCutscene`, Hud stmaví svoju kameru za `CUTSCENE.HUD_FADE_MS`).
+  - Ovládanie počas scénky: Enter ukáže repliku celú, potom ju zavrie. Esc (aj P) scénku preskočí, nepozastaví hru.
+  - Preskočenie (`endOf()`): mačka stojí na x poslednej chôdze či skoku, otočená ako by bola. Podnety rekvizít, ktoré
+    ešte neprebehli, prídu naraz so `skipped: true`.
+  - Po scénke sa vráti ovládanie. Šípky držané počas scénky sa rátajú, až keď ich hráč pustí.
+  - **Dialógové okno** (`src/systems/DialogueBox.ts`, `DIALOGUE`), dohodnuté 2026-12-05 namiesto bubliny:
+    - hore cez celú šírku (mačka stojí dole, okno dole by ju zakrylo), tmavé poloprehľadné s krémovým rámikom;
+    - vľavo portrét v rámčeku, bez menovky (mačka nemá meno);
+    - text 24 px (mäkčene na veľkých písmenách), zalomenie na 388 px, najviac dva riadky, zvisle v strede okna;
+    - keď je replika celá, v rohu bliká ▸;
+    - pri prvej replike sa okno vynorí, po poslednej zmizne.
+  - **Portrét** `portrait-cat` (`tools/sprites.mjs`, 40×40, kreslený z tvarov): tvár mačky spredu, dve nálady
+    (`calm`, `sad`: ustarané obočie, zvesené uši, smutné ústa), každá so zatvorenými a otvorenými ústami. Počas písania
+    sa ústa striedavo otvárajú (`DIALOGUE.MOUTH_MS`).
+  - **Hlas** `voice-cat-1…3` (`tools/sfx.mjs`): tri krátke kňučivé slabiky („mi“, „ňa“, „mňau“). Počas písania zaznie
+    náhodná z nich každé tri písmená (`DIALOGUE.VOICE_EVERY`, nie na medzere); Enter nevyvolá nával zvukov. Udalosť
+    `dialogue:voice`.
+  - Hovoriaci sú v `SPEAKERS` (portrét, prvá snímka každej nálady, hlas); sova a ďalšie zvieratá pribudnú neskôr.
+  - Text repliky pre krok 5: `wake` („Kde som sa to zobudila? Bojím sa a chcem ísť domov do peliešku.“, en „Where did I
+    wake up? I'm scared. I want to go home to my bed.“); zmenené 2026-12-05 z dvoch kratších replík.
+  - Spúšťanie z dát:
+    - `PlatformLevelDef.opening` (`{ script, on: ['new' …] }`, `openingPlays()`); `?play` ho preskočí
+      (`skipOpening`);
+    - Tiled obdĺžnik `scene` s vlastnosťou `script` sa spustí raz za level.
+    - Skripty sú v `CUTSCENES`; prvý pridal krok 5 (`forest-wake`).
+  - Udalosti: `cutscene:start|end|skip|cue`, `dialogue:show`, `dialogue:voice`. Test API: `cutscene` (id, krok, póza,
+    replika: kto, nálada, písmená, snímka portrétu, ▸), `cutsceneLog`, `hud.shown` a `playCutscene(id, steps?)`.
+    `texts()` teraz počíta polohu textov voči kamere (text v leveli sa posúva, okno pripnuté k obrazovke nie).
+  - Testy:
+    - unit `tests/unit/cutscene.test.ts` (13 testov);
+    - e2e `tests/e2e/cutscene.spec.ts` s vlastnými skriptmi: celá scénka (ústa sa hýbu, hlas znie, text v okne, HUD
+      skrytý a späť), Enter, portrét a hlas načítané, Esc, ježko mačke neublíži.
+    Ako to znie a vyzerá v pohybe: čaká na playtest (napríklad v konzole dev hry:
+    `__game.playCutscene('t', [{ do: 'say', text: 'wake', mood: 'sad' }])`).
+    Spúšťanie z `opening` a zo zóny overia v e2e až kroky 5 a 6, keď budú mať skutočné skripty.
+- [x] **5. Začiatok levelu 1 (#2): mačka spí v húštine**
+  - Rekvizita krík / húština pod stromom pri štarte; kreslí ju nový `tools/story.mjs`.
+  - Nové snímky mačky v `tools/sprites.mjs`: spanie (stočená, dýchanie), prebúdzanie, naťahovanie.
+  - Rozprávkové „zZz“: písmenká stúpajú, zväčšujú sa a miznú (Effects).
+  - Zobudenie, rozhliadnutie, naťahovanie, replika v dialógovom okne, potom hra.
+  - Kedy sa hrá: pri vstupe `'new'` (z úvodu po scéne #1). Pri `'replay'` / `'retry'` mačka stojí rovno pri kríku.
+  - Test: e2e (fázy scénky, potom ovládanie funguje); `route.spec.ts` level 1 sa nezmení (`?play` ju preskočí);
+    screenshoty spiacej, naťahujúcej sa a hovoriacej mačky.
+  - **Stav (2026-12-05):** hotové.
+    - Húština je tá istá ako v úvode (`thicket`, `thicket-front` z kroku 3, nie nový `tools/story.mjs`). V leveli 1 stojí
+      pri päte prvého stromu (`PlatformLevelDef.thicket`: stred `dx` od štartu, predný trs `frontDx`); kreslí sa vždy,
+      aj pri opakovaní a `?play`. Predný trs je pred mačkou (`DEPTH.FOREGROUND`).
+    - Nové snímky mačky: `cat-wake` (hlava hore so zavretými očami, zívnutie, otvorené oči) a `cat-stretch` (predné
+      labky dopredu, zadok hore, hlava dole pri zemi); animácie `ANIM.CAT_WAKE` a `ANIM.CAT_STRETCH` sa prehrajú raz.
+    - „zZz“ nad spiacou mačkou v leveli robí `Snore` z kroku 3 (v `Game`, kým má mačka pózu spánku), nie Effects.
+    - Skript `forest-wake` v `CUTSCENES`: spí (3,3 s) → prebudí sa a zívne → pozrie doľava a doprava → natiahne sa →
+      replika `wake` (smutná). Mačka sa nepohne z miesta. Celé trvá asi 14 s; Esc ju preskočí, Enter zrýchli repliku.
+    - Level 1: `opening: { script: 'forest-wake', on: ['new'] }`.
+    - Test API `zzz` (písmenká vo vzduchu).
+    - Testy:
+      - unit: dáta levelu 1 a skriptu (206 testov spolu);
+      - e2e `tests/e2e/opening.spec.ts`: celá scénka po hre z titulky (spí, zZz, šípky nič nerobia, pózy v poradí,
+        pohľad doľava a doprava, replika, potom ovládanie, HUD a čas), Esc, `?play` a opakovanie bez scénky, húština
+        vždy;
+      - `story.spec.ts` overí, že po úvode začne scénka; pomocník `skipStory()` v `tests/e2e/flow.ts` preskočí aj
+        scénku na začiatku levelu (`skipOpening()`);
+      - `tests/prod/build.spec.ts` počkal, kým scénka dobehne sama; od kroku 11 ťukne na „Preskočiť“.
+    - Ako dlho má mačka spať a či sa naťahovanie číta dobre: čaká na playtest.
+- [x] **6. Koniec levelu 1 (#3): sova a útek do jaskyne**
+  - Pri východe pribudne strom s konárom, na ňom spiaca sova. Je to sprite bossa (`OWL_BOSS`) so zatvorenými očami
+    a vlastným „zZz“.
+  - Cieľ levelu sa zmení na **malý otvor v skale**: nová grafika v `tools/exit.mjs` namiesto súčasného konca v dlaždiciach.
+  - Obdĺžnik `scene` pred východom spustí scénku:
+    - sova otvorí oči a zahúka;
+    - vzlietne a strmhlav letí k mačke;
+    - mačka sama uteká k otvoru (zrýchlený beh) a vbehne dnu;
+    - sova pribrzdí pred skalou a odletí;
+    - potom výsledky.
+  - Sova je len v scénke, nie je to nepriateľ. Scénka sa hrá vždy, keď mačka dôjde k východu (je to cesta von), Esc ju
+    preskočí.
+  - Test: e2e (sova spí, po vstupe do zóny scénka beží, končí výsledkami); `route.spec.ts` posledný úsek levelu 1;
+    screenshoty.
+  - **Stav (2026-12-05):** hotové, po prvom playteste prerobené (koniec levelu bol preplnený a sova príliš blízko, takže
+    sa všetko udialo príliš rýchlo; liana so strieborným pierkom pri otvore sa nedala použiť, lebo scénka sa spustila skôr).
+    - **Koniec levelu 1 o obrazovku dlhší** (mapa 230 → 260 stĺpcov). Starý záver (bodce, vrana, ježko, tri modré pierka,
+      liana v stĺpci 219, strieborné pierko na streche) je preč.
+      - **Obrazovka prekážok** (stĺpce 196–229, za útesom s hadíkom): ježko 200–206 → vrana hore-dole v stĺpci 210
+        → ježko 214–220 → jama 224–226. Pierka: modré nad 203,5, 207,5 a 217,5 (treba vyskočiť), strieborné nad jamou.
+        Body za pierka ostali 84.
+      - **Posledná obrazovka – čistinka so sovou** (stĺpce 230–259): ohnisko (checkpoint) v stĺpci 230, strom so spiacou
+        sovou v stĺpci 234, jama 238–240, potom rovina a skala s otvorom (stĺpce 251–259, cieľ 253–254).
+    - **Otvor v skale** `exit-hole` (`tools/exit.mjs`, 144×96): skala z hliny levelu 1 s kameňmi a malým klenutým otvorom
+      pri zemi (kamenný lem, korienky). Kreslí sa **pred mačkou** (`exit.front`, bez svetlušiek) v pravom dolnom rohu
+      mapy; vo vnútri otvoru tma hustne, takže mačka v ňom zmizne.
+    - **Strom sovy** `owl-tree` (`tools/exit.mjs`, 64×240): starý kmeň s dlhým konárom doprava (na ňom sova) a kratším
+      hore doľava; stojí za mačkou. Konár je nižšie (y 128 v obrázku), aby sovu pri replike nezakrylo dialógové okno.
+    - **Sova** je sprite bossa s novou snímkou `sleep` (zatvorené oči, `tools/dawn.mjs`) a vlastným zZz.
+      `src/entities/PerchOwl.ts` + čistá logika `OwlChase` v `src/core/owlChase.ts`: spí → otvorí oči → zahúka (zvuk
+      húkania) → sedí → strmhlav letí (zvuk škriekania) k bodu kúsok pred cieľom nízko nad zemou → brzdí so zježeným
+      perím → odletí hore doľava preč. Nie je to nepriateľ, mačky sa nedotkne. Tiled bod `owl` = kde drží konár.
+    - **Scénka** `owl-chase` — **mačka zobudí sovu dopadom po skoku cez jamu**: Tiled obdĺžnik `scene` hneď za jamou
+      (stĺpce 241–243, riadky 13–14) s bool vlastnosťou `landing` (`CUTSCENE.LANDING_PROPERTY`): scénka sa spustí, až keď
+      mačka v obdĺžniku stojí na zemi, nie keď ním preletí. Pod spiacou sovou sa dá prejsť, nezobudí sa. Priebeh: sova sa
+      zobudí a zahúka → mačka sa obzrie → **sova prehovorí** („Húhú, vidím ľahkú korisť, húúhú.“; dialógové okno s jej
+      portrétom, nálada `sly`, vlastný hlas) → sova sa vrhne (let 1,15 s) → mačka **zrýchleným behom** (`run: 1.7`,
+      `Player.sprint`) vbehne do otvoru → sova pribrzdí pred skalou a odletí → výsledky. Hrá sa pri každom príchode;
+      Esc ju preskočí (mačka je hneď v otvore, sova zmizne, výsledky). Pád do jamy sovu nezobudí (mačka sa vráti k
+      ohnisku v stĺpci 230).
+    - **Sova ako hovoriaca postava** (`SPEAKERS.owl`): portrét `portrait-owl` (`tools/sprites.mjs`, `owlPortrait()`:
+      zepredu, ušné pierka, zlaté oči, zobák; nálady `calm` a `sly` = privreté viečka, každá aj s otvoreným zobákom) a
+      hlas `voice-owl-1..3` (`tools/sfx.mjs`, `owlSyllable()`: nízke hú).
+    - Krok scénky `walk` môže ísť na pomenované miesto levelu (`x: 'goal'` = stred cieľa, `resolvePlaces()`) a mať `run`.
+    - Cieľ sa počas scénky nepočíta, až po nej (inak by výsledky prerušili sovu).
+    - Test API `perchOwl` (fáza, poloha, snímka, smer, zZz). Udalosti `owl:wake`, `owl:swoop`.
+    - Testy:
+      - unit `tests/unit/owlChase.test.ts` (3) a `cutscene.test.ts` (pomenované miesta, `run`, skript sovy);
+      - e2e `tests/e2e/owlchase.spec.ts`: sova spí aj s mačkou pod sebou, dopad za jamou spustí scénku (fázy v poradí,
+        mačka sa obzrie, replika sovy s jej portrétom a hlasom, mačka beží rýchlejšie než zvyčajne, sova sa spustí nízko a
+        zastaví pred skalou, výsledky až keď sova odlieta, zvuky), replika sa zmestí do okna, Esc, pád do jamy sovu
+        nezobudí;
+      - `levels.spec.ts`: level 1 má skalu s otvorom; `route.spec.ts` „finale“ (útes → obrazovka prekážok → ohnisko 230) a
+        „the clearing“ (skok cez jamu → scénka → výsledky); `crow.spec.ts` stojí medzi dvoma ježkami.
+    - Ako rýchlo sova letí a či je útek napínavý: čaká na playtest.
+- [x] **7. Začiatok levelu 2 (#4): skĺznutie do jaskyne**
+  - Na začiatku levelu naklonená skalná šmykľavka z otvoru hore vľavo dolu na dno. Je to len grafika (`tools/exit.mjs`),
+    Arcade šikminy nemá.
+  - Mačka sa po nej zvezie po dráhe zo scénky (snímka šmýkania, prach), dopadne (doskok z `JUICE`), otrasie sa, dve
+    repliky, potom hra.
+  - Kedy sa hrá: pri `'new'` / `'next'`. Pri `'replay'` / `'retry'` mačka stojí rovno dole.
+  - Test: e2e (zvezie sa a skončí na štarte, potom hra); screenshoty.
+  - **Stav (2026-12-05):** hotové.
+    - **Šmykľavka** `cave-slide` (`tools/exit.mjs`, `caveSlide()`, 176×208): ľavá stena jaskyne s tmavým ústím tunela
+      hore (odtiaľ mačka prišla z otvoru na konci levelu 1), pod ním šikmá skalná doska s vyhladeným povrchom (~41°),
+      dole zaoblená hrana a pod ňou skalný stĺp; pod hranou drobné kamienky. Je to `entrance` levelu 2 (za mačkou, bez
+      kolízií; mačka po leveli chodí popod ňu). Povrch dosky (`PlatformLevelDef.slide`: `top` → `lip` v pixeloch obrázka)
+      musí sedieť so `SLIDE` v `tools/exit.mjs`.
+    - **Nový krok scénky `slide`** (`{ do: 'slide', ms }`, `src/core/cutscene.ts`): `slideAt` = kde na doske mačka je
+      (0 → 1, zrýchľuje sa ako pri páde, t²); Game ju každý snímok položí na dosku (`Player.slideTo()`: gravitácia
+      vypnutá, sprite naklonený do sklonu, snímka `cat-slide`), z hrany ju pustí rýchlosťou, ktorú nabrala
+      (`Player.endSlide()`), a krok trvá, kým nedopadne. Preskočenie postaví mačku na zem tam, kde scénka začala (spawn).
+    - **Scénka** `cave-slide` (`opening: { on: ['new', 'next'] }`): mačka sa vynorí z tmy tunela (zjasnie), zošmykne
+      sa s prachom spod labiek (zvuk škrabania), preletí cez hranu a dopadne (bežný doskok) → nádych → **otrasie sa**
+      (`cat-shake`: zatvorené oči, telo sem a tam, zježená srsť; sivé zrnká prachu, zvuk) → „Uf, to bolo tesné!“ →
+      „Ešte šťastie, že tu bol ten otvor.“ (en: „Phew, that was close!“ · „Lucky that hole was there.“). Trvá asi 6 s
+      s čítaním. Esc ju preskočí.
+    - **Spawn levelu 2** sa posunul zo stĺpca 3,5 na 10 (x 160): tam mačka po zošmyknutí dopadne, takže pri `'replay'`
+      / `'retry'` / `?play=2` aj po preskočení stojí na tom istom mieste, pod hranou dosky. Pierka 4,5–6,5 ostali pod
+      doskou (dá sa po ne vrátiť), skalný stĺp ich nezakrýva.
+    - Nové grafiky: `cat-slide`, `cat-shake` (`tools/sprites.mjs`), `cave-slide`; zvuky `slide`, `shake`
+      (`tools/sfx.mjs`). Udalosti `slide:start`, `slide:dust`; podnet scénky `shake`. Test API `player.sliding`.
+    - Testy: unit `cutscene.test.ts` (krok `slide`: t², let po hrane až do dopadu, nikdy neuviazne; scénka levelu 2);
+      e2e `tests/e2e/slide.spec.ts` (nová hra na leveli 2: šmýka sa naklonená dole a doprava, nič nezbiera, dopadne pri
+      spawne, otrasie sa, dve repliky, zvuky, potom hrá; Esc uprostred šmýkania; cesta z levelu 1 cez výsledky ju
+      prehrá, replay levelu 2 nie).
+    - Rýchlosť šmýkania, otrasenie a výzor dosky: čaká na playtest.
+- [x] **8. Úvod súčasného levelu 2 v dátach** — skontrolovať, či stĺpce 0–29 (prvý stalaktit) sedia za šmykľavkou:
+  štart, kontrolné body, `route.spec.ts` level 2.
+  - **Stav (2026-12-05):** hotové spolu s krokom 7. Jediná zmena v dátach: spawn zo stĺpca 3,5 na 10 (pod hranu dosky).
+    Pierka, prvý stalaktit (17,5) a kontrolné body (61, 98, 133, 171) ostali; `route.spec.ts` „level 2“ prejde celý.
+
+### Fáza C — ďalšie semienka a koniec
+
+- [x] **9. Semienka pre levely 3–5** — podľa tvojich nápadov (doplníme do tabuľky vyššie). Buď scény #5–#7 v réžii z
+  kroku 3, alebo scénky v leveli zo systému z kroku 4.
+  - **Rozhodnuté (2026-12-05):** tri scénky v leveli (tabuľka, riadky 5–7):
+    - **Začiatok levelu 3** (`'new'` / `'next'`): mačka vyjde z jaskyne, ďaleko pred ňou sa zaleskne modré pierko, pri ňom
+      sedí sojka; replika „Tento les vôbec nepoznám… Ale to pierko! Vtáčik je niekde blízko.“ (neskôr zrušená); vtáčik zaštebotá a na konci
+      scénky odletí hlbšie do lesa. Bez scénky (replay, retry) tam vtáčik nie je.
+    - **Koniec levelu 3** (Tiled `scene` pri brehu): vtáčik priletí na špic lodičky, zaštebotá; repliky vtáčika „Čip čip
+      čip!“ (nový hovoriaci: portrét sojky, hlas zo štebotu) a mačky „Ekekek kekeke!“ (cvakanie, vlastný hlas); mačka
+      skočí do lodičky → výsledky.
+    - **Začiatok levelu 5** (`'new'` / `'next'`): mačka vyskočí z lodičky na mólo, ovonia vzduch (nová animácia), replika
+      „Cítim vôňu domova.“
+  - Spoločné: vtáčik v leveli (Tiled bod `bird`, riadený podnetmi scénky: prílet, štebot, odlet), pomenované miesta
+    levelu (Tiled bod `place`), cieľ dosiahnutý posledným krokom scénky ju ukončí. Test: e2e každej scénky; screenshoty.
+  - **Stav (2026-12-05):** hotové.
+    - Scénky: `dusk-arrive` (otvorenie levelu 3), `boat-bird` (Tiled `scene` na brehu, stĺpec 184), `jetty-home`
+      (otvorenie levelu 5); obe otvorenia na `['new', 'next']`. Repliky `birdChip`, `catChatter`, `smellHome` v sk aj en
+      („Čip čip čip!“ je môj prepis tvojho „chip chip chip“; za „Cítim vôňu domova“ som pridal bodku). Replika mačky na
+      začiatku levelu 3 bola po kroku 9 zrušená (to isté hovorí scéna `dusk` tesne pred ňou), rovnako scéna `dawn` pred
+      levelom 5 (to isté hovorí replika `smellHome`).
+    - Nový krok scénky `place` (mačka sa ocitne na x, na zemi; z jaskyne, v lodičke) a podnety `emerge` (mačka sa vynorí
+      z tmy), `glint` (Tiled body `glint` sa zalesknú: hviezdička + iskry), `sniff` (zvuk). Pomenované miesta: `goal`,
+      `spawn` a Tiled body `place` (level 3: `cave`, `shore`; level 5: `boat`).
+    - Vtáčik: `src/core/birdFlight.ts` (čistá logika: away → arriving → perched → leaving → gone), `src/entities/PerchBird.ts`
+      (Tiled bod `bird`, meno = id; vlastnosti `arrives` a `opening`; podnety `<id>:in|chirp|off`), `BIRD_PROP`.
+    - Scénka, ktorej posledný krok (chôdza / skok) vedie do cieľa, skončí s levelom (`Cutscene.finishing`); preskočená
+      scénka, ktorá končí v cieli, level tiež ukončí.
+    - Hovoriaci `bird` (portrét sojky `portrait-bird`, hlas `voice-bird-1..3`); mačka má nové tváre `chatter` (rozšírené
+      zreničky, cvakajúca čeľusť) a `happy` (privreté oči) a hlas podľa nálady (`moodVoice`: `voice-chatter-1..2`). Nová
+      animácia `cat-sniff`.
+    - Test API `birds`, `cutsceneLog.glints`. Testy: unit `birdFlight.test.ts`, `cutscene.test.ts` (krok `place`,
+      `finishing`, každé miesto, vtáčik a záblesk scénky existuje v leveli, kde hrá; počty snímok portrétov z PNG);
+      e2e `tests/e2e/levelscenes.spec.ts` (päť testov: obe otvorenia, Esc, vtáčik na lodičke, Esc na brehu).
+    - Načasovanie, výzor záblesku a sedenie vtáčika na špici lodičky: čaká na playtest.
+- [x] **10. Epilóg (#8)** — po vstupe do chalúpky (`Homecoming`) scéna epilógu, potom „Mačka je doma!“ a titulky ako
+  doteraz. Test: e2e (`home.spec.ts`): chalúpka → epilóg → záver; Esc ho preskočí.
+  - **Stav (2026-12-05):** hotové.
+    - `STORY.EPILOGUE` (scéna `epilogue`, pred žiadnym levelom, hrá hudba záveru): `Game` po zavretí dverí spustí scénu
+      `Story` s `{ story: 'epilogue' }` a tá po poslednej vete (alebo Esc) prejde do `Ending`. Hrá sa po každom vstupe
+      do chalúpky (aj pri `?play`), lebo je súčasťou konca hry.
+    - Texty z tabuľky (riadok 8): „Doma bola teplá miska a svetlo v okne.“ · „A na parapete sedel modrý vtáčik — tentoraz
+      ako kamarát.“; po anglicky "At home there was a warm bowl and a light in the window." · "And on the windowsill sat the
+      little blue bird — a friend this time."
+    - Záber: set `homecoming` (chalúpka s otvorenými dverami a svietiacim oknom, pri dverách miska s parou). Veta 1: mačka
+      chlípe z misky (`cat-eat`). Veta 2: priletí vtáčik a sadne si na parapet, mačka zdvihne hlavu, vtáčik dvakrát
+      zaštebotá.
+    - Nové grafiky: `cat-eat` (`tools/sprites.mjs`), miska `bowl` s parou (`tools/dawn.mjs`, `HOME.BOWL`).
+    - Testy: unit `story.test.ts` (epilóg nie je pred levelom, má hudbu záveru a záber pri miske); e2e `home.spec.ts`
+      (epilóg celý: miska, vtáčik na parapete, štebot, potom záver; Esc ho preskočí); `skipEpilogue()` v
+      `tests/e2e/flow.ts` pre špecifikácie, ktoré idú do záveru (levels, route, tap: ťuk = celá veta).
+    - Načasovanie a výzor: čaká na playtest.
+- [x] **11. Mobil a jazyky**
+  - Ťuk = ďalej; tlačidlo „Preskočiť“ na dotykovej obrazovke (scény aj scénky).
+  - Kontrola, že sa texty scén aj dialógového okna zmestia (`language.spec.ts`: sk/en × počítač/telefón).
+  - Test: `tap.spec.ts`, `language.spec.ts`.
+  - **Stav (2026-12-05):** hotové.
+    - Scéna medzi levelmi: ťuk kamkoľvek = celá veta / ďalšia (ako Enter), tlačidlo „Preskočiť“ (po anglicky „Skip“) v pravom
+      hornom rohu nad oblohou = Esc. Ťuk na tlačidlo sa neráta aj ako ťuk na obrazovku.
+    - Scénka v leveli: kým beží (`state.inCutscene`), scéna `Touch` neukazuje krížik ani tlačidlá (mačku vedie skript),
+      len „Preskočiť“ pod dialógovým oknom (zarovnané s jeho pravým okrajom); ťuk kamkoľvek inde = Enter (dopíše repliku,
+      potom ďalšia). Rátajú sa len ťuky, ktoré začali počas scénky: palec zdvihnutý z krížika repliku nepreskočí. Test API
+      `touch.mode` je vtedy `'scene'`, tlačidlo je v `taps.Touch.skip` (v scéne medzi levelmi `taps.Story.skip`).
+    - `TAP.SKIP` v constants (okraj, výška tlačidla v scéne a v leveli), text `skip` v `texts.ts`, pomocník `skipButton()`
+      v `src/systems/tap.ts`.
+    - Testy: `tap.spec.ts` (príbeh ťukaním: veta, ďalšia, „Preskočiť“; úvodná scénka levelu 1 len s tlačidlom; scénka s
+      replikami: ťuk dopíše, ďalší ťuk ďalej, „Preskočiť“ ju ukončí a mačka sa nepohne); `language.spec.ts` prejde každú
+      vetu každej scény (aj epilóg) a každú repliku pre sk/en × počítač/telefón: veta je celá v tmavom páse, replika celá v
+      dialógovom okne a na telefóne je tlačidlo na obrazovke (pod oknom). `tests/prod/build.spec.ts` už nečaká na koniec
+      úvodnej scénky, ťukne na „Preskočiť“.
+- [x] **12. Finálna kontrola M12** — celá sada testov, `npm run test:prod`, hárok screenshotov všetkých scén a
+  scénok v oboch jazykoch, tvoj playtest (čítanie textov, tempo).
+  **Stav (2026-12-05):** hotové, okrem playtestu. Celá sada: 228 unit testov a 314 e2e. Jeden e2e test zlyhal na
+  časovaní, nie na príbehu: `music.spec.ts` („held forest loop last“) pustil zadržanú slučku lesa hneď, ako sa ukázal
+  úvod, a pod záťažou celej sady ešte nedobehla hudba záveru. Test teraz najprv počká na všetky ostatné skladby;
+  3× za sebou prešiel. `npm run test:prod` prechádza. Hárok screenshotov (každá veta scén medzi levelmi, kroky a
+  repliky scénok v leveloch, epilóg a záver; sk aj en, 46 záberov na jazyk) bol nasnímaný z hry a skontrolovaný:
+  texty sa zmestia, scény sú čitateľné. Poznámka na playtest: dlhá pomlčka „—“ vo vetách vyzerá v písme Pixelify
+  ako krátka „-“.
+
+### Predvolené rozhodnutia M12 (zmeníme, ak pri playteste nebudú sedieť)
+
+- Scéna medzi levelmi trvá ~8–15 s, scénka v leveli ~4–8 s. Obe idú samy; Enter / ťuk zrýchli, Esc preskočí.
+- Scény a úvodné scénky sa hrajú pri vstupe z úvodu alebo z výsledkov (aj opakovane). Prepínač „príbeh zap / vyp“ zatiaľ
+  nie (stačí Esc); ak bude chýbať, pridáme ho do Nastavení.
+- Scénka na konci levelu (sova) sa hrá pri každom dokončení levelu 1.
+- Text scén je dole na tmavom páse, 24 px (kvôli mäkčeňom na veľkých písmenách). Dialógové okno v leveli má tiež 24 px.
+- Útek pred sovou je skriptovaný, mačka v ňom nemôže zomrieť. Hrateľná naháňačka so sovou by bola nápad na neskôr (súvisí
+  s plánovaným levelom „útek pred zverou“).
+- Vtáčik sa v samotných leveloch zatiaľ neobjavuje (nápad do backlogu).
+
+### Oprava po M12: orezaná hra na iPhone (2026-12-05)
+
+- Hlásenie: na iPhone vo Firefoxe (na šírku) ostáva hore lišta s adresou a hra je orezaná hore aj dole.
+- Príčina: na iPhone sa celá obrazovka nedá zapnúť v žiadnom prehliadači (Apple ju dovolí len videu) a Firefox kladie lištu
+  cez stránku, takže hra rátala s väčšou výškou, než je vidno.
+- Oprava: `src/systems/viewport.ts` nastaví veľkosť a polohu hry podľa časti stránky, ktorú prehliadač naozaj ukazuje
+  (`visualViewport`); hra sa do nej zmestí celá (po stranách čierne pásy) a drží sa mimo výrezu a zaoblených rohov
+  (`public/style.css`). Naozaj celá obrazovka na iPhone: Zdieľať → Pridať na plochu; hra má na to manifest
+  (`public/manifest.webmanifest`: celá obrazovka, na šírku).
+- Testy: `tests/e2e/viewport.spec.ts` (lišta cez stránku: hra je celá pod ňou, po zmiznutí lišty opäť celá výška),
+  `tests/prod/build.spec.ts` (manifest a jeho ikony). Na skutočnom iPhone: čaká na skúšku po nasadení.
+
 ## Rozhodnutia
 
 | # | Téma | Rozhodnutie | ADR |
@@ -1157,6 +1569,7 @@ hudba a zvuky znejú rovnako (slučky bez medzery na švoch). Hudba a zvuky ďal
 | 20 | Rozsah M9 | Hra na mobile: len na šírku, krížový ovládač + tlačidlá (aj na lodičke), menu a obrazovky ťukaním, tlačidlá automaticky + prepínač v nastaveniach, celá obrazovka; príprava na verejný hosting (GitHub Pages / itch.io) | [0015](decisions/0015-rozsah-m9.md) |
 | 21 | Rozsah M10 | Slovenčina a angličtina: slovník s kontrolou úplnosti, prvé spustenie podľa prehliadača (sk/cs → SK, inak EN), prepínač v Nastaveniach + „SK | EN“ na úvode, stránka a karta odkazu po anglicky; dokumenty ostávajú po slovensky | [0016](decisions/0016-rozsah-m10.md) |
 | 22 | Rozsah M11 | Ľahšia hra: zvuk ako OGG + MP3 namiesto WAV (vlastný kódovač v `tools/`, bez ffmpeg), slučky bez medzery, hudba levelov sa načíta na pozadí; cieľ build pod ~4 MB | [0017](decisions/0017-rozsah-m11.md) |
+| 23 | Rozsah M12 | Príbeh: mačka naháňa modrého vtáčika a stratí sa; animované scény medzi levelmi (úvod, epilóg, 1–2 vety) a scénky priamo v leveloch s dialógovým oknom (zobudenie v húštine, útek pred sovou do jaskyne, skĺznutie do jaskyne); sova z levelu 5 sa objaví už v leveli 1; doma sa nikto neukáže, mačka nemá meno; sk aj en, Esc preskočí | [0018](decisions/0018-rozsah-m12.md) |
 
 ## Mimo rozsahu M1
 

@@ -27,6 +27,28 @@ function meowNote (f, at, dur, vol, long = false)
     ];
 }
 
+/** One syllable of the cat's chatter: a scoop from `from` up to `peak`, then a whine down to `to`, with a quick wobble. */
+function catSyllable (from, peak, to, dur)
+{
+    const rise = dur * 0.35;
+    return [
+        note({ from, to: peak, dur: rise, vol: 0.26, duty: 0.3, attack: 0.008, decay: 0, vibrato: [14, 0.012] }),
+        note({ from: peak, to, at: rise, dur: dur - rise, vol: 0.26, duty: 0.3, decay: 1.4, vibrato: [14, 0.02] }),
+        note({ wave: 'triangle', from: from / 2, to: peak / 2, dur: rise, vol: 0.2, attack: 0.008, decay: 0 }),
+        note({ wave: 'triangle', from: peak / 2, to: to / 2, at: rise, dur: dur - rise, vol: 0.2, decay: 1.4 })
+    ];
+}
+
+/** One syllable of the owl's voice in the dialogues (M12): a soft, low, round "hu" falling a little, with a breathy edge. */
+function owlSyllable (from, to, dur)
+{
+    return [
+        note({ wave: 'triangle', from, to, dur, vol: 0.42, attack: 0.02, decay: 1.1, vibrato: [6, 0.012] }),
+        note({ from: from * 2, to: to * 2, dur: dur * 0.8, vol: 0.06, duty: 0.5, attack: 0.02, decay: 1.6 }),
+        note({ wave: 'noise', from: 2200, to: 1400, dur: dur * 0.5, vol: 0.05, attack: 0.01, decay: 2 })
+    ];
+}
+
 const SFX = {
     // Quick upward chirp.
     jump: [note({ from: 260, to: 620, dur: 0.14, vol: 0.32, duty: 0.25, decay: 1.5 })],
@@ -235,6 +257,39 @@ const SFX = {
             note({ from: G6, at, dur: 0.05, vol: 0.08, duty: 0.125, decay: 3 })
         ])
     ],
+    // ── The story (M12) ──
+    // The blue bird: "tsi-tsi-tvíít" — two quick high upward sweeps and a falling trill, soft triangles high up.
+    chirp: [
+        note({ wave: 'triangle', from: 2900, to: 4300, dur: 0.05, vol: 0.32, attack: 0.004, decay: 1.4 }),
+        note({ wave: 'triangle', from: 3100, to: 4500, at: 0.09, dur: 0.05, vol: 0.32, attack: 0.004, decay: 1.4 }),
+        note({ wave: 'triangle', from: 4600, to: 2700, at: 0.18, dur: 0.14, vol: 0.3, attack: 0.006, decay: 1.1, vibrato: [28, 0.04] }),
+        note({ from: 4600, to: 2700, at: 0.18, dur: 0.1, vol: 0.05, duty: 0.25, decay: 1.6 })
+    ],
+    // The cat talking in the dialogue box: tiny whiny meow syllables ("mi", "ňa", "mňau") played over and over while the
+    // text types out — high, soft and short, so the stream sounds like whimpering chatter rather than separate meows.
+    'voice-cat-1': catSyllable(780, 1020, 860, 0.075),
+    'voice-cat-2': catSyllable(700, 920, 640, 0.09),
+    'voice-cat-3': catSyllable(860, 1080, 720, 0.11),
+    // The owl's voice in the dialogues (M12): low hoots, "hu", "hú", "huu".
+    'voice-owl-1': owlSyllable(330, 300, 0.11),
+    'voice-owl-2': owlSyllable(294, 262, 0.13),
+    'voice-owl-3': owlSyllable(370, 311, 0.16),
+    // The blue jay's voice in the dialogues (M12 step 9): short bright "čip"s, rising, one falling.
+    'voice-bird-1': [note({ wave: 'triangle', from: 3200, to: 4400, dur: 0.045, vol: 0.32, attack: 0.003, decay: 1.4 })],
+    'voice-bird-2': [note({ wave: 'triangle', from: 3600, to: 4800, dur: 0.04, vol: 0.32, attack: 0.003, decay: 1.4 })],
+    'voice-bird-3': [note({ wave: 'triangle', from: 4500, to: 3000, dur: 0.06, vol: 0.3, attack: 0.004, decay: 1.2, vibrato: [30, 0.03] })],
+    // The cat chattering at the bird ("ekekek"): quick dry clicks of the jaw with a thin squeak in them.
+    'voice-chatter-1': [0, 0.035, 0.07].map(at => note({ wave: 'noise', from: 5200, to: 3800, at, dur: 0.018, vol: 0.32, attack: 0.002, decay: 2.5 }))
+        .concat([note({ from: 1500, to: 1700, dur: 0.09, vol: 0.06, duty: 0.25, decay: 1.5 })]),
+    'voice-chatter-2': [0, 0.03, 0.06, 0.09].map(at => note({ wave: 'noise', from: 6000, to: 4200, at, dur: 0.016, vol: 0.3, attack: 0.002, decay: 2.5 }))
+        .concat([note({ from: 1700, to: 1450, dur: 0.11, vol: 0.06, duty: 0.25, decay: 1.5 })]),
+    // Level 2's opening (M12 step 7): the cat slides down the worn rock — a scrape that rises as it gathers speed, grit
+    // ticking under it; then it shakes the dust off its fur — quick soft flutters.
+    slide: [
+        note({ wave: 'noise', from: 1200, to: 3600, dur: 1.05, vol: 0.22, attack: 0.25, decay: 0.6, vibrato: [14, 0.12] }),
+        ...[0.2, 0.37, 0.52, 0.65, 0.76, 0.86, 0.95].map((at, i) => note({ wave: 'noise', from: 6000, to: 4000, at, dur: 0.025, vol: 0.1 + i * 0.015, decay: 3 }))
+    ],
+    shake: [0, 0.07, 0.14, 0.21, 0.28, 0.35].map((at, i) => note({ wave: 'noise', from: 3800 - (i % 2) * 900, to: 2200, at, dur: 0.06, vol: 0.2 - i * 0.02, attack: 0.01, decay: 2 })),
     // ── The title menu (M8) ──
     // Moving between items: a soft, short blip.
     'menu-move': [note({ from: 880, at: 0, dur: 0.04, vol: 0.25, duty: 0.25, decay: 2.5 })],

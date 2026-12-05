@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { LEVELS, PROGRESS, RESULTS, TITLE } from '../../src/config/constants';
 import { landmarks } from './landmarks';
+import { skipStory } from './flow';
 
 // Saved progress (M4 step 3): finishing a level unlocks the next one in localStorage; the title screen starts the
 // highest unlocked level and the arrows choose among the unlocked ones. Every test gets a fresh browser context,
@@ -12,10 +13,14 @@ const onTitle = async (page: Page) => {
     await page.waitForFunction(() => window.__game?.getState().scene === 'Title');
     await wait(page, TITLE.INPUT_DELAY_MS);
 };
-const playing = (page: Page) => page.waitForFunction(() => {
-    const s = window.__game?.getState();
-    return s?.scene === 'Game' && s.hud !== null && s.player?.onGround === true;
-});
+/** In the level, the cat standing (a story scene on the way in is skipped, M12). */
+const playing = async (page: Page) => {
+    await skipStory(page);
+    await page.waitForFunction(() => {
+        const s = window.__game?.getState();
+        return s?.scene === 'Game' && s.hud !== null && s.player?.onGround === true;
+    });
+};
 const finishLevel1 = async (page: Page) => {
     await page.goto('/?play');
     await playing(page);

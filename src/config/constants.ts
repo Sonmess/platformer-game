@@ -1,6 +1,9 @@
 // All tunable values live here (see CLAUDE.md). Logical resolution per docs/decisions/0002.
 // Texts the player sees are in src/config/texts.ts (Slovak and English, M10); the `TEXT` getters here pick the language.
 import type { Settings } from '../core/settings';
+import type { BeatDef } from '../core/story';
+import type { ScriptStep } from '../core/cutscene';
+import type { LevelEntry } from '../core/state';
 import { texts } from './texts';
 
 export const GAME = {
@@ -115,7 +118,25 @@ export const AUDIO = {
         SNIFF: { key: 'sfx-sniff', url: 'assets/own/sfx/sniff', volume: 0.35, detune: 120 },
         GNAW: { key: 'sfx-gnaw', url: 'assets/own/sfx/gnaw', volume: 0.35, detune: 120 },
         DRINK: { key: 'sfx-drink', url: 'assets/own/sfx/drink', volume: 0.35, detune: 80 },
-        HOOT: { key: 'sfx-hoot', url: 'assets/own/sfx/hoot', volume: 0.45, detune: 40 }
+        HOOT: { key: 'sfx-hoot', url: 'assets/own/sfx/hoot', volume: 0.45, detune: 40 },
+        CHIRP: { key: 'sfx-chirp', url: 'assets/own/sfx/chirp', volume: 0.4, detune: 120 },     // the story's blue bird (M12)
+        // The cat's voice in the dialogue box: whiny little syllables, one picked at random each time (SPEAKERS).
+        VOICE_CAT_1: { key: 'sfx-voice-cat-1', url: 'assets/own/sfx/voice-cat-1', volume: 0.32, detune: 90 },
+        VOICE_CAT_2: { key: 'sfx-voice-cat-2', url: 'assets/own/sfx/voice-cat-2', volume: 0.32, detune: 90 },
+        VOICE_CAT_3: { key: 'sfx-voice-cat-3', url: 'assets/own/sfx/voice-cat-3', volume: 0.32, detune: 90 },
+        // The owl's voice in the dialogues (M12 step 6): low hoots.
+        VOICE_OWL_1: { key: 'sfx-voice-owl-1', url: 'assets/own/sfx/voice-owl-1', volume: 0.4, detune: 60 },
+        VOICE_OWL_2: { key: 'sfx-voice-owl-2', url: 'assets/own/sfx/voice-owl-2', volume: 0.4, detune: 60 },
+        VOICE_OWL_3: { key: 'sfx-voice-owl-3', url: 'assets/own/sfx/voice-owl-3', volume: 0.4, detune: 60 },
+        // The blue jay's voice (short bright tweets), and the cat chattering at it ("ekekek", SPEAKERS.cat.moodVoice).
+        VOICE_BIRD_1: { key: 'sfx-voice-bird-1', url: 'assets/own/sfx/voice-bird-1', volume: 0.3, detune: 120 },
+        VOICE_BIRD_2: { key: 'sfx-voice-bird-2', url: 'assets/own/sfx/voice-bird-2', volume: 0.3, detune: 120 },
+        VOICE_BIRD_3: { key: 'sfx-voice-bird-3', url: 'assets/own/sfx/voice-bird-3', volume: 0.3, detune: 120 },
+        VOICE_CHATTER_1: { key: 'sfx-voice-chatter-1', url: 'assets/own/sfx/voice-chatter-1', volume: 0.32, detune: 100 },
+        VOICE_CHATTER_2: { key: 'sfx-voice-chatter-2', url: 'assets/own/sfx/voice-chatter-2', volume: 0.32, detune: 100 },
+        // Level 2's opening (M12 step 7): down the rock, then the dust shaken off.
+        SLIDE: { key: 'sfx-slide', url: 'assets/own/sfx/slide', volume: 0.5, detune: 0 },
+        SHAKE: { key: 'sfx-shake', url: 'assets/own/sfx/shake', volume: 0.45, detune: 80 }
     },
     // Background loops from tools/music.mjs, one per level (LevelDef.music); one instance each for the whole game.
     MUSIC: { key: 'music-forest', url: 'assets/own/music/forest', volume: 0.4, pausedVolume: 0.12 } as MusicTrack,
@@ -186,6 +207,12 @@ export const JUICE = {
     CRUMBLE: { spacing: 12, dustPerPuff: 3, offsetY: 12 },     // dust along a crumbling platform as it falls
     SCARE: { drops: 8, tint: [0xffffff, 0xbfe3ff] },     // a burst of "sweat" over a scared enemy
     // Claw swipe: three short slash lines in front of the paw, sliding and fading; a hit enemy gets a puff of fur.
+    // Level 2's opening: dust puffs off the rock as the cat slides (one every CUTSCENE.SLIDE.DUST_EVERY_PX), a burst of
+    // grey bits as it shakes it out of its fur.
+    SLIDE: { DUST: 2, SHAKE_BITS: 14, SHAKE_TINT: [0xc8c4d8, 0x8a87a0, 0x5d5a72] },
+    // Level 3's opening: a feather far off glints (a Tiled `glint` point): a star of light in a soft halo swells and shrinks
+    // TWINKLES times over MS, a few sparks fly off.
+    GLINT: { ARM_PX: 10, LINE: 1, COLOR: 0xffffff, HALO_PX: 5, HALO_ALPHA: 0.35, MS: 1400, TWINKLES: 2, SPARKS: 8, TINT: [0xffffff, 0xbfe3ff, 0x6fb6ff] },
     CLAW: { LINES: 3, LENGTH_PX: 9, SPACING_PX: 4, SLANT_PX: 4, SLIDE_PX: 4, MS: 160, LINE: 1, COLOR: 0xffffff, HIT_SPARKS: 10, HIT_TINT: [0xffffff, 0xd0d0d0, 0x8a8a9a] },
     // Snake poison: a translucent cloud of exactly the hurting radius swells and fades, with drops bursting out.
     POISON: { COLOR: 0xa64fd1, ALPHA: 0.3, RIM_ALPHA: 0.7, RIM_LINE: 1, FROM_SCALE: 0.4, GROW_MS: 120, DROPS: 22, TINT: [0xe2b8ff, 0xa64fd1, 0x6e2a99], WARN_DROPS: 4,
@@ -331,6 +358,8 @@ export const OWL_BOSS = {
 export const HOME = {
     COTTAGE: { key: 'dawn-cottage', url: 'assets/own/dawn/cottage.png', frameWidth: 112, frameHeight: 104, DOOR_X: 56, SHUT: 0, OPEN: 1 },
     FENCE: { key: 'dawn-fence', url: 'assets/own/dawn/fence.png', WIDTH: 32, LEFT: 3, RIGHT: 1, OVERLAP_PX: 6 },
+    // The cat's bowl in the epilogue (tools/dawn.mjs): stands on its bottom row, steam over it in two frames.
+    BOWL: { key: 'dawn-bowl', url: 'assets/own/dawn/bowl.png', frameWidth: 16, frameHeight: 12, frames: 2, frameRate: 3 },
     // Chimney smoke, from the chimney's top in the cottage image; drifts with the morning breeze.
     SMOKE: { X: 88, Y: 3, EVERY_MS: 300, LIFESPAN: 2800, SPEED_X: { min: 3, max: 9 }, SPEED_Y: { min: -20, max: -12 },
         SCALE: { start: 2, end: 4 }, ALPHA: { start: 0.55, end: 0 }, TINT: [0xd8d4cc, 0xbcb6ae, 0xeae6de] },
@@ -368,6 +397,94 @@ export const ENDING = {
     /** The texts in the language in force (src/config/texts.ts). */
     get TEXT () { return texts().ending; }
 } as const;
+
+/** A scene of the story between levels (M12): its texts are `texts().story[id]`. */
+export type StoryId = 'intro' | 'dusk' | 'river' | 'epilogue';
+export interface StorySceneDef
+{
+    id: StoryId;
+    backdrop: number;           // whose background it shows (a platform level)
+    dawnProgress?: number;      // a level with a dawn: how far the sun has risen (0..1)
+    music?: MusicTrack;         // default: the coming level's music
+}
+export interface StoryDef extends StorySceneDef
+{
+    before: number;             // shown before this level (1-based), on the way in from the title or the results
+}
+
+// The story between levels (src/scenes/Story.ts, src/core/story.ts): the sentences type out over a dark band at the
+// bottom (no hint on screen); each page waits long enough to be read, then the next one comes. Enter (a tap) = the
+// whole sentence at once, or the next one; Esc = straight into the level. Only on the way in from the title or the results, never on a replay,
+// a retry after game over, or "?play".
+export const STORY = {
+    SCENES: [
+        { id: 'intro', before: 1, backdrop: 1, music: AUDIO.TITLE_MUSIC },     // the title's theme carries on
+        { id: 'dusk', before: 3, backdrop: 3 },
+        { id: 'river', before: 4, backdrop: 3 }         // the lake at dusk, at the end of level 3
+        // None before level 5: its opening scene (off the boat, "I can smell home") says it.
+    ] as readonly StoryDef[],
+    // After the cat has gone in through the cottage door (M12 step 10): home, then "Mačka je doma!" (the Ending scene).
+    EPILOGUE: { id: 'epilogue', backdrop: 5, dawnProgress: 1, music: AUDIO.ENDING_MUSIC } as StorySceneDef,
+    TYPE_CPS: 40,               // letters a second as a sentence types out
+    HOLD_MS: 1400,              // a typed sentence stays at least this long …
+    READ_MS_PER_CHAR: 35,       // … plus this per letter, then the next one comes
+    INPUT_DELAY_MS: 400,        // keys are ignored this long after the scene opens (Enter from the screen before)
+    FADE_MS: 600,
+    DRIFT_SPEED: 10,            // px/s the background slides by
+    BAND: { Y: 196, COLOR: 0x000000, ALPHA: 0.6 },     // the dark band down to the bottom; the sentence in its middle
+    TEXT_WIDTH: 440,            // it wraps at this width (two rows at most)
+    TEXT_SIZE: '24px',          // capitals with carons need 24px
+    // The animated shots (STORY_SHOTS, STORY_SETS): the ground's top, above the band, so the actors are seen whole.
+    GROUND_Y: 176,
+    CUT_MS: 450,                // a change of set: the stage dips to black and back, this long each way
+    DARK_COLOR: 0x0b1030,       // a beat's `dark`: the stage under this colour (night)
+    /** The texts in the language in force (src/config/texts.ts). */
+    get TEXT () { return texts().story; }
+} as const;
+
+// Little scenes inside a level (M12 step 4, src/core/cutscene.ts): the game takes the cat over — it walks, jumps, poses
+// and talks in the dialogue box — then gives the controls back. Enter (a tap) hurries a line, Esc skips the whole scene and
+// puts the cat where the scene would leave it. Nothing can hurt the cat meanwhile and the level's clock stands still.
+// The lines type out like the story's sentences (STORY.TYPE_CPS, HOLD_MS, READ_MS_PER_CHAR).
+export const CUTSCENE = {
+    ARRIVE_PX: 3,               // a walk is over this close to its x
+    MAX_WALK_MS: 5000,          // … or after this long (never hangs on a wall)
+    MAX_JUMP_MS: 2500,          // a jump is over on landing, or after this long
+    SKIP_SCAN_TILES: 3,         // a skip looks for the ground from this far above the cat's feet at the end x
+    PROPERTY: 'script',         // Tiled: a `scene` rectangle's string property = a key of CUTSCENES
+    LANDING_PROPERTY: 'landing',    // … and a bool one: the scene starts only once the cat stands in it (landed from a jump)
+    // A `slide` step (level 2's opening): the cat comes out of the dark (fades in), puffs of dust every DUST_EVERY_PX along
+    // the rock; the script's `shake` cue = the dust shaken out of the fur.
+    SLIDE: { FADE_IN_MS: 220, DUST_EVERY_PX: 14, SHAKE_CUE: 'shake' },
+    // The cat comes out of the dark (level 3's opening: out of the cave mouth): it fades in over EMERGE.MS.
+    EMERGE: { CUE: 'emerge', MS: 700 },
+    GLINT_CUE: 'glint',         // the level's `glint` points sparkle (level 3's opening: a feather far off)
+    SNIFF_CUE: 'sniff',         // the cat sniffs the air (the sniff sound; level 5's opening)
+    PLACE: 'spawn',             // a place every level has: the spawn's x (more: Tiled `place` points, by name)
+    HUD_FADE_MS: 200,           // the HUD fades out for the scene (the dialogue box takes the top of the screen)
+    /** The lines spoken in the language in force (src/config/texts.ts). */
+    get TEXT () { return texts().dialogue; }
+} as const;
+
+// The dialogue box (src/systems/DialogueBox.ts): across the top of the screen (the cat stands near the bottom), the
+// speaker's portrait on the left (no name: the cat has none), the line typing out beside it, ▸ when it is all shown.
+// Screen px. While it types, the portrait's mouth opens and shuts and the speaker's voice babbles (one syllable every
+// VOICE_EVERY letters).
+export const DIALOGUE = {
+    BOX: { X: 8, Y: 6, W: 464, H: 62, FILL: 0x141a2a, ALPHA: 0.9, EDGE: 0xf3e6c4, SHADOW: 0x0b0d14 },
+    PORTRAIT: { X: 8, SIZE: 46, BACK: 0x2b3a5c },          // the frame: from the box's left edge, centred top to bottom
+    TEXT: { X: 64, PAD_Y: 5, WIDTH: 388, SIZE: '24px', COLOR: '#fff8e6' },   // X from the box's left edge
+    NEXT: { DX: 10, DY: 9, W: 7, H: 6, BLINK_MS: 450 },     // ▸ from the box's bottom-right corner
+    FADE_MS: 150,
+    MOUTH_MS: 110,              // the mouth opens / shuts this often while the line types
+    VOICE_EVERY: 3,             // a syllable of the voice every this many letters typed (spaces stay silent)
+    DEPTH: 30                   // over the effects
+} as const;
+
+
+// "zZz" over a sleeping cat (src/systems/Snore.ts): a letter every EVERY_MS, small and big in turn, rising and fading
+// from the head (HEAD: from the sprite's feet, facing right).
+export const SNORE = { EVERY_MS: 1100, LIFE_MS: 2200, RISE_PX: 24, DRIFT_PX: 10, HEAD: { X: 12, Y: -11 } } as const;
 
 // Meow (X): scares enemies in front of the cat (see src/core/meow.ts).
 export const MEOW = {
@@ -582,6 +699,11 @@ export const LEVEL = {
     BAT_TYPE: 'bat',                // point = where a bat hangs (its feet, under a branch stub)
     SECRET_TYPE: 'secret',          // rectangle = rock that is not really there (a secret room behind a wall)
     TREASURE_TYPE: 'treasure',      // point = a golden fish
+    SCENE_TYPE: 'scene',            // rectangle = a little scene (property `script`) plays when the cat walks in; once a level
+    OWL_TYPE: 'owl',                // point = where the sleeping owl of level 1's ending grips its branch (OWL_CHASE)
+    BIRD_TYPE: 'bird',              // point = where the blue bird of a little scene sits (its feet; name = its id, BIRD_PROP)
+    PLACE_TYPE: 'place',            // point = a named place a little scene's walk / jump / place step may go to (its x)
+    GLINT_TYPE: 'glint',            // point = where something glints on a scene's `glint` cue (a feather far off)
     GOAL_TYPE: 'goal'
 } as const;
 
@@ -616,7 +738,7 @@ export interface PlatformLevelDef
      * Art drawn around the goal, e.g. the cave's moonlit way out: its bottom-right corner on the goal's (`at: 'goal'`,
      * the default) or on the level's bottom-right corner (`'mapEnd'`, e.g. the lake with the boat). Fireflies drift by it.
      */
-    exit?: { key: string; url: string; at?: 'goal' | 'mapEnd' };
+    exit?: { key: string; url: string; at?: 'goal' | 'mapEnd'; front?: boolean };     // front: in front of the cat, no fireflies
     /**
      * Art at the level's start: standing on the floor at its left edge (`at: 'spawn'`, the default, e.g. the cave the cat
      * just came out of) or on the level's bottom-left corner (`'mapStart'`, e.g. the jetty with the boat over the water).
@@ -626,6 +748,15 @@ export interface PlatformLevelDef
     sun?: SunDef;
     /** The cottage at the goal (HOME): reaching it ends the game with the homecoming and the Ending scene. */
     home?: boolean;
+    /** A little scene (a key of CUTSCENES) played as the level starts on these ways in (CUTSCENE). */
+    opening?: { script: string; on: readonly LevelEntry[] };
+    /** The thicket the cat slept in (ASSETS.THICKET): its centre `dx` from the spawn, the front tuft `frontDx` from that. */
+    thicket?: { dx: number; frontDx: number };
+    /**
+     * The rock the cat slides down in the opening (a `slide` step): its top surface from `top` to `lip`, in px of the
+     * `entrance` image from its top-left corner (tools/exit.mjs SLIDE).
+     */
+    slide?: { top: { x: number; y: number }; lip: { x: number; y: number } };
 }
 
 /** A boat ride seen from behind the cat (pseudo-3D), played in the River scene; its route is data (RIVER_ROUTES). */
@@ -649,7 +780,12 @@ export const LEVELS: readonly LevelDef[] = [
         crumble: { key: 'crumble-strip-planks', url: 'assets/own/tiles/crumble-planks.png' },
         parallax: PARALLAX.LAYERS,
         skyColor: PARALLAX.SKY_COLOR,
-        music: AUDIO.MUSIC
+        music: AUDIO.MUSIC,
+        // M12 step 5: the cat wakes up in a thicket under the first tree (only on a new game; replay / retry: it just stands there).
+        opening: { script: 'forest-wake', on: ['new'] },
+        thicket: { dx: -4, frontDx: -26 },
+        // M12 step 6: the way out is a small hole at the foot of the rock (in front of the cat, which runs in and is gone).
+        exit: { key: 'exit-hole', url: 'assets/own/exit/exit-hole.png', at: 'mapEnd', front: true }
     },
     {
         // Cave terrain (floors: top + middle rows; ceilings: middle + bottom rows, which hang stalactites), cave background.
@@ -661,7 +797,12 @@ export const LEVELS: readonly LevelDef[] = [
         parallax: CAVE_PARALLAX.LAYERS,
         skyColor: CAVE_PARALLAX.SKY_COLOR,
         music: AUDIO.CAVE_MUSIC,
-        exit: { key: 'exit-arch', url: 'assets/own/exit/exit-arch.png' }
+        exit: { key: 'exit-arch', url: 'assets/own/exit/exit-arch.png' },
+        // M12 step 7: the tunnel from level 1's hole opens high in the left wall; the cat slides down the rock under it
+        // (on a new game from the title and on the way from level 1; replay / retry: it just stands at the bottom).
+        entrance: { key: 'entrance-slide', url: 'assets/own/exit/cave-slide.png' },
+        slide: { top: { x: 14, y: 64 }, lip: { x: 148, y: 182 } },
+        opening: { script: 'cave-slide', on: ['new', 'next'] }
     },
     {
         // The forest at dusk: moonlit grass, cool planks, the dusk sky and tinted forest; it starts at the cave's mouth
@@ -675,7 +816,9 @@ export const LEVELS: readonly LevelDef[] = [
         skyColor: DUSK_PARALLAX.SKY_COLOR,
         music: AUDIO.DUSK_MUSIC,
         entrance: { key: 'entrance-cave', url: 'assets/own/exit/exit-caveMouth.png' },
-        exit: { key: 'exit-lake', url: 'assets/own/exit/exit-lake.png', at: 'mapEnd' }
+        exit: { key: 'exit-lake', url: 'assets/own/exit/exit-lake.png', at: 'mapEnd' },
+        // M12 step 9: out of the cave into the dusk; a feather glints far off, the blue bird flies on ahead.
+        opening: { script: 'dusk-arrive', on: ['new', 'next'] }
     },
     {
         // The boat ride down the river at night (M6): its own scene, route, art (tools/river.mjs) and boat song.
@@ -698,7 +841,9 @@ export const LEVELS: readonly LevelDef[] = [
         music: AUDIO.DAWN_MUSIC,
         sun: DAWN_PARALLAX.SUN,
         entrance: { key: 'entrance-jetty', url: 'assets/own/exit/exit-jetty.png', at: 'mapStart' },
-        home: true
+        home: true,
+        // M12 step 9: off the boat onto the jetty, a sniff of the air (chimney smoke): home is near.
+        opening: { script: 'jetty-home', on: ['new', 'next'] }
     }
 ];
 
@@ -1043,7 +1188,15 @@ export const TOUCH = {
 // fingers (pause, results, game over) are labels on a dark panel.
 export const TAP = {
     PAD: 6,
-    BUTTON: { FONT_SIZE: '24px', PAD_X: 12, PAD_Y: 3, MIN_W: 96, FILL: 0x0d1410, ALPHA: 0.75, EDGE: 0xffe27a, EDGE_ALPHA: 0.8, GAP: 12, ROW_DX: 134 }
+    BUTTON: { FONT_SIZE: '24px', PAD_X: 12, PAD_Y: 3, MIN_W: 96, FILL: 0x0d1410, ALPHA: 0.75, EDGE: 0xffe27a, EDGE_ALPHA: 0.8, GAP: 12, ROW_DX: 134 },
+    // "Preskočiť" (M12 step 11): a button in the top-right corner of a story scene (over the sky) and of a little scene in a
+    // level (under the dialogue box); a tap anywhere else = Enter (the whole line / the next one). Tops in game px.
+    SKIP: {
+        MARGIN: 8,              // from the screen's right edge
+        STORY_TOP: 8,
+        LEVEL_TOP: DIALOGUE.BOX.Y + DIALOGUE.BOX.H + 6,
+        get TEXT () { return texts().skip; }
+    }
 } as const;
 
 // Sideways only (M9 step 4; src/systems/orientation.ts): upright with the touch controls on, an HTML overlay asks to
@@ -1103,12 +1256,26 @@ export const ASSETS = {
         hurt: { key: 'cat-hurt', url: 'assets/own/cat-hurt.png' },
         claw: { key: 'cat-claw', url: 'assets/own/cat-claw.png' },
         climb: { key: 'cat-climb', url: 'assets/own/cat-climb.png', frames: 2, frameRate: 8 },     // seen from behind
+        sleep: { key: 'cat-sleep', url: 'assets/own/cat-sleep.png', frames: 2, frameRate: 1.2 },  // curled up, breathing (M12)
+        // Level 1's opening (M12): 0 = head up, eyes shut; 1 = the yawn; 2 = eyes open. `play` = the frames in order, once.
+        wake: { key: 'cat-wake', url: 'assets/own/cat-wake.png', play: [0, 0, 1, 1, 1, 2], frameRate: 4 },
+        // 0 = going down, 1 = the full stretch.
+        stretch: { key: 'cat-stretch', url: 'assets/own/cat-stretch.png', play: [0, 1, 1, 1, 1, 0], frameRate: 4 },
+        // Level 2's opening: flat on its belly down the rock (tilted to the slope in the game); shaking the dust off (2 frames, fast).
+        slide: { key: 'cat-slide', url: 'assets/own/cat-slide.png' },
+        shake: { key: 'cat-shake', url: 'assets/own/cat-shake.png', frames: 2, frameRate: 14 },
+        // The epilogue: the head down in the bowl, lapping (2 frames).
+        eat: { key: 'cat-eat', url: 'assets/own/cat-eat.png', frames: 2, frameRate: 4 },
+        // Level 5's opening: nose up, sniffing the air (2 frames: the head lifts and drops).
+        sniff: { key: 'cat-sniff', url: 'assets/own/cat-sniff.png', frames: 2, frameRate: 5 },
         head: { key: 'cat-head', url: 'assets/own/cat-head.png' }        // HUD lives icon
     },
     YARN: { key: 'yarn', url: 'assets/own/yarn.png' },
     STALACTITE: { key: 'stalactite', url: 'assets/own/stalactite.png' },
     OWL: { key: 'dawn-owl', url: 'assets/own/dawn/owl.png', frameWidth: 24, frameHeight: 24, feet: 23,      // the boss, from the side
-        frames: { sit: 0, turn: 1, spot: 2, fly: [3, 4], scared: 5, stuck: 6, hurt: 7 } },
+        frames: { sit: 0, turn: 1, spot: 2, fly: [3, 4], scared: 5, stuck: 6, hurt: 7, sleep: 8 } },
+    // The old tree the owl of level 1's ending sleeps in (tools/exit.mjs); `branch` = where its feet grip, in the image.
+    OWL_TREE: { key: 'owl-tree', url: 'assets/own/exit/owl-tree.png', branch: { x: 44, y: 128 } },
     BAT: {
         frameWidth: 18, frameHeight: 14,
         hang: { key: 'bat-hang', url: 'assets/own/bat-hang.png' },
@@ -1128,6 +1295,19 @@ export const ASSETS = {
         frameWidth: 20, frameHeight: 16,
         fly: { key: 'crow-fly', url: 'assets/own/crow-fly.png', frames: 2, frameRate: 8 },
         scared: { key: 'crow-scared', url: 'assets/own/crow-scared.png' }
+    },
+    // The blue bird of the story (M12), a blue jay: one 20×16 sheet, the frame numbers by pose (tools/sprites.mjs).
+    // The story's props (M12, tools/sprites.mjs): "zZz" over a sleeper (small z, big Z), the thicket and its front tuft.
+    ZZZ: { key: 'zzz', url: 'assets/own/zzz.png', frameWidth: 9, frameHeight: 9 },
+    // Portraits for the dialogue box (SPEAKERS): 40×40 faces, frames per mood with the mouth shut / open.
+    PORTRAIT_CAT: { key: 'portrait-cat', url: 'assets/own/portrait-cat.png', frameWidth: 40, frameHeight: 40 },
+    PORTRAIT_OWL: { key: 'portrait-owl', url: 'assets/own/portrait-owl.png', frameWidth: 40, frameHeight: 40 },
+    PORTRAIT_BIRD: { key: 'portrait-bird', url: 'assets/own/portrait-bird.png', frameWidth: 40, frameHeight: 40 },
+    THICKET: { key: 'thicket', url: 'assets/own/thicket.png' },
+    THICKET_FRONT: { key: 'thicket-front', url: 'assets/own/thicket-front.png' },
+    BIRD: {
+        key: 'bird', url: 'assets/own/bird.png', frameWidth: 20, frameHeight: 16,
+        FRAME: { sit: 0, blink: 1, chirp: 2, crouch: 3, hop: 4, wingUp: 5, wingDown: 6, ruffle: 7 }
     },
     HEDGEHOG: {
         frameWidth: 20, frameHeight: 14,
@@ -1169,14 +1349,281 @@ export const ANIM = {
     CAT_CLAW: 'cat-claw',
     CAT_CLIMB: 'cat-climb',
     CAT_CLING: 'cat-cling',
+    CAT_SLEEP: 'cat-sleep',
+    CAT_WAKE: 'cat-wake',           // lifts the head, yawns, opens the eyes (once)
+    CAT_STRETCH: 'cat-stretch',     // front paws forward, rump up, and back (once)
+    CAT_SLIDE: 'cat-slide',         // flat on its belly, sliding down the rock
+    CAT_SHAKE: 'cat-shake',         // shaking the dust off (loops)
+    CAT_SNIFF: 'cat-sniff',         // nose up, sniffing the air (loops)
+    CAT_EAT: 'cat-eat',             // lapping from the bowl (loops)
+    BOWL_STEAM: 'bowl-steam',       // the steam over the bowl (loops)
+    STORY_FEATHER: 'story-feather',     // a blue feather, still (the falling one of the story)
     GOLDEN_FISH: 'golden-fish-glint',
     BAT_FLY: 'bat-fly',
     HEDGEHOG_WALK: 'hedgehog-walk',
     CROW_FLY: 'crow-fly',
     SNAKE_SLITHER: 'snake-slither',
     SNAKE_WARN: 'snake-warn',
-    CAMPFIRE: 'campfire-burn'
+    CAMPFIRE: 'campfire-burn',
+    BIRD_SIT: 'bird-sit',           // sits, blinks now and then
+    BIRD_CHIRP: 'bird-chirp',       // the beak opens and shuts
+    BIRD_HOP: 'bird-hop',           // crouch, up, down (once)
+    BIRD_FLY: 'bird-fly',           // wings up and down
+    BIRD_RUFFLE: 'bird-ruffle'      // shakes itself (a feather comes loose)
 } as const;
+
+// The blue bird's animations (poses from ASSETS.BIRD.FRAME, rates in frames a second; repeat -1 = loops).
+export const BIRD_ANIMS: readonly { key: string; frames: readonly (keyof typeof ASSETS.BIRD.FRAME)[]; frameRate: number; repeat: number; repeatDelay?: number }[] = [
+    { key: ANIM.BIRD_SIT, frames: ['sit', 'blink'], frameRate: 6, repeat: -1, repeatDelay: 2200 },
+    { key: ANIM.BIRD_CHIRP, frames: ['chirp', 'sit', 'chirp', 'sit'], frameRate: 10, repeat: 0 },
+    { key: ANIM.BIRD_HOP, frames: ['crouch', 'hop', 'crouch', 'sit'], frameRate: 10, repeat: 0 },
+    { key: ANIM.BIRD_FLY, frames: ['wingUp', 'wingDown'], frameRate: 12, repeat: -1 },
+    { key: ANIM.BIRD_RUFFLE, frames: ['ruffle', 'sit', 'ruffle', 'sit'], frameRate: 8, repeat: 0 }
+];
+
+/** A set of the story's shots: a level's background, its ground strip, and the props standing on it. */
+export interface StorySetDef
+{
+    backdrop: number;           // whose background and ground tiles (a platform level)
+    dawnProgress?: number;      // a level with a dawn: how far the sun has risen (0..1)
+    cottage?: { doorX: number };            // the cottage (with its fence), the door's centre
+    thicket?: { x: number; frontDx: number };   // the thicket's centre; its front tuft this far off it
+    bowl?: { x: number };                       // the cat's bowl (steaming) by the door, its centre
+}
+
+// The sets the shots play on (screen px; the ground's top is STORY.GROUND_Y).
+export const STORY_SETS: Readonly<Record<string, StorySetDef>> = {
+    home: { backdrop: 5, dawnProgress: 1, cottage: { doorX: 104 } },       // the cottage on an afternoon
+    forest: { backdrop: 1, thicket: { x: 300, frontDx: -26 } },              // deep in the forest
+    homecoming: { backdrop: 5, dawnProgress: 1, cottage: { doorX: 104 }, bowl: { x: 140 } }     // home again: the bowl by the door
+};
+
+/**
+ * The animated shots (M12 step 3): one beat per sentence (src/core/story.ts: `BeatDef`). Actors: `cat`, `bird`,
+ * `feather`; x / y in screen px, y = the feet (the feather's centre). A beat lasts at least `ms`; Enter cuts it short.
+ */
+/**
+ * Who can speak in the dialogue box (a `say` step's `who`): the portrait sheet, the first frame of each mood (the next
+ * frame is the same face with the mouth open) and the voice's syllables. The owl and other animals come later.
+ */
+type Voice = readonly { key: string; volume: number; detune: number }[];
+export interface SpeakerDef { portrait: string; moods: Readonly<Record<string, number>>; voice: Voice; moodVoice?: Readonly<Record<string, Voice>> }
+export const SPEAKERS: Readonly<Record<string, SpeakerDef>> = {
+    // The cat: calm, sad, chatter (pupils wide, jaw going: what a cat does at a bird, with its own "ekekek" voice), happy.
+    cat: {
+        portrait: ASSETS.PORTRAIT_CAT.key, moods: { calm: 0, sad: 2, chatter: 4, happy: 6 },
+        voice: [AUDIO.SFX.VOICE_CAT_1, AUDIO.SFX.VOICE_CAT_2, AUDIO.SFX.VOICE_CAT_3],
+        moodVoice: { chatter: [AUDIO.SFX.VOICE_CHATTER_1, AUDIO.SFX.VOICE_CHATTER_2] }
+    },
+    // The blue jay (level 3's boat): one face, its beak open while it speaks.
+    bird: { portrait: ASSETS.PORTRAIT_BIRD.key, moods: { calm: 0 }, voice: [AUDIO.SFX.VOICE_BIRD_1, AUDIO.SFX.VOICE_BIRD_2, AUDIO.SFX.VOICE_BIRD_3] },
+    // The owl (level 1's ending): calm, sly (lids half down: it has seen its prey).
+    owl: { portrait: ASSETS.PORTRAIT_OWL.key, moods: { calm: 0, sly: 2 }, voice: [AUDIO.SFX.VOICE_OWL_1, AUDIO.SFX.VOICE_OWL_2, AUDIO.SFX.VOICE_OWL_3] }
+};
+
+/** The scripts (one step after another, see CutStep); a level plays them from `opening` and from Tiled `scene` rectangles. */
+export const CUTSCENES: Readonly<Record<string, readonly ScriptStep[]>> = {
+    // Level 1's opening: asleep in the thicket (zZz), wakes with a yawn, looks back and ahead, stretches, says where it wants to go.
+    'forest-wake': [
+        { do: 'pose', anim: ANIM.CAT_SLEEP, ms: 3300 },
+        { do: 'pose', anim: ANIM.CAT_WAKE, ms: 1700 },
+        { do: 'pose', anim: null, ms: 500 },
+        { do: 'face', dir: -1 },
+        { do: 'wait', ms: 800 },
+        { do: 'face', dir: 1 },
+        { do: 'wait', ms: 600 },
+        { do: 'pose', anim: ANIM.CAT_STRETCH, ms: 1600 },
+        { do: 'pose', anim: null, ms: 300 },
+        { do: 'say', text: 'wake', mood: 'sad' }
+    ],
+    // Level 2's opening (step 7): out of the tunnel and down the rock (`slide`: along the level's `slide`, off its lip, until
+    // it lands), a breath, the dust shaken out of the fur, two lines.
+    'cave-slide': [
+        { do: 'slide', ms: 1100 },
+        { do: 'wait', ms: 450 },
+        { do: 'cue', cue: 'shake' },
+        { do: 'pose', anim: ANIM.CAT_SHAKE, ms: 700 },
+        { do: 'pose', anim: null, ms: 350 },
+        { do: 'say', text: 'slideClose' },
+        { do: 'say', text: 'slideLucky' }
+    ],
+    // Level 1's way out (step 6; the Tiled `scene` past the last pit, `landing`: the cat's thud wakes the owl): the owl wakes
+    // and hoots, the cat looks back, the owl speaks, it dives, the cat dashes into the hole (`run`) a step ahead of it, the
+    // owl brakes before the rock and flies off; then the results.
+    'owl-chase': [
+        { do: 'cue', cue: 'owl-wake' },
+        { do: 'wait', ms: 500 },
+        { do: 'face', dir: -1 },
+        { do: 'wait', ms: 700 },
+        { do: 'say', text: 'owlPrey', who: 'owl', mood: 'sly' },
+        { do: 'cue', cue: 'owl-dive' },
+        { do: 'face', dir: 1 },
+        { do: 'wait', ms: 150 },
+        { do: 'walk', x: 'goal', run: 1.7 },
+        { do: 'wait', ms: 1900 }
+    ],
+    // Level 3's opening (step 9): out of the cave mouth (Tiled `place` cave), a look round at the dusk, a feather glints far
+    // off; the blue bird (Tiled `bird` bird-start, there only while this plays) chirps and flies on ahead. No line: the
+    // story scene just before it ("dusk") says it.
+    'dusk-arrive': [
+        { do: 'place', x: 'cave' },
+        { do: 'cue', cue: 'emerge' },
+        { do: 'wait', ms: 300 },
+        { do: 'walk', x: 'spawn' },
+        { do: 'wait', ms: 400 },
+        { do: 'face', dir: -1 },
+        { do: 'wait', ms: 700 },
+        { do: 'face', dir: 1 },
+        { do: 'wait', ms: 500 },
+        { do: 'cue', cue: 'glint' },
+        { do: 'wait', ms: 1200 },
+        { do: 'cue', cue: 'bird-start:chirp' },
+        { do: 'wait', ms: 700 },
+        { do: 'cue', cue: 'bird-start:off' },
+        { do: 'wait', ms: 1000 }
+    ],
+    // Level 3's way out (the Tiled `scene` on the shore): the blue bird lands on the boat's bow, chirps, says its piece,
+    // the cat chatters back and jumps in (the goal: the level is over the moment it lands in the boat).
+    'boat-bird': [
+        { do: 'walk', x: 'shore' },
+        { do: 'face', dir: 1 },
+        { do: 'cue', cue: 'bird-boat:in' },
+        { do: 'wait', ms: 1500 },
+        { do: 'cue', cue: 'bird-boat:chirp' },
+        { do: 'wait', ms: 500 },
+        { do: 'say', text: 'birdChip', who: 'bird' },
+        { do: 'say', text: 'catChatter', mood: 'chatter' },
+        { do: 'wait', ms: 300 },
+        { do: 'jump', x: 'goal' }
+    ],
+    // Level 5's opening (step 9): from the boat (Tiled `place` boat) onto the jetty, a sniff of the air, the line.
+    'jetty-home': [
+        { do: 'place', x: 'boat' },
+        { do: 'wait', ms: 600 },
+        { do: 'jump', x: 'spawn' },
+        { do: 'face', dir: 1 },
+        { do: 'wait', ms: 400 },
+        { do: 'cue', cue: 'sniff' },
+        { do: 'pose', anim: ANIM.CAT_SNIFF, ms: 1400 },
+        { do: 'pose', anim: null, ms: 300 },
+        { do: 'say', text: 'smellHome', mood: 'happy' }
+    ]
+};
+
+/**
+ * The blue bird inside a level (M12 step 9; src/core/birdFlight.ts, src/entities/PerchBird.ts): a Tiled point `bird` =
+ * where its feet rest, its name = its id. Bool properties: `arrives` = away until the cue `<id>:in` (flies in from
+ * ARRIVE_FROM, px from the perch), `opening` = there only while the level's opening plays. Cues `<id>:chirp`, `<id>:off`
+ * (flies off towards LEAVE_TO). Never touches the cat.
+ */
+export const BIRD_PROP = {
+    ARRIVE_MS: 1300,
+    LEAVE_MS: 1400,
+    LIFT_PX: 18,
+    ARRIVE_FROM: { DX: 200, DY: -130 },
+    LEAVE_TO: { DX: 360, DY: -190 },
+    ARRIVES_PROPERTY: 'arrives',
+    OPENING_PROPERTY: 'opening',
+    CUE: { IN: 'in', CHIRP: 'chirp', OFF: 'off' }
+} as const;
+
+/**
+ * The owl at the end of level 1 (M12 step 6; src/core/owlChase.ts, src/entities/PerchOwl.ts): a Tiled point `owl` = where
+ * its feet grip the branch of its tree (ASSETS.OWL_TREE, drawn behind the cat). It sleeps (zZz) until the scene's cues
+ * wake it and send it diving to BRAKE (px before the goal's left edge, its feet above the goal's bottom), where it brakes
+ * and flies off towards LEAVE (from the perch). The boss's side-owl sprite × SCALE; never touches the cat.
+ */
+export const OWL_CHASE = {
+    WAKE_MS: 400,
+    HOOT_MS: 700,
+    DIVE_MS: 1150,
+    BRAKE_MS: 450,
+    LEAVE_MS: 1100,
+    DIP_PX: 16,
+    BRAKE_BACK_PX: 10,
+    BRAKE: { BEFORE_GOAL_PX: 56, HEIGHT_PX: 18 },
+    LEAVE: { DX: -280, DY: -200 },
+    FLAP_MS: 110,
+    SCALE: 2,
+    HEAD: { X: 8, Y: -40 },     // where its zZz start, from its feet (facing right)
+    WAKE_CUE: 'owl-wake',
+    DIVE_CUE: 'owl-dive'
+} as const;
+
+const G = STORY.GROUND_Y;
+export const STORY_SHOTS: Partial<Record<StoryId, readonly BeatDef[]>> = {
+    intro: [
+        // "One quiet afternoon a little blue bird landed by the cottage." The cat dozes on the doorstep; the bird flies
+        // in from the right, lands in front of it and sings.
+        {
+            set: 'home', ms: 6200,
+            actors: {
+                cat: [{ t: 0, x: 116, y: G, anim: ANIM.CAT_SLEEP }],
+                bird: [
+                    { t: 0, x: 520, y: 40, anim: ANIM.BIRD_FLY, flip: true }, { t: 1200, x: 410, y: 70 },
+                    { t: 2200, x: 310, y: 120 }, { t: 2900, x: 262, y: G, anim: ANIM.BIRD_SIT },
+                    { t: 3400, x: 262, y: G, anim: ANIM.BIRD_CHIRP }, { t: 4200, x: 262, y: G, anim: ANIM.BIRD_SIT },
+                    { t: 5000, x: 262, y: G, anim: ANIM.BIRD_CHIRP }, { t: 5800, x: 262, y: G, anim: ANIM.BIRD_SIT }
+                ]
+            },
+            cues: [{ t: 3400, event: 'chirp' }, { t: 5000, event: 'chirp' }]
+        },
+        // "The cat ran after it — deep into the forest." The bird shakes a feather loose, the cat wakes, the bird flies
+        // off into the forest and the cat runs after it.
+        {
+            set: 'home', ms: 6000,
+            actors: {
+                cat: [
+                    { t: 0, x: 116, y: G, anim: ANIM.CAT_SLEEP }, { t: 1500, x: 116, y: G, anim: ANIM.CAT_IDLE },
+                    { t: 2900, x: 116, y: G, anim: ANIM.CAT_RUN }, { t: 4800, x: 540, y: G }
+                ],
+                bird: [
+                    { t: 0, x: 262, y: G, anim: ANIM.BIRD_SIT, flip: true }, { t: 300, x: 262, y: G, anim: ANIM.BIRD_RUFFLE },
+                    { t: 1300, x: 262, y: G, anim: ANIM.BIRD_SIT }, { t: 2300, x: 262, y: G - 4, anim: ANIM.BIRD_FLY, flip: false },
+                    { t: 2900, x: 330, y: 110 }, { t: 3700, x: 420, y: 70 }, { t: 4500, x: 520, y: 40 }
+                ],
+                feather: [
+                    { t: 300, x: 262, y: 160, anim: ANIM.STORY_FEATHER }, { t: 700, x: 250, y: 150 }, { t: 1200, x: 240, y: 160 },
+                    { t: 1700, x: 232, y: 166 }, { t: 2100, x: 228, y: G - 6 }
+                ]
+            },
+            cues: [{ t: 2300, event: 'chirp' }]
+        },
+        // "When night fell, the cat curled up in a thicket and fell asleep." Deep in the forest at dusk the cat runs in,
+        // stops at a thicket and curls up in it.
+        {
+            set: 'forest', ms: 6500, dark: [0.1, 0.72],
+            actors: {
+                cat: [
+                    { t: 0, x: -30, y: G, anim: ANIM.CAT_RUN }, { t: 1800, x: 304, y: G, anim: ANIM.CAT_IDLE },
+                    { t: 2900, x: 304, y: G, anim: ANIM.CAT_SLEEP }
+                ]
+            }
+        }
+    ],
+    epilogue: [
+        // "At home there was a warm bowl and a light in the window." The cat laps from its bowl by the open door.
+        {
+            set: 'homecoming', ms: 4500,
+            actors: { cat: [{ t: 0, x: 152, y: G, anim: ANIM.CAT_EAT, flip: true }] }
+        },
+        // "And on the windowsill sat the little blue bird — a friend this time." The bird flies in and lands on the sill;
+        // the cat looks up from the bowl at it; the bird sings.
+        {
+            set: 'homecoming', ms: 6500,
+            actors: {
+                cat: [{ t: 0, x: 152, y: G, anim: ANIM.CAT_EAT, flip: true }, { t: 2600, x: 152, y: G, anim: ANIM.CAT_IDLE }],
+                bird: [
+                    { t: 0, x: 520, y: 30, anim: ANIM.BIRD_FLY, flip: true }, { t: 1200, x: 300, y: 70 },
+                    { t: 2200, x: 140, y: 120 }, { t: 2900, x: 82, y: 150, anim: ANIM.BIRD_SIT, flip: false },
+                    { t: 3500, x: 82, y: 150, anim: ANIM.BIRD_CHIRP }, { t: 4300, x: 82, y: 150, anim: ANIM.BIRD_SIT },
+                    { t: 5100, x: 82, y: 150, anim: ANIM.BIRD_CHIRP }, { t: 5900, x: 82, y: 150, anim: ANIM.BIRD_SIT }
+                ]
+            },
+            cues: [{ t: 3500, event: 'chirp' }, { t: 5100, event: 'chirp' }]
+        }
+    ]
+};
 
 /** |vx| above this (px/s) on the ground plays the run animation. */
 export const RUN_ANIM_THRESHOLD = 10;

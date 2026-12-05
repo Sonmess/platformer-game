@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { AUDIO, LEVELS, PLATFORM_LEVELS, PROGRESS, RESULTS, SETTINGS, TITLE } from '../../src/config/constants';
 import { GOAL } from './landmarks';
 import { TEXTS } from '../../src/config/texts';
+import { skipStory } from './flow';
 
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
 const wait = (page: Page, ms: number) => page.evaluate(m => window.__game!.wait(m), ms);
@@ -10,6 +11,7 @@ const waitForScene = (page: Page, scene: string) =>
 
 async function waitForPlaying (page: Page)
 {
+    await skipStory(page);      // Play opens the story's intro first (M12)
     await page.waitForFunction(() => {
         const s = window.__game?.getState();
         return s?.scene === 'Game' && s.hud !== null && s.player?.onGround === true;

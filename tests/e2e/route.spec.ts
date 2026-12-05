@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { CLAW, LEVELS, PLAYER, TILE } from '../../src/config/constants';
+import { skipEpilogue } from './flow';
 import { CROWS, PLATFORMS, SNAKES, TRUNKS, VINES, landmarks, snakeIndex } from './landmarks';
 
 // The whole of src/levels/level1.json played through section by section, like a player: hold right, jump at the
@@ -311,35 +312,28 @@ test('crumbling bridge: freeze the crow with a meow and run across before the pl
     expect(s.checkpoint.x).toBe(at(190));
 });
 
-test('finale: the snake on the cliff, the spikes, the crow, the hedgehog, up the vine to the cave roof and in', async ({ page }) => {
-    const vine = vineAt(219);
+test('finale: the snake on the cliff, down past the hedgehog, the crow, the second hedgehog, over the pit to the clearing', async ({ page }) => {
     await startAt(page, 190, 9);
     await clawSnake(page, snakeAt(194));
-    await hold(page, ['left']);                                                 // back to the campfire for a run-up
-    await until(page, `s.player.x <= ${at(190)}`);
-    await release(page, ['left']);
-    await runRight(page, 204.5 * TILE, { jumps: [199.5 * TILE] });             // off the cliff, over the spikes (buffered on landing)
+    await runRight(page, 207.5 * TILE, { meow: true, careful: true });         // off the cliff, past the first hedgehog
     const top = CROWS[FINALE_CROW].y;
     await until(page, `s.enemies.filter(e => e.kind === 'crow')[${FINALE_CROW}].y < ${top + 20}`);
-    await runRight(page, centre(vine) - 4, { meow: true });
-    // The vine ends above the cat's reach: up jumps and catches it on the way.
-    await hold(page, ['up']);
-    await until(page, 's.player.climbing');
-    await until(page, `s.player.y < ${7.5 * TILE}`);
-    await release(page, ['up']);
-    const before = (await state(page)).points;
+    await runRight(page, at(230), { meow: true, careful: true, jumps: [222.6 * TILE] });
+    const s = await state(page);
+    expect(s.deaths).toBe(0);
+    expect(s.checkpoint.x).toBe(at(230));
+    expect(s.points).toBeGreaterThanOrEqual(5);                                 // the silver one over the pit (the blue ones need a jump)
+});
+
+test('the clearing: past the sleeping owl, over the pit; the landing wakes it and the cat dashes into the hole', async ({ page }) => {
+    await startAt(page, 230, 15);
+    await runRight(page, 236.6 * TILE);
     await hold(page, ['right']);
-    await page.evaluate(() => window.__game!.press(['jump'], 200));            // jump off onto the roof
-    await until(page, `s.player.onGround && s.player.x > ${226 * TILE}`);    // past the silver feather
+    await page.evaluate(() => window.__game!.press(['jump'], 250));
+    await until(page, "s.cutscene?.id === 'owl-chase'");
     await release(page, ['right']);
-    expect((await state(page)).points).toBe(before + 5);
-    await hold(page, ['left']);                                                 // off the roof, down in front of the cave
-    await until(page, `s.player.onGround && s.player.y > ${feet(14)}`);
-    await release(page, ['left']);
-    await page.evaluate(() => window.__game!.hold(['right']));
-    await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
-    await page.evaluate(() => window.__game!.release(['right']));
-    expect((await page.evaluate(() => window.__game!.getState())).deaths).toBe(0);
+    await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete', undefined, { timeout: 20_000 });
+    expect((await state(page)).deaths).toBe(0);
 });
 
 // ── Level 2, the cave (M4 step 8) ────────────────────────────────────────────────────────────
@@ -761,7 +755,7 @@ test.describe('level 5 (the dawn)', () => {
         await until(page, '!s.boss.closed');
         await runRight(page, arena.x + arena.width + 1.5 * TILE, { jumps: [arena.x + arena.width - 1.6 * TILE], jumpMs: 300 });     // onto the step
         await runRight(page, L5.GOAL.x - TILE, { jumps: [arena.x + arena.width + 2.2 * TILE], jumpMs: 300 });                       // up the hill
-        await page.waitForFunction(() => window.__game!.getState().scene === 'Ending');
+        await skipEpilogue(page);
         expect((await state(page)).deaths).toBe(0);
     });
 });

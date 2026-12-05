@@ -1,9 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
-import { AUDIO, ENDING, HOME, LEVELS, PLAYER } from '../../src/config/constants';
+import { ANIM, AUDIO, ENDING, HOME, LEVELS, PLAYER, STORY } from '../../src/config/constants';
+import { TEXTS } from '../../src/config/texts';
+import { skipEpilogue } from './flow';
 import { landmarks } from './landmarks';
 
 // The end of the journey (M7 step 7): the last level's goal is the cottage door. Touching it, the cat walks to the
-// door by itself, the door opens, the cat goes in, the door shuts, and "Mačka je doma!" (the Ending scene) follows.
+// door by itself, the door opens, the cat goes in, the door shuts; the epilogue (a story scene, M12 step 10: the bowl,
+// the bird on the windowsill) plays, and "Mačka je doma!" (the Ending scene) follows.
 
 const LAST = LEVELS.length;
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
@@ -32,7 +35,51 @@ test('the cottage stands at the goal; touching it the cat walks to the door, goe
     expect(inside.home).toMatchObject({ open: false, catAlpha: 0 });
     expect(inside.sfx).toContain('sfx-door-shut');
     expect(inside.deaths).toBe(0);
+    await skipEpilogue(page);
+});
+
+test('the epilogue: the cat at its bowl by the door, the bird lands on the windowsill and sings; then "Mačka je doma!"', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto(`/?play=${LAST}`);
+    await playing(page);
+    const { GOAL } = landmarks(LAST);
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [GOAL.x, GOAL.y - PLAYER.HEIGHT / 2]);
+    await page.waitForFunction(() => window.__game!.getState().scene === 'Story');
+    let s = await state(page);
+    expect(s.story).toMatchObject({ id: STORY.EPILOGUE.id, lines: [...TEXTS.sk.story.epilogue] });
+    expect(s.music.track).toBe(AUDIO.ENDING_MUSIC.key);                   // the ending's own tune from here on
+
+    // Played through: the cat laps from its bowl, then looks up as the bird lands on the sill.
+    const seen = { cat: new Set<string>(), birdLanded: null as { x: number; y: number } | null, sets: new Set<string>() };
+    while ((s = await state(page)).scene === 'Story') {
+        const shot = s.story?.shot;
+        if (shot) {
+            seen.sets.add(shot.set);
+            if (shot.actors.cat?.anim) seen.cat.add(shot.actors.cat.anim);
+            const bird = shot.actors.bird;
+            if (bird?.anim === ANIM.BIRD_SIT) seen.birdLanded = { x: bird.x, y: bird.y };
+        }
+        await page.evaluate(() => window.__game!.wait(100));
+    }
+    expect(seen.sets).toEqual(new Set(['homecoming']));
+    expect(seen.cat).toEqual(new Set([ANIM.CAT_EAT, ANIM.CAT_IDLE]));
+    expect(seen.birdLanded).toEqual({ x: 82, y: 150 });                    // on the windowsill
     await page.waitForFunction(() => window.__game!.getState().scene === 'Ending');
+    s = await state(page);
+    expect(s.sfx).toContain(AUDIO.SFX.CHIRP.key);
+    expect(s.music.track).toBe(AUDIO.ENDING_MUSIC.key);
+});
+
+test('Esc skips the epilogue straight to "Mačka je doma!"', async ({ page }) => {
+    await page.goto(`/?play=${LAST}`);
+    await playing(page);
+    const { GOAL } = landmarks(LAST);
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [GOAL.x, GOAL.y - PLAYER.HEIGHT / 2]);
+    await page.waitForFunction(() => window.__game!.getState().scene === 'Story');
+    await page.evaluate(d => window.__game!.wait(d), STORY.INPUT_DELAY_MS + 200);
+    await page.evaluate(() => window.__game!.press(['back'], 50));
+    await page.waitForFunction(() => window.__game!.getState().scene === 'Ending');
+    expect((await state(page)).story).toBeNull();
 });
 
 test('"Mačka je doma!" sums up the journey, then shows the credits; Enter = the title screen', async ({ page }) => {
@@ -40,7 +87,7 @@ test('"Mačka je doma!" sums up the journey, then shows the credits; Enter = the
     await playing(page);
     const { GOAL } = landmarks(LAST);
     await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [GOAL.x, GOAL.y - PLAYER.HEIGHT / 2]);
-    await page.waitForFunction(() => window.__game!.getState().scene === 'Ending');
+    await skipEpilogue(page);
 
     const s = await state(page);
     expect(s.ending!.credits).toBe(false);

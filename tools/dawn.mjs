@@ -58,7 +58,7 @@ const ellipse = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry)
 
 // ── The owl (the boss), from the side (24×24 frames, facing right, its feet on row 22): sitting, turning its head (a
 // blink), hooting (wings up, beak open), flying (2), scared (ruffled), stuck (talons dug into the ground after a dive,
-// wings up, dazed), hurt (eyes squeezed shut, feathers flying) ────────────────────────────────────────────────
+// wings up, dazed), hurt (eyes squeezed shut, feathers flying), asleep (level 1, M12) ────────────────────────────────────────────────
 const OWL = { body: '#7a6a58', light: '#b8a488', dark: '#4a3e34', face: '#d8c8a8', eye: '#ffcf3a', pupil: '#120f18', beak: '#e0a040', wing: '#5e5044' };
 function sideOwl (kind)
 {
@@ -80,6 +80,7 @@ function sideOwl (kind)
     const wide = kind === 'spot' || kind === 'scared';
     if (turn) { c.put(fx - 1, hy - 1, O.dark); c.put(fx + 1, hy - 1, O.dark); }                 // a blink, looking at us
     else if (kind === 'hurt') { c.put(fx, hy - 1, O.dark); c.put(fx + 1, hy, O.dark); c.put(fx + 2, hy - 1, O.dark); }   // squeezed shut
+    else if (kind === 'sleep') { c.put(fx, hy, O.dark); c.put(fx + 1, hy, O.dark); c.put(fx + 2, hy - 1, O.dark); }   // eyes shut, asleep (M12)
     else if (kind === 'stuck') { c.put(fx + 1, hy - 1, O.eye); c.put(fx + 1, hy, O.eye); c.put(fx + 2, hy, O.pupil); }  // dazed, looking down
     else {
         c.put(fx + 1, hy - 1, O.eye); c.put(fx + 1, hy, wide ? O.eye : O.pupil); if (wide) c.put(fx + 2, hy - 1, O.pupil);
@@ -187,6 +188,19 @@ function cottage (open)
     for (let x = 44; x < 68; x++) { c.put(x, 96, H2.stoneL); c.put(x, 97, H2.stone); }
     return outline(c);
 }
+// The cat's bowl by the door (the epilogue, M12 step 10): a blue bowl with a white band, warm milk; two frames of steam
+// (16×12, the bowl on the bottom rows; the steam drawn after the outline, see-through).
+function bowl (frame)
+{
+    const c = canvas(16, 12), blue = '#3f6fc8', blueL = '#6f9ae6', blueD = '#2a4a8a', rim = '#e8eef8', milk = '#fff8ec';
+    for (let x = 2; x < 14; x++) { c.put(x, 6, rim); c.put(x, 7, x > 3 && x < 12 ? milk : rim); }
+    for (let y = 8; y < 11; y++) for (let x = 2 + (y - 8 > 1 ? 1 : 0); x < 14 - (y - 8 > 1 ? 1 : 0); x++) c.put(x, y, y === 9 ? rim : x < 5 ? blueL : x > 11 ? blueD : blue);
+    for (let x = 4; x < 12; x++) c.put(x, 11, blueD);
+    outline(c);
+    const wisps = frame ? [[6, 4], [5, 3], [5, 2], [6, 1], [10, 4], [11, 3], [11, 2], [10, 1]] : [[5, 4], [6, 3], [6, 2], [5, 1], [11, 4], [10, 3], [10, 2], [11, 1]];
+    for (const [x, y] of wisps) c.put(x, y, '#f4f0ea', 0.7);
+    return c;
+}
 function fence ()
 {
     const c = canvas(32, 16);
@@ -216,10 +230,11 @@ function png ({ data, w: W, h: H })
 const OUT = process.argv[2] ?? 'public/assets/own/dawn';
 mkdirSync(OUT, { recursive: true });
 const ART = {
-    owl: sheet(['sit', 'turn', 'spot', 'fly0', 'fly1', 'scared', 'stuck', 'hurt'].map(sideOwl)),
+    owl: sheet(['sit', 'turn', 'spot', 'fly0', 'fly1', 'scared', 'stuck', 'hurt', 'sleep'].map(sideOwl)),
     boulder: sheet([boulder(0), boulder(1), boulder(2)]),
     cottage: sheet([cottage(false), cottage(true)]),
-    fence: fence()
+    fence: fence(),
+    bowl: sheet([bowl(0), bowl(1)])
 };
 for (const [name, c] of Object.entries(ART)) {
     writeFileSync(`${OUT}/${name}.png`, png(c));

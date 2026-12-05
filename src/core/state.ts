@@ -29,6 +29,8 @@ export const state = {
     lives: LIVES.START as number,
     /** Game time spent in the level, ms. */
     timeMs: 0,
+    /** A little scene is playing in the level (M12): the HUD stays hidden meanwhile. */
+    inCutscene: false,
     /** Game time of the levels finished earlier in this run, ms (the journey time on the final screen). */
     runTimeMs: 0,
     /** Respawn point at the player's feet. */
@@ -87,6 +89,7 @@ export const state = {
         this.pointsTotal = pointsTotal;
         this.deaths = 0;
         this.timeMs = 0;
+        this.inCutscene = false;
         this.checkpoint = { ...spawn };
         this.levelStart = { lives: this.lives, runPoints: this.runPoints, runTimeMs: this.runTimeMs };
     },

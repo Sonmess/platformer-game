@@ -1,5 +1,5 @@
 import { Scene } from 'phaser';
-import { ANIM, ASSETS, AUDIO, BOULDER, audioUrls, FEATHER_SHEET, FEATHERS, HOME, PLATFORM_LEVELS, RIVER, SETTINGS, TREASURE, levelScene } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, BOULDER, audioUrls, BIRD_ANIMS, FEATHER_SHEET, FEATHERS, HOME, PLATFORM_LEVELS, RIVER, SETTINGS, TREASURE, levelScene } from '../config/constants';
 import { audioFormats, chooseFormat, trimMp3Buffers } from '../systems/audioTrim';
 import { browserStore } from '../core/progress';
 import { loadSettings, playerSettings } from '../core/settings';
@@ -39,6 +39,21 @@ export class Preload extends Scene
         this.load.image(CAT.hurt.key, CAT.hurt.url);
         this.load.image(CAT.claw.key, CAT.claw.url);
         this.load.spritesheet(CAT.climb.key, CAT.climb.url, cat);
+        this.load.spritesheet(CAT.sleep.key, CAT.sleep.url, cat);
+        this.load.spritesheet(CAT.wake.key, CAT.wake.url, cat);
+        this.load.spritesheet(CAT.stretch.key, CAT.stretch.url, cat);
+        this.load.spritesheet(CAT.slide.key, CAT.slide.url, cat);
+        this.load.spritesheet(CAT.shake.key, CAT.shake.url, cat);
+        this.load.spritesheet(CAT.sniff.key, CAT.sniff.url, cat);
+        this.load.spritesheet(CAT.eat.key, CAT.eat.url, cat);
+        // The story's props (M12).
+        this.load.spritesheet(ASSETS.ZZZ.key, ASSETS.ZZZ.url, { frameWidth: ASSETS.ZZZ.frameWidth, frameHeight: ASSETS.ZZZ.frameHeight });
+        this.load.spritesheet(ASSETS.PORTRAIT_OWL.key, ASSETS.PORTRAIT_OWL.url, { frameWidth: ASSETS.PORTRAIT_OWL.frameWidth, frameHeight: ASSETS.PORTRAIT_OWL.frameHeight });
+        this.load.spritesheet(ASSETS.PORTRAIT_BIRD.key, ASSETS.PORTRAIT_BIRD.url, { frameWidth: ASSETS.PORTRAIT_BIRD.frameWidth, frameHeight: ASSETS.PORTRAIT_BIRD.frameHeight });
+        this.load.spritesheet(ASSETS.PORTRAIT_CAT.key, ASSETS.PORTRAIT_CAT.url, { frameWidth: ASSETS.PORTRAIT_CAT.frameWidth, frameHeight: ASSETS.PORTRAIT_CAT.frameHeight });
+        this.load.image(ASSETS.THICKET.key, ASSETS.THICKET.url);
+        this.load.image(ASSETS.THICKET_FRONT.key, ASSETS.THICKET_FRONT.url);
+        this.load.image(ASSETS.OWL_TREE.key, ASSETS.OWL_TREE.url);
         for (const piece of [...Object.values(ASSETS.TRUNK), ...Object.values(ASSETS.VINE)]) {
             if (typeof piece === 'object') this.load.image(piece.key, piece.url);
         }
@@ -67,6 +82,7 @@ export class Preload extends Scene
         const { CROW } = ASSETS;
         this.load.spritesheet(CROW.fly.key, CROW.fly.url, { frameWidth: CROW.frameWidth, frameHeight: CROW.frameHeight });
         this.load.image(CROW.scared.key, CROW.scared.url);
+        this.load.spritesheet(ASSETS.BIRD.key, ASSETS.BIRD.url, { frameWidth: ASSETS.BIRD.frameWidth, frameHeight: ASSETS.BIRD.frameHeight });
         const { SNAKE } = ASSETS;
         this.load.spritesheet(SNAKE.slither.key, SNAKE.slither.url, { frameWidth: SNAKE.frameWidth, frameHeight: SNAKE.frameHeight });
         this.load.spritesheet(SNAKE.warn.key, SNAKE.warn.url, { frameWidth: SNAKE.frameWidth, frameHeight: SNAKE.frameHeight });
@@ -75,6 +91,7 @@ export class Preload extends Scene
         this.load.font(ASSETS.DIGITS.key, ASSETS.DIGITS.url, 'opentype', { unicodeRange: ASSETS.DIGITS.unicodeRange });
         this.load.spritesheet(HOME.COTTAGE.key, HOME.COTTAGE.url, { frameWidth: HOME.COTTAGE.frameWidth, frameHeight: HOME.COTTAGE.frameHeight });
         this.load.image(HOME.FENCE.key, HOME.FENCE.url);
+        this.load.spritesheet(HOME.BOWL.key, HOME.BOWL.url, { frameWidth: HOME.BOWL.frameWidth, frameHeight: HOME.BOWL.frameHeight });
         this.load.spritesheet(BOULDER.ART.key, BOULDER.ART.url, { frameWidth: BOULDER.ART.frameWidth, frameHeight: BOULDER.ART.frameHeight });
         this.load.spritesheet(ASSETS.OWL.key, ASSETS.OWL.url, { frameWidth: ASSETS.OWL.frameWidth, frameHeight: ASSETS.OWL.frameHeight });
         // The boat ride (tools/river.mjs).
@@ -103,7 +120,7 @@ export class Preload extends Scene
         // Dev only: "?play" skips the title screen (e2e tests start in the level); "?play=2" starts level 2 (in its scene).
         const play = import.meta.env.DEV ? new URLSearchParams(location.search).get('play') : null;
         const level = Number(play) || 1;
-        if (play !== null) this.scene.start(levelScene(level), { level, entry: 'new' });
+        if (play !== null) this.scene.start(levelScene(level), { level, entry: 'new', skipOpening: true });
         else this.scene.start('Title');
     }
 
@@ -122,6 +139,16 @@ export class Preload extends Scene
         this.anims.create({ key: ANIM.CAT_CLAW, frames: [{ key: CAT.claw.key }] });
         this.anims.create({ key: ANIM.CAT_CLIMB, frames: frames(CAT.climb.key, CAT.climb.frames), frameRate: CAT.climb.frameRate, repeat: -1 });
         this.anims.create({ key: ANIM.CAT_CLING, frames: [{ key: CAT.climb.key, frame: 0 }] });
+        this.anims.create({ key: ANIM.CAT_SLEEP, frames: frames(CAT.sleep.key, CAT.sleep.frames), frameRate: CAT.sleep.frameRate, repeat: -1 });
+        for (const [key, sheet] of [[ANIM.CAT_WAKE, CAT.wake], [ANIM.CAT_STRETCH, CAT.stretch]] as const) {
+            this.anims.create({ key, frames: sheet.play.map(frame => ({ key: sheet.key, frame })), frameRate: sheet.frameRate });
+        }
+        this.anims.create({ key: ANIM.CAT_SLIDE, frames: [{ key: CAT.slide.key, frame: 0 }] });
+        this.anims.create({ key: ANIM.CAT_SHAKE, frames: frames(CAT.shake.key, CAT.shake.frames), frameRate: CAT.shake.frameRate, repeat: -1 });
+        this.anims.create({ key: ANIM.CAT_SNIFF, frames: frames(CAT.sniff.key, CAT.sniff.frames), frameRate: CAT.sniff.frameRate, repeat: -1 });
+        this.anims.create({ key: ANIM.CAT_EAT, frames: frames(CAT.eat.key, CAT.eat.frames), frameRate: CAT.eat.frameRate, repeat: -1 });
+        this.anims.create({ key: ANIM.BOWL_STEAM, frames: frames(HOME.BOWL.key, HOME.BOWL.frames), frameRate: HOME.BOWL.frameRate, repeat: -1 });
+        this.anims.create({ key: ANIM.STORY_FEATHER, frames: [{ key: FEATHERS.normal.key, frame: 0 }] });
         this.anims.create({ key: ANIM.BAT_FLY, frames: frames(ASSETS.BAT.fly.key, ASSETS.BAT.fly.frames), frameRate: ASSETS.BAT.fly.frameRate, repeat: -1 });
         this.anims.create({ key: ANIM.GOLDEN_FISH, frames: frames(ASSETS.GOLDEN_FISH.key, ASSETS.GOLDEN_FISH.frames), frameRate: TREASURE.FRAME_RATE, repeat: -1 });
         const { HEDGEHOG } = ASSETS;
@@ -136,5 +163,10 @@ export class Preload extends Scene
             this.anims.create({ key: f.anim, frames: frames(f.key, FEATHER_SHEET.frames), frameRate: FEATHER_SHEET.frameRate, repeat: -1, repeatDelay: FEATHER_SHEET.glintEveryMs });
         }
         this.anims.create({ key: ANIM.CAMPFIRE, frames: frames(CAMPFIRE.lit.key, CAMPFIRE.lit.frames), frameRate: CAMPFIRE.lit.frameRate, repeat: -1 });
+        // The story's blue bird (M12): poses picked from its one sheet.
+        const { BIRD } = ASSETS;
+        for (const a of BIRD_ANIMS) {
+            this.anims.create({ key: a.key, frames: a.frames.map(pose => ({ key: BIRD.key, frame: BIRD.FRAME[pose] })), frameRate: a.frameRate, repeat: a.repeat, repeatDelay: a.repeatDelay ?? 0 });
+        }
     }
 }

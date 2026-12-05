@@ -1,14 +1,19 @@
 import { test, expect, type Page } from '@playwright/test';
 import { ENDING, GAME_OVER, LEVELS, LIVES, PLATFORM_LEVELS, PLAYER, RESULTS, TILE, type PlatformLevelDef } from '../../src/config/constants';
 import { landmarks } from './landmarks';
+import { skipEpilogue, skipStory } from './flow';
 
 // Every level in LEVELS (constants.ts) loads from its own Tiled map; "?play=N" (dev only) starts level N.
 
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
-const playing = (page: Page) => page.waitForFunction(() => {
-    const s = window.__game?.getState();
-    return s?.scene === 'Game' && s.hud !== null && s.player?.onGround === true && Math.abs(s.player.vy) < 1;
-});
+/** In the level, the cat standing (a story scene on the way in is skipped, M12). */
+const playing = async (page: Page) => {
+    await skipStory(page);
+    await page.waitForFunction(() => {
+        const s = window.__game?.getState();
+        return s?.scene === 'Game' && s.hud !== null && s.player?.onGround === true && Math.abs(s.player.vy) < 1;
+    });
+};
 
 for (const def of PLATFORM_LEVELS) {
     const n = LEVELS.indexOf(def) + 1;
@@ -225,7 +230,7 @@ test('after the last level (the dawn) the cat walks home and the journey ends; E
     await playing(page);
     const { GOAL } = landmarks(LEVELS.length);
     await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [GOAL.x, GOAL.y]);
-    await page.waitForFunction(() => window.__game!.getState().scene === 'Ending');
+    await skipEpilogue(page);
     expect((await state(page)).finalScreen).toBe(false);          // no results screen after the last level
 
     await page.evaluate(d => window.__game!.wait(d), ENDING.INPUT_DELAY_MS);
@@ -254,7 +259,7 @@ test('the cave has its own background: its layers scroll at their own speeds and
     expect(sky).toBe('rgba(13,11,20,1)');                                     // CAVE_PARALLAX.SKY_COLOR #0d0b14
 });
 
-test('the cave ends in a moonlit arch: running into its light finishes the level; the forest has no such exit', async ({ page }) => {
+test('the cave ends in a moonlit arch: running into its light finishes the level; the forest ends in a rock with a small hole', async ({ page }) => {
     const L = landmarks(2);
     await page.goto('/?play=2');
     await playing(page);
@@ -271,10 +276,13 @@ test('the cave ends in a moonlit arch: running into its light finishes the level
     await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
     await page.evaluate(() => window.__game!.release(['right']));
 
+    // Level 1 (M12 step 6): the rock with the hole fills the bottom-right corner, drawn in front of the cat, no fireflies.
+    const L1 = landmarks(1);
     await page.goto('/?play');
     await playing(page);
     s = await state(page);
-    expect(s.exit).toBeNull();
+    expect(s.exit).toMatchObject({ right: L1.LEVEL.width, bottom: L1.LEVEL.height, fireflies: 0 });
+    expect(L1.GOAL.x).toBeGreaterThan(s.exit!.left);                          // the goal is inside the rock
 });
 
 test('the dusk forest has its own sky and tinted forest layers, none of the lime back layer', async ({ page }) => {

@@ -51,6 +51,20 @@ export class CameraRig
         });
     }
 
+    /** A little scene: the view glides to `x` (the level's bounds still hold) over `ms` and stays there until `release()`. */
+    look (x: number, ms: number): void
+    {
+        this.camera.stopFollow();
+        this.camera.pan(x, this.camera.midPoint.y, ms, 'Sine.easeInOut', true);
+    }
+
+    /** Back to following the cat, gliding there (no jump). */
+    release (): void
+    {
+        this.camera.panEffect.reset();
+        this.camera.startFollow(this.player, true, CAMERA.lerpX, CAMERA.lerpY, this.camera.followOffset.x, this.camera.followOffset.y);
+    }
+
     /** The whole level again, following the cat. */
     unlock (): void
     {

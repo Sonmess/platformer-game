@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AUDIO, LEVELS, RESULTS, TITLE } from '../../src/config/constants';
 import { GOAL, landmarks } from './landmarks';
+import { skipStory } from './flow';
 
 const { MUSIC, CAVE_MUSIC, TITLE_MUSIC } = AUDIO;
 
@@ -20,6 +21,7 @@ async function startLevel (page: Page)
     await wait(page, TITLE.INPUT_DELAY_MS);
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Enter');
+    await skipStory(page);
     await page.waitForFunction(() => window.__game!.getState().player?.onGround === true);
     await wait(page, AUDIO.MUSIC_FADE_MS + 300);
 }
@@ -135,6 +137,7 @@ test('going on from the cave to the dusk forest crossfades to the evening loop, 
     await waitForScene(page, 'LevelComplete');
     await wait(page, RESULTS.INPUT_DELAY_MS);
     await page.keyboard.press('Enter');
+    await skipStory(page);
     await page.waitForFunction(() => window.__game!.getState().levelNumber === 3 && window.__game!.getState().scene === 'Game');
     expect(await music(page)).toMatchObject({ track: DUSK_MUSIC.key, playing: true, instances: 1 });
 
@@ -152,6 +155,7 @@ test('going on from the dusk forest to the boat ride crossfades to the boat song
     await waitForScene(page, 'LevelComplete');
     await wait(page, RESULTS.INPUT_DELAY_MS);
     await page.keyboard.press('Enter');
+    await skipStory(page);
     await page.waitForFunction(() => window.__game!.getState().levelNumber === 4 && window.__game!.getState().scene === 'River');
     expect(await music(page)).toMatchObject({ track: RIVER_MUSIC.key, playing: true, instances: 1 });
 
@@ -168,6 +172,7 @@ test('going on from the boat ride to the dawn crossfades to the morning loop, an
     await waitForScene(page, 'LevelComplete');
     await wait(page, RESULTS.INPUT_DELAY_MS);
     await page.keyboard.press('Enter');
+    await skipStory(page);
     await page.waitForFunction(() => window.__game!.getState().levelNumber === 5 && window.__game!.getState().scene === 'Game');
     expect(await music(page)).toMatchObject({ track: DAWN_MUSIC.key, playing: true, instances: 1 });
     await wait(page, AUDIO.MUSIC_FADE_MS + 300);
@@ -189,8 +194,10 @@ test.describe('music loading in the background', () => {
         expect(before.lengths[TITLE_MUSIC.key]).toBeGreaterThan(0);
         expect(before.lengths[MUSIC.key]).toBeUndefined();                  // the title did not wait for it
         expect((await music(page)).playing).toBe(true);
-        release();
         const tracks = [...new Set([TITLE_MUSIC, ...LEVELS.map(l => l.music), AUDIO.BOSS_MUSIC, AUDIO.ENDING_MUSIC])];
+        // Every other track arrives while the forest loop is held (under load some are still on the way when the title shows).
+        await page.waitForFunction(n => window.__game!.audio().background.length === n, tracks.length - 2);
+        release();
         await page.waitForFunction(n => window.__game!.audio().background.length === n, tracks.length - 1);
         const background = (await page.evaluate(() => window.__game!.audio())).background;
         expect([...background].sort()).toEqual(tracks.slice(1).map(t => t.key).sort());
@@ -205,6 +212,7 @@ test.describe('music loading in the background', () => {
         await waitForScene(page, 'Title');
         await wait(page, TITLE.INPUT_DELAY_MS);
         await page.keyboard.press('Enter');
+        await skipStory(page);
         await page.waitForFunction(() => window.__game!.getState().player?.onGround === true);
         await wait(page, AUDIO.MUSIC_FADE_MS + 300);
         expect(await music(page)).toMatchObject({ track: MUSIC.key, waiting: true, playing: false });

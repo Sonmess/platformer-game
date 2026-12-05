@@ -77,6 +77,10 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 
 ## Ďalšie míľniky
 
+- [ ] *(M12, ADR 0018, prebieha)* **Príbehová linka** — scény medzi levelmi a scénky v leveloch: mačka naháňa modrého vtáčika, sova ju v leveli 1 vyženie do jaskyne (2026-12-05)
+- [ ] Príbehové semienka pre levely 3–5 — doplní hráč/autor (M12 krok 9)
+- [ ] Hrateľná naháňačka so sovou namiesto skriptovanej scénky na konci levelu 1 — súvisí s levelom „útek pred zverou“
+- [ ] Vtáčik z príbehu sa mihne aj v leveloch (napr. odletí z cieľa levelu) — po M12
 - [ ] **Nočný level so svetluškami** — tma, svetlušky ako svetlo a cesta (nadväzuje na „svetlušky a tma“) (2026-12-04)
 - [ ] **Útek pred zverou** — level z inej perspektívy: mačka uteká smerom „do obrazovky“ / k hráčovi, za ňou vlk
   alebo medveď; uhýbanie doľava a doprava, preskakovanie prekážok. Vlastný nápad v štýle naháňačiek z akčných

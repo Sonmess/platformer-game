@@ -1,10 +1,11 @@
 import Phaser, { Scene } from 'phaser';
-import { GAME, HUD, LEVELS, RESULTS, TAP, levelScene } from '../config/constants';
+import { GAME, HUD, LEVELS, RESULTS, TAP } from '../config/constants';
 import { formatTime } from '../core/format';
 import { state, type LevelEntry } from '../core/state';
 import { Input } from '../systems/Input';
 import { music } from '../systems/Music';
 import { tapButton, touchControls } from '../systems/tap';
+import { startLevel } from './Story';
 
 /**
  * Results of the finished level. Enter = the next level (lives and points carry over); after the last level the final
@@ -95,7 +96,7 @@ export class LevelComplete extends Scene
     {
         this.leaving = true;
         const camera = this.cameras.main;
-        camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(levelScene(level), { level, entry }));
+        camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => startLevel(this, level, entry));
         camera.fadeOut(RESULTS.FADE_MS);
     }
 }
