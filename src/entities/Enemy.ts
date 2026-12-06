@@ -3,7 +3,7 @@ import { DEPTH, ENEMY, FLEE } from '../config/constants';
 import { EV, events } from '../core/events';
 import { Scare } from '../core/meow';
 
-export type EnemyKind = 'hedgehog' | 'crow' | 'snake' | 'bat';
+export type EnemyKind = 'hedgehog' | 'crow' | 'snake' | 'bat' | 'toad' | 'spider';
 
 /**
  * Shared enemy behaviour: an invisible Arcade hitbox (all physics and tests use it) with a sprite that
@@ -109,6 +109,14 @@ export abstract class Enemy extends Phaser.GameObjects.Rectangle
             this.shakeOffset = 0;
             this.move(deltaMs, player);
         }
+    }
+
+    /** Not scared any more, not shaking (an enemy put back on its spot, the toad after the cat's death). */
+    protected calm (): void
+    {
+        this.fright.reset();
+        this.shakeOffset = 0;
+        this.shakeMs = 0;
     }
 
     /** While scared (frozen by default; a bat flutters back to its branch). */

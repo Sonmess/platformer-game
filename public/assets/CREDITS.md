@@ -54,7 +54,7 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
 - **Mačka** (`cat-idle`, `cat-run`, `cat-jump`, `cat-meow`, `cat-hurt`, `cat-claw`, hlávka do HUD `cat-head`), **pierka** (`feather-normal`, `feather-silver`, `feather-gold`), **klbko vlny** (`yarn`), **ohnisko** (`campfire-unlit`, `campfire-lit`),
   **stalaktit** (`stalactite`), **zlatá rybička** (`golden-fish`), **netopier** (`bat-hang`, `bat-fly`, `bat-scared`, `bat-branch`), **prasklina** (`secret-crack`), **ježko** (`hedgehog-walk`, `hedgehog-scared`), **vrana** (`crow-fly`, `crow-scared`), **modrý vtáčik z príbehu** (`bird`, sojka modrá — vlastná kresba podľa vzhľadu tohto vtáka), **spiaca, prebúdzajúca sa a naťahujúca sa mačka, mačka na šmykľavke, otriasajúca sa a ňuchajúca a jediaca mačka a zZz** (`cat-sleep`, `cat-wake`, `cat-stretch`, `cat-slide`, `cat-shake`, `cat-sniff`, `cat-eat`, `zzz`), **portréty mačky, sovy, sojky a medveďa do dialógov** (`portrait-cat`, `portrait-owl`, `portrait-bird`, `portrait-bear`), **húština** (`thicket`, `thicket-front`) a **hadík** (`snake-slither`, `snake-warn`, `snake-spray`) nakreslené pre tento projekt
   ako textový pixel art v `tools/sprites.mjs`; PNG generuje `node tools/sprites.mjs`. Bez cudzej licencie, patrí projektu.
-- **Dlaždice terénu** (`tiles/grass.png` v leveli 1, `tiles/cave.png` v jaskyni, `tiles/dusk.png` v lese za súmraku; `tiles/bricks.png` a `tiles/rock.png` pripravené pre ďalšie levely; prepadávacie plošiny `tiles/crumble-*.png`) —
+- **Dlaždice terénu** (`tiles/grass.png` v leveli 1, `tiles/cave.png` v jaskyni, `tiles/dusk.png` v lese za súmraku, `tiles/night.png` (mach) v hustom lese v noci; `tiles/bricks.png` a `tiles/rock.png` pripravené pre ďalšie levely; prepadávacie plošiny `tiles/crumble-*.png`) —
   kreslené procedurálne pre tento projekt skriptom `tools/tiles.mjs`; PNG generuje `node tools/tiles.mjs`. Bez cudzej
   licencie, patrí projektu.
 - **Liany a stromy** (`trunk-bark`, `trunk-roots`, `trunk-crown`, `vine-stem`, `vine-tip`, `vine-knot`) a **šplhajúca mačka**
@@ -67,6 +67,12 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
   `tools/tiles.mjs`; bez cudzej licencie, patria projektu.
 - **Obloha za svitania** (`parallax/dawn-sky-night.png`, `dawn-sky-day.png`, `dawn-sun.png`) — kreslené procedurálne pre
   tento projekt skriptom `tools/parallax.mjs`; bez cudzej licencie, patria projektu.
+- **Noc v hustom lese** (M14): pozadie z hustých kmeňov a koruníc s lúčmi mesiaca (`parallax/night-back.png`, `night-far`,
+  `night-mid`, `night-near`) zo `tools/parallax.mjs`; svetluška, ropucha (sedí, nafúknutá, vystrašená), pavúk (visí,
+  schúlený), mora a svietiace huby (malý trs a veľký trs kontrolného bodu, zhasnuté aj svietiace), pavučina (celá aj roztrhaná), dutý strom
+  (dutina tmavá aj zlato presvietená) a
+  portrét svetlušky do dialógov v `night/` zo
+  `tools/night.mjs` — kreslené procedurálne pre tento projekt; bez cudzej licencie, patria projektu.
 - **Pozadie jaskyne** (`parallax/cave-back.png`, `cave-far`, `cave-mid`, `cave-near`) — vrstvy kreslené procedurálne
   pre tento projekt skriptom `tools/parallax.mjs`; PNG generuje `node tools/parallax.mjs`. Bez cudzej licencie, patrí projektu.
 - **Plavba po rieke** (`river/`: lodička s mačkou, kameň, kmeň, bója, stromy, ker, trstina, mólo, bobor, stĺpik na priviazanie, bobor na brehu, srnka, sova) — kreslené
@@ -74,14 +80,15 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
 - **Útek pred medveďom** (`chase/`: mačka a medveď spredu, mačka plazivo a zozadu, ležiaci medveď v brlohu, balvan, kamienky, koreň, kryštály v troch farbách, stalagmit, kvapľový stĺp, kvaple, sutina, netopier spredu, mačka a medveď šmýkajúci sa v žľabe, kus zrútenej povaly) — kreslené procedurálne pre
   tento projekt skriptom `tools/chase.mjs`; bez cudzej licencie, patria projektu.
 - **Východ z jaskyne** (`exit/exit-arch.png`, dnes nepoužitý), **tmavé ústie hlbšie do jaskyne so stopami pazúrov** na konci
-  levelu 2 (`exit/exit-tunnel.png`), **ústie jaskyne** na začiatku levelu 3 (`exit/exit-caveMouth.png`) a
-  **jazero s lodičkou** na jeho konci (`exit/exit-lake.png`) a **mólo s lodičkou** na začiatku levelu 5
+  levelu 2 (`exit/exit-tunnel.png`), **ústie jaskyne** na začiatku lesa za súmraku (`exit/exit-caveMouth.png`),
+  **okraj hustého lesa** na jeho konci (`exit/exit-woods.png`, M14), **jazero s lodičkou** (`exit/exit-lake.png`, do M14 na konci
+  lesa za súmraku, od M14 na konci noci) a **mólo s lodičkou** na začiatku svitania
   (`exit/exit-jetty.png`), **skala s malým otvorom** na konci levelu 1 (`exit/exit-hole.png`), **starý strom sovy**
   (`exit/owl-tree.png`) a **skalná šmykľavka z tunela** na začiatku levelu 2 (`exit/cave-slide.png`) — kreslené procedurálne pre tento projekt skriptom
   `tools/exit.mjs` (ďalšie dva návrhy oblúka sa dajú vyrobiť tým istým skriptom); bez cudzej licencie, patria projektu.
-- **Zvukové efekty** (`sfx/`: skok, dopad, pierko, život späť, klbko (nafúknutie / zmenšenie), ohnisko, smrť, cieľ, mňau, švihnutie pazúrikmi, útek nepriateľa, syčanie a striekanie jedu hadíka, chytenie a šplhanie, uvoľnenie a rozbitie stalaktitu, objavenie tajnej miestnosti, zlatá rybička, pišťanie netopiera, vystrašenie, praskanie a zrútenie plošiny, koniec hry, skok a šplechnutie lodičky, náraz, zvonček bóje, pád z vodopádu a dopad, štebot a ponor bobra, žblnkanie víru, prasknutie povrazu, oňuchávanie ježka, hryzenie bobra, pitie srnky, húkanie sovy, čvirikanie modrého vtáčika, hlas mačky, sovy, sojky a medveďa v dialógoch, chrápanie medveďa, kamienok, šuchot krídel kŕdľa netopierov, kvapka vody, cvakanie mačky na vtáčika, šmýkanie po skale a otriasanie srsti, dupot a revanie medveďa, zakopnutie mačky, náraz do balvana, šmýkanie v mokrom žľabe, zrútenie stropu, dopad kameňa, kliknutia v menu) — 8-bitové zvuky syntetizované pre tento
+- **Zvukové efekty** (`sfx/`: skok, dopad, pierko, život späť, klbko (nafúknutie / zmenšenie), ohnisko, smrť, cieľ, mňau, švihnutie pazúrikmi, útek nepriateľa, syčanie a striekanie jedu hadíka, chytenie a šplhanie, uvoľnenie a rozbitie stalaktitu, objavenie tajnej miestnosti, zlatá rybička, pišťanie netopiera, vystrašenie, praskanie a zrútenie plošiny, koniec hry, skok a šplechnutie lodičky, náraz, zvonček bóje, pád z vodopádu a dopad, štebot a ponor bobra, žblnkanie víru, prasknutie povrazu, oňuchávanie ježka, hryzenie bobra, pitie srnky, húkanie sovy, čvirikanie modrého vtáčika, hlas mačky, sovy, sojky a medveďa v dialógoch, chrápanie medveďa, kamienok, šuchot krídel kŕdľa netopierov, kvapka vody, cvakanie mačky na vtáčika, šmýkanie po skale a otriasanie srsti, dupot a revanie medveďa, zakopnutie mačky, náraz do balvana, šmýkanie v mokrom žľabe, zrútenie stropu, dopad kameňa, zvonček a zablikanie svetlušky, jej zhasnutie, kvákanie a jazyk ropuchy, cupkanie a spustenie pavúka, mory, rozžiarenie húb, roztrhnutie pavučiny, hlas svetlušky v dialógoch, prílet roja svetlušiek, kliknutia v menu) — 8-bitové zvuky syntetizované pre tento
   projekt skriptom `tools/sfx.mjs`; súbory .ogg + .mp3 generuje `node tools/sfx.mjs` (cez `tools/encode.mjs`). Bez cudzej licencie, patrí projektu.
-- **Hudba** (`music/forest`, `cave`, `dusk`, `river`, `dawn`, `boss`, `chase`, `title` a `ending`, každá ako .ogg aj .mp3) — pokojné 8-bitové slučky (~30 s) skomponované pre tento projekt v
+- **Hudba** (`music/forest`, `cave`, `dusk`, `night` (s cvrčkami), `river`, `dawn`, `boss`, `chase`, `title` a `ending`, každá ako .ogg aj .mp3) — pokojné 8-bitové slučky (~30 s) skomponované pre tento projekt v
   `tools/music.mjs`; súbory .ogg + .mp3 generuje `node tools/music.mjs` (cez `tools/encode.mjs`, kódovač `wasm-media-encoders`, MIT,
   len ako nástroj pri vývoji). Bez cudzej licencie, patrí projektu.
 

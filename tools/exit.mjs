@@ -478,6 +478,91 @@ VARIANTS.lake = () => {
     return c;
 };
 
+// The edge of the deep woods where level 4 ends since M14 (step 2; 128×272 = the map's height, anchored at its bottom-right corner,
+// drawn in front of the cat): a wall of huge trunks under a canopy so thick no moonlight gets through. The path runs on
+// behind the near trunk into the dark gap between the trunks, so the cat walking in fades out and is gone (the goal,
+// cols 196-198 = x 64..111, is all dark). The floor's top is 32 px above the image's bottom (row 15 of the map).
+const WOODS = { W: 128, H: 272, FLOOR: 240, TRUNK: { x0: 24, x1: 47 }, FADE: { x0: 46, x1: 70 }, GAP_TOP: 148,
+    dark: '#05040a', far: '#0d0b16', bark: ['#1a1524', '#241d31', '#2f2740'], rim: '#6c6aa4', rimD: '#47466e',
+    leaf: ['#0b1211', '#111c1a', '#172622'], leafL: '#284238', leafRim: '#436a58', fern: '#2c5a52', fernL: '#55a48e', root: '#211a2c' };
+VARIANTS.woods = () => {
+    const { W: w, H: h, FLOOR, TRUNK, FADE, GAP_TOP } = WOODS;
+    const c = canvas(w, h);
+    // How dark the gap is at x (0 at its left edge → 1 by FADE.x1), stepped and dithered so it reads as pixel art.
+    const level = (x, y) => {
+        const t = Math.min(Math.max((x - FADE.x0) / (FADE.x1 - FADE.x0), 0), 1);
+        const steps = 5, s = Math.floor(t * steps), frac = t * steps - s;
+        return Math.min(1, (s + (((x * 3 + y * 5) % 4) / 4 < frac ? 1 : 0)) / steps);
+    };
+    // The gap's top: an uneven arch of low branches between the trunks.
+    const gapTop = x => GAP_TOP + Math.round(Math.sin(x / 9) * 5 + Math.max(0, 70 - x) * 0.35);
+    for (let y = 0; y < h; y++) for (let x = FADE.x0; x < w; x++) {
+        if (y < gapTop(x)) continue;
+        const a = level(x, y);
+        if (a > 0) c.put(x, y, WOODS.dark, a);
+    }
+    // Far trunks deep in the dark, barely there.
+    for (const [tx, tw] of [[84, 7], [104, 9], [121, 6]]) {
+        for (let y = GAP_TOP - 10; y < FLOOR + 4; y++) for (let x = tx; x < tx + tw; x++) if (hash(x, y, 91) < 0.85) c.put(x, y, WOODS.far);
+    }
+    // The canopy: round clumps of leaves, top rows first so the lower ones overlap them; it hangs lower toward the right
+    // (over the gap), its left edge is the clumps' own outline (none crosses the image's edge). Each clump is lit along its
+    // upper-left rim by the moon above the trees and dark along its bottom.
+    const canopyBottom = x => x < TRUNK.x0 - 4 ? 64 + Math.round(x * 0.9) : gapTop(x) - 4;
+    for (let row = 0, cy = -6; cy < GAP_TOP; row++, cy += 9) {
+        for (let k = 0, cx = 0; cx < w + 12; k++) {
+            const r = 7 + Math.floor(hash(row, k, 92) * 5);
+            cx = (k === 0 ? Math.max(r + 1, 34 - cy * 0.45) : cx) + 6 + Math.floor(hash(row, k, 93) * 6);
+            const x0 = Math.round(cx + (row % 2) * 4), y0 = cy + Math.floor(hash(row, k, 94) * 5);
+            if (x0 - r < 1 || y0 > canopyBottom(x0) - r * 0.6) continue;
+            for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+                const d = Math.hypot(dx, dy * 1.15);
+                if (d > r - (hash(x0 + dx, y0 + dy, 95) < 0.3 ? 1 : 0)) continue;
+                const n = hash(Math.floor((x0 + dx) / 3), Math.floor((y0 + dy) / 3), 96) * 0.5 + hash(x0 + dx, y0 + dy, 97) * 0.5;
+                let col = WOODS.leaf[d > r * 0.7 && dy > 0 ? 0 : n < 0.45 ? 1 : 2];
+                if (d > r - 1.5 && dx + dy < -r * 0.6) col = hash(x0 + dx, y0 + dy, 98) < 0.25 ? WOODS.leafRim : WOODS.leafL;
+                c.put(x0 + dx, y0 + dy, col);
+            }
+        }
+    }
+    // The near trunk: huge, rough bark, moonlight on its left edge, roots spreading over the floor.
+    for (let y = 0; y < FLOOR + 2; y++) {
+        const flare = y > FLOOR - 30 ? Math.round(Math.pow((y - (FLOOR - 30)) / 30, 2) * 10) : 0;
+        const x0 = TRUNK.x0 - flare + Math.round(Math.sin(y / 13) * 1), x1 = TRUNK.x1 + Math.round(flare * 0.6);
+        for (let x = x0; x <= x1; x++) {
+            const n = hash(Math.floor(x / 2), Math.floor(y / 5), 99) * 0.7 + hash(x, y, 100) * 0.3;
+            let col = WOODS.bark[n < 0.3 ? 0 : n < 0.75 ? 1 : 2];
+            if ((x - x0) % 6 === 3 && hash(x, Math.floor(y / 9), 103) < 0.7) col = WOODS.bark[0];       // the bark's furrows
+            if (x === x0) col = WOODS.rim;
+            else if (x === x0 + 1) col = WOODS.rimD;
+            else if (x >= x1 - 1) col = WOODS.bark[0];
+            c.put(x, y, col);
+        }
+    }
+    for (const [dir, len, seed] of [[-1, 22, 1], [1, 18, 2], [-1, 12, 3]]) {                  // roots over the floor
+        const sx = dir < 0 ? TRUNK.x0 - 4 : TRUNK.x1 + 4;
+        for (let i = 0; i < len; i++) {
+            const x = sx + dir * i, y = FLOOR - 1 + Math.round(i / len * 2 + Math.sin(i / 3 + seed) * 0.6);
+            c.put(x, y, WOODS.root); c.put(x, y - 1, i < len / 2 ? WOODS.root : WOODS.rimD);
+        }
+    }
+    // A low branch from the near trunk over the gap.
+    for (let i = 0; i < 30; i++) {
+        const x = TRUNK.x1 + i, y = GAP_TOP + 6 - Math.round(i * 0.25 + Math.sin(i / 4) * 1.5);
+        for (let k = 0; k < (i < 15 ? 3 : 2); k++) c.put(x, y + k, k === 0 ? WOODS.rimD : WOODS.bark[1]);
+    }
+    // Ferns at the trunk's foot and left of it (a few px over the floor, in front of the cat's paws).
+    for (let i = 0; i < 7; i++) {
+        const fx = 4 + i * 6 + Math.floor(hash(i, 101) * 4), fh = 6 + Math.floor(hash(i, 102) * 6);
+        for (let k = 0; k < fh; k++) {
+            const y = FLOOR - k, spread = Math.round(k * 0.5);
+            c.put(fx - spread, y - Math.round(k * 0.3), k % 2 ? WOODS.fern : WOODS.fernL);
+            c.put(fx + spread, y - Math.round(k * 0.3), k % 2 ? WOODS.fernL : WOODS.fern);
+        }
+    }
+    return c;
+};
+
 // The jetty where level 5 starts (136×96, anchored at the level's bottom-left corner): the boat from the river moored at
 // the left edge, a plank jetty to the bank (col 8), still water before dawn under both. The map has one row of tiles
 // under the boat and the jetty (cols 0-7, row 15) for the cat to stand on; this art covers them completely (opaque from
@@ -556,7 +641,7 @@ function png ({ data, w: W = 96, h: H = 208 })
 const OUT = process.argv[2] ?? 'public/assets/own/exit';
 mkdirSync(OUT, { recursive: true });
 // Level 2 used 'arch' (chosen 2026-11-20) until M13 put the bear's run after it ('tunnel'); name others to render them too: node tools/exit.mjs <outDir> fullMoon crack
-const names = process.argv.slice(3).length ? process.argv.slice(3) : ['arch', 'tunnel', 'caveMouth', 'lake', 'jetty', 'hole', 'owl-tree', 'cave-slide'];
+const names = process.argv.slice(3).length ? process.argv.slice(3) : ['arch', 'tunnel', 'caveMouth', 'lake', 'woods', 'jetty', 'hole', 'owl-tree', 'cave-slide'];
 for (const [name, draw] of Object.entries(VARIANTS).filter(([n]) => names.includes(n))) {
     const c = draw();
     writeFileSync(`${OUT}/exit-${name}.png`, png(c));

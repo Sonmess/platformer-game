@@ -84,7 +84,7 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - [x] ~~Hrateľná naháňačka so sovou namiesto skriptovanej scénky na konci levelu 1~~ — zrušené 2026-12-05: sovy do
   jaskyne nepatria, útek bude pred medveďom (M13); scénka so sovou ostáva skriptovaná
 - [ ] Vtáčik z príbehu sa mihne aj v leveloch (napr. odletí z cieľa levelu) — po M12
-- [ ] **Nočný level so svetluškami** — tma, svetlušky ako svetlo a cesta (nadväzuje na „svetlušky a tma“) (2026-12-04)
+- [ ] *(M14, ADR 0020, navrhnuté 2026-12-06)* **Nočný level so svetluškami** — tma, svetlušky ako svetlo a cesta (nadväzuje na „svetlušky a tma“) (2026-12-04) — ako „Noc v hustom lese“, level 5 medzi súmrakom a plavbou
 - [x] **Útek pred zverou** — level z inej perspektívy: mačka uteká smerom „do obrazovky“ / k hráčovi, za ňou vlk
   alebo medveď; uhýbanie doľava a doprava, preskakovanie prekážok (2026-12-04) — ako M13 (medveď, ADR 0019)
 - Rozhodnutie: boss iba jeden, na konci hry (sova) — viac bossov by ho znehodnotilo (2026-12-04)

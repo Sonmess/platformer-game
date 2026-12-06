@@ -88,7 +88,25 @@ export const EV = {
     SLIDE_DUST: 'slide:dust',           // { x, y } (every CUTSCENE.SLIDE.DUST_EVERY_PX of the slide: the cat's feet)
     CUTSCENE_CUE: 'cutscene:cue',       // { id, cue, skipped } (a prop's moment; on a skip the cues left come at once, skipped: true)
     DIALOGUE_SHOW: 'dialogue:show',     // { text, who, mood } (a line in the dialogue box: text = a key of texts().dialogue)
-    DIALOGUE_VOICE: 'dialogue:voice'    // { who, mood } (a syllable of the speaker's voice while the line types)
+    DIALOGUE_VOICE: 'dialogue:voice',   // { who, mood } (a syllable of the speaker's voice while the line types)
+    FIREFLY_FLASH: 'firefly:flash',     // { x, y } (the cat meowed: the firefly's light swells for a moment, M14)
+    FIREFLY_SCOUT: 'firefly:scout',     // { x, y, path } (the cat stands still: the firefly flies a path ahead)
+    FIREFLY_HOME: 'firefly:home',       // { x, y } (it turns back to the cat: the path is done, or the cat moved)
+    FIREFLY_DOUSE: 'firefly:douse',     // { x, y } (a toad's tongue caught it: dark for FIREFLY.DOUSE.DARK_MS, M14 step 6)
+    FIREFLY_RELIGHT: 'firefly:relight', // { x, y } (its light comes back after a douse)
+    MOTHS_SWARM: 'moths:swarm',         // { x, y } (the firefly came near: the moths fly to it, M14 step 8)
+    MOTHS_SCATTER: 'moths:scatter',     // { x, y } (the flash scattered them)
+    SPIDER_TWITCH: 'spider:twitch',     // { x, y } (the cat is under it: it drops a moment later, M14 step 7)
+    SPIDER_DROP: 'spider:drop',         // { x, y }
+    TOAD_AIM: 'toad:aim',               // { x, y } (the firefly came near: the toad puffs up, its tongue comes next)
+    TOAD_LICK: 'toad:lick',             // { x, y } (the tongue shoots out)
+    WEB_TEAR: 'web:tear',               // { x, y } (the claw tore the web at the night's start, M14 step 10)
+    FIREFLY_FREE: 'firefly:free',       // { x, y } (out of the web: it flies with the cat from now on)
+    HOLLOW_REVEAL: 'hollow:reveal',     // { x, y } (a flash showed the hollow tree's fish, M14 step 11)
+    FIREFLY_STUN: 'firefly:stun',       // { x, y } (the toad of a `cue` zone stunned it: dark until it wakes)
+    SWARM_ARRIVE: 'swarm:arrive',       // { x, y } (the firefly's swarm comes at the night's end)
+    FIREFLY_PERCH: 'firefly:perch',     // { x, y } (it flies to the boat's lantern)
+    GLOW_KINDLE: 'glow:kindle'          // { x, y, checkpoint } (glowing mushrooms start to glow: the firefly came near, or a night checkpoint)
 } as const;
 
 export type DeathCause = 'pit' | 'spikes' | 'enemy' | 'poison' | 'stalactite' | 'crash' | 'bear' | 'boulder' | 'crack';

@@ -19,7 +19,7 @@ export interface ControlRow
 }
 
 const sk = {
-    levels: { forest: 'Les', cave: 'Jaskyňa', bear: 'Útek pred medveďom', dusk: 'Les za súmraku', river: 'Plavba po rieke', dawn: 'Svitanie' },
+    levels: { forest: 'Les', cave: 'Jaskyňa', bear: 'Útek pred medveďom', dusk: 'Les za súmraku', night: 'Noc v hustom lese', river: 'Plavba po rieke', dawn: 'Svitanie' },
     hud: {
         MEOW_LABEL: 'X mňau',
         MEOW_LABEL_TOUCH: 'mňau'        // on a touch screen there is no X key: the meow has its button
@@ -37,8 +37,17 @@ const sk = {
         birdChip: 'Čip čip čip!',
         catChatter: 'Ekekek kekeke!',
         smellHome: 'Cítim vôňu domova.',
+        darkWoods: 'Počkaj na mňa! Tam je taká tma…',
         denHush: 'Psst… tu niekto spí.',
-        denRoar: 'Grrr… RRRAAAUUU!'
+        denRoar: 'Grrr… RRRAAAUUU!',
+        // The night's opening and the firefly freed from the web (M14 step 10).
+        nightDark: 'Nevidím ani na krok… Čo je to tam za svetielko?',
+        fireflyThanks: 'Ďakujem! Ja som svetluška. Stratila som svoj roj.',
+        fireflyHome: 'A ja cestu domov.',
+        fireflyTogether: 'Tak si posvietime spolu!',
+        fireflySwarm: 'Pozri, môj roj! Našla som ich!',
+        catBoat: 'A dole pri jazere čaká lodička!',
+        fireflyLantern: 'Posvietim vám na cestu po rieke.'
     } as Record<string, string>,
     story: {
         intro: [
@@ -48,6 +57,10 @@ const sk = {
         ] as readonly string[],
         dusk: [
             'Vonku sa stmievalo. Tento les mačka vôbec nepoznala.'
+        ] as readonly string[],
+        night: [
+            'Vtáčik zmizol medzi stromami hustého lesa.',
+            'Bola tam taká tma, že mačka nevidela ani na krok.'
         ] as readonly string[],
         river: [
             'Pri jazere čakala lodička. Vtáčik si na ňu sadol, akoby ju volal.'
@@ -173,7 +186,7 @@ export type Texts = typeof sk;
 
 // Checked on every screen, computer and phone (M10 step 3).
 const en: Texts = {
-    levels: { forest: 'Forest', cave: 'Cave', bear: 'Bear Chase', dusk: 'Forest at Dusk', river: 'River Ride', dawn: 'Dawn' },
+    levels: { forest: 'Forest', cave: 'Cave', bear: 'Bear Chase', dusk: 'Forest at Dusk', night: 'Deep Woods at Night', river: 'River Ride', dawn: 'Dawn' },
     hud: {
         MEOW_LABEL: 'X meow',
         MEOW_LABEL_TOUCH: 'meow'
@@ -188,8 +201,16 @@ const en: Texts = {
         birdChip: 'Chip chip chip!',
         catChatter: 'Ekekek kekeke!',
         smellHome: 'I can smell home.',
+        darkWoods: "Wait for me! It's so dark in there…",
         denHush: "Psst… someone's asleep here.",
-        denRoar: 'Grrr… RRROOAARR!'
+        denRoar: 'Grrr… RRROOAARR!',
+        nightDark: "I can't see a thing… What's that little light over there?",
+        fireflyThanks: "Thank you! I'm a firefly. I've lost my swarm.",
+        fireflyHome: "And I've lost my way home.",
+        fireflyTogether: "Then let's light the way together!",
+        fireflySwarm: 'Look, my swarm! I found them!',
+        catBoat: "And there's a boat down by the lake!",
+        fireflyLantern: "I'll light your way down the river."
     },
     story: {
         intro: [
@@ -199,6 +220,10 @@ const en: Texts = {
         ],
         dusk: [
             'Dusk was falling. The cat had never seen this forest before.'
+        ],
+        night: [
+            'The blue bird vanished among the trees of the deep woods.',
+            'It was so dark in there that the cat could not see a step ahead.'
         ],
         river: [
             'A little boat waited by the lake. The blue bird sat on it, as if calling.'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { ASSETS, BIRD_PROP, CHASE, CUTSCENE, CUTSCENES, LEVEL, LEVELS, ANIM, SPEAKERS, levelDef, levelOf } from '../../src/config/constants';
+import { ASSETS, BIRD_PROP, CHASE, CUTSCENE, CUTSCENES, LEVEL, LEVELS, ANIM, SPEAKERS, levelDef, levelOf, WEB } from '../../src/config/constants';
 import { LEVEL_MAPS } from '../../src/levels';
 import { TEXTS } from '../../src/config/texts';
 import { Cutscene, endOf, moveEnd, openingPlays, resolvePlaces, type CutStep } from '../../src/core/cutscene';
@@ -277,7 +277,9 @@ describe('the scripts in constants', () => {
     it('every script plays somewhere, and every one played exists', () => {
         for (const u of uses) expect(CUTSCENES[u.script], `${u.map} ${u.script}`).toBeDefined();
         const chaseOpenings = LEVELS.flatMap(l => l.kind === 'chase' && l.opening ? [l.opening.script] : []);
-        for (const id of Object.keys(CUTSCENES)) expect(uses.some(u => u.script === id) || chaseOpenings.includes(id), id).toBe(true);
+        // Started from code: the thanks once the claw tears the web, in a level whose map has one (M14 step 10).
+        const webScenes = LEVELS.some(l => l.kind === 'platform' && objectsOf(l.map).some(o => o.type === LEVEL.WEB_TYPE)) ? [WEB.FREE_SCENE as string] : [];
+        for (const id of Object.keys(CUTSCENES)) expect(uses.some(u => u.script === id) || chaseOpenings.includes(id) || webScenes.includes(id), id).toBe(true);
     });
 
     it('every named place a script goes to is in each level it plays in (the goal, the spawn, Tiled place points)', () => {
@@ -307,16 +309,18 @@ describe('the scripts in constants', () => {
         }
     });
 
-    it('the dusk forest opens out of the cave with the glint and the bird flying on (no line: the story scene before it speaks); it ends with the bird on the boat (step 9)', () => {
+    it('the dusk forest opens out of the cave with the glint and the bird flying on (no line: the story scene before it speaks); it ends with the bird flying off into the deep woods (M14 step 2)', () => {
         const l3 = levelDef(levelOf('dusk'));
         expect(l3.kind === 'platform' && l3.opening).toEqual({ script: 'dusk-arrive', on: ['new', 'next'] });
         const open = CUTSCENES['dusk-arrive'];
         expect(open[0]).toEqual({ do: 'place', x: 'cave' });
         expect(open.some(s => s.do === 'say')).toBe(false);
         expect(open.flatMap(s => s.do === 'cue' ? [s.cue] : [])).toEqual(['emerge', 'glint', 'bird-start:chirp', 'bird-start:off']);
-        const boat = CUTSCENES['boat-bird'];
-        expect(boat.filter(s => s.do === 'say')).toEqual([{ do: 'say', text: 'birdChip', who: 'bird' }, { do: 'say', text: 'catChatter', mood: 'chatter' }]);
-        expect(boat.at(-1)).toEqual({ do: 'jump', x: 'goal' });       // the jump into the boat ends the level
+        const woods = CUTSCENES['bird-woods'];
+        expect(woods.filter(s => s.do === 'say')).toEqual([{ do: 'say', text: 'birdChip', who: 'bird' }, { do: 'say', text: 'darkWoods', mood: 'sad' }]);
+        expect(woods.flatMap(s => s.do === 'cue' ? [s.cue] : [])).toEqual(['bird-woods:in', 'bird-woods:chirp', 'bird-woods:off']);
+        expect(woods.at(-1)).toEqual({ do: 'walk', x: 'goal' });      // walking into the dark ends the level
+        expect(l3.kind === 'platform' && l3.exit).toMatchObject({ key: 'exit-woods', at: 'mapEnd', front: true });
     });
 
     it('the dawn opens with the hop off the boat, the sniff and the line (step 9)', () => {
@@ -344,7 +348,7 @@ describe('the scripts in constants', () => {
 
     it('every speaker has a calm face, a voice, and both mouth frames of each mood in its portrait sheet', () => {
         // Frames in each sheet, from the PNG's size (IHDR: width and height at bytes 16 and 20).
-        const sheets = [ASSETS.PORTRAIT_CAT, ASSETS.PORTRAIT_OWL, ASSETS.PORTRAIT_BIRD, ASSETS.PORTRAIT_BEAR];
+        const sheets = [ASSETS.PORTRAIT_CAT, ASSETS.PORTRAIT_OWL, ASSETS.PORTRAIT_BIRD, ASSETS.PORTRAIT_BEAR, ASSETS.PORTRAIT_FIREFLY];
         const frames: Record<string, number> = Object.fromEntries(sheets.map(a => {
             const png = readFileSync(`public/${a.url}`);
             return [a.key, (png.readUInt32BE(16) / a.frameWidth) * (png.readUInt32BE(20) / a.frameHeight)];

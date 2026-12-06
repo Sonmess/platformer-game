@@ -1,5 +1,5 @@
 import Phaser, { Scene } from 'phaser';
-import { ASSETS, FEATHERS, GAME, LEVELS, MEOW, PROGRESS, RIVER, TITLE, featherKind, levelDef, levelNumber, type RiverLevelDef } from '../config/constants';
+import { ASSETS, FEATHERS, FIREFLY, GAME, LEVELS, MEOW, PROGRESS, RIVER, TITLE, featherKind, levelDef, levelNumber, type RiverLevelDef } from '../config/constants';
 import { EV, events } from '../core/events';
 import { Beaver, meowReaches } from '../core/beaver';
 import { Cooldown } from '../core/meow';
@@ -36,6 +36,9 @@ export class River extends Scene
     /** In front of everything on the river: the splash at the foot of the waterfall. */
     private splashFx: Phaser.GameObjects.Graphics;
     boatSprite: Phaser.GameObjects.Sprite;
+    /** The firefly of the deep woods sits on the lantern (M14 step 11): the lantern's light is hers. */
+    /** The firefly sitting on the lantern (M14 step 11): the lantern's light is hers. */
+    lanternFirefly!: Phaser.GameObjects.Sprite;
     /** One drawing per route thing (a log is its middle and two ends), in route order. */
     thingArt: Phaser.GameObjects.GameObject[][] = [];
     private bankPool: Phaser.GameObjects.Image[] = [];
@@ -138,6 +141,7 @@ export class River extends Scene
         this.gfx = this.add.graphics().setDepth(DEPTH_WATER);
         this.fx = this.add.graphics().setDepth(DEPTH_WATER + 1);
         this.splashFx = this.add.graphics().setDepth(DEPTH_FRONT);
+        this.lanternFirefly = this.add.sprite(0, 0, FIREFLY.LOOK.SPRITE.key, 0).setDepth(DEPTH_FRONT + 1);
         this.thingArt = this.route.things.map(t => {
             if (t.type === 'rock') return [this.add.image(0, 0, ART.ROCK.key).setOrigin(0.5, ART.ROCK.waterline / 28)];
             if (t.type === 'buoy') return [this.add.sprite(0, 0, ART.BUOY.key, 0).setOrigin(0.5, ART.BUOY.waterline / ART.BUOY.frameHeight)];
@@ -616,9 +620,13 @@ export class River extends Scene
         const L = RIVER.LANTERN, tick = Math.floor(state.timeMs / L.FLICKER_MS);
         // Two random draws averaged: a flame mostly bright, now and then dipping low.
         this.flicker = L.MIN + (1 - L.MIN) * Math.sqrt((hash01(tick, 71) + hash01(tick, 72)) / 2);
-        if (!b.visible || this.crashMs > 0) return;
+        const shown = b.visible && this.crashMs <= 0;
+        this.lanternFirefly.setVisible(shown);
+        if (!shown) return;
         const s = b.scaleX, shift = lean === 1 ? -1 : lean === 2 ? 1 : 0;
         const x = b.x + (L.AT.x + shift) * s, y = b.y + L.AT.y * s;
+        this.lanternFirefly.setScale(s).setPosition(Math.round(x), Math.round(y - (L.CORE.h / 2 + L.FIREFLY_DY) * s))
+            .setFrame(Math.floor(state.timeMs / FIREFLY.LOOK.SPRITE.FLAP_MS) % 2);
         const g = this.splashFx, colour = L.COLORS[tick % L.COLORS.length];
         for (let r = L.GLOW_PX; r > 3; r -= 2) g.fillStyle(L.COLORS[0], 0.05 * this.flicker * (L.GLOW_PX - r + 2) / 2).fillCircle(x, y, r * s);
         g.fillStyle(colour, this.flicker).fillRect(Math.round(x - L.CORE.w / 2 * s), Math.round(y - L.CORE.h / 2 * s), Math.max(1, Math.round(L.CORE.w * s)), Math.max(1, Math.round(L.CORE.h * s)));

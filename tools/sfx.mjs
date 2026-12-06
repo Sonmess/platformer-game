@@ -375,6 +375,74 @@ const SFX = {
         note({ wave: 'noise', from: 2000, to: 300, dur: 0.25, vol: 0.35, attack: 0.002, decay: 1.5 }),
         note({ wave: 'noise', from: 6000, to: 4000, at: 0.06, dur: 0.03, vol: 0.12, decay: 3 })
     ],
+    // ── The night in the deep woods (M14 step 9) ──
+    // The firefly sets off scouting / its light comes back: a tiny glass bell, two quick notes up, ringing on.
+    chime: [
+        note({ wave: 'triangle', from: 2637, at: 0, dur: 0.5, vol: 0.32, attack: 0.002, decay: 2.2 }),
+        note({ wave: 'triangle', from: 3520, at: 0.09, dur: 0.6, vol: 0.3, attack: 0.002, decay: 2 }),
+        note({ from: 5274, at: 0.09, dur: 0.05, vol: 0.05, duty: 0.125, decay: 3 })
+    ],
+    // The firefly flashes (the cat's meow): a bright shimmer, a quick run of high bells up and a glow under it.
+    'firefly-flash': [
+        ...[2093, 2637, 3136, 4186].map((fq, i) => note({ wave: 'triangle', from: fq, at: i * 0.035, dur: 0.4, vol: 0.22, attack: 0.002, decay: 2.4, vibrato: [11, 0.006] })),
+        note({ wave: 'noise', from: 9000, to: 6000, dur: 0.3, vol: 0.06, attack: 0.03, decay: 1.6 })
+    ],
+    // A toad's tongue caught the firefly: its light goes out with a little wet fizzle, sinking.
+    douse: [
+        note({ wave: 'triangle', from: 1800, to: 500, dur: 0.22, vol: 0.28, attack: 0.002, decay: 1.4 }),
+        note({ wave: 'noise', from: 7000, to: 2000, at: 0.03, dur: 0.3, vol: 0.14, attack: 0.01, decay: 1.6 })
+    ],
+    // The toad puffs up: a low, wobbly croak, its throat swelling.
+    croak: [
+        note({ from: 110, to: 150, dur: 0.12, vol: 0.32, duty: 0.3, attack: 0.01, decay: 0.6, vibrato: [32, 0.08] }),
+        note({ from: 150, to: 95, at: 0.12, dur: 0.18, vol: 0.32, duty: 0.3, decay: 1.2, vibrato: [32, 0.08] }),
+        note({ wave: 'triangle', from: 75, to: 60, dur: 0.3, vol: 0.3, attack: 0.02, decay: 1 })
+    ],
+    // Its tongue shoots out: a quick, sticky "thwip".
+    tongue: [
+        note({ from: 400, to: 2200, dur: 0.06, vol: 0.25, duty: 0.2, attack: 0.002, decay: 0.8 }),
+        note({ wave: 'noise', from: 5000, to: 1500, at: 0.05, dur: 0.06, vol: 0.14, attack: 0.002, decay: 2 })
+    ],
+    // The spider twitches above the cat: dry little ticks of its legs.
+    skitter: Array.from({ length: 6 }, (_, i) => note({ wave: 'noise', from: 7000 + (i % 2) * 1500, at: i * 0.035, dur: 0.012, vol: 0.16, attack: 0.001, decay: 3 })),
+    // It drops on its thread: a short whistle sliding down, a soft twang of the silk.
+    'spider-drop': [
+        note({ wave: 'triangle', from: 1600, to: 380, dur: 0.24, vol: 0.26, attack: 0.002, decay: 0.9 }),
+        note({ from: 900, to: 860, at: 0.2, dur: 0.12, vol: 0.06, duty: 0.25, decay: 2.2 })
+    ],
+    // Moths come to the firefly: soft dusty wing-beats, quicker and quicker.
+    moths: Array.from({ length: 10 }, (_, i) => note({ wave: 'noise', from: 1200 + (i % 2) * 400, to: 700, at: 0.3 * (1 - Math.pow(0.86, i)) / 0.14, dur: 0.035, vol: 0.06 + i * 0.008, attack: 0.006, decay: 1.8 })),
+    // Glowing mushrooms kindle: a soft glassy shimmer rising.
+    kindle: [
+        ...[1047, 1319, 1568, 2093].map((fq, i) => note({ wave: 'triangle', from: fq, at: i * 0.06, dur: 0.5, vol: 0.12, attack: 0.04, decay: 1.8 })),
+        note({ wave: 'noise', from: 8000, to: 9500, dur: 0.4, vol: 0.03, attack: 0.15, decay: 1.4 })
+    ],
+    // The night's start (M14 step 10). The claw tears the web: a few silky snaps, quick and thin, and a soft swish.
+    'web-tear': [
+        ...[0, 0.05, 0.09, 0.14].map((at, i) => note({ wave: 'noise', from: 9000 - i * 700, to: 6000, at, dur: 0.02, vol: 0.2 - i * 0.03, attack: 0.001, decay: 3 })),
+        note({ wave: 'triangle', from: 2400, to: 1500, at: 0.02, dur: 0.08, vol: 0.12, attack: 0.002, decay: 1.6 }),
+        note({ wave: 'noise', from: 3000, to: 5000, at: 0.05, dur: 0.25, vol: 0.08, attack: 0.03, decay: 1.4 })
+    ],
+    // The swarm comes at the night's end (M14 step 11): many tiny bells, rising and spreading out, a soft shimmer under them.
+    swarm: [
+        ...[1568, 1760, 2093, 2349, 2637, 3136, 3520, 4186, 3136, 3520, 4186, 4699].map((fq, i) =>
+            note({ wave: 'triangle', from: fq, at: i * 0.09 + (i % 3) * 0.02, dur: 0.6, vol: 0.14, attack: 0.003, decay: 2.2 })),
+        note({ wave: 'noise', from: 8000, to: 10000, dur: 1.4, vol: 0.04, attack: 0.4, decay: 1 }),
+        note({ wave: 'triangle', from: 523, dur: 1.6, vol: 0.12, attack: 0.5, decay: 0.8 })
+    ],
+    // The firefly's voice in the dialogues: tiny bells ("ting", "tin", "tiling") at different pitches.
+    'voice-firefly-1': [
+        note({ wave: 'triangle', from: 3136, dur: 0.09, vol: 0.3, attack: 0.002, decay: 2 }),
+        note({ wave: 'triangle', from: 3136 * 2.76, dur: 0.04, vol: 0.06, attack: 0.002, decay: 2.6 })
+    ],
+    'voice-firefly-2': [
+        note({ wave: 'triangle', from: 2637, dur: 0.1, vol: 0.3, attack: 0.002, decay: 2 }),
+        note({ wave: 'triangle', from: 2637 * 2.76, dur: 0.04, vol: 0.06, attack: 0.002, decay: 2.6 })
+    ],
+    'voice-firefly-3': [
+        note({ wave: 'triangle', from: 3520, dur: 0.05, vol: 0.28, attack: 0.002, decay: 2 }),
+        note({ wave: 'triangle', from: 4186, at: 0.05, dur: 0.08, vol: 0.26, attack: 0.002, decay: 2 })
+    ],
     // The level is done: the same little fanfare as before (C–E–G, then a held high C over a chord), but every note is
     // sung as a happy meow — three quick "mňau"s up the arpeggio and a long, wobbly "mňaaau" on top.
     goal: [

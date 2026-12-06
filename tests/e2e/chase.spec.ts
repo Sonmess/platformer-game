@@ -450,7 +450,7 @@ test('the title offers the run as level 3; an older save that had reached the du
     await wait(page, TITLE.INPUT_DELAY_MS);
     expect((await state(page)).title).toMatchObject({ unlocked: levelOf('dusk'), selected: levelOf('dusk') });
     expect(await page.evaluate(([k, o]) => [localStorage.getItem(k), localStorage.getItem(o)], [PROGRESS.STORAGE_KEY, PROGRESS.ORDER_KEY]))
-        .toEqual([String(levelOf('dusk')), '2']);
+        .toEqual([String(levelOf('dusk')), String(PROGRESS.INSERTED.at(-1)!.version)]);
     await page.keyboard.press('ArrowLeft');
     await wait(page, 100);
     expect((await state(page)).title!.selected).toBe(BEAR);

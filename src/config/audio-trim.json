@@ -38,6 +38,11 @@
       "preroll": 2048,
       "postroll": 2048
     },
+    "assets/own/music/night": {
+      "samples": 705600,
+      "preroll": 2048,
+      "postroll": 2048
+    },
     "assets/own/music/river": {
       "samples": 610616,
       "preroll": 2048,
@@ -78,6 +83,11 @@
       "preroll": 0,
       "postroll": 1024
     },
+    "assets/own/sfx/chime": {
+      "samples": 15215,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/chirp": {
       "samples": 7056,
       "preroll": 0,
@@ -113,6 +123,11 @@
       "preroll": 0,
       "postroll": 1024
     },
+    "assets/own/sfx/croak": {
+      "samples": 6615,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/crumble": {
       "samples": 7718,
       "preroll": 0,
@@ -138,6 +153,11 @@
       "preroll": 0,
       "postroll": 1024
     },
+    "assets/own/sfx/douse": {
+      "samples": 7277,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/drink": {
       "samples": 11466,
       "preroll": 0,
@@ -150,6 +170,11 @@
     },
     "assets/own/sfx/fall": {
       "samples": 14333,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/firefly-flash": {
+      "samples": 11136,
       "preroll": 0,
       "postroll": 1024
     },
@@ -208,6 +233,11 @@
       "preroll": 0,
       "postroll": 1024
     },
+    "assets/own/sfx/kindle": {
+      "samples": 14994,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/land": {
       "samples": 1985,
       "preroll": 0,
@@ -230,6 +260,11 @@
     },
     "assets/own/sfx/meow": {
       "samples": 9261,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/moths": {
+      "samples": 35864,
       "preroll": 0,
       "postroll": 1024
     },
@@ -293,6 +328,11 @@
       "preroll": 0,
       "postroll": 1024
     },
+    "assets/own/sfx/skitter": {
+      "samples": 4124,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/slide": {
       "samples": 23153,
       "preroll": 0,
@@ -313,6 +353,11 @@
       "preroll": 0,
       "postroll": 1024
     },
+    "assets/own/sfx/spider-drop": {
+      "samples": 7056,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/splash": {
       "samples": 6615,
       "preroll": 0,
@@ -325,6 +370,16 @@
     },
     "assets/own/sfx/stumble": {
       "samples": 5954,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/swarm": {
+      "samples": 35942,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/tongue": {
+      "samples": 2426,
       "preroll": 0,
       "postroll": 1024
     },
@@ -388,6 +443,21 @@
       "preroll": 0,
       "postroll": 1024
     },
+    "assets/own/sfx/voice-firefly-1": {
+      "samples": 1985,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/voice-firefly-2": {
+      "samples": 2205,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/voice-firefly-3": {
+      "samples": 2867,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/voice-owl-1": {
       "samples": 2426,
       "preroll": 0,
@@ -400,6 +470,11 @@
     },
     "assets/own/sfx/voice-owl-3": {
       "samples": 3528,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/web-tear": {
+      "samples": 6615,
       "preroll": 0,
       "postroll": 1024
     },

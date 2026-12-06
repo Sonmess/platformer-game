@@ -4,7 +4,7 @@ import { LEVELS, TILE, type PlatformLevelDef } from '../../src/config/constants'
 // Positions of level objects read straight from src/levels/<map>.json, so specs follow a level when it changes.
 // Arrays are in level order, which is also the order of the matching arrays in getState().
 
-interface TiledObject { type: string; x: number; y: number; width: number; height: number }
+interface TiledObject { type: string; name?: string; x: number; y: number; width: number; height: number; polyline?: { x: number; y: number }[] }
 
 const box = (o: TiledObject) => ({ x: o.x, y: o.y, width: o.width, height: o.height, col: o.x / TILE, row: o.y / TILE });
 
@@ -53,7 +53,23 @@ export function landmarks (n = 1)
         BOULDERS: ofType('boulder').map(box),
         /** The owl boss's arena (one screen wide) and where the owl waits; null in levels without one. */
         ARENA: ofType('arena').map(box)[0] ?? null,
-        OWL_BOSS: ofType('owlBoss').map(o => ({ x: o.x, y: o.y }))[0] ?? null
+        OWL_BOSS: ofType('owlBoss').map(o => ({ x: o.x, y: o.y }))[0] ?? null,
+        // The night in the deep woods (M14).
+        /** Glowing mushrooms (their foot), spiders (the thread's anchor), toads and moth swarms (their spot), in level order. */
+        GLOWS: ofType('glow').map(o => ({ x: o.x, y: o.y, col: Math.floor(o.x / TILE) })),
+        SPIDERS: ofType('spider').map(o => ({ x: o.x, y: o.y, col: o.x / TILE, row: o.y / TILE })),
+        TOADS: ofType('toad').map(o => ({ x: o.x, y: o.y, col: Math.floor(o.x / TILE) })),
+        MOTHS: ofType('moths').map(o => ({ x: o.x, y: o.y })),
+        /** Firefly scouting paths: where each starts and its points in world px. */
+        FIREFLY_PATHS: ofType('firefly-path').map(o => ({ x: o.x, y: o.y, points: (o.polyline ?? []).map(p => ({ x: o.x + p.x, y: o.y + p.y })) })),
+        /** Hollow trees (their foot), the web, the scene zones (`script`), cue zones and named places. */
+        HOLLOWS: ofType('hollow').map(o => ({ x: o.x, y: o.y })),
+        WEB: ofType('web').map(box)[0] ?? null,
+        SCENES: ofType('scene').map(o => ({ ...box(o), script: o.name ?? '' })),
+        /** Zones firing a night cue (`cue` = which) as the cat walks through. */
+        CUES: ofType('cue').map(o => ({ ...box(o), cue: o.name ?? '' })),
+        PLACES: Object.fromEntries(ofType('place').map(o => [o.name ?? '', { x: o.x, y: o.y }])) as Record<string, { x: number; y: number }>,
+        SPAWN: ofType('spawn').map(o => ({ x: o.x, y: o.y }))[0] ?? null
     };
 }
 

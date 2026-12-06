@@ -1840,6 +1840,264 @@ Dohodnuté 2026-12-05:
 - Svetlo v chodbe dávajú svietiace kryštály, ku koncu mesiac z ústia. Úplnú tmu nechávame pre nočný level so
   svetluškami (backlog).
 
+## Milestone 14 — „Noc v hustom lese“
+
+> Stav: **HOTOVÝ** (2026-12-06, okrem playtestu celej hry), navrhnuté a schválené 2026-12-06. Rozsah:
+> [ADR 0020](decisions/0020-rozsah-m14.md).
+
+Nový level 5 medzi lesom za súmraku a plavbou. Vtáčik zmizne v hustom lese, kde je pod korunami stromov úplná tma.
+Mačka tam vyslobodí svetlušku z pavučiny a tá jej svieti na cestu, až kým nenájde svoj roj nad jazerom, kde čaká
+lodička. Plavba a svitanie sa posunú na 6 a 7 (spolu sedem levelov).
+
+Dohodnuté 2026-12-06:
+- Miesto medzi súmrakom a plavbou; lodička sa presunie z konca súmraku na koniec nového levelu.
+- Tma je od hustého lesa (koruny zakryjú mesiac), nie od hodiny, takže mesiac na konci úteku a tmavší súmrak sedia.
+- Svetluška nemá meno, predstaví sa „Ja som svetluška.“
+- Mňau = zablikanie svetlušky (väčšie svetlo na chvíľu), žiadne nové tlačidlo.
+- Svetlo neslabne, nič sa nedobíja.
+
+### Fáza A — rámec
+
+- [x] **1. Nový level 5 a posunutie ostatných** — id `night` v `LEVEL_ORDER` medzi `dusk` a `river`, greybox mapa
+  `src/levels/night.json` (rovina, pár plošín, cieľ), názov levelu v `texts.ts` (sk aj en), `migrateUnlocked()` posunie
+  uložený postup (kto mal odomknutú plavbu alebo svitanie, má ich aj teraz a k tomu noc). Názvy skupín v `route.spec`
+  podľa nového poradia.
+  Test: hra ide celá od začiatku do konca (aj cez nový level), prevod uloženého postupu (unit test), úvod ponúka sedem
+  levelov, `?play=night`.
+  Stav (2026-12-06): level `night` je v `LEVEL_ORDER` medzi `dusk` a `river` (číslo 5), plavba je 6 a svitanie 7.
+  Názov „Noc v hustom lese“ / „Deep Woods at Night“. Mapa `src/levels/night.json` (kľúč `night`, zlaté rybičky by mali id
+  `night:<n>`) je zatiaľ greybox: 120 stĺpcov, rovina s dvoma jamami, štyri rímsy, 7 pierok, 2 kontrolné body, cieľ na
+  konci. Vzhľad (dlaždice, pozadie) a hudba sú zatiaľ z lesa za súmraku. Uložený postup: `PROGRESS.INSERTED` má verziu 3
+  (vložené na 5), takže kto mal odomknutú plavbu alebo svitanie, má ich aj teraz a k tomu noc; kto mal les za súmraku,
+  ostáva pri ňom. Testy: unit (prevod zo šiestich aj z piatich levelov, noc je level 5 v `Game`), `levels.spec` (noc sa
+  načíta zo svojej mapy; výsledky súmraku → noc s rovnakými životmi → cieľ → výsledky → plavba), `progress.spec` (starý
+  uložený postup s plavbou), `music.spec` (prechod noc → plavba), `route.spec` (skupiny „level 6“ = plavba, „level 7“ =
+  svitanie), FPS v noci. Unit 288, dotknuté e2e 87 prešlo (aj `language.spec`: názov sa zmestí na úvode aj vo výsledkoch).
+- [x] **2. Nový koniec lesa za súmraku** — breh a jazero s lodičkou nahradí okraj hustého lesa (vlastný obrázok
+  v `tools/exit.mjs` namiesto `exit-lake`), vtáčik pred cieľom odletí do tmy (scénka namiesto `boat-bird`, tá sa vráti
+  v kroku 11). Posledný úsek mapy a `route.spec` lesa za súmraku.
+  Test: les za súmraku sa dá prejsť do nového cieľa, scénka s vtáčikom odohrá a dá sa preskočiť, po výsledkoch ide noc.
+  Stav (2026-12-06): zem pokračuje po breh až na koniec mapy, kde stojí okraj hustého lesa (`exit-woods.png` z
+  `tools/exit.mjs`, 128×272, cez celú výšku mapy, kreslený pred mačkou): obrovský kmeň s mesačným lemom, koreňmi a
+  papraďami, koruny z tmavých trsov lístia a za kmeňom tmavá medzera, do ktorej mačka vojde a postupne zmizne. Cieľ je
+  v tme (stĺpce 196–198). Scénka `bird-woods` (stĺpec 184): mačka dôjde na okraj, vtáčik pristane na chodníku, zaštebotá
+  („Čip čip čip!“) a odletí ponad stromy, mačka (smutná): „Počkaj na mňa! Tam je taká tma…“ / „Wait for me! It's so dark
+  in there…“ a vojde do tmy, čím level skončí. Esc ju preskočí rovno do cieľa. Skript `boat-bird` a jeho objekty
+  (vtáčik na lodičke, miesto na brehu) z mapy zmizli; obrázok jazera ostáva a vráti sa v kroku 11. Testy:
+  `levelscenes.spec` (scénka a jej preskočenie), `levels.spec` (okraj lesa v rohu mapy, zem až po koniec, cieľ v tme),
+  `route.spec` (posledný úsek lesa za súmraku), `cutscene.test` (skript a východ). Unit 288, dotknuté e2e 67 prešlo.
+
+### Fáza B — tma a svetluška
+
+- [x] **3. Tma** — vrstva tmy nad levelom (len v leveloch, ktoré ju majú v `PlatformLevelDef`), malý kruh svetla okolo
+  mačky, mesačný lem na okrajoch terénu, svietiace oči nepriateľov nad tmou. Čistá funkcia svetla v `src/core/`
+  (či je bod v svetle, sila svetla). Test API `night` (zdroje svetla).
+  Test: mimo svetla je tma, okolo mačky svetlo, oči ježka sú vidno aj v tme; FPS ~60 aj na emulovanom telefóne.
+  Stav (2026-12-06): `PlatformLevelDef.darkness` (zatiaľ len noc), ladenie `NIGHT` v constants. `src/systems/Darkness.ts`:
+  tma je dynamická textúra vo svete (pohľad + okraj 32 px, prekreslí sa pred každým vykreslením pri posune kamery, takže
+  nezaostáva), vyplnená nocou (alfa 0,94) a svetlá sú z nej vygumované kruhovou textúrou so stupňovaným okrajom (6
+  stupňov, ako pixel art). Mačka vidí kruh s polomerom 34 px. Nad tmou (`DEPTH.NIGHT_GLOW`, pod dialógovým oknom):
+  mesačný lem terénu (vrch každej dlaždice pod voľným vzduchom a boky pri zrázoch, nakreslené raz) a svietiace oči
+  nepriateľov (oko z obrázka každého druhu, s jemnou žiarou; v svetle zmiznú, lebo nepriateľa je vidno). Čistá logika
+  `src/core/light.ts`: `falloff()`, `lightAt()`, `bandedFalloff()`, `rimEdges()`. Test API `night` (svetlá, oči,
+  počet hrán lemu). Do greyboxu noci pribudol ježko (stĺpce 50–55). Testy: `light.test.ts` (unit), `night.spec.ts`
+  (pixely z obrazu: pôda pri mačke vs ďaleko, lem a stena jamy, svietiace oko a jeho zmiznutie v svetle, les za súmraku
+  bez tmy, 5× znova z výsledkov bez zvyšných poslucháčov), FPS v noci na počítači aj na emulovanom telefóne (testy na
+  telefóne bežia podľa mena levelu: les, plavba, noc). Unit 293, dotknuté e2e prešli.
+- [x] **4. Svetluška** — letí za mačkou s pružným oneskorením a vlní sa, svieti okolo seba (zatiaľ greybox bodka);
+  mňau = zablikanie (väčší kruh na chvíľu, plynulo späť); keď mačka chvíľu stojí, svetluška preletí po trase z Tiled
+  dopredu a vráti sa. Čistá logika v `src/core/firefly.ts` (unit testy). Udalosti pre zvuk a efekty.
+  Test: svetluška dobehne mačku, mňau zväčší svetlo a potom sa vráti, pri státí preletí dopredu a späť.
+  Pocit: overené playtestom.
+  Stav (2026-12-06): `PlatformLevelDef.firefly` (zatiaľ len noc, svetluška je pri mačke od začiatku; vyslobodenie z
+  pavučiny príde v kroku 10), ladenie `FIREFLY` v constants. Čistá logika `src/core/firefly.ts` (`Firefly`,
+  `FlightPath`, `springStep()`, `flashScale()`, `pathNear()`): letí k miestu kúsok pred mačkou a nad ňou na kriticky
+  tlmenej pružine (presné riešenie, rovnaké pri každom FPS; 90 % vzdialenosti dobehne za 0,55 s), za behu zaostáva a
+  vlní sa po pomalej osmičke. Svetlo má polomer 72 px (mačkino 34) a jemne pulzuje. Mňau = zablikanie: svetlo narastie
+  na 1,7× za 90 ms, drží 0,6 s a 1 s sa plynulo vracia. Keď mačka stojí 1,2 s do 96 px od začiatku trasy (Tiled
+  lomená čiara typu `firefly-path`), svetluška ju preletí (110 px/s), 0,9 s počká na konci, vráti sa a letí späť
+  k mačke; pohyb mačky ju zavolá späť hneď a znova poletí až potom, čo sa mačka pohla. Po smrti je hneď pri mačke na
+  kontrolnom bode. Kreslenie zatiaľ greybox bodka so žiarou (`src/entities/Firefly.ts`, nad tmou, žiara narastie
+  pri zablikaní). Svetelná textúra má teraz polomer 128 px (zablikanie sa do nej zmestí bez zväčšenia). Udalosti
+  `firefly:flash`, `firefly:scout`, `firefly:home` (zvuk a efekty v kroku 9). V greyboxe noci 3 trasy: ponad prvú
+  jamu, hore na vysokú rímsu, ponad druhú jamu. Test API `firefly`. Testy: `firefly.test.ts` (unit: pružina pri 30,
+  60 a 144 FPS, nasledovanie, zablikanie, trasa a prelet, zrušenie pohybom), `firefly.spec.ts` (dobehne mačku, mňau
+  zväčší svetlo a osvetlí zem ďalej a potom sa vráti, prelet ponad jamu a späť, pohyb ho zruší, po smrti pri mačke,
+  súmrak bez svetlušky); `night.spec` počíta s dvomi svetlami. Unit 302, `firefly` + `night` 3× za sebou, FPS 12/12.
+- [x] **5. Svietiace huby a kontrolné body** — Tiled body `glow`: svetluška ich pri prelete zapáli a svietia až do
+  reštartu levelu (aj cez smrť). Kontrolný bod v noci = trs veľkých húb, ktorý sa rozsvieti namiesto táboráka.
+  Test: huba sa zapáli, svieti aj po smrti, po reštarte levelu je zhasnutá; kontrolný bod funguje ako inde.
+  Stav (2026-12-06): Tiled body `glow` = trs malých húb (`src/entities/GlowMushrooms.ts`, čistá logika
+  `src/core/glow.ts`: `Glow` tma → zapaľovanie → svieti, `nearCap()`, `glowPulse()`), ladenie `GLOW` v constants.
+  Svetluška zapáli hubu, keď preletí do 30 px od klobúčikov; letí 22 px nad mačkou, takže stačí okolo húb prejsť, a pri
+  prelete po trase zapáli aj tie na jej konci (na rímse, za jamou). Rozsvieti sa plynulo za 0,7 s a svieti (polomer
+  40 px, jemne pulzuje, každá trochu inak) až do reštartu levelu, smrť ju nezhasne. Kontrolný bod v noci
+  (`PlatformLevelDef.checkpoints` 'mushrooms') je trs veľkých húb namiesto táboráka: je tmavý, kým k nemu mačka
+  nepríde, potom sa rozsvieti (polomer 64 px), a keď mačka dôjde k ďalšiemu, svieti ďalej menej (44 px); funguje ako
+  ostatné kontrolné body (návrat po smrti). Huby sú zatiaľ greybox (nohy a klobúčiky, matné v tme, tyrkysové keď
+  svietia). `Darkness` vynechá svetlá mimo obrazu. Udalosť `glow:kindle` (`checkpoint` true/false). V greyboxe 6
+  trsov: na konci každej trasy (prvá trasa teraz končí hneď za jamou) a tri pri zemi pred cieľom. Test API `glows`,
+  `checkpointGlow`. Testy: `glow.test.ts` (unit), `glow.spec.ts` (huby, okolo ktorých mačka prejde, sa zapália a
+  svietia aj potom, čo odíde — pixely; prelet zapáli huby na vysokej rímse; svietia aj po smrti, po reštarte z výsledkov
+  sú tmavé; kontrolný bod z húb sa rozsvieti, mačka sa k nemu vráti, starší svieti menej). Unit 305, `glow` +
+  `firefly` + `night` 3× za sebou, kontrolné body iných levelov a FPS prešli.
+
+### Fáza C — tvory noci
+
+- [x] **6. Ropucha** — sedí, a keď je svetluška blízko, vystrelí jazyk; zásah svetlušku zhasne na 2–3 s (mačka vidí len
+  svoj kruh). Mačke neublíži. Mňau ju vyľaká (jazyk nevystrelí), pazúr ju odoženie.
+  Test: jazyk zhasne svetlušku a tá sa vráti, mňau mu zabráni, pazúr ropuchu odoženie, mačka sa jej dotkne bez zranenia.
+  Stav (2026-12-06): Tiled bod `toad` (kde sedí) → `src/entities/Toad.ts` (nepriateľ ako ostatní, posledný v
+  `enemies`) nad čistou logikou `src/core/toad.ts` (`ToadTongue`: sedí → mieri → jazyk von → späť), ladenie `TOAD`.
+  Keď je svetluška do 64 px od jej úst, ropucha sa nafúkne (varovanie, 0,55 s) a sleduje ju; ak svetluška medzitým
+  odletí z dosahu, ropucha to vzdá. Potom vystrelí jazyk tam, kde svetluška práve je (0,11 s). Ak ju špička chytí,
+  svetluška zhasne na 2,5 s (bez svetla, bez zablikania, bez preletu; nezapaľuje ani huby) a potom sa jej svetlo
+  plynulo vráti (0,5 s). Ropucha potom 1,8 s oddychuje. Kým mačka beží, jazyk väčšinou minie; keď stojí pri ropuche,
+  zasiahne. Mňau ropuchu vyľaká (nafúknutie sa skončí, jazyk nevystrelí, ten vonku sa stiahne), pazúr ju odoženie
+  (odskáče). Mačke neublíži, dá sa cez ňu prejsť. Po smrti mačky je späť na svojom mieste, aj keď bola odohnaná
+  (`Toad.reset()`; `Enemy.calm()`, `Scare.reset()`). Oko jej svieti v tme ako ostatným. Zatiaľ greybox (sedí,
+  nafúknutá, vyľakaná; jazyk je čiara). Udalosti `toad:aim`, `toad:lick`, `firefly:douse`, `firefly:relight`.
+  V greyboxe noci 2 ropuchy (stĺpce 70 a 90). Test API `toads`, `firefly.dark`. Testy: `toad.test.ts` (unit: mierenie,
+  zásah, sledovanie a minutie, únik z dosahu, mňau, zhasnutá svetluška a jej návrat), `toad.spec.ts` (jazyk zhasne
+  svetlušku a svetlo sa vráti, mňau zabráni, pazúr odoženie a po smrti je späť, mačka prejde bez zranenia). Unit 312,
+  nočné testy 3× za sebou, testy ostatných nepriateľov a FPS prešli.
+- [x] **7. Pavúk na vlákne** — visí v tme (vidno len oči), keď mačka prejde popod neho, spustí sa a vráti sa hore;
+  dotyk ublíži. Pazúr ho odoženie.
+  Test: pavúk sa spustí nad mačkou, zraní ju, pazúr ho odoženie a ostane preč aj po smrti (ako vrana).
+  Stav (2026-12-06): Tiled bod `spider` (odkiaľ visí vlákno) → `src/entities/Spider.ts` (nepriateľ, v `enemies` pred
+  ropuchami) nad čistou logikou `src/core/spider.ts` (`SpiderDrop`: visí → myká sa → padá → drží → lezie hore →
+  oddychuje), ladenie `SPIDER`. Visí 20 px pod úchytom, v tme mu vidno len dve oči. Keď je mačka pod ním (do 24 px
+  do strany), 0,35 s sa myká (varovanie), potom padne (420 px/s) tesne nad zem pod sebou (nad jamou najviac 150 px),
+  0,6 s drží, pomaly vylezie späť a 1,2 s oddychuje. Dotyk ublíži. Mačka, ktorá popod neho prebehne plnou rýchlosťou,
+  je preč skôr, než dopadne (unit test); tá, čo pod ním zastane, dostane zásah. Mňau ho pošle späť hore (kým je
+  vyľakaný, neublíži), pazúr ho odoženie navždy (vylezie preč, ostane preč aj po smrti). Po smrti mačky visí znova na
+  mieste. Vlákno je tenká čiara (vidno ju len v svetle), pavúk zatiaľ greybox. Udalosti `spider:twitch`,
+  `spider:drop`. V greyboxe noci 2 pavúky (stĺpec 12,5 nad rovinou, stĺpec 78,5 nad druhou jamou). Test API
+  `spiders`. Testy: `spider.test.ts` (unit: priebeh, férovosť pri behu, mňau, reset), `spider.spec.ts` (oči v tme,
+  spustí sa a zraní stojacu mačku, bežiaca prebehne, mňau ho pošle hore, pazúr ho odoženie navždy). Unit 315, nočné
+  testy 2× za sebou, ostatní nepriatelia a FPS prešli.
+- [x] **8. Roj môr** — mory priletia k svetluške a krúžia okolo nej, svetlo sa stlmí; zablikanie ich rozoženie.
+  Test: roj stlmí svetlo, mňau ho rozoženie a svetlo sa vráti.
+  Stav (2026-12-06): Tiled bod `moths` (miesto roja) → `src/entities/Moths.ts` nad čistou logikou `src/core/moths.ts`
+  (`MothSwarm`: poletuje doma → letí za svetluškou → rozletí sa → preč), ladenie `MOTHS`. Keď je svietiaca svetluška
+  do 64 px od miesta roja, 7 môr k nej priletí (rýchlejšie, než beží mačka) a krúži okolo nej; kým ju obsadia, jej
+  svetlo sa plynulo stlmí na polovicu (0,6 s). Zablikanie (mňau) ich rozoženie do tmy a svetlo sa vráti; rozohnané
+  ostanú preč až do smrti mačky, potom sú znova na svojom mieste (ako ropucha). Ak sa svetluška vzdiali od miesta roja
+  na viac ako 120 px (alebo zhasne), mory to vzdajú a vrátia sa domov. Mačke neublížia. Svetlo pre tmu je
+  `Game.fireflyLight()` (polomer svetlušky × stlmenie všetkých rojov). Mory sú zatiaľ greybox (svetlé bodky, ktoré
+  mávajú krídlami; vidno ich len v svetle). Udalosti `moths:swarm`, `moths:scatter`. V greyboxe noci jeden roj
+  (stĺpec 98, riadok 12, mimo dosahu ropúch). Test API `moths`. Testy: `moths.test.ts` (unit: priletia a stlmia, stačia
+  bežiacej mačke, rozoženie a návrat, vzdajú to), `moths.spec.ts` (stlmia svetlo, mňau ich rozoženie, ostanú preč, po
+  smrti sú späť, vzdajú to za vodítkom). Unit 319, nočné testy 2× za sebou, FPS prešli.
+
+### Fáza D — vzhľad, príbeh a level
+
+- [x] **9. Vzhľad a zvuk** — dlaždice hustého lesa (`tools/tiles.mjs`), pozadie z hustých kmeňov a koruníc
+  (`tools/parallax.mjs`), svetluška, ropucha, pavúk, mory, huby (`tools/sprites.mjs`), vlastná pokojná hudba s cvrčkami
+  (`tools/music.mjs`), zvuky (zvonček svetlušky, zablikanie, jazyk, pavúk, mory). Úvodná obrazovka má v pozadí aj hustý
+  les (bez tmy). `CREDITS.md`.
+  Test: obrázky a zvuky sa načítajú, FPS ~60. Vzhľad: overené playtestom.
+  Stav (2026-12-06): dlaždice `night` (`tools/tiles.mjs`: hrubý vankúš machu namiesto trávy nad čiernou hlinou plnou
+  koreňov, tu a tam svietiace výtrusy vo farbách húb) a zhnité dosky `crumble-night`. Pozadie `NIGHT_PARALLAX`
+  (`tools/parallax.mjs`: `night-back` tenké vzdialené kmene a lúče mesiaca, `night-far` husté kmene pod korunami,
+  `night-mid` veľké machom obrastené kmene s visiacim machom a svietiacimi hubami pri koreňoch, `night-near` takmer čierne
+  obrie kmene, liany a paprade). Postavičky a huby nekreslí `tools/sprites.mjs` (paleta znakov je plná), ale nový
+  `tools/night.mjs` (procedurálne ako `dawn.mjs` / `river.mjs`, → `public/assets/own/night/`): svetluška (chrobáčik so
+  svietiacim zadočkom, 2 snímky krídel, otáča sa podľa letu, okolo nej guľatá žiara), ropucha (sedí / nafúknuté hrdlo /
+  sploštená), pavúk (visí / schúlený), mora (2 snímky) a trsy húb (malý a veľký pri kontrolnom bode, zhasnuté aj
+  svietiace; svietiaci sa prelína cez zhasnutý). Kľúče textúr ropuchy a pavúka ostali, greybox kreslenie v kóde zmizlo.
+  Vlastná hudba `night` (60 BPM, e mol, tichý podklad, sklenený motív zvončeka s ozvenou, cvrčky v dvoch hlasoch, žaba,
+  raz sova). Zvuky: `chime` (svetluška letí na prieskum / znova svieti), `firefly-flash`, `douse` (zhasla), `croak` a
+  `tongue` (ropucha), `skitter` a `spider-drop` (pavúk), `moths` (priletia; rozletenie = `flutter`), `kindle` (huby;
+  pri kontrolnom bode hrá jeho zvuk); zvuky tvorov len pri kamere. Úvodná obrazovka striedala platformové levely aj
+  doteraz, takže noc má v pozadí sama, teraz s vlastnými vrstvami (bez tmy). `CREDITS.md` doplnené. Test tmy berie tmavú
+  nočnú pôdu (prah jasu 50 namiesto 80).
+- [x] **10. Úvod** — scéna pred levelom (vtáčik zmizol v hustom lese, tma, že mačka nevidí ani na krok); úvodná scénka:
+  svetielko v pavučine, hráč ho vyslobodí pazúrom, rozhovor (svetluška: „Ďakujem! Ja som svetluška. Stratila som svoj
+  roj.“ Mačka: „A ja cestu domov.“ Svetluška: „Tak si posvietime spolu!“). Hovorca `firefly` (portrét, hlas ako
+  zvonček). Texty sk aj en.
+  Test: scéna a scénka sa odohrajú a dajú sa preskočiť, po vyslobodení svetluška letí za mačkou; texty sa zmestia.
+  Stav (2026-12-06): scéna `night` pred levelom (`STORY.SCENES`, set `woods` = pozadie noci): vtáčik odletí doprava
+  medzi stromy, mačka dobehne a zastane; v druhej vete tma zhustne (`dark` 0,35 → 0,92) a mačka sa obzerá. V leveli
+  Tiled obdĺžnik `web` (stĺpec 9, spodok na zemi) → `src/entities/Web.ts`: celá pavučina so svetluškou v nej je tam len
+  vtedy, keď sa hrá úvodná scénka (nová hra, ďalej z lesa za súmraku); s `?play` visí roztrhaná a svetluška je voľná, takže
+  staršie nočné testy idú ďalej. Celá pavučina zavrie cestu (zóna až po vrch levelu, nepreskočí sa); jeden švih pazúrom ju
+  roztrhne (kúsky vlákna padajú, `web:tear`, zvuk `web-tear`), svetluška je voľná (`firefly:free`, zvonček) a začne
+  scénka `firefly-free` (tri vety podľa zadania). Úvodná scénka `night-web`: mačka prejde pár krokov k Tiled bodu
+  `web-near`, obzrie sa späť, potom dopredu na jediné svetielko a povie `nightDark` („Nevidím ani na krok… Čo je to tam
+  za svetielko?“); pazúr už je na hráčovi. Svetluška v pavučine (`Firefly.catchAt()` / `free()`, fáza `caught`,
+  `FIREFLY.CAUGHT`): mykne sa zo strany na stranu, svieti len 35 % (stačí, aby bolo pavučinu vidieť), nebliká, neletí na
+  prieskum, nezapaľuje huby a ropuchy ani mory si ju nevšímajú. Hovorca `firefly` (portrét z `tools/night.mjs`: malé
+  svietiace stvorenie – celá tvár svieti bledo žltozeleno v jemnej žiare, veľké tmavé oči s iskričkami, ružové líčka,
+  svietiace guľôčky na tykadlách, priesvitné krídla, najjasnejší zadoček; vybraný z troch návrhov, prvý hnedý pripomínal
+  niečo iné, a v rovnakých farbách je prekreslená aj malá svetluška v hre; hlas `voice-firefly-1..3` =
+  drobné zvončeky). Texty sk aj en. Testy: `tests/e2e/web.spec.ts` (scéna, scénka, pavučina zastaví aj skok, pazúr,
+  rozhovor, preskočenie, svetluška potom letí s mačkou, `?play`), `tests/unit/firefly.test.ts` (chytená svetluška);
+  `language.spec` prejde nové vety. Rozloženie začiatku urobil krok 11.
+- [x] **11. Level** — celá mapa po úsekoch (pavučina a úvod do tmy · huby a prvé ropuchy · pavúky nad jamami ·
+  scénka: ropucha svetlušku zhasne, kúsok len pri vlastných očiach · mory a mokraď · výstup na kopec), pierka, klbko,
+  zlatá rybička v dutom strome (ukáže sa len pri zablikaní), 5 kontrolných bodov. `route.spec` prejde level úsek po
+  úseku. Koniec: kopec nad jazerom, roj rozsvieti noc, tma zmizne, dole lodička s vtáčikom (scénka `boat-bird` sem),
+  svetluška si sadne na lampáš; na rieke je svetielko lampáša ona.
+  Test: každý úsek sa dá prejsť, koniec sa odohrá a vedie na plavbu. Obtiažnosť: overené playtestom.
+  Stav (2026-12-06): mapu píše `node tools/night-map.mjs` (→ `src/levels/night.json`, JSON ostáva zdrojom pravdy; zmena
+  rozloženia ide do skriptu): 220 stĺpcov, šesť úsekov, kontrolné body (veľké huby) na stĺpcoch 38, 76, 116, 150, 186.
+  A 0–37 pavučina, prvá jama 21–23, rímsa so strieborným pierkom (svetluška ukáže cestu hore), pavúk 33,5 · B 38–75 prvá
+  ropucha (46), jama 50–53, ježko 55–60, schod a vysoká rímsa so zlatým pierkom (cesta svetlušky k nej začína až za
+  ježkom, aby sa dalo počkať), druhá ropucha (71) · C 76–115 pavúk nad jamou 80–83, klbko (86,5, na zemi), jama 89–95
+  s rímsou v strede (pavúk visí nad medzerou za ňou: kto čaká na rímse, je v bezpečí, kto skočí ďalej, prebehne popod),
+  pavúk nad pierkom, jama 102–105, pavúk pri dopade · D 116–149 zóna `toad-lick` (Tiled obdĺžnik `cue` s vlastnosťou
+  `cue`, stĺpec 123): ropucha pred mačkou hneď vystrelí jazyk (`Toad.lickNow()`) a jej zásah svetlušku omráči
+  (`Firefly.stun()`: tma bez časovača, prežije aj smrť, `douse()` ju neruší; aj keď jazyk minie, napr. svetluška ešte
+  letí z diaľky, omráči ju po `TOAD.SHOOT_MS`); potom kúsok len pri vlastných očiach (jama 131–133, ježko 136–141, jama
+  143–144) a zóna `firefly-wake` (stĺpec 146) ju zase rozsvieti. Pôvodne to boli scénky s rozhovorom (`toad-douse`,
+  `firefly-back`); po playteste (2026-12-06) sú preč aj s vetami, lebo zbytočne prerušovali hru: mačka beží ďalej
+  a hráč ju má stále v rukách · E 150–185 mory nad okrajom mokrade, dve hnilé dosky nad jamou 156–163, ropucha (168), dutý
+  strom (174) so zlatou rybičkou a plť (dve dlaždice) nad jamou 178–183 · F 186–219 kopec po schodoch, pavúk nad schodom,
+  scénka `swarm-lake` na vrchu (stĺpec 199): príde roj (Tiled bod `swarm` → `src/entities/Swarm.ts` nad `Swarm` v
+  `src/core/swarm.ts`: 28 svetlušiek sa zletí do oblaku, `SWARM`), noc sa rozplynie (`Darkness.strength` 1 → 0 za
+  `LIFT_MS`), „Pozri, môj roj! Našla som ich!“ / „A dole pri jazere čaká lodička!“; dole `boat-bird` (stĺpec 208) sem
+  presunutá z lesa za súmraku: vtáčik priletí na lodičku, svetluška „Posvietim vám na cestu po rieke.“, cue
+  `firefly-lantern` = `Firefly.perchAt()` k Tiled `place` `lantern` (fáza `perched`), mačka skočí do cieľa. Koniec
+  levelu = `exit-lake.png` pri pravom okraji mapy. Na rieke sedí svetluška na lampáši (`River.lanternFirefly`, nad
+  plameňom, `RIVER.LANTERN.FIREFLY_DY`). Dutý strom (Tiled bod `hollow` → `src/entities/HollowTree.ts` nad `Hollow` v
+  `src/core/hollow.ts`, `HOLLOW`): rybička v dutine je skrytá a nedá sa zobrať, kým svetluška nezabliká bližšie ako
+  `REVEAL_PX` (mňau), potom dutina zlato zasvieti, iskry, zvuk tajnej miestnosti (`hollow:reveal`). Pierka 31 = 78
+  bodov. Scény sa dajú preskočiť a dopadnú rovnako (noc hneď preč, level hotový). Testy:
+  `route.spec` „level 5 (the night)“ (šesť úsekov, posledný až na plavbu), `tests/e2e/nightend.spec.ts` (dutý strom,
+  omráčenie zónou bez scénky a cez smrť, preskočené scény, svetluška na lampáši), `tests/unit/swarm.test.ts`, `firefly.test.ts` (omráčenie,
+  lampáš); nočné testy z krokov 3–8 čítajú miesta z mapy (`landmarks()`: `GLOWS`, `SPIDERS`, `TOADS`, `MOTHS`,
+  `FIREFLY_PATHS`, `HOLLOWS`, `SCENES`, `PLACES`). Obtiažnosť overí playtest.
+
+### Fáza E — záver
+
+- [x] **12. Finálna kontrola M14** — texty sk/en (`language.spec`), telefón, všetky testy, FPS ~60 vo všetkých
+  siedmich leveloch, reštart 10× v novom leveli, README (sedem levelov, svetluška), CLAUDE.md, playtest celej hry.
+  **Stav (2026-12-06):** hotové, okrem playtestu.
+  - Celá sada: 328 unit testov, 392 z 410 e2e prešlo za 36,8 min (počítač bol vyťažený). Zlyhalo 13 testov FPS, tri
+    úseky plavby na časový limit, jeden test ropuchy a jeden test scénky v lese za súmraku.
+  - Samostatne: ropucha aj scénky prešli (9 z 9) a plavba prešla celá (6 z 6) s dlhším limitom, bez nárazu. Hra pri
+    ~40 FPS beží pomalšie, takže úsek nestihne 30 s.
+  - FPS: aj samostatne ~38–47 vo všetkých leveloch aj na úvodnej obrazovke a prázdna stránka mala v tej chvíli len
+    56,7 FPS, takže ide o prostredie (ako pri M13). Ráno v ten deň prešli nočné testy FPS vrátane nového (> 55).
+  - Nové testy: reštart noci 10× z výsledkov (`levels.spec`: huby, dutý strom, rybička, omráčenie, roj, svetluška,
+    pavúky, ropuchy, mory, pavučina, svetlá, poslucháči — všetko ako na začiatku) a FPS na konci noci, keď prilieta roj a
+    tma sa rozplýva (`performance.spec`).
+  - Telefón: screenshoty noci sk aj en (tmavý úsek s tlačidlami, roj, lodička s vtáčikom), texty sa zmestia,
+    „Preskočiť“ je pod dialógom, chyby v konzole žiadne. `language.spec` prešla.
+  - `npm run test:prod`: `dist/` má 7,6 MB a hráč stiahne 4,26 MB, čo je nad limitom 4 MB z M11 (vtedy päť levelov).
+    Nárast je nový level: hudba noci 177 kB, pozadie ~37 kB, asi desať nových zvukov. Nič nie je predimenzované.
+    Rozhodnutie: limit sa zdvihol na 6 MB (s rezervou na ďalší level, ktorý ešte príde); `npm run test:prod` prechádza.
+  - README: sedem levelov, odsek o noci so svetluškou, anglický popis, súbory `night.json`, `night-map.mjs`,
+    `night.mjs`, veľkosti po M14.
+
+### Predvolené rozhodnutia M14 (zmeníme, ak pri playteste nebudú sedieť)
+
+- Názov levelu: „Noc v hustom lese“ / „Deep Woods at Night“.
+- Svietiace huby ostávajú rozsvietené aj po smrti (svetelná stopa), zhasnú až pri reštarte levelu.
+- Odohnaný pavúk ostane preč aj po smrti (ako vrana a ježko), ropucha sa po smrti vráti na miesto.
+- Úvodná obrazovka ukáže hustý les bez vrstvy tmy (inak by tam nebolo nič vidno).
+
 ## Rozhodnutia
 
 | # | Téma | Rozhodnutie | ADR |
@@ -1868,6 +2126,7 @@ Dohodnuté 2026-12-05:
 | 22 | Rozsah M11 | Ľahšia hra: zvuk ako OGG + MP3 namiesto WAV (vlastný kódovač v `tools/`, bez ffmpeg), slučky bez medzery, hudba levelov sa načíta na pozadí; cieľ build pod ~4 MB | [0017](decisions/0017-rozsah-m11.md) |
 | 23 | Rozsah M12 | Príbeh: mačka naháňa modrého vtáčika a stratí sa; animované scény medzi levelmi (úvod, epilóg, 1–2 vety) a scénky priamo v leveloch s dialógovým oknom (zobudenie v húštine, útek pred sovou do jaskyne, skĺznutie do jaskyne); sova z levelu 5 sa objaví už v leveli 1; doma sa nikto neukáže, mačka nemá meno; sk aj en, Esc preskočí | [0018](decisions/0018-rozsah-m12.md) |
 | 24 | Rozsah M13 | Nový level 3 „Útek pred medveďom“ medzi jaskyňou a lesom za súmraku (ďalšie sa posunú na 4–6): pseudo-3D, mačka beží k hráčovi a za ňou medveď; ← → a skok, bez mňau a pazúrov; zásah = život a checkpoint; pierka a klbko; medveď sa zobudí v úvodnej scénke, na konci mačka preskočí priepasť | [0019](decisions/0019-rozsah-m13.md) |
+| 25 | Rozsah M14 | Nový level 5 „Noc v hustom lese“ medzi lesom za súmraku a plavbou (ďalšie sa posunú na 6–7): tma od hustého lesa, svetluška bez mena svieti mačke na cestu, mňau = zablikanie, svetlo neslabne; svietiace huby, ropucha, pavúk, mory; lodička sa presunie z konca súmraku na koniec nového levelu | [0020](decisions/0020-rozsah-m14.md) |
 
 ## Mimo rozsahu M1
 

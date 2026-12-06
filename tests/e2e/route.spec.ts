@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
-import { CHASE, CLAW, LEVELS, PLAYER, TILE, levelOf } from '../../src/config/constants';
+import { CHASE, CLAW, LEVELS, PLAYER, RESULTS, TILE, levelOf } from '../../src/config/constants';
 import { travelS } from '../../src/core/descent';
-import { skipEpilogue } from './flow';
+import { skipEpilogue, skipStory } from './flow';
 import { CROWS, PLATFORMS, SNAKES, TRUNKS, VINES, landmarks, snakeIndex } from './landmarks';
 
 // The whole of src/levels/level1.json played through section by section, like a player: hold right, jump at the
@@ -673,19 +673,126 @@ test.describe('level 4 (the dusk forest)', () => {
         expect(s.checkpoint.x).toBe(at(172));
     });
 
-    test('the lake: past the hedgehog, a jump from the shore into the boat', async ({ page }) => {
+    test('the deep woods: past the hedgehog, the bird flies on into them, the cat follows into the dark', async ({ page }) => {
         await startAt(page, 172, 15);
-        await runRight(page, 188.5 * TILE, { meow: true, careful: true });
-        await page.evaluate(() => { window.__game!.hold(['right']); window.__game!.press(['jump'], 300); });
+        await runRight(page, 185 * TILE, { meow: true, careful: true });
         await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
-        await page.evaluate(() => window.__game!.release(['right']));
         const s = await state(page);
         expect(s.deaths).toBe(0);
-        expect(s.finalScreen).toBe(false);                                     // the boat ride comes next
+        expect(s.finalScreen).toBe(false);                                     // the night in the deep woods comes next
     });
 });
 
-test.describe('level 5 (the river)', () => {
+test.describe('level 5 (the night)', () => {
+    test.describe.configure({ timeout: 90_000 });       // the scenes take their time
+    const LN = landmarks(levelOf('night'));
+    const platform = LN.PLATFORMS[0];
+    const marshToad = LN.TOADS.findIndex(t => t.col === 168);
+    const hollow = LN.HOLLOWS[0];
+    /** Waits out a scene the cat walked into (they run by themselves). */
+    const sceneDone = async (page: Page, script: string) => {
+        await until(page, `s.cutscene !== null && s.cutscene.id === '${script}'`);
+        await until(page, 's.cutscene === null', 30000);
+    };
+
+    test.beforeEach(async ({ page }) => {
+        await page.goto('/?play=night');        // the web is torn already (its opening plays only from a screen)
+        await page.waitForFunction(n => window.__game?.getState().player?.onGround === true && window.__game.getState().levelNumber === n, levelOf('night'));
+    });
+
+    test('into the dark: over the first pit, under the first spider to the first mushrooms', async ({ page }) => {
+        await runRight(page, at(39), { jumps: [20 * TILE], jumpMs: 400 });
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.checkpoint.x).toBe(at(38));
+    });
+
+    test('the first toads: over the pit, past the hedgehog, under the high ledge', async ({ page }) => {
+        await startAt(page, 38, 15);
+        await runRight(page, at(77), { meow: true, careful: true, jumps: [49 * TILE], jumpMs: 400 });
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.checkpoint.x).toBe(at(76));
+    });
+
+    test('spiders over the pits: the yarn ball, onto the ledge in the pit and on, past the spiders', async ({ page }) => {
+        await startAt(page, 76, 15);
+        await runRight(page, at(117), { jumps: [79 * TILE, 88 * TILE, 93 * TILE, 101 * TILE], jumpMs: 400 });
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.player!.big).toBe(true);
+        expect(s.checkpoint.x).toBe(at(116));
+    });
+
+    test('the toad puts the firefly out; by the cat\'s own eyes over the pit and past the hedgehog; its light back', async ({ page }) => {
+        await startAt(page, 116, 15);
+        // No scene: the toad licks as the cat runs by and the cat runs on in the dark; past the dark stretch its light is back.
+        await runRight(page, at(129));                                          // past the toad, before the pit
+        let s = await state(page);
+        expect(s.firefly!.stunned).toBe(true);
+        expect(s.firefly!.dark).toBe(true);
+        expect(s.cutsceneLog.started).toEqual([]);
+        await runRight(page, at(151), { meow: true, careful: true, jumps: [130 * TILE, 142 * TILE], jumpMs: 400 });
+        await until(page, '!s.firefly.dark');
+        s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.firefly!.stunned).toBe(false);
+        expect(s.checkpoint.x).toBe(at(150));
+    });
+
+    test('the marsh: past the moths, over the rotten planks, the toad driven off, the flash shows the fish in the hollow tree, the raft', async ({ page }) => {
+        await startAt(page, 150, 15);
+        await runRight(page, 155.3 * TILE);                                     // to the water's edge (the cat slides a little)
+        await jumpRight(page, 158.5 * TILE, 250);                                 // the first plank
+        await jumpRight(page, 161.5 * TILE, 250);                                 // the second, a tile higher
+        await jumpRight(page, 165 * TILE, 250);                                   // the far bank
+        const toad = LN.TOADS[marshToad];
+        await runRight(page, toad.x - 20);
+        await page.evaluate(() => window.__game!.press(['claw'], 60));
+        await until(page, `s.toads[${marshToad}].gone`);
+        await until(page, '!s.firefly.dark', 5000);                             // in case its tongue was quicker
+        await runRight(page, hollow.x - 8);
+        expect((await state(page)).hollows[0].shown).toBe(false);
+        await page.evaluate(() => window.__game!.press(['meow'], 60));          // the firefly flashes: the hollow shows
+        await until(page, 's.hollows[0].shown');
+        await page.evaluate(() => window.__game!.press(['jump'], 120));         // the fish sits in the hollow, over the cat
+        await until(page, 's.treasures.found === 1');
+        await until(page, 's.player.onGround');
+        await runRight(page, 176.8 * TILE);
+        await until(page, `s.player.onGround && s.platforms[0].x <= ${platform.x + 4}`);
+        await jumpRight(page, platform.x);                                       // the raft is two tiles: steer only to its near edge
+        expect((await state(page)).player!.y).toBeCloseTo(feet(13), 0);
+        await until(page, `s.platforms[0].x >= ${platform.x + platform.width - 2 * TILE - 4}`);
+        await jumpRight(page, 185 * TILE, 250);
+        await runRight(page, at(187));
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.treasures.found).toBe(1);
+        expect(s.checkpoint.x).toBe(at(186));
+    });
+
+    test('up the hill: the swarm comes and the night lifts; down at the shore the boat, the firefly on its lantern, on to the river', async ({ page }) => {
+        await startAt(page, 186, 15);
+        await runRight(page, at(199), { jumps: [190 * TILE, 193 * TILE, 196 * TILE], jumpMs: 400 });
+        await sceneDone(page, 'swarm-lake');
+        let s = await state(page);
+        expect(s.swarm!.arrived).toBe(true);
+        expect(s.nightStrength).toBe(0);
+        await runRight(page, 207.3 * TILE);                                      // into the scene's zone (col 208)
+        await until(page, "s.cutscene !== null && s.cutscene.id === 'boat-bird'");
+        await until(page, "s.firefly !== null && s.firefly.phase === 'perched'", 30000);
+        await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete', undefined, { timeout: 30000 });
+        s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.finalScreen).toBe(false);
+        await page.evaluate(ms => window.__game!.wait(ms), RESULTS.INPUT_DELAY_MS);
+        await page.evaluate(() => window.__game!.press(['confirm'], 100));      // on: the story scene before the river, then the boat
+        await skipStory(page);
+        await page.waitForFunction(() => window.__game!.getState().river !== null, undefined, { timeout: 10000 });
+    });
+});
+
+test.describe('level 6 (the river)', () => {
     test.beforeEach(async ({ page }) => {
         await page.goto('/?play=river');
         await page.waitForFunction(() => window.__game?.getState().river != null && window.__game.getState().hud !== null);
@@ -743,7 +850,7 @@ test.describe('level 5 (the river)', () => {
     });
 });
 
-test.describe('level 6 (the dawn)', () => {
+test.describe('level 7 (the dawn)', () => {
     const N = LEVELS.findIndex(l => l.kind === 'platform' && l.sun) + 1;
     const L5 = landmarks(N);
     const lift = L5.PLATFORMS.findIndex(p => p.vertical);

@@ -10,8 +10,11 @@ import { PROD_BASE } from '../../playwright.prod.config';
 
 const IGNORED = ['GL Driver Message', 'The AudioContext was not allowed to start'];
 const ASSETS_LOADED_MS = 4000;          // wall clock: without the test API there is no game time to wait on
-/** What a player downloads, uncompressed (M11: OGG + MP3 instead of WAV; it was ~13 MB with WAV). */
-const DOWNLOAD_LIMIT_BYTES = 4 * 1024 * 1024;
+/**
+ * What a player downloads, uncompressed (M11: OGG + MP3 instead of WAV; it was ~13 MB with WAV). 4 MB until M14 (seven
+ * levels: 4.26 MB); raised to 6 MB with room for one more level.
+ */
+const DOWNLOAD_LIMIT_BYTES = 6 * 1024 * 1024;
 
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 

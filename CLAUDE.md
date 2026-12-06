@@ -18,7 +18,9 @@ Milestone 11 (2026-12-04, a lighter build: OGG + MP3 instead of WAV, level music
 (the sound playtest, mainly loop seams on an iPhone, is still to come). Milestone 12 (story: the blue bird, scenes between
 levels and short scenes inside levels; ADR 0018) complete (2026-12-05; the playtest of texts and pacing is still to come). Milestone 13 (the bear's run: a new level 3 between the
 cave and the dusk forest, the cat running toward the viewer with a bear behind, the slide into the depths and the cave-in;
-ADR 0019) complete (2026-12-06; the playtest of the whole game is still to come). Other ideas are in `docs/backlog.md`. Checklists in
+ADR 0019) complete (2026-12-06; the playtest of the whole game is still to come). Milestone 14 (the night in the deep woods: a new
+level 5 between the dusk forest and the river, pitch dark under the canopy, a firefly lights the way; ADR 0020) complete
+(2026-12-06; the playtest of the whole game is still to come). Other ideas are in `docs/backlog.md`. Checklists in
 `docs/gameplan.md`.
 
 ## Stack
@@ -134,13 +136,96 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
 - The game boots into the `Title` scene; level specs open `/?play` (dev-only, handled in `Preload`) to start
   straight in `Game` (level 1; `/?play=2` = level 2, `/?play=dusk` = the level of that id). Only `boot.spec.ts` and
   `title.spec.ts` open `/`.
-- Level ids (M13): every `LevelDef` has an `id` (`LEVEL_ORDER`: forest · cave · bear · dusk · river · dawn; a unit test keeps
+- Level ids (M13): every `LevelDef` has an `id` (`LEVEL_ORDER`: forest · cave · bear · dusk · night · river · dawn; a unit test keeps
   `LEVELS` in that order); `levelOf(id)` = its number. Story data (`STORY.SCENES` `before` / `backdrop`, `STORY_SETS`) and
   specs name levels by id (`landmarks(levelOf('dusk'))`, `?play=river`), never by a bare number 3+, so a level put in
   between shifts nothing. Map / route keys did not move (`level3` = the dusk map, `level4` = the river route, `level5` = the
   dawn map; treasure ids are `<map>:<n>`). Saved progress from an older list: `migrateUnlocked()` in Preload moves the
   unlocked level on (`PROGRESS.INSERTED`, version under `PROGRESS.ORDER_KEY`, never cleared); a spec that seeds
   `STORAGE_KEY` with `addInitScript` before the first load must also seed `ORDER_KEY` (see `levelscenes.spec.ts`).
+- The night in the deep woods (M14, ADR 0020): level 5 (`id` 'night', map key `night` = `src/levels/night.json`, treasure
+  ids `night:<n>`), a platform level played in `Game`; `PROGRESS.INSERTED` version 3 (at 5) moves saves of the river / dawn on.
+  Step 1 was a greybox map; the darkness, the firefly and the night's creatures came in later steps, its own look and
+  sound in step 9, the real map in step 11. `route.spec` groups: level 5 = the night, level 6 = the river, level 7 = the dawn.
+  The level (step 11): `node tools/night-map.mjs` writes `src/levels/night.json` (the layout lives in the script; edit it
+  there and run it again): 220 cols, checkpoints 38, 76, 116, 150, 186; A 0–37 web, pit 21–23, ledge 27–30 row 12, spider
+  33.5 · B toads 46 / 71, pit 50–53, hedgehog 55–60, ledges 63–64 row 12 and 66–69 row 9 · C spiders 81.5 (over pit 80–83),
+  94.5 (past the ledge 91–93 in pit 89–95), 99.5, 107.5; yarn 86.5; pit 102–105 · D cue zone `toad-lick` (col 123), the
+  dark stretch (pit 131–133, hedgehog 136–141, pit 143–144), cue zone `firefly-wake` (col 146; no scenes there: dropped
+  after playtest, they broke the play) · E moths 154.5, crumbles over
+  pit 156–163, toad 168, hollow tree 174, raft (2 tiles) over pit 178–183 · F the hill (cols 191–207, top row 9), scene
+  `swarm-lake` (col 199), scene `boat-bird` (col 208, moved here from the dusk forest), goal 211–213, `exit-lake.png`.
+  Cues `NIGHT_CUES` → `Game.onNightCue()`, from Tiled rectangles `cue` (property `cue`, fire once a level as the cat walks
+  through, no scene) or scene scripts: `toad-lick` (`Toad.lickNow()` on the toad nearest the cat; its catch, or a miss after
+  `TOAD.SHOOT_MS`, = `Game.stunFirefly()` → `Firefly.stun()`: dark with no timer, kept through respawns, `douse()` ignored;
+  event `firefly:stun`), `firefly-wake` (`wake()`), `swarm` (Tiled point `swarm` → `src/entities/Swarm.ts` over `Swarm` in `src/core/swarm.ts`,
+  tuning `SWARM`; `arrive(skipped)`, event `swarm:arrive`; its `lift` drives `Darkness.strength` 1 → 0, which fades the
+  night, rims and eyes), `firefly-lantern` (`Firefly.perchAt()` to the Tiled `place` `lantern`, phase `perched`; event
+  `firefly:perch`). Hollow tree: Tiled point `hollow` → `src/entities/HollowTree.ts` over `Hollow` (`src/core/hollow.ts`,
+  tuning `HOLLOW`): the treasure inside is hidden (body off) until a flash within `REVEAL_PX` (`hollow:reveal`). On the
+  river the firefly sits on the boat's lantern (`River.lanternFirefly`). Test API `hollows`, `swarm`, `nightStrength`,
+  `firefly.stunned`, `river.art.lanternFirefly`. Night specs read their spots from the map: `landmarks()` has `GLOWS`,
+  `SPIDERS`, `TOADS`, `MOTHS`, `FIREFLY_PATHS`, `HOLLOWS`, `WEB`, `SCENES` (`script`), `CUES` (`cue`), `PLACES`, `SPAWN`; the
+  firefly's flight to a teleported cat kindles every mushroom on its way and a cat standing within `SCOUT.REACH_PX` of a
+  path start sends it scouting, so pick spots with that in mind (the flat ground at col ~12 is quiet). `route.spec` "level
+  5 (the night)" (six tests, the last on to the river), `tests/e2e/nightend.spec.ts`, `tests/unit/swarm.test.ts`.
+  The dark (step 3): `PlatformLevelDef.darkness` → `src/systems/Darkness.ts` (tuning `NIGHT`): a world-space
+  DynamicTexture (view + `MARGIN_PX`, redrawn on the scene's PRE_RENDER at the camera's scroll; call `render()` after the
+  commands, Phaser 4), filled with the night and lights erased with the baked `night-light` texture (stamp with
+  `BlendModes.ERASE`); over it at `DEPTH.NIGHT_GLOW` the terrain's moonlit rims (`rimEdges()`, drawn once, from tile
+  indices so secret rooms are not given away) and the enemies' eyes (`NIGHT.EYES[kind]` from the sprite's top centre; fade
+  out in light). Pure `src/core/light.ts`. `Game.catLight()`. Test API `night` (`lights`, `eyes`, `rims`);
+  `night.spec.ts` reads rendered pixels with `renderer.snapshotPixel()` one at a time (it keeps one snapshot).
+  The firefly (step 4): `PlatformLevelDef.firefly` → `src/entities/Firefly.ts` (`FireflyEntity`, greybox dot at
+  `DEPTH.NIGHT_GLOW`) over `Firefly` in `src/core/firefly.ts` (pure: critically damped `springStep()` toward a spot
+  ahead of / above the cat plus a weave, `flashScale()`, scouting phases following → out → hover → back along a
+  `FlightPath`); tuning `FIREFLY`. Game: `catView()` (`still` = on the ground, not moving, not climbing / dying / in a
+  scene), `updateFirefly()`, the meow calls `flash()`, a respawn `snapTo()`; its light is the second in `night.lights`.
+  Tiled polylines `firefly-path` (`LEVEL.FIREFLY_PATH_TYPE`): standing `SCOUT.IDLE_MS` within `REACH_PX` of a start sends it.
+  Events `firefly:flash|scout|home`; test API `firefly`; `tests/unit/firefly.test.ts`, `tests/e2e/firefly.spec.ts`.
+  Night specs keep the cat's test spots away from paths (or it scouts) and mind that the firefly's light hides eyes.
+  Glowing mushrooms (step 5): Tiled points `glow` → `src/entities/GlowMushrooms.ts` over `Glow` (`src/core/glow.ts`, pure:
+  dark → kindling → lit; `nearCap()`, `glowPulse()`), tuning `GLOW`; `Game.updateFirefly()` kindles those within
+  `IGNITE_PX` of the firefly (walking past is enough, its flight to a teleported cat kindles everything on the way); never
+  reset on a respawn, only by the scene restart. `PlatformLevelDef.checkpoints` 'mushrooms': `Checkpoint` draws big
+  mushrooms instead of the campfire (`lit` = current, `glowing` = reached; light `CHECKPOINT.RADIUS_PX` / `REACHED_PX`).
+  `Game.nightLights()` = cat, firefly, lit glows, night checkpoints. Event `glow:kindle`; test API `glows`,
+  `checkpointGlow`; `tests/unit/glow.test.ts`, `tests/e2e/glow.spec.ts`.
+  The toad (step 6): Tiled point `toad` → `src/entities/Toad.ts` (an `Enemy`, kind 'toad', last in `enemies`, `harmful`
+  always false, greybox textures baked in code) over `ToadTongue` (`src/core/toad.ts`, pure: sitting → aiming (tracks the
+  firefly, gives up when it leaves `REACH_PX`) → shooting (target locked) → retracting, rest); tuning `TOAD`. Game gives it
+  a `FireflyTarget` (`at()` null while the firefly is dark); a catch calls `Firefly.douse()` (`FIREFLY.DOUSE`: no light, no
+  flash, no scouting, no kindling; `relight` event after). A meow scares it (`whileScared` stops the tongue), the claw drives
+  it off; `respawnPlayer()` calls `Toad.reset()` (back even if driven off; `Enemy.calm()`). The tongue is quick: specs
+  wait for `firefly.dark` / `toads[i].reach`, not the 'shooting' phase. Events `toad:aim|lick`, `firefly:douse|relight`;
+  test API `toads`, `firefly.dark`; `tests/unit/toad.test.ts`, `tests/e2e/toad.spec.ts`.
+  The spider (step 7): Tiled point `spider` (the thread's anchor) → `src/entities/Spider.ts` (an `Enemy`, kind 'spider',
+  in `enemies` after the bats and before the toads; no gravity, positioned at anchor + `offset`; thread = a 1 px rect)
+  over `SpiderDrop` (`src/core/spider.ts`, pure: hanging → twitching → dropping → holding → climbing → resting); tuning
+  `SPIDER`. Game derives its `bottom` from `fallDistance()` (capped by `MAX_DROP_PX` over a pit); a meow = `climbBack()`;
+  `respawnPlayer()` calls `Spider.reset()` (one driven off stays gone). Events `spider:twitch|drop`; test API `spiders`;
+  `tests/unit/spider.test.ts`, `tests/e2e/spider.spec.ts` (the first spider, col 33.5; keep test spots more than
+  `TRIGGER_X` away from spiders).
+  The start (step 10): story scene `night` (set `woods`, before the night); Tiled rectangle `web` (col 9, bottom on the
+  ground) → `src/entities/Web.ts` (tuning `WEB`): whole, with the firefly caught in it (`Firefly.catchAt()` / `free()`,
+  phase 'caught', `FIREFLY.CAUGHT`: little light, no flash / scouting / kindling, toads and moths ignore it), only when the
+  opening `night-web` plays (walks to the Tiled `place` 'web-near', line `nightDark`); otherwise (`?play`) torn. Whole,
+  its zone blocks the way up to the level's top; a claw (`Game.onClaw`) tears it → `firefly:free` + scene
+  `firefly-free` (speaker `firefly`: `ASSETS.PORTRAIT_FIREFLY`, voice `voice-firefly-1..3`). Events `web:tear`,
+  `firefly:free`; test API `web`, `firefly.caught`; `tests/e2e/web.spec.ts`. Specs that reach the night from a screen and
+  walk past col 9 must claw the web first.
+  Look and sound (step 9): tiles `night` / `crumble-night` (tools/tiles.mjs, moss), `NIGHT_PARALLAX` (tools/parallax.mjs
+  `night-*`), music `AUDIO.NIGHT_MUSIC`; the creatures and mushrooms come from `node tools/night.mjs` (→
+  `public/assets/own/night/`: `FIREFLY.LOOK.SPRITE`, `MOTHS.LOOK`, `GLOW.LOOK.SMALL|BIG` sheets with frames DARK / LIT,
+  toad / spider images under their `LOOK.KEYS` + `LOOK.URL`); sfx `chime`, `firefly-flash`, `douse`, `croak`, `tongue`,
+  `skitter`, `spider-drop`, `moths`, `kindle` (creatures via `playNear`).
+  Moths (step 8): Tiled point `moths` → `src/entities/Moths.ts` over `MothSwarm` (`src/core/moths.ts`, pure: idle →
+  swarming (follows the lit firefly within `LEASH_PX` of home, `dim` eases to 1 while within `CLOSE_PX`) → scattering →
+  gone); tuning `MOTHS`. `Game.updateFirefly()` updates the swarms; the meow's flash calls `flash(at)` on each;
+  `Game.fireflyLight()` = the firefly's light × every swarm's `lightFactor` (`night.lights[1]`; `firefly.radius` stays
+  undimmed); `respawnPlayer()` resets them. Events `moths:swarm|scatter`; test API `moths`; `tests/unit/moths.test.ts`,
+  `tests/e2e/moths.spec.ts`. The night's swarm is at col 154.5 row 11 (night specs that measure the firefly's light
+  keep more than `LEASH_PX` from it).
 - The bear's run (M13, ADR 0019): `ChaseLevelDef` (`kind: 'chase'`, route in `CHASE_ROUTES`, `src/levels/bear.json`),
   played in `src/scenes/Chase.ts` (`levelScene()` → 'Chase'); positions `x` across / `z` along as on the river, it reuses
   `steer()`, `keepOnRiver()` and `Hop`; tuning `CHASE`; pure logic `src/core/chase.ts`; events `chase:jump` / `chase:land`;
@@ -261,7 +346,7 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   Seeds for levels 3–5 (step 9; no story scene before level 5, and level 3's opening has no line: the scene before it speaks):
   openings `dusk-arrive` (level 3: a `place` step puts the cat in the cave mouth, cue
   `emerge` fades it in, cue `glint` sparkles the Tiled `glint` points → `story:glint`) and `jetty-home` (level 5: from the
-  boat, `sniff` cue + `cat-sniff`), both `['new', 'next']`; level 3's Tiled `scene` `boat-bird` (col 184). Named places:
+  boat, `sniff` cue + `cat-sniff`), both `['new', 'next']`; the dusk forest's Tiled `scene` `bird-woods` (col 184; `boat-bird` until M14). Named places:
   `goal`, `spawn` (`CUTSCENE.PLACE`) and Tiled `place` points by name. The blue bird in a level: Tiled point `bird` (name =
   id; bools `arrives`, `opening`) → `src/entities/PerchBird.ts` over `BirdFlight` (`src/core/birdFlight.ts`), cues
   `<id>:in|chirp|off` (`BIRD_PROP`). A scene whose last step walks / jumps into the goal ends with the level
@@ -402,13 +487,13 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   `public/assets/own/` (outline is added automatically). The repo is public: never add assets whose license forbids
   redistribution. Sound works the same way: `tools/synth.mjs` (tiny synth: square/triangle/noise notes → WAV) is
   used by `tools/sfx.mjs` (sounds, played on gameplay events by `src/systems/Audio.ts`) and
-  `tools/music.mjs` (`forest`, `cave`, `dusk`, `river`, `dawn`, `boss`, `chase`, `title` and `ending`, ~25–40 s loops rendered with wrap-around so
+  `tools/music.mjs` (`forest`, `cave`, `dusk`, `night`, `river`, `dawn`, `boss`, `chase`, `title` and `ending`, ~25–40 s loops rendered with wrap-around so
   the seam is clean). Both render WAV into `tools/out/` (gitignored) and then call `tools/encode.mjs` (M11, ADR 0017;
   dev dependency `wasm-media-encoders`), which writes `<name>.ogg` + `<name>.mp3` into `public/assets/own/sfx|music/`
   (`QUALITY`; sounds get `TAIL_PAD` silence, or Vorbis drops their last samples; loops come out sample-exact in OGG, while
   MP3 adds 1105 samples of encoder delay at the start plus padding). Types for the tests: `tools/encode.d.mts`.
   In `AUDIO` every `url` is a path without extension; Preload loads `audioUrls(url)` ([.ogg, .mp3] by `AUDIO.FORMATS`) and
-  Phaser picks the first the browser plays. No WAV ships; `tests/prod/build.spec.ts` checks that and the download size.
+  Phaser picks the first the browser plays. No WAV ships; `tests/prod/build.spec.ts` checks that and the download size (under 6 MB since M14: 4.26 MB with seven levels, room for one more).
   MP3 loops (step 3): encode.mjs wraps each loop in `MP3_WRAP` samples of itself and writes every sound's window to
   `src/config/audio-trim.json` (`rate`, `mp3Delay`, per url `samples`/`preroll`/`postroll`); after loading, Preload calls
   `trimMp3Buffers()` (`src/systems/audioTrim.ts`), which cuts the exact sound out of each decoded MP3 (`mp3Start()` in
@@ -434,7 +519,7 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   applies a frame late. Particle `x`/`y` ops are ignored when `explode(n, x, y)` gets a position; spread with an
   `emitZone`. For screenshots of effects freeze with `game.loop.sleep()` (a paused scene's camera keeps following).
 - Ground tiles are project-owned too (ADR 0009): `node tools/tiles.mjs` draws the styles (grass = level 1, cave = level 2,
-  dusk = level 3 = re-coloured grass, dawn = level 5 = grass in morning light, bricks and rock spare)
+  dusk = level 3 = re-coloured grass, dawn = level 5 = grass in morning light, night = moss of the deep woods, bricks and rock spare)
   into `public/assets/own/tiles/`, keeping the Tall Forest gid layout plus variant rows; `Game` (and the Title strip)
   swap plain centre tiles for variants by position (`tileVariant()` in `src/core/tiles.ts`, `GROUND_TILES` in constants;
   a unit test checks the gids against the generator's JSON). Swap `tile.index` after the collision setup: the tile keeps
@@ -521,8 +606,10 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   74–90, crumbles 84–85 row 12 and 87–88 row 11 with no bat — one there was unfair, ledge 91–94, snake 98–101), 108–143 mound 118–128 reached only by the vine
   at col 116 (secret room 118–121 rows 8–10, entrance left, its fish), a crow 132–140, 144–171 bat grove (three canopy
   ledges 149–153, 157–162, 166–169 with bats under them, pits 154–156 and 163–165, yarn at 146; a vine at col 171 leads
-  up so the canopy feathers can be collected on the way back; `bat.spec.ts` uses its first bat), 172–199 hedgehog, shore ends at col 189, a lake from 190 with the
-  boat = goal 191–193 (`exit.at: 'mapEnd'`: `exit-lake.png` anchored at the map's bottom-right). Checkpoints 34, 68,
+  up so the canopy feathers can be collected on the way back; `bat.spec.ts` uses its first bat), 172–199 hedgehog, then (M14 step 2) the ground runs on to the
+  map's end, into the deep woods: `exit-woods.png` (`exit.at: 'mapEnd'`, `front`: the cat fades into the dark gap), goal
+  196–198 in the dark, scene `bird-woods` (the bird flies off into the woods, the cat's line `darkWoods`, it walks in). The
+  lake with the boat (`exit-lake.png`, script `boat-bird`) is at the night's end since M14 step 11. Checkpoints 34, 68,
   108, 144, 172. `route.spec.ts` has a "level 3" describe (six tests).
 - Level `src/levels/level1.json` uses that tileset (autotiled 3×3 block); it opens in Tiled because the
   tileset image path is relative to the map. The JSON is the source of truth (edit it in Tiled or with a script).

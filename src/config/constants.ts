@@ -59,7 +59,164 @@ export const DEPTH = {
     PLATFORMS: 5,           // moving platforms, above the tilemap
     PLAYER: 10,
     FOREGROUND: 15,         // bushes the cat hides in: in front of it
-    EFFECTS: 20
+    EFFECTS: 20,
+    DARKNESS: 25,           // the dark of the deep woods (M14), over the whole world, under the dialogue box (DIALOGUE.DEPTH)
+    NIGHT_GLOW: 26          // what shows through the dark: the moonlit rim of the terrain, glowing eyes
+} as const;
+
+/**
+ * The dark of the deep woods (M14 step 3, ADR 0020; src/systems/Darkness.ts, pure light in src/core/light.ts): a dark
+ * layer over a level whose `PlatformLevelDef.darkness` is set, with holes where lights shine (a small one around the cat
+ * now, the firefly's later). Fair dark: it hides feathers, secrets and decoration, never death: the terrain's edges keep a
+ * faint moonlit rim and the enemies' eyes glow over the dark (fading where a light shows the enemy itself).
+ */
+export const NIGHT = {
+    COLOR: 0x04030a,
+    ALPHA: 0.94,                // how dark it is away from any light
+    MARGIN_PX: 32,              // the dark layer reaches this far past the view, so it never lags the camera at the edges
+    INNER: 0.4,                 // share of a light's radius at full strength (then it fades out to the radius)
+    LIGHT_TEX: { key: 'night-light', RADIUS_PX: 128, BANDS: 6 },    // the light baked once (as big as the flash), stepped like pixel art
+    CAT_LIGHT: { RADIUS_PX: 34, OFFSET_Y: -4 },     // the little the cat sees by itself: around its body
+    RIM: { COLOR: 0x8f8fd8, ALPHA: 0.5, SIDE_ALPHA: 0.28 },
+    EYES: {
+        COLOR: 0xfff3a6,
+        GLOW: { COLOR: 0xffd24a, ALPHA: 0.5 },
+        HIDE_IN_LIGHT: 0.75,    // at this much light the eyes are gone (the enemy itself is seen)
+        // Where the eyes sit (the eye pixel of the art), from the sprite's top centre: x toward where it faces; `gap` > 0 =
+        // two eyes that far apart (the bat hangs facing us).
+        hedgehog: { dx: 5, dy: 7, gap: 0 },
+        crow: { dx: 6, dy: 6, gap: 0 },
+        snake: { dx: 7, dy: 4, gap: 0 },
+        bat: { dx: -1, dy: 11, gap: 3 },
+        toad: { dx: 3, dy: 2, gap: 0 },
+        spider: { dx: 0, dy: 4, gap: 3 }
+    }
+} as const;
+
+/**
+ * Glowing mushrooms of the deep woods (M14 step 5, ADR 0020; pure src/core/glow.ts, drawn by src/entities/GlowMushrooms.ts):
+ * Tiled points `glow` (where the cluster stands). The firefly flying near a cap kindles it; lit ones are lights in the dark
+ * and stay lit through deaths until the level starts over. A night checkpoint (`PlatformLevelDef.checkpoints`
+ * 'mushrooms') is a cluster of big ones instead of the campfire, kindled when the cat reaches it.
+ */
+export const GLOW = {
+    IGNITE_PX: 30,              // the firefly this near a cap kindles it (it flies ABOVE_PX over the cat: walking past is enough)
+    CAP_Y: 6,                   // where the caps are, above the Tiled point
+    KINDLE_MS: 700,             // the glow eases in
+    LIGHT: { RADIUS_PX: 40, OFFSET_Y: -5, PULSE: 0.06, PULSE_PERIOD_MS: 2600 },
+    CHECKPOINT: { RADIUS_PX: 64, REACHED_PX: 44, OFFSET_Y: -10, EASE_MS: 400 },  // the current one / one reached before
+    LOOK: {                     // tools/night.mjs: a cluster standing on its bottom centre; frame DARK dull, LIT bright teal
+        SMALL: { key: 'night-glow-small', url: 'assets/own/night/glow-small.png', frameWidth: 16, frameHeight: 12 },
+        BIG: { key: 'night-glow-big', url: 'assets/own/night/glow-big.png', frameWidth: 36, frameHeight: 24 },     // a checkpoint
+        DARK: 0,
+        LIT: 1
+    }
+} as const;
+
+/**
+ * The spider web at the night's start (M14 step 10; src/entities/Web.ts): a Tiled rectangle `web` (its bottom on the
+ * ground) with the firefly caught in it, there only when the level's opening plays (a new game, on from the dusk forest);
+ * otherwise it hangs torn. It blocks the way up to the top of the level; one claw swipe tears it and frees the firefly,
+ * which thanks the cat (the scene `firefly-free`).
+ */
+export const WEB = {
+    ART: { key: 'night-web', url: 'assets/own/night/web.png', frameWidth: 32, frameHeight: 64, WHOLE: 0, TORN: 1 },
+    CATCH_Y: 0.4,               // where the firefly hangs in it: share of the rectangle's height from its top
+    FREE_SCENE: 'firefly-free',
+    SHAKE: { PX: 1, MS: 120 },  // the torn web sways once
+    SILK: { COUNT: 10, COLOR: 0xd8dce8, SPREAD_PX: 18, FALL_PX: 26, MS: 700 }  // bits of silk drifting down
+} as const;
+
+/**
+ * The night's cues and named places (M14 step 11). TOAD_LICK and WAKE come from Tiled `cue` zones (no scene: the cat stays
+ * in the player's hands), SWARM and LANTERN from the scripts `swarm-lake` and `boat-bird`.
+ */
+export const NIGHT_CUES = {
+    PROPERTY: 'cue',                // the Tiled `cue` zone's string property: which cue it fires
+    TOAD_LICK: 'toad-lick',         // the toad nearest the cat licks at the firefly at once; its tongue stuns it: dark until …
+    WAKE: 'firefly-wake',           // … this
+    SWARM: 'swarm',                 // the swarm comes, the night lifts
+    LANTERN: 'firefly-lantern',     // the firefly flies to the Tiled `place` point LANTERN_PLACE (the boat's lantern)
+    LANTERN_PLACE: 'lantern'
+} as const;
+
+/**
+ * The hollow tree of the deep woods (M14 step 11; Tiled point `hollow` = the tree's foot; pure src/core/hollow.ts, drawn by
+ * src/entities/HollowTree.ts): the golden fish inside (a Tiled `treasure` within HOLD_PX of the opening) is hidden until
+ * the firefly flashes within REVEAL_PX of the opening; then the hollow shows and the fish can be taken. Stays shown through
+ * deaths, until the level starts over.
+ */
+export const HOLLOW = {
+    REVEAL_PX: 80,
+    OPENING_Y: 34,              // the opening's centre above the tree's foot
+    HOLD_PX: 20,
+    ART: { key: 'night-hollow', url: 'assets/own/night/hollow.png', frameWidth: 40, frameHeight: 96, DARK: 0, SHOWN: 1 },
+    SPARKLE: { COUNT: 10, COLOR: 0xffe08a, PX: 16, MS: 900 }
+} as const;
+
+/**
+ * The firefly's swarm at the night's end (M14 step 11; Tiled point `swarm` = the cloud's middle, over the lake; pure
+ * src/core/swarm.ts, drawn by src/entities/Swarm.ts): hidden until the scene's cue `swarm`; then the fireflies fly in from
+ * over the trees (ARRIVE_MS), hang in a drifting cloud blinking, and the night lifts (LIFT_MS, the dark layer fades out).
+ */
+export const SWARM = {
+    COUNT: 28,
+    SPREAD: { X_PX: 72, Y_PX: 34 },     // the cloud's half-size round its point
+    FROM: { DX: 140, DY: -110 },        // where they come from (over the trees, up to the right)
+    ARRIVE_MS: 2200,
+    DRIFT: { PX: 5, PERIOD_MS: 2600 },
+    BLINK_MS: 1500,
+    LIFT_MS: 3000,
+    LIGHTS: 4,                          // the cloud's lights in the dark (a few big ones, not one per firefly)
+    LIGHT_RADIUS_PX: 110
+} as const;
+
+/**
+ * A swarm of moths (M14 step 8, ADR 0020; pure src/core/moths.ts, drawn by src/entities/Moths.ts; Tiled point `moths` =
+ * their spot): the lit firefly near their spot → they come and circle it, and its light dims by DIM.SHARE while they
+ * crowd it; the flash (meow) scatters them, and they stay away until the cat dies. Harmless to the cat.
+ */
+export const MOTHS = {
+    COUNT: 7,
+    NOTICE_PX: 64,
+    LEASH_PX: 120,
+    SPEED_PX_S: 170,            // PLAYER_FEEL.runSpeed is 130: they keep up with a running cat
+    CLOSE_PX: 16,
+    DIM: { SHARE: 0.5, MS: 600 },
+    ORBIT: { PX: 14, IDLE_PX: 9, TURN_MS: 1400, SQUASH: 0.7, FLUTTER_MS: 230 },
+    SCATTER: { REACH_PX: 120, PX_S: 140, MS: 700 },
+    LOOK: { key: 'night-moth', url: 'assets/own/night/moth.png', frameWidth: 5, frameHeight: 4, FLAP_MS: 90 }  // wings open / shut
+} as const;
+
+/** Share of a gap a critically damped spring closes in its catch-up time (from rest): (1 + ωt)·e^(-ωt) = 0.1 at ωt ≈ 3.89. */
+const SPRING_CATCH_UP_WT = 3.89;
+const FIREFLY_CATCH_UP_S = 0.55;    // the firefly closes 90 % of a gap to its spot by the cat in this time
+
+/**
+ * The firefly of the deep woods (M14 step 4, ADR 0020; pure logic src/core/firefly.ts, drawn by src/entities/Firefly.ts):
+ * it flies after the cat on a spring, a little ahead of and above it, weaving, and lights the dark around itself. The
+ * meow makes it flash (a bigger light for a moment). Standing still near a Tiled `firefly-path` sends it scouting along it.
+ */
+export const FIREFLY = {
+    FOLLOW: { AHEAD_PX: 12, ABOVE_PX: 22, OMEGA: SPRING_CATCH_UP_WT / FIREFLY_CATCH_UP_S },
+    WEAVE: { X_PX: 5, Y_PX: 4, X_PERIOD_MS: 2300, Y_PERIOD_MS: 1300 },      // a slow figure while it flies
+    LIGHT: { RADIUS_PX: 72, PULSE: 0.04, PULSE_PERIOD_MS: 1700 },           // more than double the cat's own light
+    FLASH: { SCALE: 1.7, RISE_MS: 90, HOLD_MS: 600, FALL_MS: 1000 },       // RADIUS × SCALE stays within LIGHT_TEX
+    SCOUT: {
+        IDLE_MS: 1200,          // the cat stands this long …
+        REACH_PX: 96,           // … this near a path's start: off it goes
+        SPEED_PX_S: 110,
+        HOVER_MS: 900           // at the far end before it comes back
+    },
+    DOUSE: { DARK_MS: 2500, RELIGHT_MS: 500 },      // a toad's tongue caught it: dark, then the light eases back
+    // Caught in the web at the night's start (M14 step 10): a little light that struggles until the claw tears the web.
+    CAUGHT: { LIGHT_SHARE: 0.35, STRUGGLE_PX: 1, STRUGGLE_MS: 140 },
+    LOOK: {                     // a little beetle with a glowing tail (tools/night.mjs) in a soft round glow, over the dark
+        SPRITE: { key: 'night-firefly', url: 'assets/own/night/firefly.png', frameWidth: 7, frameHeight: 6, FLAP_MS: 60 },
+        GLOW: { COLOR: 0xc8ff5a, ALPHA: 0.3, CORE_ALPHA: 0.35, RADIUS: 4 },     // two rings: the outer one, the inner half as big
+        FLASH_GLOW: 8,          // the glow's radius at the top of a flash
+        DARK_ALPHA: 0.3         // the beetle while it is doused (no glow)
+    }
 } as const;
 
 /**
@@ -154,12 +311,32 @@ export const AUDIO = {
         // Deeper and faster (M13 step 12): down the wet chute, the cave-in, a rock of it landing.
         CHUTE: { key: 'sfx-chute', url: 'assets/own/sfx/chute', volume: 0.5, detune: 0 },
         CAVE_IN: { key: 'sfx-cave-in', url: 'assets/own/sfx/cave-in', volume: 0.6, detune: 0 },
-        ROCKFALL: { key: 'sfx-rockfall', url: 'assets/own/sfx/rockfall', volume: 0.4, detune: 150 }
+        ROCKFALL: { key: 'sfx-rockfall', url: 'assets/own/sfx/rockfall', volume: 0.4, detune: 150 },
+        // The night in the deep woods (M14 step 9): the firefly's bell (scouting, its light back), its flash, doused by a
+        // toad; the toad's croak and tongue; the spider's legs and its drop; moths coming; mushrooms kindling.
+        CHIME: { key: 'sfx-chime', url: 'assets/own/sfx/chime', volume: 0.35, detune: 100 },
+        FIREFLY_FLASH: { key: 'sfx-firefly-flash', url: 'assets/own/sfx/firefly-flash', volume: 0.35, detune: 60 },
+        DOUSE: { key: 'sfx-douse', url: 'assets/own/sfx/douse', volume: 0.45, detune: 60 },
+        CROAK: { key: 'sfx-croak', url: 'assets/own/sfx/croak', volume: 0.45, detune: 120 },
+        TONGUE: { key: 'sfx-tongue', url: 'assets/own/sfx/tongue', volume: 0.45, detune: 100 },
+        SKITTER: { key: 'sfx-skitter', url: 'assets/own/sfx/skitter', volume: 0.4, detune: 150 },
+        SPIDER_DROP: { key: 'sfx-spider-drop', url: 'assets/own/sfx/spider-drop', volume: 0.4, detune: 80 },
+        MOTHS: { key: 'sfx-moths', url: 'assets/own/sfx/moths', volume: 0.4, detune: 120 },
+        KINDLE: { key: 'sfx-kindle', url: 'assets/own/sfx/kindle', volume: 0.35, detune: 80 },
+        // The web torn by the claw, and the firefly's voice in the dialogues (M14 step 10): tiny bells.
+        WEB_TEAR: { key: 'sfx-web-tear', url: 'assets/own/sfx/web-tear', volume: 0.45, detune: 80 },
+        // The swarm comes at the night's end (M14 step 11): many tiny bells, rising and spreading.
+        SWARM: { key: 'sfx-swarm', url: 'assets/own/sfx/swarm', volume: 0.5, detune: 0 },
+        VOICE_FIREFLY_1: { key: 'sfx-voice-firefly-1', url: 'assets/own/sfx/voice-firefly-1', volume: 0.28, detune: 120 },
+        VOICE_FIREFLY_2: { key: 'sfx-voice-firefly-2', url: 'assets/own/sfx/voice-firefly-2', volume: 0.28, detune: 120 },
+        VOICE_FIREFLY_3: { key: 'sfx-voice-firefly-3', url: 'assets/own/sfx/voice-firefly-3', volume: 0.28, detune: 120 }
     },
     // Background loops from tools/music.mjs, one per level (LevelDef.music); one instance each for the whole game.
     MUSIC: { key: 'music-forest', url: 'assets/own/music/forest', volume: 0.4, pausedVolume: 0.12 } as MusicTrack,
     CAVE_MUSIC: { key: 'music-cave', url: 'assets/own/music/cave', volume: 0.45, pausedVolume: 0.12 } as MusicTrack,
     DUSK_MUSIC: { key: 'music-dusk', url: 'assets/own/music/dusk', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
+    // The deep woods at night (level 5, M14 step 9): quiet and slow, crickets and a far owl.
+    NIGHT_MUSIC: { key: 'music-night', url: 'assets/own/music/night', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
     RIVER_MUSIC: { key: 'music-river', url: 'assets/own/music/river', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
     DAWN_MUSIC: { key: 'music-dawn', url: 'assets/own/music/dawn', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
     // The owl boss fight (level 5): a tense loop while the arena is closed; the level's track comes back after it.
@@ -286,6 +463,18 @@ export const DUSK_PARALLAX = {
         { key: 'bg-far', url: 'assets/tall-forest/far.png', factor: 0.3, fillBelow: 0x1e1a38, tint: 0x6f63a8 },
         { key: 'bg-middle', url: 'assets/tall-forest/middle.png', factor: 0.5, gap: 128, tint: 0x5a5290 },
         { key: 'bg-near', url: 'assets/tall-forest/middle.png', factor: 0.75, gap: 352, flip: true, tint: 0x3a3566 }
+    ] as readonly ParallaxLayerDef[]
+} as const;
+
+// The deep woods at night (level 5, M14 step 9): trunk after trunk under the canopy, far to near (tools/parallax.mjs). In
+// the level they lie under the dark (only lights show them); the title screen shows them as they are.
+export const NIGHT_PARALLAX = {
+    SKY_COLOR: '#07060f',
+    LAYERS: [
+        { key: 'night-back', url: 'assets/own/parallax/night-back.png', factor: 0.1 },
+        { key: 'night-far', url: 'assets/own/parallax/night-far.png', factor: 0.3 },
+        { key: 'night-mid', url: 'assets/own/parallax/night-mid.png', factor: 0.5 },
+        { key: 'night-near', url: 'assets/own/parallax/night-near.png', factor: 0.75 }
     ] as readonly ParallaxLayerDef[]
 } as const;
 
@@ -420,17 +609,17 @@ export const ENDING = {
 } as const;
 
 /**
- * The levels by name, in the order they are played (M13): data that points at a level (the story, the sets, specs, "?play=")
+ * The levels by name, in the order they are played (M13; the night in the deep woods since M14): data that points at a level (the story, the sets, specs, "?play=")
  * names it, so a level put in between never shifts what they mean. `LEVELS` lists the same ids in the same order (unit test).
  * The map / route keys stay what they were (`level3` = the dusk forest): saved treasure ids are "<map>:<n>".
  */
-export type LevelId = 'forest' | 'cave' | 'bear' | 'dusk' | 'river' | 'dawn';
-export const LEVEL_ORDER: readonly LevelId[] = ['forest', 'cave', 'bear', 'dusk', 'river', 'dawn'];
+export type LevelId = 'forest' | 'cave' | 'bear' | 'dusk' | 'night' | 'river' | 'dawn';
+export const LEVEL_ORDER: readonly LevelId[] = ['forest', 'cave', 'bear', 'dusk', 'night', 'river', 'dawn'];
 /** The number (1-based) of the level named `id`. */
 export const levelOf = (id: LevelId): number => LEVEL_ORDER.indexOf(id) + 1;
 
 /** A scene of the story between levels (M12): its texts are `texts().story[id]`. */
-export type StoryId = 'intro' | 'dusk' | 'river' | 'epilogue';
+export type StoryId = 'intro' | 'dusk' | 'night' | 'river' | 'epilogue';
 export interface StorySceneDef
 {
     id: StoryId;
@@ -451,7 +640,8 @@ export const STORY = {
     SCENES: [
         { id: 'intro', before: levelOf('forest'), backdrop: levelOf('forest'), music: AUDIO.TITLE_MUSIC },     // the title's theme carries on
         { id: 'dusk', before: levelOf('dusk'), backdrop: levelOf('dusk') },
-        { id: 'river', before: levelOf('river'), backdrop: levelOf('dusk') }      // the lake at dusk, at the end of the dusk forest
+        { id: 'night', before: levelOf('night'), backdrop: levelOf('night') },    // the bird gone into the deep woods (M14)
+        { id: 'river', before: levelOf('river'), backdrop: levelOf('night') }     // the lake at the end of the deep woods (M14)
         // None before the dawn: its opening scene (off the boat, "I can smell home") says it.
     ] as readonly StoryDef[],
     // After the cat has gone in through the cottage door (M12 step 10): home, then "Mačka je doma!" (the Ending scene).
@@ -545,7 +735,60 @@ export const FLEE = {
     hedgehog: { dx: 72, dy: 0, hopPx: 8, animScale: 3 },
     crow: { dx: 80, dy: -90, hopPx: 0, animScale: 2.5 },
     snake: { dx: 64, dy: 0, hopPx: 4, animScale: 3 },
-    bat: { dx: 70, dy: -110, hopPx: 0, animScale: 2.5 }
+    bat: { dx: 70, dy: -110, hopPx: 0, animScale: 2.5 },
+    toad: { dx: 56, dy: 0, hopPx: 12, animScale: 1 },
+    spider: { dx: 0, dy: -150, hopPx: 0, animScale: 1 }        // up its thread and away
+} as const;
+
+/**
+ * The spider on its thread (M14 step 7, ADR 0020; pure src/core/spider.ts, src/entities/Spider.ts; Tiled point `spider` =
+ * where its thread hangs from): only its eyes show in the dark. The cat under it → it twitches, drops to just above the
+ * ground (or MAX_DROP_PX over a pit), holds, climbs back. Touching it hurts; a meow sends it back up, the claw drives it
+ * off for good (like the crow).
+ */
+export const SPIDER = {
+    WIDTH: 10,                  // hitbox; the sprite is LOOK.W × LOOK.H
+    HEIGHT: 8,
+    HANG_PX: 20,                // hitbox centre below the anchor while it hangs
+    TRIGGER_X: 24,
+    TRIGGER_BELOW: 170,
+    WARN_MS: 350,               // a running cat (PLAYER_FEEL.runSpeed) is past before it lands (unit test)
+    DROP_PX_S: 420,
+    HOLD_MS: 600,
+    CLIMB_PX_S: 55,
+    REST_MS: 1200,
+    GROUND_GAP_PX: 2,           // its bottom stops this far above the ground
+    MAX_DROP_PX: 150,           // its thread's length below where it hangs
+    TWITCH_PX: 1,               // the warning: it jiggles sideways
+    TWITCH_MS: 60,
+    LOOK: {                     // tools/night.mjs (12×10)
+        KEYS: { hang: 'spider-hang', scared: 'spider-scared' },
+        URL: 'assets/own/night/',       // + key + '.png'
+        THREAD: { COLOR: 0xc8c8d8, ALPHA: 0.55 }
+    }
+} as const;
+
+/**
+ * The toad of the deep woods (M14 step 6, ADR 0020; pure src/core/toad.ts, src/entities/Toad.ts; Tiled point `toad` =
+ * where it sits): the firefly within REACH_PX of its mouth → it puffs up for AIM_MS (the warning: meow now), then its
+ * tongue shoots at where the firefly was; a catch douses the firefly (FIREFLY.DOUSE). It never hurts the cat; a meow
+ * scares it, the claw drives it off, and it is back on its spot after the cat dies.
+ */
+export const TOAD = {
+    WIDTH: 14,                  // hitbox (sitting, feet on the Tiled point)
+    HEIGHT: 9,
+    MOUTH: { DX: 6, DY: 5 },    // from the hitbox's bottom centre, toward where it faces
+    REACH_PX: 64,
+    AIM_MS: 550,
+    SHOOT_MS: 110,
+    RETRACT_MS: 220,
+    REST_MS: 1800,
+    HIT_PX: 9,
+    LOOK: {                     // tools/night.mjs (16×11, facing right)
+        KEYS: { sit: 'toad-sit', puff: 'toad-puff', scared: 'toad-scared' },
+        URL: 'assets/own/night/',       // + key + '.png'
+        TONGUE: { COLOR: 0xd86a7a, WIDTH: 1, TIP: 3 }
+    }
 } as const;
 
 // Climbing (src/core/climb.ts): Tiled rectangles of type "vine" (hanging) or "trunk" (a tree) are climbable areas.
@@ -728,13 +971,22 @@ export const LEVEL = {
     TRUNK_TYPE: 'trunk',            // rectangle = the climbable trunk, bottom edge on the ground; a crown on top
     STALACTITE_TYPE: 'stalactite',  // point = where it hangs (top centre), falls straight down
     BAT_TYPE: 'bat',                // point = where a bat hangs (its feet, under a branch stub)
+    HOLLOW_TYPE: 'hollow',          // point = the foot of a hollow tree with the golden fish inside (M14: shown by a flash)
+    SWARM_TYPE: 'swarm',            // point = the middle of the firefly's swarm at the night's end (M14)
+    MOTHS_TYPE: 'moths',            // point = where a swarm of moths flutters (M14: they crowd the firefly and dim it)
+    SPIDER_TYPE: 'spider',          // point = where a spider's thread hangs from (M14: it drops on the cat below)
+    TOAD_TYPE: 'toad',              // point = where a toad sits (its feet; M14: its tongue douses the firefly)
     SECRET_TYPE: 'secret',          // rectangle = rock that is not really there (a secret room behind a wall)
     TREASURE_TYPE: 'treasure',      // point = a golden fish
+    CUE_TYPE: 'cue',                // rectangle = fires a NIGHT_CUES cue (property `cue`) once a level when the cat walks in (M14)
     SCENE_TYPE: 'scene',            // rectangle = a little scene (property `script`) plays when the cat walks in; once a level
     OWL_TYPE: 'owl',                // point = where the sleeping owl of level 1's ending grips its branch (OWL_CHASE)
     BIRD_TYPE: 'bird',              // point = where the blue bird of a little scene sits (its feet; name = its id, BIRD_PROP)
     PLACE_TYPE: 'place',            // point = a named place a little scene's walk / jump / place step may go to (its x)
     GLINT_TYPE: 'glint',            // point = where something glints on a scene's `glint` cue (a feather far off)
+    WEB_TYPE: 'web',                // rectangle = the spider web with the firefly in it (M14 step 10), its bottom on the ground
+    GLOW_TYPE: 'glow',              // point = a cluster of glowing mushrooms (its foot), kindled by the firefly (M14)
+    FIREFLY_PATH_TYPE: 'firefly-path',  // polyline = where the firefly scouts ahead once the cat stands near its start (M14)
     GOAL_TYPE: 'goal'
 } as const;
 
@@ -789,6 +1041,12 @@ export interface PlatformLevelDef
      * `entrance` image from its top-left corner (tools/exit.mjs SLIDE).
      */
     slide?: { top: { x: number; y: number }; lip: { x: number; y: number } };
+    /** Pitch dark under the canopy (NIGHT, src/systems/Darkness.ts): only lights and the moonlit rims show (M14). */
+    darkness?: boolean;
+    /** The firefly flies with the cat and lights the way (FIREFLY, M14 step 4). */
+    firefly?: boolean;
+    /** What a checkpoint looks like: the campfire (default) or a cluster of glowing mushrooms (GLOW, M14 step 5). */
+    checkpoints?: 'campfire' | 'mushrooms';
 }
 
 /** A boat ride seen from behind the cat (pseudo-3D), played in the River scene; its route is data (RIVER_ROUTES). */
@@ -866,7 +1124,7 @@ export const LEVELS: readonly LevelDef[] = [
     },
     {
         // The forest at dusk: moonlit grass, cool planks, the dusk sky and tinted forest; it starts at the cave's mouth
-        // and ends at a lake, where a boat waits.
+        // and ends at the edge of the deep woods (M14 step 2; the lake with the boat moved to the end of the night).
         kind: 'platform',
         id: 'dusk',
         get name () { return texts().levels.dusk; },
@@ -877,9 +1135,30 @@ export const LEVELS: readonly LevelDef[] = [
         skyColor: DUSK_PARALLAX.SKY_COLOR,
         music: AUDIO.DUSK_MUSIC,
         entrance: { key: 'entrance-cave', url: 'assets/own/exit/exit-caveMouth.png' },
-        exit: { key: 'exit-lake', url: 'assets/own/exit/exit-lake.png', at: 'mapEnd' },
+        exit: { key: 'exit-woods', url: 'assets/own/exit/exit-woods.png', at: 'mapEnd', front: true },
         // M12 step 9: out of the cave into the dusk; a feather glints far off, the blue bird flies on ahead.
         opening: { script: 'dusk-arrive', on: ['new', 'next'] }
+    },
+    {
+        // The night in the deep woods (M14, ADR 0020): under the dense canopy it is pitch dark, a firefly lights the cat's
+        // way to the lake where the boat waits. Moss over black loam, rotting planks, trunks under the canopy, its own
+        // quiet music with crickets (step 9).
+        kind: 'platform',
+        id: 'night',
+        get name () { return texts().levels.night; },
+        map: 'night',
+        tiles: { key: 'tiles-night', url: 'assets/own/tiles/night.png' },
+        crumble: { key: 'crumble-strip-night', url: 'assets/own/tiles/crumble-night.png' },
+        parallax: NIGHT_PARALLAX.LAYERS,
+        skyColor: NIGHT_PARALLAX.SKY_COLOR,
+        music: AUDIO.NIGHT_MUSIC,
+        darkness: true,
+        firefly: true,
+        checkpoints: 'mushrooms',
+        // M14 step 10: the firefly caught in the web ahead (Tiled `web`), seen as the only light; the claw frees it.
+        opening: { script: 'night-web', on: ['new', 'next'] },
+        // M14 step 11: it ends at the lake where the boat waits (the dusk forest's old end, tools/exit.mjs).
+        exit: { key: 'exit-lake', url: 'assets/own/exit/exit-lake.png', at: 'mapEnd' }
     },
     {
         // The boat ride down the river at night (M6): its own scene, route, art (tools/river.mjs) and boat song.
@@ -1156,7 +1435,8 @@ export const RIVER = {
     CAST_OFF: { WAIT_MS: 1300, EASE_MS: 1400, RECOIL_MS: 350, POST: { x: -80, z: 26 }, BOAT_X: -30, JETTY: { x: -215, z: 40 }, ROPE: 0xcfc4a4 },
     // The boat's lantern flickers like a flame (playtest 2026-11-25): a new brightness every FLICKER_MS, between MIN
     // and 1, with a soft glow of GLOW_PX around it. AT: the lantern's centre from the boat's waterline point (frame 0).
-    LANTERN: { FLICKER_MS: 80, MIN: 0.45, GLOW_PX: 10, AT: { x: 16, y: -31 }, CORE: { w: 3, h: 4 }, COLORS: [0xffd27a, 0xffe9a8, 0xffb35a] as const },
+    // FIREFLY_DY: the firefly of the deep woods sits this far above the flame (M14 step 11).
+    LANTERN: { FLICKER_MS: 80, MIN: 0.45, GLOW_PX: 10, AT: { x: 16, y: -31 }, CORE: { w: 3, h: 4 }, FIREFLY_DY: 3, COLORS: [0xffd27a, 0xffe9a8, 0xffb35a] as const },
     // Animals on the banks (decoration, route things `shore`; src/core/shore.ts). A hedgehog trots out to the water,
     // sniffs it (the first CURL_AT of its stay), curls up, and rolls back into the forest. It sets off TRIGGER_S seconds
     // of the ride before the boat gets there (so below the waterfall too it is at the water as the boat passes).
@@ -1423,7 +1703,8 @@ export const PROGRESS = {
     // The level list's version (M13): a level put in between shifts the numbers after it, so a saved unlocked level from
     // an older list is moved on once (`migrateUnlocked()` in src/core/progress.ts). Never cleared with the progress.
     ORDER_KEY: 'lost-cat:level-order',
-    INSERTED: [{ version: 2, at: 3 }] as readonly { version: number; at: number }[],     // M13: the bear's run became level 3
+    // M13: the bear's run became level 3; M14: the night in the deep woods became level 5.
+    INSERTED: [{ version: 2, at: 3 }, { version: 3, at: 5 }] as readonly { version: number; at: number }[],
     TREASURES_KEY: 'lost-cat:treasures'        // ids of the treasures (golden fish) ever found: "<map>:<n>"
 } as const;
 
@@ -1568,6 +1849,7 @@ export const ASSETS = {
     PORTRAIT_OWL: { key: 'portrait-owl', url: 'assets/own/portrait-owl.png', frameWidth: 40, frameHeight: 40 },
     PORTRAIT_BIRD: { key: 'portrait-bird', url: 'assets/own/portrait-bird.png', frameWidth: 40, frameHeight: 40 },
     PORTRAIT_BEAR: { key: 'portrait-bear', url: 'assets/own/portrait-bear.png', frameWidth: 40, frameHeight: 40 },
+    PORTRAIT_FIREFLY: { key: 'portrait-firefly', url: 'assets/own/night/portrait-firefly.png', frameWidth: 40, frameHeight: 40 },    // tools/night.mjs
     THICKET: { key: 'thicket', url: 'assets/own/thicket.png' },
     THICKET_FRONT: { key: 'thicket-front', url: 'assets/own/thicket-front.png' },
     BIRD: {
@@ -1660,7 +1942,8 @@ export interface StorySetDef
 export const STORY_SETS: Readonly<Record<string, StorySetDef>> = {
     home: { backdrop: levelOf('dawn'), dawnProgress: 1, cottage: { doorX: 104 } },       // the cottage on an afternoon
     forest: { backdrop: levelOf('forest'), thicket: { x: 300, frontDx: -26 } },              // deep in the forest
-    homecoming: { backdrop: levelOf('dawn'), dawnProgress: 1, cottage: { doorX: 104 }, bowl: { x: 140 } }     // home again: the bowl by the door
+    homecoming: { backdrop: levelOf('dawn'), dawnProgress: 1, cottage: { doorX: 104 }, bowl: { x: 140 } },    // home again: the bowl by the door
+    woods: { backdrop: levelOf('night') }                                                    // the edge of the deep woods (M14)
 };
 
 /**
@@ -1685,7 +1968,9 @@ export const SPEAKERS: Readonly<Record<string, SpeakerDef>> = {
     // The owl (level 1's ending): calm, sly (lids half down: it has seen its prey).
     owl: { portrait: ASSETS.PORTRAIT_OWL.key, moods: { calm: 0, sly: 2 }, voice: [AUDIO.SFX.VOICE_OWL_1, AUDIO.SFX.VOICE_OWL_2, AUDIO.SFX.VOICE_OWL_3] },
     // The bear (level 3's den, M13 step 8): one face, grumpy even when calm; the roar opens the jaw wide.
-    bear: { portrait: ASSETS.PORTRAIT_BEAR.key, moods: { calm: 0, angry: 0 }, voice: [AUDIO.SFX.VOICE_BEAR_1, AUDIO.SFX.VOICE_BEAR_2, AUDIO.SFX.VOICE_BEAR_3] }
+    bear: { portrait: ASSETS.PORTRAIT_BEAR.key, moods: { calm: 0, angry: 0 }, voice: [AUDIO.SFX.VOICE_BEAR_1, AUDIO.SFX.VOICE_BEAR_2, AUDIO.SFX.VOICE_BEAR_3] },
+    // The firefly (the night, M14 step 10): one cheerful face, its tail aglow; a voice like a tiny bell.
+    firefly: { portrait: ASSETS.PORTRAIT_FIREFLY.key, moods: { calm: 0 }, voice: [AUDIO.SFX.VOICE_FIREFLY_1, AUDIO.SFX.VOICE_FIREFLY_2, AUDIO.SFX.VOICE_FIREFLY_3] }
 };
 
 /** The scripts (one step after another, see CutStep); a level plays them from `opening` and from Tiled `scene` rectangles. */
@@ -1749,19 +2034,22 @@ export const CUTSCENES: Readonly<Record<string, readonly ScriptStep[]>> = {
         { do: 'cue', cue: 'bird-start:off' },
         { do: 'wait', ms: 1000 }
     ],
-    // Level 3's way out (the Tiled `scene` on the shore): the blue bird lands on the boat's bow, chirps, says its piece,
-    // the cat chatters back and jumps in (the goal: the level is over the moment it lands in the boat).
-    'boat-bird': [
-        { do: 'walk', x: 'shore' },
+    // The dusk forest's way out since M14 (step 2; the Tiled `scene` before the deep woods): the blue bird lands on the path
+    // ahead, chirps and flies off over the trees into the woods; the cat calls after it, afraid of the dark in there, and
+    // walks in after it (the goal, in the dark gap: the level is over).
+    'bird-woods': [
+        { do: 'walk', x: 'edge' },
         { do: 'face', dir: 1 },
-        { do: 'cue', cue: 'bird-boat:in' },
+        { do: 'cue', cue: 'bird-woods:in' },
         { do: 'wait', ms: 1500 },
-        { do: 'cue', cue: 'bird-boat:chirp' },
-        { do: 'wait', ms: 500 },
+        { do: 'cue', cue: 'bird-woods:chirp' },
+        { do: 'wait', ms: 400 },
         { do: 'say', text: 'birdChip', who: 'bird' },
-        { do: 'say', text: 'catChatter', mood: 'chatter' },
+        { do: 'cue', cue: 'bird-woods:off' },
+        { do: 'wait', ms: 1100 },
+        { do: 'say', text: 'darkWoods', mood: 'sad' },
         { do: 'wait', ms: 300 },
-        { do: 'jump', x: 'goal' }
+        { do: 'walk', x: 'goal' }
     ],
     // Level 5's opening (step 9): from the boat (Tiled `place` boat) onto the jetty, a sniff of the air, the line.
     'jetty-home': [
@@ -1774,6 +2062,54 @@ export const CUTSCENES: Readonly<Record<string, readonly ScriptStep[]>> = {
         { do: 'pose', anim: ANIM.CAT_SNIFF, ms: 1400 },
         { do: 'pose', anim: null, ms: 300 },
         { do: 'say', text: 'smellHome', mood: 'happy' }
+    ],
+    // The night's opening (M14 step 10): a few steps into the dark (Tiled `place` web-near), a look back the way it came,
+    // then ahead at the little light in the web, the line. The cat frees the firefly itself (the claw).
+    'night-web': [
+        { do: 'wait', ms: 500 },
+        { do: 'walk', x: 'web-near' },
+        { do: 'wait', ms: 500 },
+        { do: 'face', dir: -1 },
+        { do: 'wait', ms: 700 },
+        { do: 'face', dir: 1 },
+        { do: 'wait', ms: 600 },
+        { do: 'say', text: 'nightDark', mood: 'sad' }
+    ],
+    // The web torn (M14 step 10): the firefly flies to the cat and thanks it; they go on together.
+    'firefly-free': [
+        { do: 'wait', ms: 700 },
+        { do: 'say', text: 'fireflyThanks', who: 'firefly' },
+        { do: 'say', text: 'fireflyHome', mood: 'sad' },
+        { do: 'say', text: 'fireflyTogether', who: 'firefly' },
+        { do: 'wait', ms: 200 }
+    ],
+    // The hill over the lake (the night's end): the swarm comes, the night lifts, the boat is seen down by the water.
+    'swarm-lake': [
+        { do: 'walk', x: 'hilltop' },
+        { do: 'face', dir: 1 },
+        { do: 'wait', ms: 500 },
+        { do: 'cue', cue: 'swarm' },
+        { do: 'wait', ms: 2400 },
+        { do: 'say', text: 'fireflySwarm', who: 'firefly' },
+        { do: 'wait', ms: 1200 },
+        { do: 'say', text: 'catBoat', mood: 'happy' },
+        { do: 'wait', ms: 200 }
+    ],
+    // Down at the shore (back from the dusk forest, M14): the bird lands on the boat's bow, chirps, the cat chatters back,
+    // the firefly sits on the lantern and the cat jumps into the boat (the goal: the level is over).
+    'boat-bird': [
+        { do: 'walk', x: 'shore' },
+        { do: 'face', dir: 1 },
+        { do: 'cue', cue: 'bird-boat:in' },
+        { do: 'wait', ms: 1500 },
+        { do: 'cue', cue: 'bird-boat:chirp' },
+        { do: 'wait', ms: 500 },
+        { do: 'say', text: 'birdChip', who: 'bird' },
+        { do: 'say', text: 'catChatter', mood: 'chatter' },
+        { do: 'say', text: 'fireflyLantern', who: 'firefly' },
+        { do: 'cue', cue: 'firefly-lantern' },
+        { do: 'wait', ms: 1000 },
+        { do: 'jump', x: 'goal' }
     ],
     // Level 3's opening (M13 step 8): the bear asleep in its den (zZz); the cat creeps down the tunnel toward the eye,
     // whispers, sneaks past it, kicks a pebble loose; the bear opens its eyes, the cat looks back, the bear rears up and
@@ -1881,6 +2217,33 @@ export const STORY_SHOTS: Partial<Record<StoryId, readonly BeatDef[]>> = {
                 cat: [
                     { t: 0, x: -30, y: G, anim: ANIM.CAT_RUN }, { t: 1800, x: 304, y: G, anim: ANIM.CAT_IDLE },
                     { t: 2900, x: 304, y: G, anim: ANIM.CAT_SLEEP }
+                ]
+            }
+        }
+    ],
+    night: [
+        // "The blue bird vanished among the trees of the deep woods." The bird flies on ahead into the trees, the cat runs
+        // after it and stops, looking up where it went.
+        {
+            set: 'woods', ms: 5200, dark: [0.15, 0.35],
+            actors: {
+                bird: [
+                    { t: 0, x: 200, y: 90, anim: ANIM.BIRD_FLY }, { t: 1200, x: 330, y: 70 }, { t: 2400, x: 470, y: 40 },
+                    { t: 2900, x: 520, y: 30 }
+                ],
+                cat: [
+                    { t: 0, x: -30, y: G, anim: ANIM.CAT_RUN }, { t: 2200, x: 250, y: G, anim: ANIM.CAT_IDLE }
+                ]
+            },
+            cues: [{ t: 400, event: 'chirp' }]
+        },
+        // "It was so dark in there that the cat could not see a step ahead." The dark closes in round the cat.
+        {
+            set: 'woods', ms: 5000, dark: [0.35, 0.92],
+            actors: {
+                cat: [
+                    { t: 0, x: 250, y: G, anim: ANIM.CAT_IDLE }, { t: 1600, x: 250, y: G, anim: ANIM.CAT_IDLE, flip: true },
+                    { t: 2800, x: 250, y: G, anim: ANIM.CAT_IDLE, flip: false }
                 ]
             }
         }

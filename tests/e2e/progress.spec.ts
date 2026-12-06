@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { LEVELS, PROGRESS, RESULTS, TITLE } from '../../src/config/constants';
+import { LEVELS, PROGRESS, RESULTS, TITLE, levelOf } from '../../src/config/constants';
 import { landmarks } from './landmarks';
 import { skipStory } from './flow';
 
@@ -101,4 +101,22 @@ test('with storage blocked the game starts at level 1 and finishing a level caus
     await onTitle(page);
     expect((await state(page)).title!.unlocked).toBe(1);
     expect(errors).toEqual([]);
+});
+
+test('M14: a save from the six levels that had reached the river keeps the river (now level 6), and the night before it', async ({ page }) => {
+    // Saved between M13 and M14: level 5 was the river, the level list's version 2.
+    await page.addInitScript(([k, o]) => {
+        if (!sessionStorage.getItem('seeded')) { localStorage.setItem(k, '5'); localStorage.setItem(o, '2'); sessionStorage.setItem('seeded', '1'); }
+    }, [PROGRESS.STORAGE_KEY, PROGRESS.ORDER_KEY]);
+    await page.goto('/');
+    await onTitle(page);
+    expect((await state(page)).title).toMatchObject({ unlocked: levelOf('river'), selected: levelOf('river') });
+    expect(await page.evaluate(([k, o]) => [localStorage.getItem(k), localStorage.getItem(o)], [PROGRESS.STORAGE_KEY, PROGRESS.ORDER_KEY]))
+        .toEqual([String(levelOf('river')), '3']);
+    await page.keyboard.press('ArrowLeft');
+    await wait(page, 100);
+    expect((await state(page)).title!.selected).toBe(levelOf('night'));
+    await page.reload();                                                    // a second visit moves nothing again
+    await onTitle(page);
+    expect((await state(page)).title!.unlocked).toBe(levelOf('river'));
 });

@@ -94,13 +94,24 @@ describe('a level put in between (M13)', () => {
         expect(migrateUnlocked(null, KEY, 'order', INSERTED)).toBe(1);
     });
 
-    it('the level list says where the bear came in, and clearing the progress keeps the version', () => {
+    it('the level list says where the bear and the night came in, and clearing the progress keeps the version', () => {
         expect(PROGRESS.INSERTED).toContainEqual({ version: 2, at: levelOf('bear') });
+        expect(PROGRESS.INSERTED).toContainEqual({ version: 3, at: levelOf('night') });
         expect(PROGRESS.ORDER_KEY).not.toBe(PROGRESS.STORAGE_KEY);
+    });
+
+    it('M14: a save from the six levels (version 2) or the five (version 1) keeps its level, and the night with a later one', () => {
+        const v2 = (n: number) => { const s = memory({ [KEY]: String(n), order: '2' }); migrateUnlocked(s, KEY, 'order', PROGRESS.INSERTED); return s.data; };
+        expect(v2(levelOf('dusk'))).toEqual({ [KEY]: String(levelOf('dusk')), order: '3' });         // had the dusk forest: still there
+        expect(v2(5)).toEqual({ [KEY]: String(levelOf('river')), order: '3' });                      // had the river (5): still the river (6)
+        expect(v2(6)).toEqual({ [KEY]: String(levelOf('dawn')), order: '3' });
+        const v1 = memory({ [KEY]: '4' });                                                           // the river of the five levels
+        migrateUnlocked(v1, KEY, 'order', PROGRESS.INSERTED);
+        expect(v1.data).toEqual({ [KEY]: String(levelOf('river')), order: '3' });
     });
 });
 
-describe('level ids (M13)', () => {
+describe('level ids (M13, M14)', () => {
     it('LEVELS lists the levels in LEVEL_ORDER, each id once', () => {
         expect(LEVELS.map(l => l.id)).toEqual([...LEVEL_ORDER]);
         expect(new Set(LEVEL_ORDER).size).toBe(LEVEL_ORDER.length);
@@ -111,6 +122,15 @@ describe('level ids (M13)', () => {
         expect(levelDef(levelOf('bear')).kind).toBe('chase');
         expect(levelScene(levelOf('bear'))).toBe('Chase');
         expect(levelScene(levelOf('river'))).toBe('River');
-        expect([levelOf('dusk'), levelOf('river'), levelOf('dawn')]).toEqual([4, 5, 6]);
+        expect([levelOf('dusk'), levelOf('night'), levelOf('river'), levelOf('dawn')]).toEqual([4, 5, 6, 7]);
+    });
+
+    it('the night in the deep woods is level 5, a platform level with its own map, between the dusk forest and the river', () => {
+        const night = levelDef(levelOf('night'));
+        expect(night.kind).toBe('platform');
+        expect(levelScene(levelOf('night'))).toBe('Game');
+        expect(night.kind === 'platform' && night.map).toBe('night');
+        expect(LEVEL_ORDER.indexOf('night')).toBe(LEVEL_ORDER.indexOf('dusk') + 1);
+        expect(LEVEL_ORDER.indexOf('river')).toBe(LEVEL_ORDER.indexOf('night') + 1);
     });
 });

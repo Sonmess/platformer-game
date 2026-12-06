@@ -111,7 +111,25 @@ export class SoundEffects
             [EV.CHASE_SLIDE, () => this.play(AUDIO.SFX.CHUTE)],
             [EV.CHASE_SLIDE_END, () => this.play(AUDIO.SFX.LAND)],
             [EV.CHASE_COLLAPSE, () => this.play(AUDIO.SFX.CAVE_IN)],
-            [EV.CHASE_ROCKFALL, () => this.play(AUDIO.SFX.ROCKFALL)]
+            [EV.CHASE_ROCKFALL, () => this.play(AUDIO.SFX.ROCKFALL)],
+            // The night in the deep woods (M14 step 9): the creatures only near the camera, like the snake.
+            [EV.FIREFLY_SCOUT, () => this.play(AUDIO.SFX.CHIME)],
+            [EV.FIREFLY_RELIGHT, () => this.play(AUDIO.SFX.CHIME)],
+            [EV.FIREFLY_FLASH, () => this.play(AUDIO.SFX.FIREFLY_FLASH)],
+            [EV.FIREFLY_DOUSE, () => this.play(AUDIO.SFX.DOUSE)],
+            [EV.WEB_TEAR, () => this.play(AUDIO.SFX.WEB_TEAR)],
+            [EV.FIREFLY_FREE, () => this.play(AUDIO.SFX.CHIME)],
+            [EV.FIREFLY_STUN, () => this.play(AUDIO.SFX.DOUSE)],
+            [EV.FIREFLY_PERCH, () => this.play(AUDIO.SFX.CHIME)],
+            [EV.HOLLOW_REVEAL, () => this.play(AUDIO.SFX.SECRET)],
+            [EV.SWARM_ARRIVE, () => this.play(AUDIO.SFX.SWARM)],
+            [EV.TOAD_AIM, (p: { x: number; y: number }) => this.playNear(AUDIO.SFX.CROAK, p)],
+            [EV.TOAD_LICK, (p: { x: number; y: number }) => this.playNear(AUDIO.SFX.TONGUE, p)],
+            [EV.SPIDER_TWITCH, (p: { x: number; y: number }) => this.playNear(AUDIO.SFX.SKITTER, p)],
+            [EV.SPIDER_DROP, (p: { x: number; y: number }) => this.playNear(AUDIO.SFX.SPIDER_DROP, p)],
+            [EV.MOTHS_SWARM, (p: { x: number; y: number }) => this.playNear(AUDIO.SFX.MOTHS, p)],
+            [EV.MOTHS_SCATTER, (p: { x: number; y: number }) => this.playNear(AUDIO.SFX.FLUTTER, p)],
+            [EV.GLOW_KINDLE, (p: { x: number; y: number; checkpoint: boolean }) => { if (!p.checkpoint) this.playNear(AUDIO.SFX.KINDLE, p); }]
         ];
         for (const [name, fn] of this.handlers) events.on(name, fn, this);
         scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {

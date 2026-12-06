@@ -104,6 +104,61 @@ test('restarting the dusk forest from its results 10× yields an identical initi
     }
 });
 
+test('restarting the night from its results 10× yields an identical initial state: dark, the mushrooms out, the fish hidden, the firefly free', async ({ page }) => {
+    test.setTimeout(300_000);
+    const L = landmarks(levelOf('night'));
+    const feet = (row: number) => row * TILE - PLAYER.HEIGHT / 2;
+    const snapshot = async () => {
+        const s = await state(page);
+        const f = s.firefly!;
+        return { levelNumber: s.levelNumber, player: s.player, deaths: s.deaths, lives: s.lives, coins: s.coins, coinsTotal: s.coinsTotal,
+            points: s.points, totalPoints: s.totalPoints, coinsLeft: s.coinsLeft, yarnsLeft: s.yarnsLeft, hud: s.hud,
+            checkpoint: s.checkpoint, checkpointGlow: s.checkpointGlow, crumbles: s.crumbles, platforms: s.platforms.length,
+            enemies: s.enemies.map(e => ({ kind: e.kind, scared: e.scared, harmful: e.harmful, gone: e.gone })),
+            glows: s.glows.map(g => g.phase), hollows: s.hollows, treasures: s.treasures.found, swarm: s.swarm, night: s.nightStrength,
+            lights: s.night!.lights.length, rims: s.night!.rims, web: s.web!.torn, moths: s.moths.map(m => m.phase),
+            firefly: { phase: f.phase, dark: f.dark, caught: f.caught, stunned: f.stunned }, cutscene: s.cutscene,
+            music: { track: s.music.track, instances: s.music.instances }, listeners: s.listeners, parallax: s.parallax };
+    };
+    await page.goto('/?play=night');
+    await playing(page);
+    await page.evaluate(() => window.__game!.wait(1200));                     // the firefly by the cat
+    const first = await snapshot();
+    const hollow = L.HOLLOWS[0], yarn = L.YARNS[0], feather = L.FEATHERS[0];
+    const lick = L.CUES.find(c => c.cue === 'toad-lick')!, hill = L.SCENES.find(c => c.script === 'swarm-lake')!;
+    for (let i = 0; i < 10; i++) {
+        // Dirty the run: the fish shown by a flash (mushrooms kindled on the way), the yarn ball and a feather, the toad's
+        // stun, a death in the dark, the swarm come and the night lifted (its scene skipped), then finish.
+        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [hollow.x - 8, feet(15)]);
+        await page.evaluate(() => window.__game!.wait(1200));
+        await page.evaluate(() => window.__game!.press(['meow'], 60));
+        await page.waitForFunction(() => window.__game!.getState().hollows[0].shown);
+        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [yarn.x, yarn.y]);
+        await page.waitForFunction(() => window.__game!.getState().player!.big);
+        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [feather.x, feather.y]);
+        await page.waitForFunction(() => window.__game!.getState().coins === 1);
+        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [lick.x - 8, feet(15)]);
+        await page.evaluate(() => window.__game!.press(['right'], 300));
+        await page.waitForFunction(() => window.__game!.getState().firefly!.stunned);
+        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [132 * TILE, 12 * TILE]);
+        await page.waitForFunction(() => window.__game!.getState().deaths >= 1 && !window.__game!.getState().player!.dying);
+        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [hill.x - 2 * TILE, feet(9)]);
+        await page.waitForFunction(() => window.__game!.getState().player!.onGround);
+        await page.evaluate(() => window.__game!.hold(['right']));
+        await page.waitForFunction(() => window.__game!.getState().cutscene !== null);
+        await page.evaluate(() => window.__game!.release(['right']));
+        await page.evaluate(() => window.__game!.press(['back'], 50));       // skip it: the night lifted at once
+        await page.waitForFunction(() => window.__game!.getState().cutscene === null && window.__game!.getState().nightStrength === 0);
+        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [L.GOAL.x, L.GOAL.y]);
+        await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
+        await page.evaluate(() => window.__game!.wait(700));                 // the results ignore keys for a moment
+        await page.evaluate(() => window.__game!.press(['replay'], 100));     // R: the same level again
+        await playing(page);
+        await page.evaluate(() => window.__game!.wait(1200));
+        expect(await snapshot(), `after restart ${i + 1}`).toEqual(first);
+    }
+});
+
 test('restarting the boat ride from its results 10× yields an identical start: moored, everything back in place', async ({ page }) => {
     test.setTimeout(300_000);
     const snapshot = async () => {
@@ -312,7 +367,7 @@ test('the dusk forest has its own sky and tinted forest layers, none of the lime
     expect(look.tints.slice(1)).toEqual(dusk.parallax.slice(1).map(l => l.tint));  // the forest layers are tinted
 });
 
-test('the dusk forest starts at the cave mouth and ends at the lake, where jumping into the boat finishes the level', async ({ page }) => {
+test('the dusk forest starts at the cave mouth and ends at the edge of the deep woods (M14), where walking into the dark finishes the level', async ({ page }) => {
     const L = landmarks(levelOf('dusk'));
     await page.goto('/?play=dusk');
     await playing(page);
@@ -324,16 +379,43 @@ test('the dusk forest starts at the cave mouth and ends at the lake, where jumpi
     expect(entrance).toEqual({ x: 0, y: 15 * TILE });                       // on the floor at the left edge
     const s = await state(page);
     expect(s.exit).not.toBeNull();
-    expect(s.exit!.right).toBe(L.LEVEL.width);                                // the lake fills the level's bottom-right corner
+    expect(s.exit!.right).toBe(L.LEVEL.width);                                // the woods fill the level's bottom-right corner
     expect(s.exit!.bottom).toBe(L.LEVEL.height);
-    expect(L.GOAL.x).toBeGreaterThan(189 * TILE);                             // the boat floats past the shore
-
-    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [188 * TILE, 15 * TILE - PLAYER.HEIGHT / 2]);
+    expect(L.GOAL.x).toBeGreaterThan(195 * TILE);                             // the goal is in the dark gap
+    // The ground runs on to the level's end (no lake any more): past the scene's trigger, the cat walks in.
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [192 * TILE, 15 * TILE - PLAYER.HEIGHT / 2]);
     await page.evaluate(() => window.__game!.wait(300));
-    await page.evaluate(() => { window.__game!.hold(['right']); window.__game!.press(['jump'], 300); });
+    expect((await state(page)).player!.onGround).toBe(true);
+    await page.evaluate(() => window.__game!.hold(['right']));
     await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
     await page.evaluate(() => window.__game!.release(['right']));
     expect((await state(page)).deaths).toBe(0);
+});
+
+test('M14: Enter on the dusk forest\'s results starts the night in the deep woods (level 5) with the same lives; its goal leads on to the boat ride', async ({ page }) => {
+    const NIGHT = levelOf('night'), RIVER = levelOf('river');
+    expect([levelOf('dusk') + 1, NIGHT + 1]).toEqual([NIGHT, RIVER]);
+    await page.goto('/?play=dusk');
+    await playing(page);
+    const lake = landmarks(levelOf('dusk')).GOAL;
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [lake.x, lake.y]);
+    await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
+    await page.evaluate(ms => window.__game!.wait(ms), RESULTS.INPUT_DELAY_MS);
+    await page.keyboard.press('Enter');
+    await playing(page);
+    let s = await state(page);
+    expect(s).toMatchObject({ levelNumber: NIGHT, levelName: levelDef(NIGHT).name, lives: 3, deaths: 0 });
+    // Through the night to its goal: the results, then the boat ride (the story scene by the lake on the way).
+    const goal = landmarks(NIGHT).GOAL;
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [goal.x, goal.y]);
+    await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
+    s = await state(page);
+    expect(s.levelNumber).toBe(NIGHT);
+    expect(s.finalScreen).toBe(false);
+    await page.evaluate(ms => window.__game!.wait(ms), RESULTS.INPUT_DELAY_MS);
+    await page.keyboard.press('Enter');
+    await skipStory(page);
+    await page.waitForFunction(n => window.__game!.getState().scene === 'River' && window.__game!.getState().levelNumber === n, RIVER);
 });
 
 test('restarting the last level (the dawn) 10× (game over, then Enter) yields an identical start: the boulder whole, the fish back, the owl waiting', async ({ page }) => {

@@ -1,7 +1,7 @@
 // Project-owned parallax backgrounds, drawn procedurally. Run: `node tools/parallax.mjs` → PNG layers in
 // public/assets/own/parallax/. Every layer repeats seamlessly sideways (shapes wrap around the width) and is as tall as a
 // level (272 px), pinned to the top of the screen. Cave, far to near: the cave wall, distant stalactites and
-// stalagmites, big columns, hanging roots. Dusk forest: the sky behind the tinted forest layers. Deterministic: the same script always writes the same files.
+// stalagmites, big columns, hanging roots. Dusk forest: the sky behind the tinted forest layers. Deep woods at night: trunk after trunk under the canopy. Deterministic: the same script always writes the same files.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
@@ -289,6 +289,133 @@ function dawnSun ()
     return { ...c, h: S };
 }
 
+// ── The deep woods at night (level 5, M14) ────────────────────────────────────────────────────
+// Under a canopy so dense the moon only gets through in thin shafts: trunk after trunk, far to near, each layer darker and
+// bigger. The level itself lies under the dark (only lights show it); the title screen shows these layers as they are.
+
+/** A tree trunk from the top of the layer to `foot`: swaying a little, bark lines, a moonlit left edge, roots spread at the foot. */
+function trunk (c, x0, width, foot, { fill, rim, bark, moss }, seed)
+{
+    for (let y = 0; y < foot; y++) {
+        const sway = Math.sin(y / (37 + seed % 11) + seed) * 1.5;
+        const flare = y > foot - 14 ? Math.pow((y - (foot - 14)) / 14, 2) * width * 0.7 : 0;   // the roots
+        const left = Math.round(x0 + sway - width / 2 - flare), right = Math.round(x0 + sway + width / 2 + flare);
+        for (let x = left; x <= right; x++) {
+            const edge = x === left ? rim : x === left + 1 && width > 6 ? mixHex(rim, fill, 0.5) : fill;
+            const line = width > 4 && (x - left) % 5 === 2 && hash(x - left, Math.floor(y / 6), seed) < 0.55;
+            const mossy = moss && x - left < width * 0.45 && y > foot * 0.45 && noise(x - left, y, 8, seed, 640) > 0.66 - (y / foot) * 0.12 && (x + y) % 3 !== 0;
+            c.put(x, y, mossy ? moss : line && edge === fill ? bark : edge);
+        }
+    }
+}
+
+/**
+ * The canopy along the top: a band of leaves with round clumps hanging from it down to about `depth` px, each clump's
+ * upper left lit faintly by the moon above.
+ */
+function canopy (c, depth, { fill, light }, seed)
+{
+    for (let x = 0; x < c.w; x++) for (let y = 0; y < depth * 0.45; y++) c.put(x, y, fill);
+    const clumps = Math.round(c.w / 22);
+    for (let i = 0; i < clumps; i++) {
+        const cx = (i + hash(i, seed) * 0.8) * c.w / clumps, r = 9 + hash(i, seed, 2) * depth * 0.3;
+        const cy = depth * 0.45 + hash(i, seed, 3) * depth * 0.35 - r * 0.4;
+        for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+            const d = Math.hypot(x, y * 1.2) / r + (hash(Math.round(cx + x), Math.round(cy + y), seed) - 0.5) * 0.18;
+            if (d > 1) continue;
+            const lit = d > 0.72 && x < 0 && y < 0 && (x + y) % 2 === 0;
+            c.put(cx + x, cy + y, lit ? light : fill);
+        }
+    }
+}
+
+/** A shaft of moonlight through a gap in the canopy: a thin dithered slant, fading toward the ground. */
+function moonbeam (c, x0, width, length, hex, strength)
+{
+    for (let y = 0; y < length; y++) for (let k = 0; k < width; k++) {
+        if ((k + y) % 2 === 1) continue;
+        c.put(x0 + k + y * 0.25, y, hex, strength * (1 - y / length));
+    }
+}
+
+/** Far behind: the night between the trunks, rows of thin far trunks, moonbeams, a few far fireflies. Opaque. */
+function nightBack ()
+{
+    const c = canvas(480);
+    bandedSky(c, [[0, '#06070f'], [0.4, '#0a0d1c'], [0.75, '#0d1222'], [0.9, '#0b0f1c'], [1, '#080a14']]);
+    for (let i = 0; i < 26; i++) {
+        const x = Math.floor(hash(i, 101) * c.w), w = 2 + Math.floor(hash(i, 102) * 4);
+        trunk(c, x, w, H, { fill: '#111628', rim: '#1a2238', bark: '#0e1222' }, i);
+    }
+    canopy(c, 40, { fill: '#080a14', light: '#141a30' }, 3);
+    for (const [x, w] of [[96, 10], [300, 7], [410, 5]]) moonbeam(c, x, w, 230, '#7080c0', 0.4);
+    for (let i = 0; i < 9; i++) c.put(Math.floor(hash(i, 103) * c.w), 90 + Math.floor(hash(i, 104) * 130), '#c8ff5a', 0.5);
+    return c;
+}
+
+/** Far trunks, closer together than the cave's columns, a leafy band over them and the dark forest floor. */
+function nightFar ()
+{
+    const c = canvas(512);
+    for (let i = 0; i < 11; i++) {
+        const x = i * 46 + hash(i, 111) * 26, w = 6 + Math.floor(hash(i, 112) * 6);
+        trunk(c, x, w, H - 18, { fill: '#141a2e', rim: '#25304e', bark: '#10142a' }, 20 + i);
+    }
+    canopy(c, 56, { fill: '#0d1422', light: '#1c2a46' }, 11);
+    for (const [x, w] of [[150, 12], [390, 8]]) moonbeam(c, x, w, 240, '#7a8ac8', 0.3);
+    for (let x = 0; x < c.w; x++) {
+        const top = H - 22 + Math.round(noise(x, 0, 32, 113, c.w) * 6);
+        for (let y = top; y < H; y++) c.put(x, y, y === top ? '#1a2a36' : '#0d1420');
+    }
+    return c;
+}
+
+/** Big mossy trunks with roots, hanging moss strands, a few glowing mushrooms at their feet. */
+function nightMid ()
+{
+    const c = canvas(640);
+    const look = { fill: '#182033', rim: '#344a6a', bark: '#121828', moss: '#1f3a3c' };
+    for (const [x, w, i] of [[70, 18, 0], [250, 24, 1], [410, 14, 2], [560, 20, 3]]) {
+        trunk(c, x, w, H - 8, look, 40 + i);
+        for (const [dx, dy] of [[-w, -2], [w * 0.8, 0], [-w * 0.4, 1]]) {        // glowing caps among the roots
+            const mx = Math.round(x + dx), my = H - 10 + dy;
+            glow(c, mx, my - 1, 6, '#8ff5e4', 0.25);
+            for (const [ox, oy, col] of [[-1, 0, '#8ff5e4'], [0, 0, '#c8fff4'], [1, 0, '#8ff5e4'], [0, 1, '#d8efe4']]) c.put(mx + ox, my + oy, col);
+        }
+    }
+    canopy(c, 64, { fill: '#0f1826', light: '#1e3044' }, 21);
+    for (let i = 0; i < 14; i++) {                                               // moss hanging from the canopy
+        const x = Math.floor(hash(i, 121) * c.w), len = 20 + Math.floor(hash(i, 122) * 50);
+        for (let y = 40; y < 40 + len; y++) c.put(x + Math.round(Math.sin(y / 6 + i) * 0.6), y, y > 40 + len - 4 ? '#2e5a50' : '#1e3a38');
+    }
+    return c;
+}
+
+/** Close by, nearly black: huge trunks at the edges of the view and vines, ferns along the bottom. */
+function nightNear ()
+{
+    const c = canvas(704);
+    const look = { fill: '#090b12', rim: '#161c2c', bark: '#07080e' };
+    for (const [x, w, i] of [[120, 40, 0], [520, 30, 1]]) trunk(c, x, w, H, look, 60 + i);
+    for (let i = 0; i < 5; i++) {                                                 // vines hanging down
+        let x = 230 + i * 70 + hash(i, 131) * 30;
+        const len = 60 + hash(i, 132) * 100;
+        for (let y = 0; y < len; y++) {
+            x += Math.sin(y / (11 + i)) * 0.3;
+            c.put(x, y, '#0c1210');
+            if (hash(y, i, 133) < 0.08) { c.put(x - 1, y + 1, '#0f1a16'); c.put(x + 1, y + 2, '#0f1a16'); }
+        }
+    }
+    for (let i = 0; i < 9; i++) {                                                 // ferns: fans of fronds from the floor
+        const fx = 20 + i * 78 + hash(i, 134) * 30;
+        for (let f = -3; f <= 3; f++) {
+            const len = 16 + hash(i, f, 135) * 10;
+            for (let k = 0; k < len; k++) c.put(fx + f * k * 0.35, H - 1 - k * (1 - Math.abs(f) * 0.12), '#0a100e');
+        }
+    }
+    return c;
+}
+
 // ── PNG ──────────────────────────────────────────────────────────────────────────────────────
 function png ({ w, data, h = H })
 {
@@ -309,7 +436,7 @@ function png ({ w, data, h = H })
 
 const OUT = process.argv[2] ?? 'public/assets/own/parallax';
 mkdirSync(OUT, { recursive: true });
-for (const [name, draw] of [['cave-back', back], ['cave-far', far], ['cave-mid', mid], ['cave-near', near], ['dusk-sky', duskSky], ['dawn-sky-night', dawnSkyNight], ['dawn-sky-day', dawnSkyDay], ['dawn-sun', dawnSun]]) {
+for (const [name, draw] of [['cave-back', back], ['cave-far', far], ['cave-mid', mid], ['cave-near', near], ['dusk-sky', duskSky], ['dawn-sky-night', dawnSkyNight], ['dawn-sky-day', dawnSkyDay], ['dawn-sun', dawnSun], ['night-back', nightBack], ['night-far', nightFar], ['night-mid', nightMid], ['night-near', nightNear]]) {
     const layer = draw();
     writeFileSync(`${OUT}/${name}.png`, png(layer));
     console.log(`${OUT}/${name}.png  ${layer.w}×${layer.h ?? H}`);

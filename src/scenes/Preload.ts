@@ -1,5 +1,5 @@
 import { Scene } from 'phaser';
-import { ANIM, ASSETS, AUDIO, BOULDER, audioUrls, BIRD_ANIMS, FEATHER_SHEET, FEATHERS, HOME, LEVEL_ORDER, PLATFORM_LEVELS, PROGRESS, RIVER, SETTINGS, TREASURE, levelOf, levelScene, type LevelId, CHASE } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, BOULDER, audioUrls, BIRD_ANIMS, FEATHER_SHEET, FEATHERS, HOME, LEVEL_ORDER, PLATFORM_LEVELS, PROGRESS, RIVER, SETTINGS, TREASURE, levelOf, levelScene, type LevelId, CHASE, FIREFLY, WEB, HOLLOW, MOTHS, GLOW, TOAD, SPIDER } from '../config/constants';
 import { audioFormats, chooseFormat, trimMp3Buffers } from '../systems/audioTrim';
 import { browserStore, migrateUnlocked } from '../core/progress';
 import { loadSettings, playerSettings } from '../core/settings';
@@ -106,6 +106,10 @@ export class Preload extends Scene
         const RUN = CHASE.ART;
         for (const sh of [RUN.CAT, RUN.BEAR, RUN.CRYSTAL, RUN.BAT]) this.load.spritesheet(sh.key, sh.url, { frameWidth: sh.frameWidth, frameHeight: sh.frameHeight });
         for (const img of [RUN.BOULDER, RUN.PEBBLES, RUN.ROOT, RUN.STALAGMITE, RUN.COLUMN, RUN.DRIPS, RUN.RUBBLE, RUN.ROCK]) this.load.image(img.key, img.url);
+        // The night in the deep woods (tools/night.mjs, M14 step 9).
+        for (const sh of [FIREFLY.LOOK.SPRITE, MOTHS.LOOK, GLOW.LOOK.SMALL, GLOW.LOOK.BIG, WEB.ART, ASSETS.PORTRAIT_FIREFLY, HOLLOW.ART]) this.load.spritesheet(sh.key, sh.url, { frameWidth: sh.frameWidth, frameHeight: sh.frameHeight });
+        for (const key of [...Object.values(TOAD.LOOK.KEYS)]) this.load.image(key, TOAD.LOOK.URL + key + '.png');
+        for (const key of [...Object.values(SPIDER.LOOK.KEYS)]) this.load.image(key, SPIDER.LOOK.URL + key + '.png');
         const formats = audioFormats();
         chooseFormat(this.game, formats);
         for (const sound of firstSounds()) this.load.audio(sound.key, audioUrls(sound.url, formats));

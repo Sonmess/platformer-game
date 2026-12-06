@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { LEVEL_ORDER, LEVELS, PLAYER, TILE } from '../../src/config/constants';
+import { LEVEL_ORDER, LEVELS, PLAYER, TILE, levelOf } from '../../src/config/constants';
 import { landmarks } from './landmarks';
 
 // references/qa.md: steady ~60 FPS; flag drops below ~55 after a few seconds of play.
@@ -49,6 +49,27 @@ test('holds ~60 FPS during the owl boss fight', async ({ page }) => {
     expect(Math.min(...fps)).toBeGreaterThan(55);
 });
 
+// The night's end (M14): the dark layer, the moonlit rims, the glowing mushrooms and 28 fireflies of the swarm flying in
+// while the night lifts.
+test('holds ~60 FPS at the night\'s end while the swarm comes and the dark lifts', async ({ page }) => {
+    const hill = landmarks(levelOf('night')).SCENES.find(c => c.script === 'swarm-lake')!;
+    await page.goto('/?play=night');
+    await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [hill.x - 2 * TILE, 9 * TILE - PLAYER.HEIGHT / 2]);
+    await page.waitForFunction(() => window.__game!.getState().player!.onGround);
+    const { fps, lift } = await page.evaluate(async () => {
+        const g = window.__game!;
+        g.hold(['right']);
+        while (!g.getState().cutscene) await g.wait(16);
+        g.release(['right']);
+        const samples: number[] = [];
+        for (let i = 0; i < 12; i++) { await g.wait(500); samples.push(g.game.loop.actualFps); }
+        return { fps: samples.slice(4), lift: g.getState().swarm!.lift };
+    });
+    expect(lift).toBeGreaterThan(0);                                            // the swarm really came
+    expect(Math.min(...fps)).toBeGreaterThan(55);
+});
+
 // The title screen holds every platform level's background (M8): two drawn at once while one fades into the next.
 test('holds ~60 FPS on the title while the backgrounds fade from one level into the next', async ({ page }) => {
     await page.goto('/');
@@ -62,11 +83,12 @@ test('holds ~60 FPS on the title while the backgrounds fade from one level into 
     expect(Math.min(...fps)).toBeGreaterThan(55);
 });
 
-// On a phone held sideways (M9): the touch buttons drawn over the level, on the platforms and on the boat.
+// On a phone held sideways (M9): the touch buttons drawn over the level, on the platforms, on the boat and in the dark
+// of the deep woods (M14: the dark layer redrawn every frame).
 test.describe('on a phone', () => {
     test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
-    for (const level of [1, 4]) test(`holds ~60 FPS with the touch buttons in level ${level}`, async ({ page }) => {
+    for (const level of ['forest', 'river', 'night']) test(`holds ~60 FPS with the touch buttons in the level ${level}`, async ({ page }) => {
         await page.goto(`/?play=${level}`);
         await page.waitForFunction(() => window.__game?.getState().player?.onGround === true || window.__game?.getState().river != null);
         expect((await page.evaluate(() => window.__game!.getState().touch.visible))).toBe(true);

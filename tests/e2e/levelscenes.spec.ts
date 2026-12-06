@@ -13,7 +13,6 @@ const wait = (page: Page, ms: number) => page.evaluate(d => window.__game!.wait(
 const press = (page: Page, key: 'confirm' | 'back' | 'right', ms = 50) =>
     page.evaluate(([k, m]) => window.__game!.press([k as 'confirm'], m as number), [key, ms] as const);
 const birdOf = (s: Awaited<ReturnType<typeof state>>, id: string) => s.birds.find(b => b.id === id)!;
-const CHATTER = SPEAKERS.cat.moodVoice!.chatter.map(v => v.key);
 const BIRD_VOICE = SPEAKERS.bird.voice.map(v => v.key);
 
 /** Level `n` unlocked, Play on the title: the story scene before it, if it has one (Esc), then the level on a new game. */
@@ -62,7 +61,7 @@ test('the dusk forest opens out of the cave: the glint, the bird flies on, no li
     expect(s.cutscene).toMatchObject({ id: 'dusk-arrive' });
     const spawnX = s.checkpoint.x;
     expect(birdOf(s, 'bird-start')).toMatchObject({ phase: 'perched', visible: true });
-    expect(birdOf(s, 'bird-boat')).toMatchObject({ phase: 'away', visible: false });     // that one comes later
+    expect(birdOf(s, 'bird-woods')).toMatchObject({ phase: 'away', visible: false });    // that one comes later
 
     const { seen, s: end } = await watch(page);
     s = end;
@@ -99,7 +98,7 @@ test('the dusk forest: Esc skips the opening — the cat at the spawn, the bird 
     expect(birdOf(s, 'bird-start').visible).toBe(false);
 });
 
-test('the dusk forest ends with the bird on the boat: it chirps, the cat chatters back and jumps in', async ({ page }) => {
+test('the dusk forest ends at the deep woods (M14): the bird lands, chirps and flies off into them; the cat calls after it and walks into the dark', async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto('/?play=dusk');
     await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
@@ -107,20 +106,19 @@ test('the dusk forest ends with the bird on the boat: it chirps, the cat chatter
     await wait(page, 200);
     await press(page, 'right', 300);
     await page.waitForFunction(() => window.__game!.getState().cutscene !== null);
-    expect((await state(page)).cutscene).toMatchObject({ id: 'boat-bird' });
+    expect((await state(page)).cutscene).toMatchObject({ id: 'bird-woods' });
 
     const { seen, s } = await watch(page);
-    expect(seen.birds).toEqual(new Set(['bird-start:away', 'bird-boat:away', 'bird-boat:arriving', 'bird-boat:perched']));
-    expect(seen.lines).toEqual([{ text: 'birdChip', who: 'bird', mood: 'calm' }, { text: 'catChatter', who: 'cat', mood: 'chatter' }]);
+    expect([...seen.birds]).toEqual(expect.arrayContaining(['bird-woods:away', 'bird-woods:arriving', 'bird-woods:perched', 'bird-woods:leaving']));
+    expect(seen.lines).toEqual([{ text: 'birdChip', who: 'bird', mood: 'calm' }, { text: 'darkWoods', who: 'cat', mood: 'sad' }]);
     await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
     const after = await state(page);
     expect(after.sfx).toContain(AUDIO.SFX.CHIRP.key);
     expect(after.sfx.some(k => BIRD_VOICE.includes(k))).toBe(true);
-    expect(after.sfx.some(k => CHATTER.includes(k))).toBe(true);           // "ekekek" in its chattering voice
-    expect(s.cutsceneLog.ended.at(-1)).toEqual({ id: 'boat-bird', skipped: false });
+    expect(s.cutsceneLog.ended.at(-1)).toEqual({ id: 'bird-woods', skipped: false });
 });
 
-test('the dusk forest: Esc on the shore skips into the boat — the level is over', async ({ page }) => {
+test('the dusk forest: Esc before the deep woods skips into them — the level is over', async ({ page }) => {
     await page.goto('/?play=dusk');
     await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
     await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [183.5 * TILE, 15 * TILE - PLAYER.HEIGHT / 2]);
@@ -129,7 +127,7 @@ test('the dusk forest: Esc on the shore skips into the boat — the level is ove
     await page.waitForFunction(() => window.__game!.getState().cutscene?.line?.text === 'birdChip');
     await press(page, 'back');
     await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
-    expect((await state(page)).cutsceneLog.ended.at(-1)).toEqual({ id: 'boat-bird', skipped: true });
+    expect((await state(page)).cutsceneLog.ended.at(-1)).toEqual({ id: 'bird-woods', skipped: true });
 });
 
 test('the dawn opens with the hop off the boat, a sniff of the air and the line (no story scene first); then it plays', async ({ page }) => {

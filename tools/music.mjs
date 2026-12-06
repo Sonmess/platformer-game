@@ -1,4 +1,4 @@
-// Project-owned 8-bit music. Run: `node tools/music.mjs` → tools/out/music/forest.wav, cave.wav, dusk.wav, river.wav,
+// Project-owned 8-bit music. Run: `node tools/music.mjs` → tools/out/music/forest.wav, cave.wav, dusk.wav, night.wav, river.wav,
 // dawn.wav, boss.wav, chase.wav, title.wav, ending.wav (not in git), then tools/encode.mjs makes the .ogg + .mp3 the game loads
 // (public/assets/own/music/).
 // Forest: a calm loop, 12 bars at 96 BPM (30 s) over Am–F–C–G. Bars 1–4 are bass + arpeggio only,
@@ -162,6 +162,66 @@ function duskTrack ()
         if (b === 2 || b === 6) {
             out.push(note({ wave: 'triangle', from: hz(67), to: hz(66), at: t0 + 2 * beat, dur: 0.28, vol: 0.22, attack: 0.04, decay: 1, vibrato: [5, 0.01] }));
             out.push(note({ wave: 'triangle', from: hz(64), to: hz(62), at: t0 + 2 * beat + 0.36, dur: 0.45, vol: 0.2, attack: 0.04, decay: 1.2, vibrato: [5, 0.012] }));
+        }
+    }
+    return { notes: out, length: bars * bar };
+}
+
+/**
+ * The night in the deep woods (M14 step 9): 8 bars at 60 BPM (32 s) in E minor, Em–Cmaj7–Am–B7sus, very quiet. A low
+ * pad breathes under each chord, a soft bass on the bar, and high up a sparse glassy motif (the firefly's bell) answered by
+ * its own echo; crickets fill the dark (two voices, uneven trills on almost every beat), a far frog now and then, and once
+ * an owl. Slow enough to feel careful, calm enough not to frighten.
+ */
+function nightTrack ()
+{
+    const bpm = 60, beat = 60 / bpm, bar = 4 * beat, bars = 8;
+    const chords = [{ notes: [52, 55, 59], bass: 40 }, { notes: [48, 52, 55, 59], bass: 36 }, { notes: [45, 48, 52], bass: 33 }, { notes: [47, 52, 54, 57], bass: 35 }];
+    // The bell: [midi, beats] per bar (0 = rest), high and sparse, E minor pentatonic.
+    const bell = {
+        0: [[0, 2], [83, 1], [86, 1]],
+        1: [[88, 2], [0, 2]],
+        2: [[0, 1], [81, 1], [83, 1], [0, 1]],
+        3: [[78, 3], [0, 1]],
+        4: [[0, 2], [86, 1], [88, 1]],
+        5: [[91, 1.5], [88, 0.5], [0, 2]],
+        6: [[0, 1], [84, 1], [83, 1], [81, 1]],
+        7: [[83, 3], [0, 1]]
+    };
+    const out = [];
+    for (let b = 0; b < bars; b++) {
+        const t0 = b * bar, c = chords[b % chords.length];
+        // The pad: the chord swelling in and out, very soft; the bass under it.
+        for (const m of c.notes) out.push(note({ wave: 'triangle', from: hz(m), at: t0, dur: bar * 0.99, vol: 0.09, attack: 1.2, decay: 0.3 }));
+        out.push(note({ wave: 'triangle', from: hz(c.bass), at: t0, dur: bar * 0.95, vol: 0.34, attack: 0.3, decay: 0.5 }));
+        out.push(note({ wave: 'triangle', from: hz(c.bass + 7), at: t0 + 2.5 * beat, dur: 1.4 * beat, vol: 0.16, attack: 0.2, decay: 0.8 }));
+        // The bell: a glassy pluck with a quiet echo a beat and a half later.
+        let at = t0;
+        for (const [midi, beats] of bell[b]) {
+            if (midi) {
+                out.push(note({ wave: 'triangle', from: hz(midi), at, dur: Math.min(beats, 1.5) * beat, vol: 0.14, attack: 0.004, decay: 2.6 }));
+                out.push(note({ from: hz(midi) * 2, at, dur: 0.05, vol: 0.025, duty: 0.125, decay: 3 }));
+                out.push(note({ wave: 'triangle', from: hz(midi), at: at + 1.5 * beat, dur: beat, vol: 0.045, decay: 2.6 }));
+            }
+            at += beats * beat;
+        }
+        // Crickets: two voices, trills of 3-4 chirps, a little off the beat each time.
+        for (let q = 0; q < 4; q++) {
+            for (const [pitch, off, voice] of [[4800, 0.15, 0], [4300, 0.62, 1]]) {
+                if ((b * 4 + q + voice) % 5 === 4) continue;                  // a gap now and then
+                const n = 3 + ((b + q + voice) % 2), when = t0 + (q + off + ((b * 7 + q * 3) % 5) * 0.03) * beat;
+                for (let k = 0; k < n; k++) out.push(note({ from: pitch, to: pitch * 0.97, at: when + k * 0.05, dur: 0.03, vol: voice ? 0.022 : 0.03, duty: 0.25, decay: 1.5 }));
+            }
+        }
+        // A far frog: two low croaks.
+        if (b === 1 || b === 5) {
+            for (const d of [0, 0.32]) out.push(note({ from: 130, to: 105, at: t0 + 1.25 * beat + d, dur: 0.16, vol: 0.06, duty: 0.3, attack: 0.01, decay: 1.2, vibrato: [30, 0.06] }));
+        }
+        // An owl, once in the loop: "hoo … hoo-hoo", far off.
+        if (b === 3) {
+            out.push(note({ wave: 'triangle', from: hz(64), to: hz(63), at: t0 + 1 * beat, dur: 0.4, vol: 0.13, attack: 0.05, decay: 1, vibrato: [5, 0.01] }));
+            out.push(note({ wave: 'triangle', from: hz(62), to: hz(61), at: t0 + 1.8 * beat, dur: 0.25, vol: 0.11, attack: 0.04, decay: 1.2, vibrato: [5, 0.012] }));
+            out.push(note({ wave: 'triangle', from: hz(62), to: hz(60), at: t0 + 2.15 * beat, dur: 0.4, vol: 0.11, attack: 0.04, decay: 1.2, vibrato: [5, 0.012] }));
         }
     }
     return { notes: out, length: bars * bar };
@@ -437,7 +497,7 @@ function chaseTrack ()
 
 const OUT = `${WAV_DIR}/music`;
 mkdirSync(OUT, { recursive: true });
-for (const [name, track] of [['forest', { notes, length: BARS * BAR }], ['cave', caveTrack()], ['dusk', duskTrack()], ['river', riverTrack()], ['dawn', dawnTrack()], ['boss', bossTrack()], ['chase', chaseTrack()], ['title', titleTrack()], ['ending', endingTrack()]]) {
+for (const [name, track] of [['forest', { notes, length: BARS * BAR }], ['cave', caveTrack()], ['dusk', duskTrack()], ['night', nightTrack()], ['river', riverTrack()], ['dawn', dawnTrack()], ['boss', bossTrack()], ['chase', chaseTrack()], ['title', titleTrack()], ['ending', endingTrack()]]) {
     const file = `${OUT}/${name}.wav`;
     const bytes = wav(render(track.notes, { length: track.length, loop: true }));
     writeFileSync(file, bytes);

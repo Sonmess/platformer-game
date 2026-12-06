@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CHASE, CUTSCENES, GAME, PROGRESS, RIVER, levelDef } from './config/constants';
+import { CHASE, CUTSCENES, GAME, NIGHT, PROGRESS, RIVER, levelDef } from './config/constants';
 import { browserStore, loadFound } from './core/progress';
 import { state } from './core/state';
 import type { Game } from './scenes/Game';
@@ -17,6 +17,8 @@ import { EV, events } from './core/events';
 import type { CutStep } from './core/cutscene';
 import { Snake } from './entities/Snake';
 import { Bat } from './entities/Bat';
+import { Toad } from './entities/Toad';
+import { Spider } from './entities/Spider';
 import { sfxLog } from './systems/Audio';
 import { playerSettings } from './core/settings';
 import { shownTapTargets } from './systems/tap';
@@ -96,6 +98,8 @@ export interface GameState {
     treasures: { found: number; total: number; saved: string[]; left: number };
     /** Secret rooms in level order: is the cat inside, and the fake rock's alpha (1 = looks solid). */
     secrets: { inside: boolean; alpha: number; dust: number }[];
+    /** The dark of the deep woods (M14): its darkness, the lights (circles in world px) and the glowing eyes drawn on the last frame, the moonlit rim edges; null in a level that is not dark. */
+    night: { alpha: number; lights: { x: number; y: number; radius: number }[]; eyes: { kind: string; x: number; y: number; alpha: number }[]; rims: number } | null;
     /** The level's way out around the goal (the cave): the image's bounds and live fireflies; null when there is none. */
     exit: { left: number; right: number; top: number; bottom: number; fireflies: number } | null;
     /** Boulders closing hidden rooms (level order): claw hits taken, broken open. */
@@ -166,6 +170,23 @@ export interface GameState {
     perchOwl: { phase: string; x: number; y: number; frame: string; facing: number; visible: boolean; zzz: number } | null;
     /** The blue bird(s) of the level's little scenes (M12 step 9), in map order. */
     birds: { id: string; phase: string; x: number; y: number; facing: number; visible: boolean }[];
+    /** The firefly of the deep woods (M14), null in other levels. `path` = the path it scouts (-1 = none). */
+    firefly: { x: number; y: number; phase: string; radius: number; flashing: boolean; path: number; dark: boolean; caught: boolean; stunned: boolean } | null;
+    /** The spider web at the night's start (M14 step 10): torn or whole, where it stands and where the firefly hangs. */
+    web: { torn: boolean; x: number; catchY: number; box: { left: number; right: number; top: number; bottom: number } } | null;
+    /** M14 step 11: hollow trees (the opening, shown by a flash yet); the swarm at the night's end (null elsewhere); how dark the night is (1 … 0 lifted). */
+    hollows: { x: number; y: number; shown: boolean }[];
+    swarm: { arrived: boolean; gathered: number; lift: number; dots: number } | null;
+    nightStrength: number | null;
+    /** Toads (M14 step 6), level order (also last in `enemies`): the tongue's phase, how far out it is (0..1), its tip. */
+    /** Spiders (M14 step 7), level order (also in `enemies`, before the toads): offset below the anchor, the lowest it drops to. */
+    spiders: { x: number; y: number; phase: string; offset: number; bottom: number; gone: boolean; scared: boolean; harmful: boolean }[];
+    /** Swarms of moths (M14 step 8), level order: `dim` 0..1 (the firefly's light loses MOTHS.DIM.SHARE at 1), moths drawn. */
+    moths: { phase: string; x: number; y: number; dim: number; count: number }[];
+    toads: { x: number; y: number; phase: string; reach: number; tip: { x: number; y: number }; gone: boolean; scared: boolean }[];
+    /** Glowing mushrooms (M14 step 5), level order; `strength` 0..1. `checkpointGlow`: per checkpoint, its mushrooms glow. */
+    glows: { x: number; y: number; phase: string; strength: number }[];
+    checkpointGlow: boolean[];
     /** "Mačka je doma!" (the Ending scene) while shown: the journey's summary lines, and whether the credits replaced it. */
     ending: { lines: string[]; credits: boolean } | null;
     /**
@@ -240,8 +261,8 @@ export interface GameState {
         /** Beavers in route order: across, distance, which way they swim, under water (after a meow), harmful. */
         beavers: { x: number; z: number; dir: number; diving: boolean; surfacing: boolean; harmful: boolean }[]; things: { type: string; x: number; z: number; width: number; value: number }[];
         /** The art: the boat's frame (0 straight, 1 leaning left, 2 right), shown (blinking), red (crash); bank decorations
-         *  drawn; per thing: drawn now, and a buoy's frame (1 = lantern lit). */
-        art: { boatFrame: number; boatVisible: boolean; boatTinted: boolean; banks: number; things: { visible: boolean; frame: number }[] } } | null;
+         *  drawn; per thing: drawn now, and a buoy's frame (1 = lantern lit); the firefly on the boat's lantern shown (M14). */
+        art: { boatFrame: number; boatVisible: boolean; boatTinted: boolean; banks: number; things: { visible: boolean; frame: number }[]; lanternFirefly: boolean } } | null;
 }
 
 export interface GameTestApi {
@@ -362,7 +383,7 @@ export function installTestApi (game: Phaser.Game): void
                 meow: { cooldownMs: p?.meowCooldown.remainingMs ?? r?.meowCooldown.remainingMs ?? 0, count: meowLog.count, last: meowLog.last },
                 claw: { cooldownMs: p?.clawCooldown.remainingMs ?? 0, count: clawLog.count, last: clawLog.last },
                 checkpoint: { ...state.checkpoint },
-                enemies: g?.enemies.map(e => ({ kind: e.kind, x: e.x, y: e.y, dir: e.dir, scared: e.scared, scaredMs: e.scaredMs, harmful: e.harmful, anim: e.sprite.texture.key, gone: e.gone, spriteAlpha: e.sprite.alpha, phase: e instanceof Snake || e instanceof Bat ? e.phase : null, cloud: e instanceof Snake ? e.cloud : null })) ?? [],
+                enemies: g?.enemies.map(e => ({ kind: e.kind, x: e.x, y: e.y, dir: e.dir, scared: e.scared, scaredMs: e.scaredMs, harmful: e.harmful, anim: e.sprite.texture.key, gone: e.gone, spriteAlpha: e.sprite.alpha, phase: e instanceof Snake || e instanceof Bat || e instanceof Toad || e instanceof Spider ? e.phase : null, cloud: e instanceof Snake ? e.cloud : null })) ?? [],
                 platforms: g?.platforms.map(p => ({ x: p.x, y: p.y, width: p.width, vx: p.body.velocity.x, vy: p.body.velocity.y, drawX: p.image.x, drawY: p.image.y })) ?? [],
                 crumbles: g?.crumbles.map(c => ({ x: c.x, y: c.y, width: c.width, phase: c.phase, solid: c.solid, imageX: c.image.x, imageY: c.image.y, visible: c.image.visible })) ?? [],
                 climbables: g?.climbables.map(c => ({ kind: c.kind, x: c.x, y: c.y, width: c.width, height: c.height })) ?? [],
@@ -370,6 +391,7 @@ export function installTestApi (game: Phaser.Game): void
                 stalactites: g?.stalactites.map(s => ({ x: s.x, y: s.y, phase: s.phase, dropPx: s.dropPx, visible: s.image.visible })) ?? [],
                 treasures: { found: state.treasures, total: state.treasuresTotal, saved: loadFound(browserStore(), PROGRESS.TREASURES_KEY), left: g?.treasures.countActive() ?? 0 },
                 secrets: g?.secrets.map(s => ({ inside: s.inside, alpha: s.alpha, dust: s.dust.getAliveParticleCount() })) ?? [],
+                night: g?.darkness ? { alpha: NIGHT.ALPHA, lights: g.darkness.lights.map(l => ({ ...l })), eyes: g.darkness.drawnEyes.map(e => ({ ...e })), rims: g.darkness.rimCount } : null,
                 exit: g?.exit ? (() => { const b = g.exit.image.getBounds(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, fireflies: g.exit.fireflies?.getAliveParticleCount() ?? 0 }; })() : null,
                 campfiresLit: g?.checkpoints.map(c => c.lit) ?? [],
                 boulders: g?.boulders.map(b => ({ hits: b.hits, broken: b.broken })) ?? [],
@@ -408,6 +430,16 @@ export function installTestApi (game: Phaser.Game): void
                 zzz: g?.snore?.count ?? c?.snore?.count ?? 0,
                 perchOwl: g?.perchOwl ? { phase: g.perchOwl.logic.phase, x: g.perchOwl.logic.x, y: g.perchOwl.logic.y, frame: g.perchOwl.logic.frame, facing: g.perchOwl.logic.facing, visible: g.perchOwl.sprite.visible, zzz: g.perchOwl.zzz } : null,
                 cutsceneLog: { started: [...cutsceneLog.started], ended: cutsceneLog.ended.map(e => ({ ...e })), cues: cutsceneLog.cues.map(e => ({ ...e })), glints: cutsceneLog.glints },
+                spiders: (g?.spiders ?? []).map(s => ({ x: s.x, y: s.y, phase: s.phase, offset: s.drop.offset, bottom: s.drop.bottom, gone: s.gone, scared: s.scared, harmful: s.harmful })),
+                moths: (g?.swarms ?? []).map(m => ({ phase: m.phase, x: m.logic.center.x, y: m.logic.center.y, dim: m.logic.dim, count: m.logic.moths().length })),
+                toads: (g?.toads ?? []).map(t => ({ x: t.x, y: t.y, phase: t.phase, reach: t.tongue.reach, tip: t.tongue.tip(t.mouth), gone: t.gone, scared: t.scared })),
+                glows: (g?.glows ?? []).map(m => ({ x: m.x, y: m.y, phase: m.logic.phase, strength: m.logic.strength })),
+                checkpointGlow: g?.checkpoints.map(c => c.glowing) ?? [],
+                firefly: g?.firefly ? (f => ({ x: f.x, y: f.y, phase: f.phase, radius: f.radius, flashing: f.flashing, path: f.path, dark: f.dark, caught: f.caught, stunned: f.stunnedNow }))(g.firefly.logic) : null,
+                hollows: g?.hollows.map(h => ({ x: h.opening.x, y: h.opening.y, shown: h.logic.shown })) ?? [],
+                swarm: g?.swarm ? { arrived: g.swarm.logic.arrived, gathered: g.swarm.logic.gathered, lift: g.swarm.logic.lift, dots: g.swarm.logic.dots().length } : null,
+                nightStrength: g?.darkness ? g.darkness.strength : null,
+                web: g?.web ? { torn: g.web.torn, x: g.web.catchAt.x, catchY: g.web.catchAt.y, box: g.web.box } : null,
                 birds: (g?.perchBirds ?? []).map(b => ({ id: b.id, phase: b.logic.phase, x: b.logic.x, y: b.logic.y, facing: b.logic.facing, visible: b.sprite.visible })),
                 ending: ending?.sys.isActive() ? { lines: [...ending.lines], credits: ending.creditsShown } : null,
                 story: story?.sys.isActive() ? story.info : null,
@@ -445,7 +477,7 @@ export function installTestApi (game: Phaser.Game): void
                     speed: driftSpeed(r.boat.z, r.route.falls, RIVER.SPEED, RIVER.FALLS.SPEED_BELOW),
                     things: r.route.things.map(t => ({ type: t.type, x: t.x, z: t.z, width: t.type === 'log' ? t.width : t.type === 'rock' ? RIVER.ROCK.WIDTH : t.type === 'feather' ? RIVER.FEATHER.WIDTH : RIVER.BUOY.WIDTH,
                         value: t.type === 'feather' ? t.value : 0 })),
-                    art: { boatFrame: Number(r.boatSprite.frame.name), boatVisible: r.boatSprite.visible, boatTinted: r.boatSprite.isTinted, banks: r.banksShown,
+                    art: { boatFrame: Number(r.boatSprite.frame.name), boatVisible: r.boatSprite.visible, boatTinted: r.boatSprite.isTinted, banks: r.banksShown, lanternFirefly: r.lanternFirefly.visible,
                         things: r.thingArt.map(a => { const o = a[0] as Phaser.GameObjects.Sprite | undefined; return { visible: o?.visible ?? false, frame: Number(o?.frame?.name) || 0 }; }) } } : null
             };
         },

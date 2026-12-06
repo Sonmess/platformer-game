@@ -348,6 +348,40 @@ CRUMBLE_STYLES.dawn = {
     C: { wood: '#b88452', light: '#e8bc80', dark: '#7a5030', gap: '#3a2418', grain: '#9a6a3c', nail: '#e0e0e8', rope: '#f0dca0', ropeD: '#a8905a' }
 };
 
+// ── The deep woods at night (level 5, M14): a thick moss cushion over black loam full of roots ─────────────────────
+// Under the canopy no grass grows: soft rounded moss instead of blades, roots everywhere, and here and there a speck of
+// glowing spores (the colours of the glowing mushrooms), so the ground shows a little in a light.
+STYLES.night = {
+    ...STYLES.grass,
+    name: 'Mach hlbokého lesa',
+    C: { soil: '#1e1a26', soilD: '#141119', soilL: '#2a2434', stone: '#4c5266', stoneL: '#6c7488', stoneD: '#343848',
+        root: '#3a2e2a', m1: '#5e9a78', m2: '#3e7462', m3: '#2a5248', m4: '#1a3632', spore: '#8ff5e4', spore2: '#c8ff5a', cave: '#0e0c14' },
+    tile (pos, v)
+    {
+        const { C } = this, g = STYLES.grass.tile.call({ C: { ...C, g1: C.m1, g2: C.m2, g3: C.m3, g4: C.m4, flower: C.spore, flower2: C.spore2 } }, { ...pos, top: false }, v);
+        for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) if (hash(x, y, 31, v) < 0.05 && g[y][x] === C.soil) g[y][x] = C.root;
+        if (pos.top) {
+            // The moss: a cushion of round bumps (3-6 px deep), lit on top, dark at its lower edge.
+            for (let x = 0; x < T; x++) {
+                const bump = Math.round(1.5 + 1.5 * Math.sin((x + v * 3) * 0.8) + hash(x, 5, v));
+                const depth = 3 + bump;
+                for (let y = 0; y < depth; y++) g[y][x] = y === 0 ? (hash(x, 1, v) < 0.6 ? C.m1 : C.m2) : y === 1 ? C.m2 : y < depth - 1 ? C.m3 : C.m4;
+            }
+            if (v === 1) { g[1][4] = C.spore; g[2][11] = C.spore; }
+            if (v === 2) { g[1][9] = C.spore2; }
+            if (v === 3) { g[0][6] = C.spore; g[1][6] = C.m1; g[1][13] = C.spore; }
+            if (pos.left || pos.right) { const x = pos.left ? 0 : T - 1; for (let y = 0; y < 4; y++) g[y][x] = C.m3; }
+        }
+        return g;
+    }
+};
+// Planks of an old, rotting footbridge in the dark: blackened wood, moss on them, the rope gone grey.
+CRUMBLE_STYLES.night = {
+    ...CRUMBLE_STYLES.planks,
+    name: 'Zhnité dosky v noci',
+    C: { wood: '#4a3c3a', light: '#5e8a6c', dark: '#2c2224', gap: '#120d10', grain: '#3c302e', nail: '#8a8c96', rope: '#8c8678', ropeD: '#5a564c' }
+};
+
 // ── Layout ───────────────────────────────────────────────────────────────────────────────────
 const BLOCK = { top: 36, mid: 43, bottom: 50 };       // left index of each autotile row; +1 centre, +2 right
 const CAVE = 40;

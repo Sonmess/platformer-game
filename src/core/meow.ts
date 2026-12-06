@@ -61,6 +61,13 @@ export class Scare
         this.remainingMs = this.durationMs;
     }
 
+    /** Calm again at once (an enemy put back on its spot). */
+    reset (): void
+    {
+        this.active = false;
+        this.remainingMs = 0;
+    }
+
     /** Returns true on the frame the enemy recovers. */
     update (deltaMs: number, canRecover: boolean): boolean
     {

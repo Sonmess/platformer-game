@@ -1,5 +1,5 @@
 import Phaser, { Scene } from 'phaser';
-import { ANIM, ASSETS, AUDIO, BIRD_PROP, COIN, CUTSCENE, CUTSCENES, DEATH, DIALOGUE, OWL_CHASE, STORY, DEPTH, GROUND_TILES, HAZARD, HOME, LEVEL, LEVELS, OWL_BOSS, PLATFORM, PLAYER, PROGRESS, SECRET, STALACTITE, TILE, TITLE, levelDef, levelNumber, type PlatformLevelDef } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, BIRD_PROP, COIN, CUTSCENE, CUTSCENES, DEATH, DIALOGUE, OWL_CHASE, STORY, DEPTH, GLOW, GROUND_TILES, HAZARD, HOME, LEVEL, LEVELS, NIGHT, OWL_BOSS, PLATFORM, PLAYER, PROGRESS, SECRET, SPIDER, STALACTITE, TILE, TITLE, levelDef, levelNumber, type PlatformLevelDef, WEB, NIGHT_CUES, TOAD } from '../config/constants';
 import { EV, events, type DeathCause } from '../core/events';
 import { clawHits, clawOutcome, type ClawSwipe } from '../core/claw';
 import { inMeowRange, type MeowWave } from '../core/meow';
@@ -14,8 +14,14 @@ import { Climbable } from '../entities/Climbable';
 import { Coin } from '../entities/Coin';
 import { Cottage } from '../entities/Cottage';
 import { Bat } from '../entities/Bat';
+import { Toad } from '../entities/Toad';
+import { Spider } from '../entities/Spider';
+import { Moths } from '../entities/Moths';
 import { OwlBossEntity } from '../entities/OwlBoss';
 import { Boulder } from '../entities/Boulder';
+import { Web } from '../entities/Web';
+import { HollowTree } from '../entities/HollowTree';
+import { SwarmEntity } from '../entities/Swarm';
 import { Crow } from '../entities/Crow';
 import { CrumblePlatform, bakeCrumbleTextures, crumbleTexturePrefix } from '../entities/CrumblePlatform';
 import type { Enemy } from '../entities/Enemy';
@@ -30,6 +36,8 @@ import { MovingPlatform, bakePlatformTextures, platformTexturePrefix } from '../
 import { Player } from '../entities/Player';
 import { PerchOwl } from '../entities/PerchOwl';
 import { PerchBird } from '../entities/PerchBird';
+import { FireflyEntity } from '../entities/Firefly';
+import { GlowMushrooms } from '../entities/GlowMushrooms';
 import { SoundEffects } from '../systems/Audio';
 import { CameraRig } from '../systems/CameraRig';
 import { takePauseRequest } from '../systems/orientation';
@@ -39,6 +47,10 @@ import { music } from '../systems/Music';
 import { Parallax } from '../systems/Parallax';
 import { DialogueBox } from '../systems/DialogueBox';
 import { Snore } from '../systems/Snore';
+import { Darkness } from '../systems/Darkness';
+import type { Light } from '../core/light';
+import type { CatView } from '../core/firefly';
+import { nearCap } from '../core/glow';
 
 export class Game extends Scene
 {
@@ -56,9 +68,31 @@ export class Game extends Scene
     stalactites: Stalactite[] = [];
     secrets: Secret[] = [];
     boulders: Boulder[] = [];
+    /** The spider web at the night's start (M14 step 10), or null. */
+    web: Web | null = null;
+    /** Hollow trees hiding a golden fish until a flash (M14 step 11). */
+    hollows: HollowTree[] = [];
+    /** The firefly's swarm at the night's end (M14 step 11), or null. */
+    swarm: SwarmEntity | null = null;
+    /** Where the firefly sits on the boat's lantern at the night's end. */
+    private lantern: { x: number; y: number } | null = null;
+    /** A `toad-lick` cue's tongue is on its way: its catch stuns the firefly instead of dousing it. */
+    private stunNext = false;
     treasures: Phaser.Physics.Arcade.StaticGroup;
     /** The level's way out drawn around the goal, if it has one (the cave). */
     exit: CaveExit | null = null;
+    /** The dark of the deep woods (M14): null in a level that is not dark. */
+    darkness: Darkness | null = null;
+    /** The firefly that lights the way in the deep woods (M14), or null. */
+    firefly: FireflyEntity | null = null;
+    /** Glowing mushrooms (M14 step 5): kindled by the firefly, lit through deaths until the level starts over. */
+    glows: GlowMushrooms[] = [];
+    /** Toads (M14 step 6): also in `enemies` (last); back on their spots after the cat dies. */
+    toads: Toad[] = [];
+    /** Spiders on their threads (M14 step 7): also in `enemies`, before the toads. */
+    spiders: Spider[] = [];
+    /** Swarms of moths (M14 step 8): they dim the firefly while they crowd it; its flash scatters them. */
+    swarms: Moths[] = [];
     /** The owl asleep in its tree at the end of level 1 (M12 step 6), woken by its scene. */
     perchOwl: PerchOwl | null = null;
     /** The blue bird(s) of the level's little scenes (Tiled `bird` points). */
@@ -231,6 +265,11 @@ export class Game extends Scene
             return new Treasure(this, o.x!, o.y!, id, found.includes(id));
         }));
         this.physics.add.overlap(this.player, this.treasures, (_p, t) => this.collectTreasure(t as Treasure));
+        // M14 step 11: a fish inside a hollow tree hides until the firefly flashes near it.
+        this.hollows = this.objectsOfType(LEVEL.HOLLOW_TYPE).map(o => new HollowTree(this, o.x!, o.y!));
+        for (const t of this.treasures.getChildren() as Treasure[]) this.hollows.some(h => h.hide(t));
+        const lantern = this.objectsOfType(LEVEL.PLACE_TYPE).find(o => o.name === NIGHT_CUES.LANTERN_PLACE);
+        this.lantern = lantern ? { x: lantern.x!, y: lantern.y! } : null;
 
         // Stalactites fall to the first solid tile below them (or out of the level over a pit).
         this.stalactites = this.objectsOfType(LEVEL.STALACTITE_TYPE).map(o => new Stalactite(this, o.x!, o.y!, this.fallDistance(ground, o.x!, o.y! + STALACTITE.SPRITE_HEIGHT)));
@@ -238,7 +277,23 @@ export class Game extends Scene
         const crows = this.objectsOfType(LEVEL.CROW_TYPE).map(o => new Crow(this, rect(o)));
         const snakes = this.objectsOfType(LEVEL.SNAKE_TYPE).map(o => new Snake(this, rect(o), ground));
         const bats = this.objectsOfType(LEVEL.BAT_TYPE).map(o => new Bat(this, o.x!, o.y!));
-        this.enemies = [...hedgehogs, ...crows, ...snakes, ...bats];     // specs index snakes after crows, then bats
+        // M14: toads aim at the firefly (it exists only in the night; made below, so they ask for it each frame); not while
+        // it hangs in the web.
+        // A tongue sent by a `toad-lick` cue stuns it instead (dark until `firefly-wake`).
+        this.stunNext = false;
+        const fireflyTarget = {
+            at: () => this.firefly && !this.firefly.logic.dark && !this.firefly.logic.caught ? { x: this.firefly.logic.x, y: this.firefly.logic.y } : null,
+            douse: () => { if (this.stunNext) this.stunFirefly(); else this.firefly?.logic.douse(); }
+        };
+        this.toads = this.objectsOfType(LEVEL.TOAD_TYPE).map(o => new Toad(this, o.x!, o.y!, fireflyTarget));
+        // M14: spiders drop on their thread to just above the ground under them (or as far as the thread goes, over a pit).
+        this.spiders = this.objectsOfType(LEVEL.SPIDER_TYPE).map(o => {
+            const fall = this.fallDistance(ground, o.x!, o.y! + SPIDER.HANG_PX);
+            const bottom = SPIDER.HANG_PX + Math.min(SPIDER.MAX_DROP_PX, fall - SPIDER.HEIGHT / 2 - SPIDER.GROUND_GAP_PX);
+            return new Spider(this, o.x!, o.y!, bottom);
+        });
+        // Specs index snakes after crows, then bats, spiders, and the toads last.
+        this.enemies = [...hedgehogs, ...crows, ...snakes, ...bats, ...this.spiders, ...this.toads];
         this.physics.add.collider([...hedgehogs, ...snakes], ground);     // crows fly a fixed path
         this.physics.add.overlap(this.player, this.enemies, (_p, e) => { if ((e as Enemy).harmful) this.killPlayer('enemy'); });
         this.createBoss(rect, h);
@@ -255,15 +310,38 @@ export class Game extends Scene
                 this.startCutscene(script);
             });
         }
+        // M14 step 11: zones that fire a night cue once a level as the cat walks through (no scene, no lost control).
+        for (const o of this.objectsOfType(LEVEL.CUE_TYPE)) {
+            const props = (o.properties ?? []) as { name: string; value: unknown }[];
+            const cue = String(props.find(p => p.name === NIGHT_CUES.PROPERTY)?.value ?? '');
+            const zone = this.add.zone(o.x!, o.y!, o.width!, o.height!).setOrigin(0);
+            this.physics.add.existing(zone, true);
+            const trigger = this.physics.add.overlap(this.player, zone, () => {
+                if (this.player.dying || this.completed) return;
+                trigger.active = false;
+                this.onNightCue({ cue, skipped: false });
+            });
+        }
         this.dialogue = new DialogueBox(this);
         this.snore = new Snore(this, DEPTH.EFFECTS);
         // A meow scares every enemy within its reach (enemies never read the player directly).
-        const onMeow = (wave: MeowWave) => this.enemies.forEach(e => { if (!e.gone && inMeowRange(wave, e.body.center)) e.scare(); });
+        // The firefly (M14) flashes on every meow.
+        const onMeow = (wave: MeowWave) => {
+            this.enemies.forEach(e => { if (!e.gone && inMeowRange(wave, e.body.center)) e.scare(); });
+            if (this.firefly?.logic.flash()) {
+                const at = { x: this.firefly.logic.x, y: this.firefly.logic.y };
+                events.emit(EV.FIREFLY_FLASH, at);
+                for (const s of this.swarms) if (s.logic.flash(at)) events.emit(EV.MOTHS_SCATTER, { ...s.logic.center });
+                for (const h of this.hollows) h.flash(at);
+            }
+        };
         events.on(EV.PLAYER_MEOW, onMeow);
         events.on(EV.PLAYER_CLAW, this.onClaw, this);
+        events.on(EV.CUTSCENE_CUE, this.onNightCue, this);
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
             events.off(EV.PLAYER_MEOW, onMeow);
             events.off(EV.PLAYER_CLAW, this.onClaw, this);
+            events.off(EV.CUTSCENE_CUE, this.onNightCue, this);
         });
 
         // Juice and sound only listen to events; the game plays the same without them.
@@ -274,6 +352,23 @@ export class Game extends Scene
         if (def.sun || def.parallax.some(l => l.tintTo !== undefined || l.fadeIn)) this.parallax.setProgressRange(w - this.cameras.main.width);
         this.cameraRig = new CameraRig(this.cameras.main, this.player, { width: w, height: h });
         this.cameraRig.snap();     // the camera survives scene restarts; never start from the old scroll
+        // M14: pitch dark under the canopy; the cat sees a little around itself, the enemies' eyes glow.
+        this.glows = this.objectsOfType(LEVEL.GLOW_TYPE).map(o => new GlowMushrooms(this, o.x!, o.y!));
+        this.swarms = this.objectsOfType(LEVEL.MOTHS_TYPE).map(o => new Moths(this, o.x!, o.y!));
+        const swarm = this.objectsOfType(LEVEL.SWARM_TYPE)[0];
+        this.swarm = swarm ? new SwarmEntity(this, swarm.x!, swarm.y!) : null;
+        // The firefly flies with the cat; Tiled polylines `firefly-path` are where it scouts ahead.
+        this.firefly = def.firefly ? new FireflyEntity(this, this.catView(), this.objectsOfType(LEVEL.FIREFLY_PATH_TYPE)
+            .filter(o => o.polyline && o.polyline.length > 1)
+            .map(o => o.polyline!.map(p => ({ x: o.x! + p.x, y: o.y! + p.y })))) : null;
+        // M14 step 10: the web ahead with the firefly caught in it, whole only when the level's opening plays (else torn).
+        const webObject = this.objectsOfType(LEVEL.WEB_TYPE)[0];
+        this.web = webObject ? new Web(this, rect(webObject), openingNow && !!this.firefly) : null;
+        if (this.web) this.physics.add.collider(this.player, this.web.zone);
+        if (this.web && !this.web.torn) this.firefly?.logic.catchAt(this.web.catchAt);
+        this.darkness = def.darkness ? new Darkness(this, ground, () => this.nightLights(), () => this.enemies
+            .filter(e => !e.gone)
+            .map(e => ({ kind: e.kind, x: e.sprite.x, top: e.sprite.getTopCenter().y!, dir: e.kind === 'bat' ? 1 : e.dir }))) : null;
         this.cameras.main.fadeIn(TITLE.FADE_MS);
 
         this.scene.launch('Hud');
@@ -339,6 +434,9 @@ export class Game extends Scene
         for (const enemy of this.enemies) enemy.update(delta, playerBounds);
         this.perchOwl?.update(delta);
         for (const bird of this.perchBirds) bird.update(delta);
+        this.updateFirefly(delta);
+        for (const g of this.glows) g.update(delta);
+        for (const c of this.checkpoints) c.update(delta);
         if (this.enemies.some(e => e.poisons(playerBounds))) this.killPlayer('poison');
         this.updateBoss(delta);
     }
@@ -566,14 +664,16 @@ export class Game extends Scene
     private createCheckpoints (): Checkpoint[]
     {
         this.checkpoints = this.objectsOfType(LEVEL.CHECKPOINT_TYPE)
-            .map(o => new Checkpoint(this, o.x!, o.y!, o.width!, o.height!));
+            .map(o => new Checkpoint(this, o.x!, o.y!, o.width!, o.height!, this.def.checkpoints));
         return this.checkpoints;
     }
 
     private reachCheckpoint (cp: Checkpoint): void
     {
         if (cp.current) return;
+        const kindles = cp.look === 'mushrooms' && !cp.glowing;
         this.checkpoints.forEach(c => c.setCurrent(c === cp));
+        if (kindles) events.emit(EV.GLOW_KINDLE, { ...cp.respawn, checkpoint: true });
         state.checkpoint = { ...cp.respawn };
         events.emit(EV.CHECKPOINT_REACH, { ...cp.respawn });
     }
@@ -680,6 +780,10 @@ export class Game extends Scene
     private onClaw (swipe: ClawSwipe): void
     {
         for (const b of this.boulders) if (!b.broken && clawHits(swipe, b.box)) b.hit();
+        if (this.web && !this.web.torn && clawHits(swipe, this.web.box) && this.web.tear() && this.firefly?.logic.free()) {
+            events.emit(EV.FIREFLY_FREE, { x: this.firefly.logic.x, y: this.firefly.logic.y });
+            if (!this.cutscene) this.startCutscene(WEB.FREE_SCENE);
+        }
         if (this.boss && clawHits(swipe, this.boss.body)) this.boss.hit();
         let pricked = false;
         for (const e of this.enemies) {
@@ -688,6 +792,98 @@ export class Game extends Scene
             else pricked = true;
         }
         if (pricked) this.killPlayer('enemy');
+    }
+
+    /** The night's cues (M14 step 11): the toad's lick that stuns the firefly, its light back, the swarm, the lantern. */
+    private onNightCue ({ cue, skipped }: { cue: string; skipped: boolean }): void
+    {
+        const f = this.firefly?.logic, C = NIGHT_CUES;
+        if (cue === C.TOAD_LICK && !skipped) {
+            const p = this.player;
+            const toad = this.toads.filter(t => !t.gone).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
+            this.stunNext = true;
+            if (!toad?.lickNow()) this.stunFirefly();       // dark already (or no toad): stunned all the same
+            // The tongue missed (the firefly still flying in from afar): the lick stuns it all the same once the tongue is out.
+            else this.time.delayedCall(TOAD.SHOOT_MS, () => { if (this.stunNext) this.stunFirefly(); });
+        } else if (cue === C.WAKE) {
+            this.stunNext = false;
+            f?.wake();                              // its 'relight' comes from the next update
+        } else if (cue === C.SWARM) {
+            this.swarm?.arrive(skipped);
+        } else if (cue === C.LANTERN && f && this.lantern) {
+            f.perchAt(this.lantern);
+            events.emit(EV.FIREFLY_PERCH, { ...this.lantern });
+        }
+    }
+
+    /** The tongue of a `toad-lick` cue caught the firefly: dark until `firefly-wake` (kept through deaths). */
+    private stunFirefly (): void
+    {
+        this.stunNext = false;
+        const f = this.firefly?.logic;
+        if (!f) return;
+        f.stun();
+        events.emit(EV.FIREFLY_STUN, { x: f.x, y: f.y });
+    }
+
+    /** What the firefly sees of the cat: standing = on the ground, not moving, in control (not in a scene, not down). */
+    private catView (): CatView
+    {
+        const p = this.player;
+        const still = p.onGround && Math.abs(p.body.velocity.x) < 1 && !p.dying && !p.climbingOn && !this.cutscene;
+        return { x: p.x, y: p.y, dir: p.facing, still };
+    }
+
+    private updateFirefly (delta: number): void
+    {
+        // The swarm at the night's end lifts the dark (M14 step 11).
+        if (this.swarm) {
+            this.swarm.update(delta);
+            if (this.darkness) this.darkness.strength = 1 - this.swarm.logic.lift;
+        }
+        // Moths are drawn to the lit firefly only (none in the level: they just flutter at home).
+        const lit = this.firefly && !this.firefly.logic.dark && !this.firefly.logic.caught ? { x: this.firefly.logic.x, y: this.firefly.logic.y } : null;
+        for (const s of this.swarms) {
+            if (s.update(delta, lit) === 'swarm') events.emit(EV.MOTHS_SWARM, { ...s.logic.center });
+        }
+        if (!this.firefly) return;
+        const event = this.firefly.update(delta, this.catView());
+        const f = this.firefly.logic;
+        if (event === 'scout') events.emit(EV.FIREFLY_SCOUT, { x: f.x, y: f.y, path: f.path });
+        else if (event === 'home') events.emit(EV.FIREFLY_HOME, { x: f.x, y: f.y });
+        else if (event === 'relight') events.emit(EV.FIREFLY_RELIGHT, { x: f.x, y: f.y });
+        for (const g of this.glows) {
+            if (!f.dark && !f.caught && nearCap(g.x, g.y, GLOW.CAP_Y, f.x, f.y, GLOW.IGNITE_PX) && g.logic.kindle()) {
+                events.emit(EV.GLOW_KINDLE, { x: g.x, y: g.y, checkpoint: false });
+            }
+        }
+    }
+
+    /** Every light in the dark (M14): the cat's own, the firefly's, lit mushrooms and night checkpoints. */
+    /** The firefly's light as it shines now: dimmed by the moths crowding it (M14 step 8). */
+    fireflyLight (): Light | null
+    {
+        if (!this.firefly) return null;
+        const l = this.firefly.light;
+        return { ...l, radius: l.radius * this.swarms.reduce((k, s) => k * s.logic.lightFactor, 1) };
+    }
+
+    private nightLights (): Light[]
+    {
+        const lights = [this.catLight()];
+        if (this.firefly) lights.push(this.fireflyLight()!);
+        if (this.swarm) lights.push(...this.swarm.lights);
+        for (const g of [...this.glows, ...this.checkpoints]) {
+            const l = g.light;
+            if (l) lights.push(l);
+        }
+        return lights;
+    }
+
+    /** The little light the cat sees by in the dark (M14): around its body. */
+    catLight (): Light
+    {
+        return { x: this.player.x, y: this.player.y + NIGHT.CAT_LIGHT.OFFSET_Y, radius: NIGHT.CAT_LIGHT.RADIUS_PX };
     }
 
     private killPlayer (cause: DeathCause): void
@@ -714,6 +910,10 @@ export class Game extends Scene
     {
         const { x, y } = state.checkpoint;
         this.player.respawn(x, y);
+        this.firefly?.logic.snapTo(this.catView());
+        this.toads.forEach(t => t.reset());     // unlike the others, a toad driven off is back after a death
+        this.spiders.forEach(s => s.reset());   // hanging again (one driven off stays gone)
+        this.swarms.forEach(s => s.logic.reset());     // scattered moths are back on their spot
         this.crumbles.forEach(c => c.reset());
         this.stalactites.forEach(s => s.reset());
         if (this.boss?.logic.fighting) {        // the fight starts over when the cat comes back
