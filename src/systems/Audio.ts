@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { AUDIO, CUTSCENE, JUICE, PLAYER_FEEL, SETTINGS, SPEAKERS, type FeatherKind } from '../config/constants';
+import { AUDIO, CHASE, CUTSCENE, JUICE, PLAYER_FEEL, SETTINGS, SPEAKERS, type FeatherKind } from '../config/constants';
+import { bearLoudness } from '../core/bear';
 import { playerSettings, volumeFactor } from '../core/settings';
 import { EV, events } from '../core/events';
 import { nearView } from './view';
@@ -66,10 +67,14 @@ export class SoundEffects
             [EV.OWL_HOOT, () => this.play(AUDIO.SFX.HOOT)],
             [EV.OWL_WAKE, () => this.play(AUDIO.SFX.HOOT)],
             [EV.SLIDE_START, () => this.play(AUDIO.SFX.SLIDE)],
+            [EV.BEAR_SNORE, () => this.play(AUDIO.SFX.SNORE)],
+            [EV.CAVE_BATS, ({ count }: { count: number }) => this.play(count > 1 ? AUDIO.SFX.FLUTTER : AUDIO.SFX.BAT)],
+            [EV.CAVE_DRIP, () => this.play(AUDIO.SFX.DRIP)],
             [EV.CUTSCENE_CUE, ({ cue, skipped }: { cue: string; skipped: boolean }) => {
                 if (skipped) return;
                 if (cue === CUTSCENE.SLIDE.SHAKE_CUE) this.play(AUDIO.SFX.SHAKE);
                 else if (cue === CUTSCENE.SNIFF_CUE) this.play(AUDIO.SFX.SNIFF);
+                else if (cue === CHASE.DEN.CUE.PEBBLE) this.play(AUDIO.SFX.PEBBLE);
             }],
             [EV.OWL_SWOOP, () => this.play(AUDIO.SFX.SCREECH)],
             [EV.BIRD_CHIRP, () => this.play(AUDIO.SFX.CHIRP)],
@@ -88,7 +93,25 @@ export class SoundEffects
             [EV.BOSS_DEFEAT, () => { this.play(AUDIO.SFX.SCARE); this.play(AUDIO.SFX.HOOT); }],
             [EV.BOULDER_BREAK, () => this.play(AUDIO.SFX.SHATTER)],
             [EV.HOME_DOOR_OPEN, () => this.play(AUDIO.SFX.DOOR)],
-            [EV.HOME_DOOR_SHUT, () => this.play(AUDIO.SFX.DOOR_SHUT)]
+            [EV.HOME_DOOR_SHUT, () => this.play(AUDIO.SFX.DOOR_SHUT)],
+            // The bear's run (M13 step 6).
+            [EV.CHASE_JUMP, () => this.play(AUDIO.SFX.JUMP)],
+            [EV.CHASE_LAND, () => this.play(AUDIO.SFX.LAND, AUDIO.RUN_LAND_VOLUME)],
+            [EV.CHASE_STUMBLE, () => this.play(AUDIO.SFX.STUMBLE)],
+            [EV.CHASE_CRASH, ({ cause }: { cause: string }) => this.play(cause === 'boulder' ? AUDIO.SFX.BONK : AUDIO.SFX.SHATTER)],
+            [EV.CHASE_FALL, () => this.play(AUDIO.SFX.FALL)],
+            [EV.CHASE_CHECKPOINT, () => this.play(AUDIO.SFX.CHECKPOINT)],
+            [EV.CHASE_STALACTITE, ({ phase }: { phase: string }) => {
+                if (phase === 'shaking') this.play(AUDIO.SFX.RUMBLE);
+                else if (phase === 'shattered') this.play(AUDIO.SFX.SHATTER);
+            }],
+            [EV.BEAR_STEP, ({ gap }: { gap: number }) => this.play(AUDIO.SFX.PAWS, this.bearVolume(gap))],
+            [EV.BEAR_ROAR, ({ gap }: { gap: number }) => this.play(AUDIO.SFX.ROAR, this.bearVolume(gap))],
+            [EV.CHASE_CAUGHT, () => this.play(AUDIO.SFX.ROAR)],
+            [EV.CHASE_SLIDE, () => this.play(AUDIO.SFX.CHUTE)],
+            [EV.CHASE_SLIDE_END, () => this.play(AUDIO.SFX.LAND)],
+            [EV.CHASE_COLLAPSE, () => this.play(AUDIO.SFX.CAVE_IN)],
+            [EV.CHASE_ROCKFALL, () => this.play(AUDIO.SFX.ROCKFALL)]
         ];
         for (const [name, fn] of this.handlers) events.on(name, fn, this);
         scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -111,6 +134,12 @@ export class SoundEffects
         this.comboSteps = now - this.lastCoinMs <= windowMs ? Math.min(this.comboSteps + 1, maxSteps) : 0;
         this.lastCoinMs = now;
         this.play(AUDIO.SFX.COIN, 1, AUDIO.FEATHER_PITCH[kind] + this.comboSteps * stepCents);
+    }
+
+    /** The bear's sounds: louder the closer it is behind the cat. */
+    private bearVolume (gap: number): number
+    {
+        return bearLoudness(gap, CHASE.BEAR.CATCH_PX, CHASE.BEAR.RESPAWN_GAP_PX, CHASE.SOUND.MIN_VOLUME);
     }
 
     /** Sounds of a source that repeats on its own (a snake's cycle): only while it is on screen, or near it. */

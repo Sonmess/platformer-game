@@ -1,11 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
-import { ANIM, AUDIO, GAME, LEVELS, PLAYER, RESULTS, STORY } from '../../src/config/constants';
+import { ANIM, AUDIO, GAME, PLAYER, RESULTS, STORY, levelDef, levelOf } from '../../src/config/constants';
 import { TEXTS } from '../../src/config/texts';
 import { landmarks } from './landmarks';
 
 // The story between levels (M12 step 1): Play on the title opens the intro scene, whose sentences type out one by one
-// over a dark band; Enter shows a sentence whole or goes on, Esc skips into the level. Before level 3 (from the results
-// of level 2) comes the dusk scene. A replay (R on the results) goes straight into the level; so do "?play" and the
+// over a dark band; Enter shows a sentence whole or goes on, Esc skips into the level. Before the dusk forest (from the
+// results of the bear's run, M13) comes the dusk scene. A replay (R on the results) goes straight into the level; so do "?play" and the
 // retry after game over (lives.spec.ts).
 
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
@@ -109,16 +109,20 @@ test('the sentence shows alone in the middle of the band, all on screen', async 
     await sentenceInBand(page, TEXTS.sk.story.intro[0]);
 });
 
-test('from the results of level 2, Enter brings the dusk scene before level 3, with level 3\'s music', async ({ page }) => {
+test('from the results of the bear\'s run, Enter brings the dusk scene before the dusk forest, with its music', async ({ page }) => {
     test.setTimeout(60_000);
-    await finish(page, 2);
+    await page.goto('/?play=bear');
+    await page.waitForFunction(() => window.__game?.getState().chase != null);
+    await page.evaluate(() => window.__game!.teleport(0, window.__game!.getState().chase!.length - 10));
+    await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
+    await wait(page, RESULTS.INPUT_DELAY_MS);
     await press(page, 'confirm');
     await page.waitForFunction(() => window.__game!.getState().scene === 'Story');
     expect(await story(page)).toMatchObject({ id: 'dusk', line: 0 });
-    expect((await state(page)).music.track).toBe(LEVELS[2].music.key);
+    expect((await state(page)).music.track).toBe(levelDef(levelOf('dusk')).music.key);
     await wait(page, STORY.INPUT_DELAY_MS);
     await press(page, 'back');
-    await playing(page, 3);
+    await playing(page, levelOf('dusk'));
 });
 
 test('a replay (R on the results), "?play" and a level without a scene go straight into the level', async ({ page }) => {
@@ -131,6 +135,11 @@ test('a replay (R on the results), "?play" and a level without a scene go straig
     await finish(page, 1);              // level 2 has no scene before it (it opens inside the level, M12 step 7)
     await press(page, 'confirm');
     await playing(page, 2);
+
+    await finish(page, 2);              // nor has the bear's run (M13): straight on from the cave
+    await press(page, 'confirm');
+    await page.waitForFunction(n => window.__game!.getState().scene === 'Chase' && window.__game!.getState().levelNumber === n, levelOf('bear'));
+    expect(await story(page)).toBeNull();
 });
 
 test.describe('in English', () => {

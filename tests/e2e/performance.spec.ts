@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { LEVELS, PLAYER, TILE } from '../../src/config/constants';
+import { LEVEL_ORDER, LEVELS, PLAYER, TILE } from '../../src/config/constants';
 import { landmarks } from './landmarks';
 
 // references/qa.md: steady ~60 FPS; flag drops below ~55 after a few seconds of play.
@@ -7,9 +7,10 @@ import { landmarks } from './landmarks';
 // FPS also depends on whatever else the machine is doing, so a dip gets a retry before it fails.
 test.describe.configure({ retries: 2 });
 
-for (const level of [1, 2, 3, 4, 5]) test(`holds ~60 FPS while running and jumping through level ${level}`, async ({ page }) => {
+for (const level of LEVEL_ORDER) test(`holds ~60 FPS while running and jumping through the level ${level}`, async ({ page }) => {
     await page.goto(`/?play=${level}`);      // straight into the level
-    await page.waitForFunction(() => window.__game?.getState().player?.onGround === true || window.__game?.getState().river != null);
+    await page.waitForFunction(() => window.__game?.getState().player?.onGround === true || window.__game?.getState().river != null
+        || window.__game?.getState().chase != null);
 
     const fps = await page.evaluate(async () => {
         const g = window.__game!;

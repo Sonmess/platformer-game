@@ -164,6 +164,40 @@ test.describe('on a phone, on the boat (M9 step 2)', () => {
     });
 });
 
+test.describe('on a phone, on the bear\'s run (M13 step 2)', () => {
+    test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+    test('the cross moves the cat sideways, the jump button jumps; no meow, no claws, no up and down', async ({ page }) => {
+        const cdp = await page.context().newCDPSession(page);
+        await page.goto('/?play=bear');
+        await page.waitForFunction(() => window.__game?.getState().chase != null && window.__game!.getState().hud !== null);
+        await wait(page, 200);
+        let s = await state(page);
+        expect(s.touch).toMatchObject({ visible: true, mode: 'run', held: [] });
+        expect(s.hud!.meowShown).toBe(false);
+        await fingers(page, cdp, [{ x: D.x - 28, y: D.y }], 'touchStart');
+        await wait(page, 400);
+        s = await state(page);
+        expect(s.touch.held).toEqual(['left']);
+        expect(s.chase!.x).toBeLessThan(-10);
+        await fingers(page, cdp, [{ x: D.x - 20, y: D.y + 20 }], 'touchMove');  // down-left: only the left counts
+        await wait(page, 60);
+        expect((await state(page)).touch.held).toEqual(['left']);
+        await fingers(page, cdp, [], 'touchEnd');
+
+        await fingers(page, cdp, [{ x: B.jump.x, y: B.jump.y }], 'touchStart');
+        await page.waitForFunction(() => window.__game!.getState().chase!.airborne);
+        await fingers(page, cdp, [], 'touchEnd');
+
+        for (const b of [B.meow, B.claw]) {                                    // where those buttons are elsewhere
+            await fingers(page, cdp, [{ x: b.x, y: b.y }], 'touchStart');
+            await wait(page, 80);
+            expect((await state(page)).touch.held).toEqual([]);
+            await fingers(page, cdp, [], 'touchEnd');
+        }
+    });
+});
+
 test('on a computer (no touch screen) there are no touch buttons', async ({ page }) => {
     await page.goto('/?play');
     await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);

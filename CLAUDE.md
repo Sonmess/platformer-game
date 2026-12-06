@@ -16,7 +16,9 @@ Milestone 9 (2026-12-04, mobile: touch buttons, screens by tap, landscape only, 
 deployed on Vercel at https://lost-cat-game.vercel.app/ (the real-phone playtest is still to come). Milestone 10 (2026-12-04, Slovak / English switch, ADR 0016) complete (the English playtest is still to come).
 Milestone 11 (2026-12-04, a lighter build: OGG + MP3 instead of WAV, level music loaded in the background; ADR 0017) complete
 (the sound playtest, mainly loop seams on an iPhone, is still to come). Milestone 12 (story: the blue bird, scenes between
-levels and short scenes inside levels; ADR 0018) complete (2026-12-05; the playtest of texts and pacing is still to come). Other ideas are in `docs/backlog.md`. Checklists in
+levels and short scenes inside levels; ADR 0018) complete (2026-12-05; the playtest of texts and pacing is still to come). Milestone 13 (the bear's run: a new level 3 between the
+cave and the dusk forest, the cat running toward the viewer with a bear behind, the slide into the depths and the cave-in;
+ADR 0019) complete (2026-12-06; the playtest of the whole game is still to come). Other ideas are in `docs/backlog.md`. Checklists in
 `docs/gameplan.md`.
 
 ## Stack
@@ -130,7 +132,89 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   (`setDepthBase()` / `setOpacity()`, `TITLE.BACKDROP`); grounds sit below every text. Test API `title.backdrop`. Specs that use real keys wait
   ~60 ms between presses when the order matters. Play is the default item, so Enter on the title still starts the game.
 - The game boots into the `Title` scene; level specs open `/?play` (dev-only, handled in `Preload`) to start
-  straight in `Game` (level 1; `/?play=2` = level 2). Only `boot.spec.ts` and `title.spec.ts` open `/`.
+  straight in `Game` (level 1; `/?play=2` = level 2, `/?play=dusk` = the level of that id). Only `boot.spec.ts` and
+  `title.spec.ts` open `/`.
+- Level ids (M13): every `LevelDef` has an `id` (`LEVEL_ORDER`: forest · cave · bear · dusk · river · dawn; a unit test keeps
+  `LEVELS` in that order); `levelOf(id)` = its number. Story data (`STORY.SCENES` `before` / `backdrop`, `STORY_SETS`) and
+  specs name levels by id (`landmarks(levelOf('dusk'))`, `?play=river`), never by a bare number 3+, so a level put in
+  between shifts nothing. Map / route keys did not move (`level3` = the dusk map, `level4` = the river route, `level5` = the
+  dawn map; treasure ids are `<map>:<n>`). Saved progress from an older list: `migrateUnlocked()` in Preload moves the
+  unlocked level on (`PROGRESS.INSERTED`, version under `PROGRESS.ORDER_KEY`, never cleared); a spec that seeds
+  `STORAGE_KEY` with `addInitScript` before the first load must also seed `ORDER_KEY` (see `levelscenes.spec.ts`).
+- The bear's run (M13, ADR 0019): `ChaseLevelDef` (`kind: 'chase'`, route in `CHASE_ROUTES`, `src/levels/bear.json`),
+  played in `src/scenes/Chase.ts` (`levelScene()` → 'Chase'); positions `x` across / `z` along as on the river, it reuses
+  `steer()`, `keepOnRiver()` and `Hop`; tuning `CHASE`; pure logic `src/core/chase.ts`; events `chase:jump` / `chase:land`;
+  test API `chase` (null elsewhere; `camDist`, `bands`), `teleport(x, z)`. View (step 2): `chaseProject()` = the river's
+  `project()` with z mirrored (the eye is in front of the cat looking back; behind = up toward the vanishing point, ahead
+  = down), `CHASE.VIEW`, the eye's distance derived from `REACTION_S` (`camDistFor()`); a greybox until step 5. No meow there: `levelHasMeow()` hides the HUD bar (`hud.meowShown`), Touch mode 'run' (the cross sideways,
+  jump, pause). The bear (step 3): `BearChase` in `src/core/bear.ts` (pure; `gap` behind the cat, a stumble slows the cat
+  and closes it, the cat draws away at `RECOVER_PX_S`, a second stumble while `close` = `caught`; lunges are looks only),
+  tuning `CHASE.BEAR`; a catch = shrink if big, else a life and a respawn at `lastCheckpoint()` with the bear
+  `RESPAWN_GAP_PX` back, invulnerable. Events `chase:stumble|caught|checkpoint`, `bear:roar`; test API `chase.bear`,
+  `stumble()` (a stumble without an obstacle; specs needing two stumbles for a catch wait for `bear.gap === GAP_PX`).
+  Obstacles (step 4): route things `boulder` (taller than a jump: a crash), `pebbles` / `root` (width; a stumble once
+  each unless jumped), `crack` (across: jump or fall, a life even when big or blinking), `stalactite` (`StalactiteLife`
+  from level 2; shakes `dropTrigger` px ahead of the cat, derived so it lands as a full-speed cat arrives; its shadow
+  grows). Pure checks in chase.ts (`chaseObstacle()`, `hits()`, `overCrack()`, `under()`, `fallTimeS()`); tuning
+  `CHASE.OBSTACLE|CRACK|STALACTITE`; every hurt goes through `Chase.hurt(cause)` (`HURT_MS`, `hurtCause`). Events
+  `chase:crash|fall|stalactite`. Test API `chase.hurt`, `chase.things` (`phase`, `tripped`), `setChaseThings()`: specs
+  put their own things in the run, so they do not follow the level design (`bear.json` is the real level since step 11).
+  Look (step 5): art from `node tools/chase.mjs` (→ `public/assets/own/chase/`, `CHASE.ART`: cat / bear from the front with
+  `frames`, boulder, pebbles and root as `TileSprite`s, crystal dim/lit; yarn and stalactite reuse `ASSETS.YARN` /
+  `ASSETS.STALACTITE`). The tunnel stays Graphics (`CHASE.LOOK`, depth -Infinity: bands, specks, cracks, shadows, crystal
+  light pools); sprites go through `Chase.place()` (`pixelScale()`, depth = z, fog tint). Wall crystals come from
+  `wallCrystal()` into a pool; checkpoints = two crystals that light up; moonlight `moonLight()` + `mix()` over the last
+  quarter. `thingArt` is rebuilt by `setThings()`. Test API `chase.art`; art changes show on the next frame, so specs
+  wait for them (`waitForFunction`). Sound (step 6): `AUDIO.CHASE_MUSIC` (`chase` loop), sfx `paws` / `roar` /
+  `stumble` / `bonk`; event `bear:step` every `CHASE.SOUND.STEP_EVERY_PX`; paws and roar × `bearLoudness()` (src/core/bear.ts).
+  The den (step 8): `ChaseLevelDef.opening` `bear-den` (`new` / `next`) plays through the same `Cutscene` as the platform
+  levels, with a `move` step (`moveAt`, `moveEnd()`: x / z over `ms`; Game just waits on it); `Chase.startOpening()` /
+  `playOpening()` / `endOpening()`; tuning `CHASE.DEN` (poses `chase-sneak` / `chase-back` = frames of `CHASE.ART.CAT`, cues
+  `pebble` / `bear-wake` / `bear-roar`; the bear's den frames `sleep` / `awake`); the eye looks from `max(DEN.EYE_Z, cat.z)`
+  meanwhile (`eyeZ`), so the run's view takes over without a jump. Music silent until the roar; speaker `bear`
+  (`portrait-bear`, voice `voice-bear-1..3`), `bear:snore`. Touch `mode` 'scene' there too. Test API `cutscene` / `zzz` read
+  `Chase` as well, `chase.den`. Specs that start the run from the title or the cave's results call `skipStory()` (it
+  skips the den).
+  The living cave (step 9): `src/core/cave.ts` (pure, hashed slots: `wallBulge()` / `wallAt()` leaning walls, `caveDecor()`
+  stalagmite / column / drips / rubble by the walls, `crystalShare()` stretches + `crystalLook()` colours, `puddle()`,
+  `drop()`, `batRoost()` + `CaveBat` (takes off as the cat passes under it, flies toward the eye), `flockAt()` + `BatFlock`
+  (up the tunnel)); tuning `CHASE.CAVE`; art `CHASE.ART.STALAGMITE|COLUMN|DRIPS|RUBBLE|BAT`, crystal `frames.hues`. Chase
+  keeps pools (`decor`, `batSprites`), `caveBats` by slot (made only ahead of the cat while running, cleared in
+  `freshLife()`), `denBats` (startled by the roar cue, dropped on a skip), `flocks`; the vignette (canvas
+  `chase-vignette`, depth `VIGNETTE.DEPTH`) is over every sprite, so Chase gives `DialogueBox` a depth above it (new optional
+  constructor argument). Events `cave:bats` (`count` > 1 = sfx `flutter`, else `bat`), `cave:drip`. Test API `chase.cave`.
+  The end (step 10): `ChaseFinale` in `src/core/finale.ts` (pure; `route.length` = the chasm's near edge, then `chasmTo`,
+  `mouthZ`; phases run → approach → leap → escape → done). From `approachFrom` (one hop before the edge, `ending(z)`)
+  nothing hurts or trips the cat and it runs at full speed; a jump that would land in the chasm waits until
+  `earliestLeap`, on the floor `TAKEOFF_PX` before the edge it jumps by itself (`leap` 'own' / 'auto'). `eyeZ` =
+  `min(cat.z, finale.eyeStop)` (the end is seen from outside the mouth); the bear is drawn at `bearAt()` and roars once at
+  `bearStop`; `finale.done` (`HOLD_MS` after the cat is `OUT_PX` past the mouth) completes the level, so a spec that
+  teleports to `length - 10` waits ~2 s for the results. `Chase.drawEnd()` draws the chasm, the cliff with the arch and
+  the ground outside (`CHASE.FINALE.LOOK`). Event `chase:escape`. Test API `chase.finale`; `tests/unit/finale.test.ts`,
+  `tests/e2e/finale.spec.ts`.
+  The level (step 11): `node tools/bear-route.mjs` writes `src/levels/bear.json` (24000 u = 30122 px since step 12, checkpoints at u 6000 / 12000 /
+  18000: boulders → pebbles and roots → cracks (yarn at 12850) → stalactites, then everything; the last 700 px clear).
+  Route thing `feather` (`value`, optional `h`: `CHASE.FEATHER.HIGH_PX` = only reached in a jump), `featherReach()`,
+  `Chase.collected` (kept through catches), `countFeathers()` sets the totals (also after `setChaseThings`); 63 feathers
+  = 80 points. `route.spec.ts` "level 3" runs it section by section with `__bot.run(toZ)` (lane choice like `sail()`, no
+  lane through a boulder close ahead, stops where it would stop given its speed, jumps ~50 px before what lies across its
+  lane); keep every section runnable by it.
+  Deeper and faster (step 12): `ChaseRoute.descent` { slide, collapse } (in bear.json) + `CHASE.DESCENT`; pure
+  `src/core/descent.ts`: `speedAt(z)` (200 → chute up to PEAK 380 → MID 250; from the cave-in → FAST 300), `floorAt(z)`
+  (the chute drops DROP_PX, then a gentle SLOPE until the cave-in), `headroomAt(z)` (the ceiling stays up over the chute,
+  so the view never ends up above it), `travelS()`, `rocksOf()` / `rockFall()` (the cave-in's rocks: looks only).
+  Chase: `speed` (cat movement; the bear's gap still uses `CHASE.SPEED`, so a stumble costs the same), `project()` adds
+  `floorAt(z) - camLevel` (the view follows the floor with a lag), `view.camDist` eases toward `camDistFor(min(speed, FAST))`,
+  `dropTriggerAt(z)` per stalactite, the finale's hop from `speedAt(length)`; no jumping on the chute; `descend()` emits
+  `chase:slide` / `chase:slide-end` / `chase:collapse` (+ `bear:roar`) / `chase:rockfall` as the cat passes each place
+  (`lastZ`), all snapped in `freshLife()` (respawn / teleport). Shakes there move the view (`shakeView()`), not the camera
+  (a strong camera shake shows the screen's edge). Art: cat / bear `slide` frames, `CHASE.ART.ROCK`; sfx `chute`, `cave-in`,
+  `rockfall`. bear-route.mjs authors in "u" (px at 200 px/s) and maps through a copy of the profile (`zOf()`), so the
+  gaps stay the same in time (30122 px, ~2 min; a unit test checks the checkpoints come every 30 s). Test API `chase.speed`,
+  `floor`, `camLevel`, `descent`; the bot scales its distances by `speed / 200`. `tests/unit/descent.test.ts`,
+  `tests/e2e/descent.spec.ts`.
+  `tests/unit/chase.test.ts`, `tests/unit/bear.test.ts`, `tests/unit/cave.test.ts`, `tests/e2e/chase.spec.ts`, `tests/e2e/den.spec.ts`,
+  `tests/e2e/cave.spec.ts`.
 - Story (M12, ADR 0018): every level start from the title or the results goes through `startLevel(scene, level, entry)`
   (`src/scenes/Story.ts`); `storyBefore()` (`src/core/story.ts`, pure) puts the `Story` scene first for 'new' / 'next'
   when `STORY.SCENES` has one before that level (texts `texts().story[id]`), never for 'replay' / 'retry' / `?play`.
@@ -318,7 +402,7 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   `public/assets/own/` (outline is added automatically). The repo is public: never add assets whose license forbids
   redistribution. Sound works the same way: `tools/synth.mjs` (tiny synth: square/triangle/noise notes → WAV) is
   used by `tools/sfx.mjs` (sounds, played on gameplay events by `src/systems/Audio.ts`) and
-  `tools/music.mjs` (`forest`, `cave`, `dusk`, `river`, `dawn`, `boss`, `title` and `ending`, ~25–40 s loops rendered with wrap-around so
+  `tools/music.mjs` (`forest`, `cave`, `dusk`, `river`, `dawn`, `boss`, `chase`, `title` and `ending`, ~25–40 s loops rendered with wrap-around so
   the seam is clean). Both render WAV into `tools/out/` (gitignored) and then call `tools/encode.mjs` (M11, ADR 0017;
   dev dependency `wasm-media-encoders`), which writes `<name>.ogg` + `<name>.mp3` into `public/assets/own/sfx|music/`
   (`QUALITY`; sounds get `TAIL_PAD` silence, or Vorbis drops their last samples; loops come out sample-exact in OGG, while
@@ -359,12 +443,13 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   ledge 85–88, snake 92–95), 100–134 roots (cliff 107–118 only via the root at col 105, a secret room inside it at cols 113–118 rows 12–14 entered
   from the floor on its right, root over pit 123–128),
   135–171 snake, pit 148–151, stalactite corridor 156–168, 172–199 two hedgehogs side by side (174–177, 179–183), crumbles over pit 184–191, goal at 198–199
-  inside the moonlit arch (`LevelDef.exit` → `src/entities/CaveExit.ts`: art from `tools/exit.mjs` + firefly particles,
-  anchored at the goal's bottom-right; test API `exit`).
+  inside the dark mouth deeper into the cave (M13 step 7, `exit-tunnel`: claw marks, a tuft of fur; `LevelDef.exit` →
+  `src/entities/CaveExit.ts`: art from `tools/exit.mjs`, anchored at the goal's bottom-right, `fireflies: false`, so no
+  particles; the moonlit `exit-arch` is no longer used; test API `exit`).
   Checkpoints at 61, 98, 133, 171 (none in the entrance; the only yarn ball is at col 145). `route.spec.ts` has a "level 2" describe playing the level checkpoint to checkpoint (five tests). In cave maps, floors use the block's top + middle rows and ceilings/overhangs the middle + bottom rows:
   the bottom row hangs stalactites (transparent below), so never put it at the bottom of a floor.
 - Boat ride (M6, ADR 0012): `LevelDef = PlatformLevelDef | RiverLevelDef` (`kind`); `PLATFORM_LEVELS` are the Tiled
-  ones, `levelScene(n)` ('Game' | 'River') is what every level start uses (Title, results, game over, `?play`). Pause
+  ones, `levelScene(n)` ('Game' | 'River' | 'Chase') is what every level start uses (Title, results, game over, `?play`). Pause
   gets `{ level: sceneKey }` and resumes/stops that scene. `src/scenes/River.ts` draws the river every frame with
   Graphics from `project()` in `src/core/river.ts` (pure, unit-tested: `x` across, 0 = the middle; `z` along; `h` up;
   scale 1 at the boat); `steer()`, `keepOnRiver()`, `Hop`. Routes are JSON in `RIVER_ROUTES` (`src/levels/index.ts`,

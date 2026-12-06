@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { ASSETS, BIRD_PROP, CUTSCENE, CUTSCENES, LEVEL, LEVELS, ANIM, SPEAKERS } from '../../src/config/constants';
+import { ASSETS, BIRD_PROP, CHASE, CUTSCENE, CUTSCENES, LEVEL, LEVELS, ANIM, SPEAKERS, levelDef, levelOf } from '../../src/config/constants';
 import { LEVEL_MAPS } from '../../src/levels';
 import { TEXTS } from '../../src/config/texts';
-import { Cutscene, endOf, openingPlays, resolvePlaces, type CutStep } from '../../src/core/cutscene';
+import { Cutscene, endOf, moveEnd, openingPlays, resolvePlaces, type CutStep } from '../../src/core/cutscene';
 
 const timing = { typeCps: 40, holdMs: 1000, readMsPerChar: 10, arrivePx: 3, maxWalkMs: 2000, maxJumpMs: 1500 };
 const texts: Record<string, string> = { hi: 'Ahoj!', bye: 'Dovidenia.' };
@@ -159,6 +159,35 @@ describe('endOf', () => {
     });
 });
 
+describe('move (the run from the bear, M13 step 8)', () => {
+    it('glides over its ms, eased in and out, then the next step starts; nothing else moves the cat', () => {
+        const c = play([{ do: 'move', x: 40, z: -100, ms: 1000 }, { do: 'cue', cue: 'pebble' }]);
+        expect(c.update(16, ground(0)).started).toEqual({ do: 'move', x: 40, z: -100, ms: 1000 });
+        expect(c.moveAt).toEqual({ x: 40, z: -100, t: 0 });
+        c.update(250, ground(0));
+        const quarter = c.moveAt!.t;
+        expect(quarter).toBeGreaterThan(0);
+        expect(quarter).toBeLessThan(0.25);                      // slow at the start
+        expect(c.update(250, ground(0)).input).toMatchObject({ left: false, right: false });
+        expect(c.moveAt!.t).toBeCloseTo(0.5, 5);
+        expect(c.update(500, ground(0)).started).toEqual({ do: 'cue', cue: 'pebble' });
+        expect(c.moveAt).toBeNull();
+    });
+
+    it('moveEnd: where the last move leaves the cat (or where it was)', () => {
+        expect(moveEnd([{ do: 'move', x: 40, z: -100, ms: 10 }, { do: 'wait', ms: 5 }, { do: 'move', x: 0, z: 0, ms: 10 }], { x: 9, z: 9 })).toEqual({ x: 0, z: 0 });
+        expect(moveEnd([{ do: 'wait', ms: 5 }], { x: 9, z: -9 })).toEqual({ x: 9, z: -9 });
+    });
+
+    it('a skip leaves the cues not played yet', () => {
+        const c = play([{ do: 'move', x: 1, z: 1, ms: 100 }, { do: 'cue', cue: 'a' }, { do: 'cue', cue: 'b' }]);
+        c.update(16, ground(0));
+        c.skip();
+        expect(c.cuesLeft).toEqual(['a', 'b']);
+        expect(c.moveAt).toBeNull();
+    });
+});
+
 describe('openingPlays', () => {
     it('only on the ways in it lists', () => {
         expect(openingPlays({ on: ['new'] }, 'new')).toBe(true);
@@ -168,7 +197,7 @@ describe('openingPlays', () => {
 });
 
 describe('the scripts in constants', () => {
-    const anims = new Set<string>(Object.values(ANIM));
+    const anims = new Set<string>([...Object.values(ANIM), ...Object.values(CHASE.DEN.POSE)]);   // the run's poses are frames of its own art
     it('every line has a text in both languages and a known speaker and mood, every pose is a known animation', () => {
         for (const [id, steps] of Object.entries(CUTSCENES)) {
             for (const s of steps) {
@@ -184,7 +213,25 @@ describe('the scripts in constants', () => {
     });
 
     it('every level opening names a script', () => {
-        for (const l of LEVELS) if (l.kind === 'platform' && l.opening) expect(CUTSCENES[l.opening.script], l.name).toBeDefined();
+        for (const l of LEVELS) if ((l.kind === 'platform' || l.kind === 'chase') && l.opening) expect(CUTSCENES[l.opening.script], l.name).toBeDefined();
+    });
+
+    it('the bear\'s run opens in the den on a new game and on the way from the cave, never on a replay or a retry (M13 step 8)', () => {
+        const bear = levelDef(levelOf('bear'));
+        expect(bear.kind === 'chase' && bear.opening).toEqual({ script: 'bear-den', on: ['new', 'next'] });
+        for (const entry of ['replay', 'retry'] as const) expect(openingPlays(bear.kind === 'chase' ? bear.opening : undefined, entry)).toBe(false);
+        const steps = CUTSCENES['bear-den'];
+        const D = CHASE.DEN;
+        expect(steps[0]).toMatchObject({ do: 'pose', anim: D.POSE.SNEAK });
+        expect(steps.filter(s => s.do === 'say')).toEqual([{ do: 'say', text: 'denHush' }, { do: 'say', text: 'denRoar', who: 'bear', mood: 'angry' }]);
+        const at = (cue: string) => steps.findIndex(s => s.do === 'cue' && s.cue === cue);
+        expect(at(D.CUE.PEBBLE)).toBeLessThan(at(D.CUE.WAKE));                 // the pebble wakes it, then it roars
+        expect(at(D.CUE.WAKE)).toBeLessThan(at(D.CUE.ROAR));
+        expect(at(D.CUE.ROAR)).toBeLessThan(steps.findIndex(s => s.do === 'say' && s.text === 'denRoar'));
+        expect(moveEnd(resolvePlaces(steps, {}), D.START)).toEqual({ x: 0, z: 0 });      // the run starts where it always does
+        // The cat creeps in from behind the bear and passes it beside it (never through it).
+        expect(D.START.z).toBeLessThan(-CHASE.BEAR.GAP_PX);
+        for (const s of steps) if (s.do === 'move' && s.z !== 0) expect(Math.abs(s.x)).toBeGreaterThan((CHASE.BEAR.WIDTH + CHASE.CAT.WIDTH) / 2);
     });
 
     it('level 1 opens with the cat waking in its thicket on a new game only, and it never walks off (step 5)', () => {
@@ -229,7 +276,8 @@ describe('the scripts in constants', () => {
 
     it('every script plays somewhere, and every one played exists', () => {
         for (const u of uses) expect(CUTSCENES[u.script], `${u.map} ${u.script}`).toBeDefined();
-        for (const id of Object.keys(CUTSCENES)) expect(uses.some(u => u.script === id), id).toBe(true);
+        const chaseOpenings = LEVELS.flatMap(l => l.kind === 'chase' && l.opening ? [l.opening.script] : []);
+        for (const id of Object.keys(CUTSCENES)) expect(uses.some(u => u.script === id) || chaseOpenings.includes(id), id).toBe(true);
     });
 
     it('every named place a script goes to is in each level it plays in (the goal, the spawn, Tiled place points)', () => {
@@ -259,8 +307,8 @@ describe('the scripts in constants', () => {
         }
     });
 
-    it('level 3 opens out of the cave with the glint and the bird flying on (no line: the story scene before it speaks); it ends with the bird on the boat (step 9)', () => {
-        const l3 = LEVELS[2];
+    it('the dusk forest opens out of the cave with the glint and the bird flying on (no line: the story scene before it speaks); it ends with the bird on the boat (step 9)', () => {
+        const l3 = levelDef(levelOf('dusk'));
         expect(l3.kind === 'platform' && l3.opening).toEqual({ script: 'dusk-arrive', on: ['new', 'next'] });
         const open = CUTSCENES['dusk-arrive'];
         expect(open[0]).toEqual({ do: 'place', x: 'cave' });
@@ -271,8 +319,8 @@ describe('the scripts in constants', () => {
         expect(boat.at(-1)).toEqual({ do: 'jump', x: 'goal' });       // the jump into the boat ends the level
     });
 
-    it('level 5 opens with the hop off the boat, the sniff and the line (step 9)', () => {
-        const l5 = LEVELS[4];
+    it('the dawn opens with the hop off the boat, the sniff and the line (step 9)', () => {
+        const l5 = levelDef(levelOf('dawn'));
         expect(l5.kind === 'platform' && l5.opening).toEqual({ script: 'jetty-home', on: ['new', 'next'] });
         const steps = CUTSCENES['jetty-home'];
         expect(steps[0]).toEqual({ do: 'place', x: 'boat' });
@@ -296,7 +344,7 @@ describe('the scripts in constants', () => {
 
     it('every speaker has a calm face, a voice, and both mouth frames of each mood in its portrait sheet', () => {
         // Frames in each sheet, from the PNG's size (IHDR: width and height at bytes 16 and 20).
-        const sheets = [ASSETS.PORTRAIT_CAT, ASSETS.PORTRAIT_OWL, ASSETS.PORTRAIT_BIRD];
+        const sheets = [ASSETS.PORTRAIT_CAT, ASSETS.PORTRAIT_OWL, ASSETS.PORTRAIT_BIRD, ASSETS.PORTRAIT_BEAR];
         const frames: Record<string, number> = Object.fromEntries(sheets.map(a => {
             const png = readFileSync(`public/${a.url}`);
             return [a.key, (png.readUInt32BE(16) / a.frameWidth) * (png.readUInt32BE(20) / a.frameHeight)];

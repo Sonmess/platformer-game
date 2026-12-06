@@ -19,7 +19,7 @@ export interface ControlRow
 }
 
 const sk = {
-    levels: { forest: 'Les', cave: 'Jaskyňa', dusk: 'Les za súmraku', river: 'Plavba po rieke', dawn: 'Svitanie' },
+    levels: { forest: 'Les', cave: 'Jaskyňa', bear: 'Útek pred medveďom', dusk: 'Les za súmraku', river: 'Plavba po rieke', dawn: 'Svitanie' },
     hud: {
         MEOW_LABEL: 'X mňau',
         MEOW_LABEL_TOUCH: 'mňau'        // on a touch screen there is no X key: the meow has its button
@@ -36,7 +36,9 @@ const sk = {
         slideLucky: 'Ešte šťastie, že tu bol ten otvor.',
         birdChip: 'Čip čip čip!',
         catChatter: 'Ekekek kekeke!',
-        smellHome: 'Cítim vôňu domova.'
+        smellHome: 'Cítim vôňu domova.',
+        denHush: 'Psst… tu niekto spí.',
+        denRoar: 'Grrr… RRRAAAUUU!'
     } as Record<string, string>,
     story: {
         intro: [
@@ -171,7 +173,7 @@ export type Texts = typeof sk;
 
 // Checked on every screen, computer and phone (M10 step 3).
 const en: Texts = {
-    levels: { forest: 'Forest', cave: 'Cave', dusk: 'Forest at Dusk', river: 'River Ride', dawn: 'Dawn' },
+    levels: { forest: 'Forest', cave: 'Cave', bear: 'Bear Chase', dusk: 'Forest at Dusk', river: 'River Ride', dawn: 'Dawn' },
     hud: {
         MEOW_LABEL: 'X meow',
         MEOW_LABEL_TOUCH: 'meow'
@@ -185,7 +187,9 @@ const en: Texts = {
         slideLucky: 'Lucky that hole was there.',
         birdChip: 'Chip chip chip!',
         catChatter: 'Ekekek kekeke!',
-        smellHome: 'I can smell home.'
+        smellHome: 'I can smell home.',
+        denHush: "Psst… someone's asleep here.",
+        denRoar: 'Grrr… RRROOAARR!'
     },
     story: {
         intro: [

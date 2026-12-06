@@ -53,6 +53,37 @@ export function unlockLevel (store: KeyValueStore | null, key: string, level: nu
     return next;
 }
 
+/**
+ * The highest unlocked level `n` of an older level list, in today's numbering: each level inserted at `at` (in the newer
+ * numbering, in the order they were added) moves `n` on by one when `n` reaches it. Whoever had a level after the new one
+ * unlocked keeps it, and the new one with it; whoever had not got that far is where they were.
+ */
+export function remapUnlocked (n: number, inserted: readonly { at: number }[]): number
+{
+    return inserted.reduce((level, { at }) => level >= at ? level + 1 : level, n);
+}
+
+/**
+ * Brings a saved unlocked level from an older level list into today's (once): the list's version is kept under
+ * `orderKey` (none = version 1). A new player only gets the version written. Blocked storage changes nothing.
+ * Returns the version in force.
+ */
+export function migrateUnlocked (store: KeyValueStore | null, key: string, orderKey: string,
+    inserted: readonly { version: number; at: number }[]): number
+{
+    const latest = inserted.reduce((v, i) => Math.max(v, i.version), 1);
+    try {
+        const version = Number.parseInt(store?.getItem(orderKey) ?? '', 10) || 1;
+        if (!store || version >= latest) return version;
+        const saved = Number.parseInt(store.getItem(key) ?? '', 10);
+        if (Number.isFinite(saved)) store.setItem(key, String(remapUnlocked(saved, inserted.filter(i => i.version > version))));
+        store.setItem(orderKey, String(latest));
+        return latest;
+    } catch {
+        return 1;
+    }
+}
+
 /** Ids of the treasures found in any earlier run (a garbled or blocked store reads as none). */
 export function loadFound (store: KeyValueStore | null, key: string): string[]
 {

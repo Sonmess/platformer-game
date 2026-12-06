@@ -136,7 +136,25 @@ export const AUDIO = {
         VOICE_CHATTER_2: { key: 'sfx-voice-chatter-2', url: 'assets/own/sfx/voice-chatter-2', volume: 0.32, detune: 100 },
         // Level 2's opening (M12 step 7): down the rock, then the dust shaken off.
         SLIDE: { key: 'sfx-slide', url: 'assets/own/sfx/slide', volume: 0.5, detune: 0 },
-        SHAKE: { key: 'sfx-shake', url: 'assets/own/sfx/shake', volume: 0.45, detune: 80 }
+        SHAKE: { key: 'sfx-shake', url: 'assets/own/sfx/shake', volume: 0.45, detune: 80 },
+        // The bear's run (M13 step 6): the bear's paws and roar (× how close it is, CHASE.SOUND), the cat tripping, a boulder.
+        PAWS: { key: 'sfx-paws', url: 'assets/own/sfx/paws', volume: 0.5, detune: 80 },
+        ROAR: { key: 'sfx-roar', url: 'assets/own/sfx/roar', volume: 0.6, detune: 60 },
+        STUMBLE: { key: 'sfx-stumble', url: 'assets/own/sfx/stumble', volume: 0.45, detune: 80 },
+        BONK: { key: 'sfx-bonk', url: 'assets/own/sfx/bonk', volume: 0.55, detune: 60 },
+        // The bear's den (M13 step 8): its growling voice in the dialogue box, its snore, a pebble kicked loose.
+        VOICE_BEAR_1: { key: 'sfx-voice-bear-1', url: 'assets/own/sfx/voice-bear-1', volume: 0.45, detune: 60 },
+        VOICE_BEAR_2: { key: 'sfx-voice-bear-2', url: 'assets/own/sfx/voice-bear-2', volume: 0.45, detune: 60 },
+        VOICE_BEAR_3: { key: 'sfx-voice-bear-3', url: 'assets/own/sfx/voice-bear-3', volume: 0.45, detune: 60 },
+        SNORE: { key: 'sfx-snore', url: 'assets/own/sfx/snore', volume: 0.45, detune: 40 },
+        PEBBLE: { key: 'sfx-pebble', url: 'assets/own/sfx/pebble', volume: 0.5, detune: 100 },
+        // The living cave (M13 step 9): a flock's wings, a drop of water landing.
+        FLUTTER: { key: 'sfx-flutter', url: 'assets/own/sfx/flutter', volume: 0.35, detune: 120 },
+        DRIP: { key: 'sfx-drip', url: 'assets/own/sfx/drip', volume: 0.25, detune: 200 },
+        // Deeper and faster (M13 step 12): down the wet chute, the cave-in, a rock of it landing.
+        CHUTE: { key: 'sfx-chute', url: 'assets/own/sfx/chute', volume: 0.5, detune: 0 },
+        CAVE_IN: { key: 'sfx-cave-in', url: 'assets/own/sfx/cave-in', volume: 0.6, detune: 0 },
+        ROCKFALL: { key: 'sfx-rockfall', url: 'assets/own/sfx/rockfall', volume: 0.4, detune: 150 }
     },
     // Background loops from tools/music.mjs, one per level (LevelDef.music); one instance each for the whole game.
     MUSIC: { key: 'music-forest', url: 'assets/own/music/forest', volume: 0.4, pausedVolume: 0.12 } as MusicTrack,
@@ -146,9 +164,12 @@ export const AUDIO = {
     DAWN_MUSIC: { key: 'music-dawn', url: 'assets/own/music/dawn', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
     // The owl boss fight (level 5): a tense loop while the arena is closed; the level's track comes back after it.
     BOSS_MUSIC: { key: 'music-boss', url: 'assets/own/music/boss', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
+    // The bear's run (level 3, M13 step 6): a fast galloping loop.
+    CHASE_MUSIC: { key: 'music-chase', url: 'assets/own/music/chase', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
     // The title screen: the game's theme, wistful (a lost cat looking for home). The ending screen: warm and relieved.
     TITLE_MUSIC: { key: 'music-title', url: 'assets/own/music/title', volume: 0.45, pausedVolume: 0.12 } as MusicTrack,
     ENDING_MUSIC: { key: 'music-ending', url: 'assets/own/music/ending', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
+    RUN_LAND_VOLUME: 0.5,       // the running cat landing from a jump (× LAND)
     MUSIC_FADE_MS: 1200,        // a different level's track crossfades over this long
     // Coins picked up in quick succession climb in pitch (a combo).
     COIN_COMBO: { windowMs: 700, stepCents: 100, maxSteps: 5 },
@@ -398,6 +419,16 @@ export const ENDING = {
     get TEXT () { return texts().ending; }
 } as const;
 
+/**
+ * The levels by name, in the order they are played (M13): data that points at a level (the story, the sets, specs, "?play=")
+ * names it, so a level put in between never shifts what they mean. `LEVELS` lists the same ids in the same order (unit test).
+ * The map / route keys stay what they were (`level3` = the dusk forest): saved treasure ids are "<map>:<n>".
+ */
+export type LevelId = 'forest' | 'cave' | 'bear' | 'dusk' | 'river' | 'dawn';
+export const LEVEL_ORDER: readonly LevelId[] = ['forest', 'cave', 'bear', 'dusk', 'river', 'dawn'];
+/** The number (1-based) of the level named `id`. */
+export const levelOf = (id: LevelId): number => LEVEL_ORDER.indexOf(id) + 1;
+
 /** A scene of the story between levels (M12): its texts are `texts().story[id]`. */
 export type StoryId = 'intro' | 'dusk' | 'river' | 'epilogue';
 export interface StorySceneDef
@@ -418,13 +449,13 @@ export interface StoryDef extends StorySceneDef
 // a retry after game over, or "?play".
 export const STORY = {
     SCENES: [
-        { id: 'intro', before: 1, backdrop: 1, music: AUDIO.TITLE_MUSIC },     // the title's theme carries on
-        { id: 'dusk', before: 3, backdrop: 3 },
-        { id: 'river', before: 4, backdrop: 3 }         // the lake at dusk, at the end of level 3
-        // None before level 5: its opening scene (off the boat, "I can smell home") says it.
+        { id: 'intro', before: levelOf('forest'), backdrop: levelOf('forest'), music: AUDIO.TITLE_MUSIC },     // the title's theme carries on
+        { id: 'dusk', before: levelOf('dusk'), backdrop: levelOf('dusk') },
+        { id: 'river', before: levelOf('river'), backdrop: levelOf('dusk') }      // the lake at dusk, at the end of the dusk forest
+        // None before the dawn: its opening scene (off the boat, "I can smell home") says it.
     ] as readonly StoryDef[],
     // After the cat has gone in through the cottage door (M12 step 10): home, then "Mačka je doma!" (the Ending scene).
-    EPILOGUE: { id: 'epilogue', backdrop: 5, dawnProgress: 1, music: AUDIO.ENDING_MUSIC } as StorySceneDef,
+    EPILOGUE: { id: 'epilogue', backdrop: levelOf('dawn'), dawnProgress: 1, music: AUDIO.ENDING_MUSIC } as StorySceneDef,
     TYPE_CPS: 40,               // letters a second as a sentence types out
     HOLD_MS: 1400,              // a typed sentence stays at least this long …
     READ_MS_PER_CHAR: 35,       // … plus this per letter, then the next one comes
@@ -727,6 +758,7 @@ export interface SunDef
 export interface PlatformLevelDef
 {
     kind: 'platform';
+    id: LevelId;
     readonly name: string;      // shown to the player, in the language in force (src/config/texts.ts)
     map: string;                // tilemap cache key = key in LEVEL_MAPS
     tiles: { key: string; url: string };
@@ -738,7 +770,7 @@ export interface PlatformLevelDef
      * Art drawn around the goal, e.g. the cave's moonlit way out: its bottom-right corner on the goal's (`at: 'goal'`,
      * the default) or on the level's bottom-right corner (`'mapEnd'`, e.g. the lake with the boat). Fireflies drift by it.
      */
-    exit?: { key: string; url: string; at?: 'goal' | 'mapEnd'; front?: boolean };     // front: in front of the cat, no fireflies
+    exit?: { key: string; url: string; at?: 'goal' | 'mapEnd'; front?: boolean; fireflies?: boolean };     // front: in front of the cat, no fireflies; fireflies: false = none (a dark way out)
     /**
      * Art at the level's start: standing on the floor at its left edge (`at: 'spawn'`, the default, e.g. the cave the cat
      * just came out of) or on the level's bottom-left corner (`'mapStart'`, e.g. the jetty with the boat over the water).
@@ -763,17 +795,33 @@ export interface PlatformLevelDef
 export interface RiverLevelDef
 {
     kind: 'river';
+    id: LevelId;
     readonly name: string;
     route: string;              // key in RIVER_ROUTES (src/levels/index.ts)
     skyColor: string;
     music: MusicTrack;
 }
 
-export type LevelDef = PlatformLevelDef | RiverLevelDef;
+/** The run from the bear (M13, ADR 0019): the cat runs toward the viewer down a cave tunnel, played in the Chase scene;
+ *  its route is data (CHASE_ROUTES). */
+export interface ChaseLevelDef
+{
+    kind: 'chase';
+    id: LevelId;
+    readonly name: string;
+    route: string;              // key in CHASE_ROUTES (src/levels/index.ts)
+    skyColor: string;
+    music: MusicTrack;
+    /** The little scene before the run (M13 step 8: the bear's den), on these ways in, as in the platform levels. */
+    opening?: { script: string; on: readonly LevelEntry[] };
+}
+
+export type LevelDef = PlatformLevelDef | RiverLevelDef | ChaseLevelDef;
 
 export const LEVELS: readonly LevelDef[] = [
     {
         kind: 'platform',
+        id: 'forest',
         get name () { return texts().levels.forest; },
         map: 'level1',
         tiles: { key: 'tiles-grass', url: 'assets/own/tiles/grass.png' },
@@ -790,6 +838,7 @@ export const LEVELS: readonly LevelDef[] = [
     {
         // Cave terrain (floors: top + middle rows; ceilings: middle + bottom rows, which hang stalactites), cave background.
         kind: 'platform',
+        id: 'cave',
         get name () { return texts().levels.cave; },
         map: 'level2',
         tiles: { key: 'tiles-cave', url: 'assets/own/tiles/cave.png' },
@@ -797,7 +846,8 @@ export const LEVELS: readonly LevelDef[] = [
         parallax: CAVE_PARALLAX.LAYERS,
         skyColor: CAVE_PARALLAX.SKY_COLOR,
         music: AUDIO.CAVE_MUSIC,
-        exit: { key: 'exit-arch', url: 'assets/own/exit/exit-arch.png' },
+        // M13 step 7: a dark mouth deeper into the cave with claw marks (the bear's run follows), no moonlight, no fireflies.
+        exit: { key: 'exit-tunnel', url: 'assets/own/exit/exit-tunnel.png', fireflies: false },
         // M12 step 7: the tunnel from level 1's hole opens high in the left wall; the cat slides down the rock under it
         // (on a new game from the title and on the way from level 1; replay / retry: it just stands at the bottom).
         entrance: { key: 'entrance-slide', url: 'assets/own/exit/cave-slide.png' },
@@ -805,9 +855,20 @@ export const LEVELS: readonly LevelDef[] = [
         opening: { script: 'cave-slide', on: ['new', 'next'] }
     },
     {
+        // The run from the bear (M13): woken deep in the cave, the cat runs for the cave's mouth (greybox for now).
+        kind: 'chase',
+        id: 'bear',
+        get name () { return texts().levels.bear; },
+        route: 'bear',
+        opening: { script: 'bear-den', on: ['new', 'next'] },
+        skyColor: '#0a0a14',
+        music: AUDIO.CHASE_MUSIC
+    },
+    {
         // The forest at dusk: moonlit grass, cool planks, the dusk sky and tinted forest; it starts at the cave's mouth
         // and ends at a lake, where a boat waits.
         kind: 'platform',
+        id: 'dusk',
         get name () { return texts().levels.dusk; },
         map: 'level3',
         tiles: { key: 'tiles-dusk', url: 'assets/own/tiles/dusk.png' },
@@ -823,6 +884,7 @@ export const LEVELS: readonly LevelDef[] = [
     {
         // The boat ride down the river at night (M6): its own scene, route, art (tools/river.mjs) and boat song.
         kind: 'river',
+        id: 'river',
         get name () { return texts().levels.river; },
         route: 'level4',
         skyColor: '#0f0f2a',
@@ -832,6 +894,7 @@ export const LEVELS: readonly LevelDef[] = [
         // The last level (M7): the forest at dawn (dewy grass, honey planks), from the jetty where the boat landed to the
         // cottage on the hill.
         kind: 'platform',
+        id: 'dawn',
         get name () { return texts().levels.dawn; },
         map: 'level5',
         tiles: { key: 'tiles-dawn', url: 'assets/own/tiles/dawn.png' },
@@ -853,8 +916,205 @@ export const levelNumber = (n: number): number => Math.min(Math.max(Math.round(n
 export const levelDef = (n: number): LevelDef => LEVELS[levelNumber(n) - 1];
 /** The platformer levels (each has a Tiled map, tiles and parallax layers). */
 export const PLATFORM_LEVELS: readonly PlatformLevelDef[] = LEVELS.filter((l): l is PlatformLevelDef => l.kind === 'platform');
+/** Whether level `n` has the meow (HUD bar, touch button): not the bear's run, where nothing scares the bear (M13). */
+export const levelHasMeow = (n: number): boolean => levelDef(n).kind !== 'chase';
 /** The scene that plays level `n`. */
-export const levelScene = (n: number): 'Game' | 'River' => levelDef(n).kind === 'river' ? 'River' : 'Game';
+export const levelScene = (n: number): 'Game' | 'River' | 'Chase' => ({ platform: 'Game', river: 'River', chase: 'Chase' } as const)[levelDef(n).kind];
+
+/**
+ * The run from the bear (M13, src/scenes/Chase.ts). Positions in the tunnel like on the river: `x` across (0 = the middle,
+ * + = the screen's right), `z` along it (px from the start, the cat runs toward bigger z), `h` up from the floor.
+ * Seen from in front of the cat, looking back up the tunnel (projection in src/core/chase.ts): the cat runs toward the
+ * viewer, the floor streams away behind it toward the vanishing point, and what lies ahead comes up from the screen's
+ * bottom edge. Designer-facing feel: the camera distance is derived from REACTION_S.
+ */
+export const CHASE = {
+    SPEED: 200,                 // the cat runs forward on its own, px/s
+    WIDTH: 240,                 // the tunnel's width, px
+    CAT: { WIDTH: 18, LENGTH: 14, HEIGHT: 16 },     // the cat's box: WIDTH across, LENGTH along, HEIGHT up
+    STEER: { MAX_SPEED: 170, ACCEL_TIME: 0.12, DECEL_TIME: 0.16 },    // px/s across; s to full speed / to a stop
+    HOP: { HEIGHT_PX: 24, TIME_TO_APEX: 0.28, FALL_MULT: 1.5 },       // the cat's jump
+    // The bear behind the cat (src/core/bear.ts): one stumble (−STUMBLE_MS × SPEED × (1 − KEEP) = 55 px) brings it
+    // close; a second one before the cat has drawn away (≈ 2 s) is a catch.
+    BEAR: {
+        GAP_PX: 100, CATCH_PX: 10, CLOSE_PX: 60, RECOVER_PX_S: 25, STUMBLE_MS: 500, STUMBLE_KEEP: 0.45,
+        LUNGE: { EVERY_MS: 4500, JITTER: 0.3, MS: 600, PX: 30 },    // the roar and reach now and then (looks only)
+        RESPAWN_GAP_PX: 170,    // back at a checkpoint the bear is farther back and closes in to GAP_PX
+        FOLLOW: 3,              // how fast it swings across after the cat (share of the distance a second)
+        WIDTH: 44, HEIGHT: 38   // greybox size
+    },
+    // Sounds (step 6): the bear's paws every STEP_EVERY_PX it runs and its roar, louder the closer it is (MIN_VOLUME at
+    // BEAR.RESPAWN_GAP_PX or farther, full at the catch).
+    SOUND: { STEP_EVERY_PX: 52, MIN_VOLUME: 0.2 },
+    // The bear's den (M13 step 8, the level's opening `bear-den`, CUTSCENES): the bear asleep where the run starts it
+    // (BEAR.GAP_PX behind where the run starts, z 0), the cat creeping in from START farther up the tunnel and past it.
+    // While the scene plays the eye looks from EYE_Z (closer to the den than the run's view), or from the cat once it is
+    // nearer, so it follows the cat's dash to the run's start and the run's view takes over without a jump. The sneaking paws take turns every SNEAK_STEP_PX; the bear
+    // snores every SNORE_EVERY_MS, its zZz rising from ZZZ (shares of its drawn width right of its middle / height up).
+    DEN: {
+        EYE_Z: -50,
+        START: { x: 64, z: -330 },
+        SNEAK_STEP_PX: 10,
+        SNORE_EVERY_MS: 2200,
+        ZZZ: { DX: 0.2, UP: 0.55 },
+        ROAR_SHAKE: { MS: 450, INTENSITY: 0.008 },
+        POSE: { SNEAK: 'chase-sneak', BACK: 'chase-back' },
+        CUE: { PEBBLE: 'pebble', WAKE: 'bear-wake', ROAR: 'bear-roar' }
+    },
+    HURT_MS: 900,               // caught, crashed or fallen: everything stops this long, then the checkpoint (or game over)
+    INVULNERABLE_MS: 1600,      // after coming back (or shrinking) nothing trips or catches the cat this long; it blinks
+    BLINK_MS: 100,
+    YARN_REACH_PX: 16,          // a yarn ball this close across and along is picked up
+    // Feathers (step 11, route thing `feather`): picked up within WIDTH across, DEPTH along, HEIGHT up from where it
+    // floats (FLOAT_PX unless the route gives `h`; HIGH_PX = only in a jump); they bob and, once taken, rise and fade.
+    FEATHER: { WIDTH: 16, DEPTH: 16, HEIGHT: 14, FLOAT_PX: 3, HIGH_PX: 20, BOB_PX: 2, BOB_MS: 900, POP_MS: 380, POP_RISE_PX: 20 },
+    // Obstacles (step 4), px at scale 1: DEPTH along the tunnel, HEIGHT up. A boulder is taller than a jump (go round it,
+    // a crash costs a life); pebbles and a root are lower (jump them or stumble).
+    OBSTACLE: { BOULDER: { WIDTH: 44, DEPTH: 30, HEIGHT: 40 }, PEBBLES: { DEPTH: 14, HEIGHT: 6 }, ROOT: { DEPTH: 8, HEIGHT: 10 } },
+    CRACK: { DEPTH: 40 },       // across the whole tunnel: jump it or fall in; clearable even mid-stumble (unit-tested)
+    // A stalactite shakes SHAKE_MS (its shadow shows on the floor and grows from SHADOW_FROM), then falls from the ceiling
+    // and lands just as a cat at full speed gets there (the trigger distance is derived). SIZE = its hitbox across and
+    // along, LENGTH = how long it is drawn; its shards lie on the floor SHARDS_MS (harmless).
+    STALACTITE: { SHAKE_MS: 600, FALL_GRAVITY: 1400, MAX_FALL_SPEED: 900, SIZE: 16, LENGTH: 26, SHADOW_FROM: 0.3, SHARDS_MS: 600 },
+    VIEW: {
+        HORIZON_Y: 40,          // screen y of the tunnel's vanishing point (far behind the cat)
+        CAT_Y: 118,             // screen y of the cat's feet: in the upper half, so what comes up from below is seen early
+        REACTION_S: 1.2,        // something ahead shows at the screen's bottom edge this long before the cat reaches it
+        DRAW_BEHIND: 1600,      // how far behind the cat the tunnel is drawn, px (then it fades into the dark)
+        CEILING_PX: 120,        // the tunnel's height (the eye is lower: CAT_Y - HORIZON_Y at the cat)
+        STRIPE_PX: 48,          // floor bands stream away and show the speed
+        FOG: 0.25               // the farthest band keeps this share of its colour (nearer ones fade less)
+    },
+    // The look (M13 step 5; art from tools/chase.mjs). Sprites stand on their bottom edge and are drawn at pixelScale()
+    // of the perspective (SCALE_STEPS / MIN_SCALE as on the river); the run frames follow the distance run (STEP_PX).
+    ART: {
+        CAT: { key: 'chase-cat', url: 'assets/own/chase/cat.png', frameWidth: 24, frameHeight: 26, STEP_PX: 16,
+            frames: { run: [0, 1], jump: 2, stumble: 3, hurt: 4, sneak: [5, 6], back: 7, slide: 8 } },
+        BEAR: { key: 'chase-bear', url: 'assets/own/chase/bear.png', frameWidth: 56, frameHeight: 52, STEP_PX: 26,
+            frames: { run: [0, 1], roar: 2, sleep: 3, awake: 4, slide: 5 } },
+        BOULDER: { key: 'chase-boulder', url: 'assets/own/chase/boulder.png' },
+        PEBBLES: { key: 'chase-pebbles', url: 'assets/own/chase/pebbles.png' },
+        ROOT: { key: 'chase-root', url: 'assets/own/chase/root.png' },
+        CRYSTAL: { key: 'chase-crystal', url: 'assets/own/chase/crystal.png', frameWidth: 14, frameHeight: 28, frames: { dim: 0, lit: 1, hues: [0, 2, 3] } },
+        // The living cave (step 9): decoration along the walls and the bats (hanging, wings up, wings down).
+        STALAGMITE: { key: 'chase-stalagmite', url: 'assets/own/chase/stalagmite.png' },
+        COLUMN: { key: 'chase-column', url: 'assets/own/chase/column.png' },
+        DRIPS: { key: 'chase-drips', url: 'assets/own/chase/drips.png' },
+        RUBBLE: { key: 'chase-rubble', url: 'assets/own/chase/rubble.png' },
+        BAT: { key: 'chase-bat', url: 'assets/own/chase/bat.png', frameWidth: 20, frameHeight: 14, frames: { hang: 0, fly: [1, 2] } },
+        // The cave-in (step 12): a chunk of the ceiling.
+        ROCK: { key: 'chase-rock', url: 'assets/own/chase/rock.png' },
+        SCALE_STEPS: 8,
+        MIN_SCALE: 1 / 16
+    },
+    LOOK: {
+        FLOOR: [0x2e2c40, 0x353349] as const, WALL: [0x252338, 0x2b2940, 0x221f33] as const, CEILING: 0x18162a,
+        SPECK: 0x4c4a66, SPECKS: 3,                 // little stones on each floor band
+        GOAL: 0x5c6488,                             // the rock past the chasm at the route's end, lit by the moon (M13 step 10)
+        CRACK: 0x040308, CRACK_RIM: 0x5a5874, CRACK_RIM_PX: 3,
+        SHADOW: 0x000000, SHADOW_ALPHA: 0.35, DROP_SHADOW_ALPHA: 0.5, SHAKE_PX: 2,
+        BEAR_SHADOW_PX: 44, HURT_TINT: 0xff8070,
+        // Glowing crystals line the walls (a slot every CRYSTAL_EVERY px on each side, CRYSTAL_SHARE of them filled), each
+        // with a blue pool of light on the floor; a checkpoint has a big one on each side that lights up once passed.
+        CRYSTAL_EVERY: 90, CRYSTAL_SHARE: 0.5, CRYSTAL_POOL: 48, CRYSTAL_INSET: 7, CRYSTAL_SCALE: 0.6, CHECKPOINT_SCALE: 1.3,
+        GLOW: 0x5a7cff, GLOW_ALPHA: 0.14, GLOW_LIT: 0x8ef0ff, GLOW_LIT_ALPHA: 0.28, GLOW_PX: 28,
+        // Moonlight from the cave mouth (toward the eye) over the last stretch: colours lean to COLOR, up to MAX.
+        MOON: { FROM: 0.75, COLOR: 0xb8c6ff, MAX: 0.22 }
+    },
+    // The living cave (M13 step 9, src/core/cave.ts): everything here is looks only, deterministic (hashed slots), and
+    // stays by the walls or overhead, never where it could pass for an obstacle.
+    CAVE: {
+        // The walls go straight up to FROM of the tunnel's height (the cat's room), then lean in by up to BULGE_PX, the
+        // lean changing smoothly every STEP_PX along; darker layers of rock run along them at AT of the height.
+        // The upper, leaning part faces down and keeps UPPER_SHADE of the wall's colour; the wall's colour drifts between
+        // CHASE.LOOK.WALL's first two along the tunnel (a new mix every STEP_PX). The floor darkens EDGE_PX along each wall.
+        WALL: { FROM: 0.45, BULGE_PX: 22, STEP_PX: 120, UPPER_SHADE: 0.75, EDGE_PX: 10, EDGE_ALPHA: 0.35 },
+        // Each layer THICK_PX thick, wavering up and down by up to WOBBLE_PX along the tunnel.
+        STRATA: { AT: [0.18, 0.34, 0.62, 0.84] as const, COLOR: 0x15131f, ALPHA: 0.55, THICK_PX: 2, WOBBLE_PX: 6 },
+        // A slot every EVERY px on each side, SHARE of them filled, the kind picked by weight. Each stands INSET px in from
+        // the wall line (mostly in the rock); little stalactites hang from the ceiling's edge (in from the leaning wall).
+        DECOR: {
+            EVERY: 70, SHARE: 0.6, POOL: 48,
+            INSET: { stalagmite: 2, rubble: 6, column: 3, drips: 8 },
+            KINDS: [{ kind: 'stalagmite', weight: 3 }, { kind: 'drips', weight: 3 }, { kind: 'rubble', weight: 2 }, { kind: 'column', weight: 1 }] as const
+        },
+        // Wall crystals in stretches of STRETCH_PX: each stretch fills one of SHARES of its slots (dark ones, bright ones);
+        // each crystal one of the colours (CHASE.ART.CRYSTAL.frames.hues, GLOWS their pools of light), MIN..MAX its scale.
+        CRYSTAL: { STRETCH_PX: 520, SHARES: [0.12, 0.4, 0.75] as const, GLOWS: [0x5a7cff, 0xa05aff, 0x3ad8b0] as const, MIN: 0.4, MAX: 0.85 },
+        // Puddles toward the walls: a dark pool with a shine of the crystals' light.
+        PUDDLE: { EVERY: 140, SHARE: 0.4, INSET: 4, WIDTH: { min: 16, max: 38 }, COLOR: 0x18203a, SHINE: 0x8ea8e8, SHINE_ALPHA: 0.45 },
+        // Drops of water from the ceiling: one every PERIOD_MS from SHARE of the slots, falling FALL_MS, a ripple RIPPLE_MS
+        // out to RIPPLE_PX; heard when it lands within HEAR_PX of the cat.
+        DROP: { EVERY: 120, SHARE: 0.45, PERIOD_MS: 2600, FALL_MS: 450, RIPPLE_MS: 550, RIPPLE_PX: 14, SIZE_PX: 2, COLOR: 0xa8c4ff, HEAR_PX: 240 },
+        // Darker toward the screen's edges: from INNER of the way out to the corners, up to ALPHA. Over every sprite.
+        VIGNETTE: { key: 'chase-vignette', INNER: 0.45, ALPHA: 0.7, DEPTH: 1e6 },
+        // Bats hang under the ceiling (a slot every EVERY px, SHARE of them); one takes off as the cat runs under it and
+        // flies on toward the eye, overtaking the cat (src/core/cave.ts CaveBat). In the den, COUNT of them hang over the
+        // sleeping bear between Z_FROM and Z_TO and the roar sends them off. POOL sprites for every bat on screen.
+        BATS: {
+            EVERY: 230, SHARE: 0.55, POOL: 28, DRAW_SCALE: 1,
+            FLIGHT: { TRIGGER_PX: 10, SPEED: 360, DROP_PX: 80, DROP_S: 0.6, SWERVE_PX_S: 90, FLAP_HZ: 7, FLAP_PX: 3, GONE_PX: 420 },
+            DEN: { COUNT: 7, Z_FROM: -200, Z_TO: -70, SPREAD: 0.65 }
+        },
+        // Now and then (SHARE of the slots, one every EVERY px) a flock flies up the tunnel away from the eye, over the cat
+        // and the bear, starting just below the screen's bottom edge.
+        FLOCK: { EVERY: 700, SHARE: 0.6, SIZE: 5, SPEED: 240, SPREAD_X: 34, SPREAD_H: 12, HEIGHT: 74, TRAIL_PX: 70, FLAP_HZ: 7, GONE_PX: 900 }
+    },
+    // Deeper and faster (M13 step 12, src/core/descent.ts; where: the route's `descent` { slide, collapse }). The slide
+    // into the depths: the floor breaks into a chute SLIDE.LENGTH_PX long and DROP_PX deep; the cat slides down it (no
+    // jumping) gathering speed to PEAK, then eases to MID over RUNOUT_PX while the floor sinks SLOPE px per px. The cave-in:
+    // the ceiling comes down behind the cat, the speed eases on to FAST over RAMP_PX. tools/bear-route.mjs keeps a copy of
+    // these numbers (it lays the route out in time); a unit test checks the two agree.
+    // The view: its distance eases toward the one that keeps VIEW.REACTION_S at the speed now (CAM_FOLLOW a second), the
+    // floor's height it looks from follows the cat's floor (LEVEL_FOLLOW a second), so the cat drops away down the chute and
+    // the view catches up. LIP_PX: the broken edge at the chute's top; CHUTE: its wet floor (bands, STREAKS lines of shine).
+    DESCENT: {
+        SLIDE: { LENGTH_PX: 560, DROP_PX: 150, PEAK: 380 },
+        RUNOUT_PX: 900,
+        MID: 250,
+        SLOPE: 0.03,
+        RAMP_PX: 1200,
+        FAST: 300,
+        CAM_FOLLOW: 2,
+        LEVEL_FOLLOW: 4,
+        // Shakes move the view (the tunnel and everything in it, never the HUD), PX at most, easing out over MS; the whole
+        // way down the chute it shakes SLIDE_SHAKE_PX. (A camera shake this strong would show the screen's edge.)
+        SLIDE_SHAKE_PX: 2,
+        BOTTOM_SHAKE: { MS: 300, PX: 4 },
+        LOOK: { LIP: 0x6a6886, LIP_PX: 4, CHUTE: [0x2a3550, 0x30405c] as const, STREAK: 0x6e86a8, STREAKS: 3, STREAK_ALPHA: 0.35, STREAK_PX: 2 },
+        // The cave-in: the camera shakes hard, the bear roars (ROAR_MS on its roar frame), the rocks come down behind the cat
+        // (src/core/descent.ts rocksOf(): looks only) with a thud when one lands within HEAR_PX of the cat; DUST = the puff.
+        COLLAPSE: { SHAKE: { MS: 1500, PX: 9 }, ROAR_MS: 900, HEAR_PX: 480 },
+        ROCKS: {
+            BURST: 12, BURST_PX: 240, BURST_MS: 1000,
+            EVERY: 110, SHARE: 0.55, BEHIND_MIN: 50, BEHIND_MAX: 420, STOP_PX: 1400,
+            SPREAD: 0.85, SIZE_MIN: 0.7, SIZE_MAX: 1.5, GRAVITY: 900, DUST_MS: 650,
+            POOL: 24
+        },
+        DUST: { COLOR: 0x8a8498, ALPHA: 0.55, PX: 34, PUFFS: 3 }
+    },
+    // The end of the run (M13 step 10, src/core/finale.ts): a chasm across the tunnel at the route's end (CHASM_PX long,
+    // a hop at full speed carries the cat ~100 px), LIP_PX of rock, the cave mouth. In the last hop's length before the
+    // edge a jump that would come down in the chasm waits until it clears it by LAND_MARGIN_PX; a cat still on the floor
+    // TAKEOFF_PX before the edge jumps by itself. The eye stops EYE_STOP_PX before the mouth (seen from outside), the bear
+    // BEAR_STOP_PX before the edge (and roars, the camera shakes); OUT_PX past the mouth the cat is out of sight, and
+    // HOLD_MS later the results.
+    FINALE: {
+        CHASM_PX: 56, LIP_PX: 30, LAND_MARGIN_PX: 16, TAKEOFF_PX: 8, EYE_STOP_PX: 120, BEAR_STOP_PX: 16, OUT_PX: 140, HOLD_MS: 1000,
+        ROAR_SHAKE: { MS: 600, INTENSITY: 0.01 },
+        // The look: the chasm's near wall going down FACE_PX into the dark; the cliff around the mouth, its opening an
+        // arch ARCH_H high (a superellipse of ARCH_POW, ARCH_POINTS points, ragged by ARCH_JAG_PX), layers of rock every
+        // STRATA_PX; vines hanging from the arch; the moonlit ground outside (OUT_W px to each side) with tufts of grass.
+        LOOK: {
+            // The chasm's walls darken in FACE_SLICES steps from FACE to VOID; outside (cliff, ground) the moon lights
+            // OUTSIDE_MOON of the colours (inside the tunnel only CHASE.LOOK.MOON.MAX).
+            FACE_PX: 34, FACE_SLICES: 4, FACE: 0x24223a, VOID: 0x020104, OUTSIDE_MOON: 0.3, SHAKE_PAD_PX: 24,
+            ARCH_H: 90, ARCH_POW: 2.6, ARCH_POINTS: 18, ARCH_JAG_PX: 5, CLIFF: 0x34344c, STRATA_PX: 22, STRATA: 0x1e1e30,
+            VINE: 0x2f5a3c, LEAF: 0x4a7a4e, LEAF_EVERY_PX: 4, VINES: [{ x: -0.55, len: 26 }, { x: -0.2, len: 14 }, { x: 0.3, len: 22 }, { x: 0.65, len: 12 }] as const,
+            OUT_W: 700, GROUND: 0x18281e, TUFT: 0x34553a, TUFTS: 90
+        }
+    }
+} as const;
 
 /**
  * The boat ride (M6, src/scenes/River.ts). Seen from behind and above the cat: the river runs to the horizon and things
@@ -1160,6 +1420,10 @@ export const TITLE = {
 // Saved progress (src/core/progress.ts): the highest unlocked level, in the browser's localStorage.
 export const PROGRESS = {
     STORAGE_KEY: 'lost-cat:unlocked-level',
+    // The level list's version (M13): a level put in between shifts the numbers after it, so a saved unlocked level from
+    // an older list is moved on once (`migrateUnlocked()` in src/core/progress.ts). Never cleared with the progress.
+    ORDER_KEY: 'lost-cat:level-order',
+    INSERTED: [{ version: 2, at: 3 }] as readonly { version: number; at: number }[],     // M13: the bear's run became level 3
     TREASURES_KEY: 'lost-cat:treasures'        // ids of the treasures (golden fish) ever found: "<map>:<n>"
 } as const;
 
@@ -1303,6 +1567,7 @@ export const ASSETS = {
     PORTRAIT_CAT: { key: 'portrait-cat', url: 'assets/own/portrait-cat.png', frameWidth: 40, frameHeight: 40 },
     PORTRAIT_OWL: { key: 'portrait-owl', url: 'assets/own/portrait-owl.png', frameWidth: 40, frameHeight: 40 },
     PORTRAIT_BIRD: { key: 'portrait-bird', url: 'assets/own/portrait-bird.png', frameWidth: 40, frameHeight: 40 },
+    PORTRAIT_BEAR: { key: 'portrait-bear', url: 'assets/own/portrait-bear.png', frameWidth: 40, frameHeight: 40 },
     THICKET: { key: 'thicket', url: 'assets/own/thicket.png' },
     THICKET_FRONT: { key: 'thicket-front', url: 'assets/own/thicket-front.png' },
     BIRD: {
@@ -1393,9 +1658,9 @@ export interface StorySetDef
 
 // The sets the shots play on (screen px; the ground's top is STORY.GROUND_Y).
 export const STORY_SETS: Readonly<Record<string, StorySetDef>> = {
-    home: { backdrop: 5, dawnProgress: 1, cottage: { doorX: 104 } },       // the cottage on an afternoon
-    forest: { backdrop: 1, thicket: { x: 300, frontDx: -26 } },              // deep in the forest
-    homecoming: { backdrop: 5, dawnProgress: 1, cottage: { doorX: 104 }, bowl: { x: 140 } }     // home again: the bowl by the door
+    home: { backdrop: levelOf('dawn'), dawnProgress: 1, cottage: { doorX: 104 } },       // the cottage on an afternoon
+    forest: { backdrop: levelOf('forest'), thicket: { x: 300, frontDx: -26 } },              // deep in the forest
+    homecoming: { backdrop: levelOf('dawn'), dawnProgress: 1, cottage: { doorX: 104 }, bowl: { x: 140 } }     // home again: the bowl by the door
 };
 
 /**
@@ -1418,7 +1683,9 @@ export const SPEAKERS: Readonly<Record<string, SpeakerDef>> = {
     // The blue jay (level 3's boat): one face, its beak open while it speaks.
     bird: { portrait: ASSETS.PORTRAIT_BIRD.key, moods: { calm: 0 }, voice: [AUDIO.SFX.VOICE_BIRD_1, AUDIO.SFX.VOICE_BIRD_2, AUDIO.SFX.VOICE_BIRD_3] },
     // The owl (level 1's ending): calm, sly (lids half down: it has seen its prey).
-    owl: { portrait: ASSETS.PORTRAIT_OWL.key, moods: { calm: 0, sly: 2 }, voice: [AUDIO.SFX.VOICE_OWL_1, AUDIO.SFX.VOICE_OWL_2, AUDIO.SFX.VOICE_OWL_3] }
+    owl: { portrait: ASSETS.PORTRAIT_OWL.key, moods: { calm: 0, sly: 2 }, voice: [AUDIO.SFX.VOICE_OWL_1, AUDIO.SFX.VOICE_OWL_2, AUDIO.SFX.VOICE_OWL_3] },
+    // The bear (level 3's den, M13 step 8): one face, grumpy even when calm; the roar opens the jaw wide.
+    bear: { portrait: ASSETS.PORTRAIT_BEAR.key, moods: { calm: 0, angry: 0 }, voice: [AUDIO.SFX.VOICE_BEAR_1, AUDIO.SFX.VOICE_BEAR_2, AUDIO.SFX.VOICE_BEAR_3] }
 };
 
 /** The scripts (one step after another, see CutStep); a level plays them from `opening` and from Tiled `scene` rectangles. */
@@ -1507,6 +1774,23 @@ export const CUTSCENES: Readonly<Record<string, readonly ScriptStep[]>> = {
         { do: 'pose', anim: ANIM.CAT_SNIFF, ms: 1400 },
         { do: 'pose', anim: null, ms: 300 },
         { do: 'say', text: 'smellHome', mood: 'happy' }
+    ],
+    // Level 3's opening (M13 step 8): the bear asleep in its den (zZz); the cat creeps down the tunnel toward the eye,
+    // whispers, sneaks past it, kicks a pebble loose; the bear opens its eyes, the cat looks back, the bear rears up and
+    // roars; the cat turns and darts to where the run starts (the run begins as the scene ends).
+    'bear-den': [
+        { do: 'pose', anim: CHASE.DEN.POSE.SNEAK, ms: 700 },
+        { do: 'move', x: 64, z: -190, ms: 2600 },
+        { do: 'say', text: 'denHush' },
+        { do: 'move', x: 56, z: -40, ms: 2800 },
+        { do: 'cue', cue: CHASE.DEN.CUE.PEBBLE },
+        { do: 'wait', ms: 800 },
+        { do: 'cue', cue: CHASE.DEN.CUE.WAKE },
+        { do: 'pose', anim: CHASE.DEN.POSE.BACK, ms: 800 },
+        { do: 'cue', cue: CHASE.DEN.CUE.ROAR },
+        { do: 'say', text: 'denRoar', who: 'bear', mood: 'angry' },
+        { do: 'pose', anim: null, ms: 150 },
+        { do: 'move', x: 0, z: 0, ms: 450 }
     ]
 };
 

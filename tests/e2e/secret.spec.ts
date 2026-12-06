@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { AUDIO, PLAYER, PROGRESS, RESULTS, TILE } from '../../src/config/constants';
+import { AUDIO, PLAYER, PROGRESS, RESULTS, TILE, levelOf } from '../../src/config/constants';
 import { landmarks } from './landmarks';
 
 // The secret room of level 2 (M4 step 11): fake rock inside the cliff, entered from the floor on its right through a
@@ -91,10 +91,10 @@ test('without the fish the results say 0/1; the forest has no treasure line', as
 });
 
 test('level 3: its room by the vine is not tight, a big cat gets in too', async ({ page }) => {
-    const L3 = landmarks(3);
+    const L3 = landmarks(levelOf('dusk'));
     const room = L3.SECRETS[0];
-    await page.goto('/?play=3');
-    await page.waitForFunction(() => window.__game?.getState().player?.onGround === true && window.__game.getState().levelNumber === 3);
+    await page.goto('/?play=dusk');
+    await page.waitForFunction(n => window.__game?.getState().player?.onGround === true && window.__game.getState().levelNumber === n, levelOf('dusk'));
     await teleport(page, 146.5 * TILE, 14.5 * TILE);                                  // the yarn ball of the bat grove
     await page.waitForFunction(() => window.__game!.getState().player!.big);
     // Like a player: onto the vine left of the room, level with it, then a little hop off it into the crack.

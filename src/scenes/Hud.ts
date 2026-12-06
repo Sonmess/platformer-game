@@ -1,5 +1,5 @@
 import Phaser, { Scene } from 'phaser';
-import { ASSETS, CUTSCENE, FEATHERS, GAME, HUD, JUICE, LIVES, OWL_BOSS } from '../config/constants';
+import { ASSETS, CUTSCENE, FEATHERS, GAME, HUD, JUICE, LIVES, OWL_BOSS, levelHasMeow } from '../config/constants';
 import { EV, events } from '../core/events';
 import { state } from '../core/state';
 import { touchControls } from '../systems/tap';
@@ -47,6 +47,9 @@ export class Hud extends Scene
         this.meowLabel = this.add.text(HUD.MARGIN, HUD.MARGIN + icon.height + HUD.ICON_GAP, touchControls() ? HUD.MEOW_LABEL_TOUCH : HUD.MEOW_LABEL, style);
         this.meowBar = this.add.rectangle(HUD.MARGIN, this.meowLabel.y + this.meowLabel.height + bar.GAP, bar.WIDTH, bar.HEIGHT, bar.COLOR)
             .setOrigin(0);
+        // The bear's run has no meow (M13): no label, no bar.
+        this.meowLabel.setVisible(levelHasMeow(state.level));
+        this.meowBar.setVisible(levelHasMeow(state.level));
 
         // Lives in the top-right corner: one cat head per possible life, the row ending at the margin.
         this.shown = state.lives;
@@ -107,6 +110,12 @@ export class Hud extends Scene
     }
 
     /** The HUD is shown (not faded out for a little scene); exposed to the test API. */
+    /** Whether the meow's label and bar show (not in the bear's run). */
+    get meowShown (): boolean
+    {
+        return this.meowLabel.visible;
+    }
+
     get shownNow (): boolean
     {
         return this.cameras.main.alpha > 0;

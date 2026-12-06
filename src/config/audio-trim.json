@@ -13,6 +13,11 @@
       "preroll": 2048,
       "postroll": 2048
     },
+    "assets/own/music/chase": {
+      "samples": 504000,
+      "preroll": 2048,
+      "postroll": 2048
+    },
     "assets/own/music/dawn": {
       "samples": 630000,
       "preroll": 2048,
@@ -53,8 +58,18 @@
       "preroll": 0,
       "postroll": 1024
     },
+    "assets/own/sfx/bonk": {
+      "samples": 5292,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/buoy": {
       "samples": 20286,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/cave-in": {
+      "samples": 48511,
       "preroll": 0,
       "postroll": 1024
     },
@@ -65,6 +80,11 @@
     },
     "assets/own/sfx/chirp": {
       "samples": 7056,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/chute": {
+      "samples": 41895,
       "preroll": 0,
       "postroll": 1024
     },
@@ -123,12 +143,22 @@
       "preroll": 0,
       "postroll": 1024
     },
+    "assets/own/sfx/drip": {
+      "samples": 1544,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/fall": {
       "samples": 14333,
       "preroll": 0,
       "postroll": 1024
     },
     "assets/own/sfx/flee": {
+      "samples": 9041,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/flutter": {
       "samples": 9041,
       "preroll": 0,
       "postroll": 1024
@@ -203,8 +233,28 @@
       "preroll": 0,
       "postroll": 1024
     },
+    "assets/own/sfx/paws": {
+      "samples": 2867,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/pebble": {
+      "samples": 5513,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/plunge": {
       "samples": 18743,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/roar": {
+      "samples": 22050,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/rockfall": {
+      "samples": 5513,
       "preroll": 0,
       "postroll": 1024
     },
@@ -258,6 +308,11 @@
       "preroll": 0,
       "postroll": 1024
     },
+    "assets/own/sfx/snore": {
+      "samples": 27563,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/splash": {
       "samples": 6615,
       "preroll": 0,
@@ -268,8 +323,28 @@
       "preroll": 0,
       "postroll": 1024
     },
+    "assets/own/sfx/stumble": {
+      "samples": 5954,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/treasure": {
       "samples": 18743,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/voice-bear-1": {
+      "samples": 3528,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/voice-bear-2": {
+      "samples": 3969,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/voice-bear-3": {
+      "samples": 5292,
       "preroll": 0,
       "postroll": 1024
     },

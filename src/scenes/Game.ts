@@ -587,7 +587,7 @@ export class Game extends Scene
         // The cottage: its door on the goal's centre, standing on the goal's bottom.
         this.cottage = this.def.home && last ? new Cottage(this, last.x! + last.width! / 2, last.y! + last.height!) : null;
         this.exit = exit && last ? new CaveExit(this, exit.key,
-            atMapEnd ? this.map.widthInPixels : last.x! + last.width!, atMapEnd ? this.map.heightInPixels : last.y! + last.height!, exit.front) : null;
+            atMapEnd ? this.map.widthInPixels : last.x! + last.width!, atMapEnd ? this.map.heightInPixels : last.y! + last.height!, exit.front, exit.fireflies ?? !exit.front) : null;
         return goals.map(o => new Goal(this, o.x!, o.y!, o.width!, o.height!));
     }
 

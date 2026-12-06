@@ -2,9 +2,9 @@ import Phaser from 'phaser';
 import { DEPTH, EXIT, JUICE } from '../config/constants';
 
 /**
- * Art around a level's goal (`LevelDef.exit`) with fireflies drifting in front of it. The cave's way out: the end wall with an arched opening onto the moonlit forest at dusk (art from
- * tools/exit.mjs), moonlight falling in, and fireflies drifting in front of it. Pure decoration around the level's goal
- * zone: its bottom-right corner sits on the goal's bottom-right corner (the level's right edge).
+ * Art around a level's goal (`LevelDef.exit`, art from tools/exit.mjs), with fireflies drifting in front of it unless
+ * it is `front` or dark (`fireflies: false`, level 2's mouth deeper into the cave). Pure decoration around the level's
+ * goal zone: its bottom-right corner sits on the goal's bottom-right corner (or the map's, `at: 'mapEnd'`).
  */
 export class CaveExit
 {
@@ -12,10 +12,10 @@ export class CaveExit
     readonly fireflies: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
 
     /** `front`: drawn in front of the cat (the rock the cat runs into at the end of level 1), with no fireflies. */
-    constructor (scene: Phaser.Scene, textureKey: string, right: number, bottom: number, front = false)
+    constructor (scene: Phaser.Scene, textureKey: string, right: number, bottom: number, front = false, fireflies = !front)
     {
         this.image = scene.add.image(right, bottom, textureKey).setOrigin(1, 1).setDepth(front ? DEPTH.FOREGROUND : DEPTH.CLIMBABLES);
-        if (front) return;
+        if (!fireflies) return;
         const { AREA } = EXIT;
         this.fireflies = scene.add.particles(0, 0, JUICE.SPARK.key, {
             // In front of the opening, in the moonlight.

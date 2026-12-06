@@ -1,9 +1,12 @@
 import Phaser from 'phaser';
-import { CUTSCENES, GAME, PROGRESS, RIVER, levelDef } from './config/constants';
+import { CHASE, CUTSCENES, GAME, PROGRESS, RIVER, levelDef } from './config/constants';
 import { browserStore, loadFound } from './core/progress';
 import { state } from './core/state';
 import type { Game } from './scenes/Game';
 import type { River } from './scenes/River';
+import type { Chase } from './scenes/Chase';
+import { moonLight, type ChaseThing } from './core/chase';
+import { chuteEnd } from './core/descent';
 import type { Hud } from './scenes/Hud';
 import type { LevelComplete } from './scenes/LevelComplete';
 import type { Ending } from './scenes/Ending';
@@ -66,7 +69,7 @@ export interface GameState {
     yarnsLeft: number;
     /** `livesShown`: cat heads in the top-right corner (one per life). */
     /** `shown`: not faded out (it steps aside during a little scene in the level). */
-    hud: { coinsText: string; meowReady: boolean; livesShown: number; bossShown: number; shown: boolean } | null;
+    hud: { coinsText: string; meowReady: boolean; meowShown: boolean; livesShown: number; bossShown: number; shown: boolean } | null;
     /** Meow: cooldown left (ms), how many meows this page has seen, and the last one's reach. */
     meow: { cooldownMs: number; count: number; last: MeowWave | null };
     /** Claw (C): cooldown left (ms), how many swipes this page has seen, and the last one's reach. */
@@ -183,6 +186,41 @@ export interface GameState {
      * (`z`), its speed across, the hop's height, and the route's length. `crashing`: stopped after hitting a rock or log;
      * `invulnerable`: just back at a buoy (`checkpoint.y` = its distance); `things`: rocks, logs and buoys of the route.
      */
+    /** The run from the bear (Chase scene, M13), null in other scenes: the cat across (`x`, 0 = the middle) and along the
+     *  tunnel (`z`), its speed across, the jump's height, the route's length and how far along it is (0..1). */
+    chase: { x: number; z: number; vx: number; height: number; airborne: boolean; length: number; width: number; progress: number;
+        /** The view (M13 step 2): the eye's distance in front of the cat, and the floor bands drawn this frame. */
+        camDist: number; bands: number;
+        /** The opening (step 8): the bear in its den ('sleep' / 'awake' / 'roar', null once the run is on), where the eye
+         *  stands (the cat while running). The scene itself shows in `cutscene`, its zZz in `zzz`. */
+        den: { bear: 'sleep' | 'awake' | 'roar' | null; eyeZ: number };
+        /** The bear (step 3): its gap behind the cat, where it is, close / lunging, the stumble; the catch (everything
+         *  stopped), untouchable after coming back, puffed up by a yarn ball. */
+        bear: { gap: number; x: number; z: number; close: boolean; lunging: boolean };
+        stumbling: boolean; caught: boolean; invulnerable: boolean; big: boolean;
+        /** Obstacles (step 4): what stopped the run now (null = running); the route's things with each stalactite's phase and
+         *  whether the cat tripped on it this life; how far ahead of the cat a stalactite starts shaking. */
+        hurt: 'bear' | 'boulder' | 'stalactite' | 'crack' | null;
+        things: (ChaseThing & { phase?: string; tripped?: boolean; collected?: boolean })[]; dropTrigger: number;
+        /** Deeper and faster (step 12): the speed now (px/s), the floor's height under the cat and the one the eye looks
+         *  from; the route's chute (slide → chuteEnd) and cave-in, whether the cat slides now / is past the cave-in, the
+         *  cave-in's rocks (all, falling or raising dust now, sprites shown), the bear roaring at the cave-in. */
+        speed: number; floor: number; camLevel: number;
+        descent: { slide: number; collapse: number; chuteEnd: number; sliding: boolean; collapsed: boolean; rocks: number; falling: number; rocksShown: number; roaring: boolean } | null;
+        /** The look (step 5): the cat's and the bear's frames (CHASE.ART.*.frames), whether shown, the cat's scale; whether each
+         *  route thing's sprite is shown (and its frame: a checkpoint's crystal lit); wall crystals drawn; how much moonlight (0..1 of the run's end stretch). */
+        art: { catFrame: number; catVisible: boolean; catScale: number; bearFrame: number; bearVisible: boolean; things: { visible: boolean; frame: number }[]; crystals: number; moon: number };
+        /** The living cave (step 9): the decoration drawn this frame (its kinds), puddles and drops of water drawn, bat
+         *  sprites shown; the hanging bats near the cat and the den's (phase, where), the flocks flying by; the vignette. */
+        cave: { decor: string[]; puddles: number; drops: number; batsShown: number;
+            bats: { x: number; z: number; h: number; phase: 'hanging' | 'flying' | 'gone' }[];
+            denBats: { x: number; z: number; h: number; phase: 'hanging' | 'flying' | 'gone' }[];
+            flocks: { z: number; t: number }[]; vignette: boolean };
+        /** The end (step 10): its phase (run → approach → leap → escape → done), the last leap (own / auto), whether the
+         *  bear roared at the edge; the chasm's edges, the cave mouth, where the eye and the bear stop, where the cat is out
+         *  of sight, from where the last stretch counts and the earliest jump that clears the chasm. */
+        finale: { phase: 'run' | 'approach' | 'leap' | 'escape' | 'done'; leap: 'own' | 'auto' | null; roared: boolean;
+            end: number; chasmTo: number; mouthZ: number; eyeStop: number; bearStop: number; outZ: number; approachFrom: number; earliestLeap: number } } | null;
     river: { x: number; z: number; vx: number; height: number; airborne: boolean; length: number; width: number;
         crashing: boolean; invulnerable: boolean; big: boolean;
         /** The waterfall: going over it now, the boat's water level (0 above, -drop below), the drift speed, its distance. */
@@ -214,12 +252,17 @@ export interface GameTestApi {
     /** Hold virtual inputs until release() (for scripted runs that steer while polling the state). */
     hold(keys: VirtualKey[]): void;
     release(keys: VirtualKey[]): void;
-    /** Moves the cat (in the River scene: the boat, `x` across the river and `y` = the distance along it). */
+    /** Moves the cat (in the River scene: the boat, `x` across the river and `y` = the distance along it; in the Chase
+     *  scene: `x` across the tunnel, `y` = the distance run). */
     teleport(x: number, y: number): void;
     /** Resolve after `ms` of game time (robust when the machine or the tab runs slowly). */
     wait(ms: number): Promise<void>;
     /** Starts a little scene in the level: a key of CUTSCENES, or any id with steps of the spec's own. False if it cannot start. */
     playCutscene(id: string, steps?: CutStep[]): boolean;
+    /** The running cat trips (Chase scene, M13 step 3; obstacles do it from step 4). */
+    stumble(): void;
+    /** Puts these things in the run instead of the level's (Chase scene, until it restarts): specs stay apart from the level design. */
+    setChaseThings(things: ChaseThing[]): void;
     /** Every text on screen now (visible, in a running scene, at least partly in view), with its box in game px (M10: do
      *  the texts fit?). */
     texts(): { scene: string; text: string; left: number; right: number; top: number; bottom: number }[];
@@ -250,6 +293,7 @@ export function installTestApi (game: Phaser.Game): void
     events.on(EV.CUTSCENE_CUE, ({ cue, skipped }: { cue: string; skipped: boolean }) => { cutsceneLog.cues.push({ cue, skipped }); });
     const gameScene = () => game.scene.getScene('Game') as Game;
     const riverScene = () => game.scene.getScene('River') as River;
+    const chaseScene = () => game.scene.getScene('Chase') as Chase;
     // No fallback: while Preload is still loading no scene is running, and that must not read as 'Game'.
     const activeScene = () => game.scene.getScenes(true).find(s => s.scene.key !== 'Hud');
 
@@ -283,6 +327,8 @@ export function installTestApi (game: Phaser.Game): void
             const touch = game.scene.getScene('Touch') as Touch | null;
             const rs = riverScene();
             const r = rs?.sys.isActive() || rs?.sys.isPaused() ? rs : null;
+            const cs = chaseScene();
+            const c = cs?.sys.isActive() || cs?.sys.isPaused() ? cs : null;
             return {
                 scene: activeScene()?.scene.key ?? '',
                 fps: game.loop.actualFps,
@@ -312,7 +358,7 @@ export function installTestApi (game: Phaser.Game): void
                 totalPoints: state.totalPoints,
                 coinsLeft: g?.coins.countActive() ?? (r ? r.route.things.filter((t, i) => t.type === 'feather' && !r.collected.has(i)).length : 0),
                 yarnsLeft: g?.yarns.countActive() ?? (r ? r.route.things.filter((t, i) => t.type === 'yarn' && !r.collected.has(i)).length : 0),
-                hud: hud?.sys.isActive() || hud?.sys.isPaused() ? { coinsText: hud.coinsLabel, meowReady: hud.meowReady, livesShown: hud.livesShown, bossShown: hud.bossShown, shown: hud.shownNow } : null,
+                hud: hud?.sys.isActive() || hud?.sys.isPaused() ? { coinsText: hud.coinsLabel, meowReady: hud.meowReady, meowShown: hud.meowShown, livesShown: hud.livesShown, bossShown: hud.bossShown, shown: hud.shownNow } : null,
                 meow: { cooldownMs: p?.meowCooldown.remainingMs ?? r?.meowCooldown.remainingMs ?? 0, count: meowLog.count, last: meowLog.last },
                 claw: { cooldownMs: p?.clawCooldown.remainingMs ?? 0, count: clawLog.count, last: clawLog.last },
                 checkpoint: { ...state.checkpoint },
@@ -349,14 +395,17 @@ export function installTestApi (game: Phaser.Game): void
                 results: results?.sys.isActive() ? [...results.lines] : null,
                 finalScreen: results?.sys.isActive() ? results.final : false,
                 home: g?.cottage ? { doorX: g.cottage.doorX, open: g.cottage.open, phase: g.homecoming?.phase ?? null, catAlpha: g.player.sprite.alpha } : null,
-                cutscene: g?.cutscene ? (() => {
-                    const c = g.cutscene, l = c.line, d = g.dialogue;
+                cutscene: (() => {
+                    // A scene in a platform level, or the bear's run's opening (M13 step 8).
+                    const sc = g?.cutscene ? { cut: g.cutscene, d: g.dialogue, pose: g.player.pose } : c?.cutscene ? { cut: c.cutscene, d: c.dialogue, pose: c.catPose } : null;
+                    if (!sc) return null;
+                    const l = sc.cut.line;
                     return {
-                        id: c.id, step: c.index, do: c.step?.do ?? null, pose: g.player.pose,
-                        line: l ? { text: l.text, who: l.who, mood: l.mood, shown: l.shown, length: l.length, portraitFrame: d.frame, next: d.nextShown } : null
+                        id: sc.cut.id, step: sc.cut.index, do: sc.cut.step?.do ?? null, pose: sc.pose,
+                        line: l ? { text: l.text, who: l.who, mood: l.mood, shown: l.shown, length: l.length, portraitFrame: sc.d.frame, next: sc.d.nextShown } : null
                     };
-                })() : null,
-                zzz: g?.snore?.count ?? 0,
+                })(),
+                zzz: g?.snore?.count ?? c?.snore?.count ?? 0,
                 perchOwl: g?.perchOwl ? { phase: g.perchOwl.logic.phase, x: g.perchOwl.logic.x, y: g.perchOwl.logic.y, frame: g.perchOwl.logic.frame, facing: g.perchOwl.logic.facing, visible: g.perchOwl.sprite.visible, zzz: g.perchOwl.zzz } : null,
                 cutsceneLog: { started: [...cutsceneLog.started], ended: cutsceneLog.ended.map(e => ({ ...e })), cues: cutsceneLog.cues.map(e => ({ ...e })), glints: cutsceneLog.glints },
                 birds: (g?.perchBirds ?? []).map(b => ({ id: b.id, phase: b.logic.phase, x: b.logic.x, y: b.logic.y, facing: b.logic.facing, visible: b.sprite.visible })),
@@ -364,6 +413,24 @@ export function installTestApi (game: Phaser.Game): void
                 story: story?.sys.isActive() ? story.info : null,
                 totalTimeMs: state.totalTimeMs,
                 listeners: Object.fromEntries(Object.values(EV).map(e => [e, events.listenerCount(e)])),
+                chase: c ? { x: c.cat.x, z: c.cat.z, vx: c.cat.vx, height: c.hop.height, airborne: c.hop.airborne, length: c.route.length, width: CHASE.WIDTH, progress: c.progress, camDist: c.view.camDist, bands: c.bandsDrawn, den: { bear: c.denBear, eyeZ: c.eyeZ },
+                    bear: { gap: c.bear.gap, x: c.bearX, z: c.bearZ, close: c.bear.close, lunging: c.bear.lunging },
+                    stumbling: c.bear.stumbling, caught: c.hurtMs > 0 && c.hurtCause === 'bear', invulnerable: c.invulnerableMs > 0, big: c.big,
+                    hurt: c.hurtMs > 0 ? c.hurtCause : null, dropTrigger: c.dropTrigger,
+                    speed: c.speed, floor: c.floorAt(c.cat.z), camLevel: c.camLevel,
+                    descent: c.route.descent ? { ...c.route.descent, chuteEnd: chuteEnd(c.route.descent, CHASE.DESCENT), sliding: c.sliding, collapsed: c.cat.z >= c.route.descent.collapse,
+                        rocks: c.rocks.length, falling: c.rockMs.size, rocksShown: c.rocksShown, roaring: c.roarMs > 0 } : null,
+                    things: c.route.things.map((t, i) => ({ ...t, ...(c.drops.has(i) ? { phase: c.drops.get(i)!.phase } : {}),
+                        ...(t.type === 'pebbles' || t.type === 'root' ? { tripped: c.tripped.has(i) } : {}),
+                        ...(t.type === 'feather' ? { collected: c.collected.has(i) } : {}) })),
+                    art: { catFrame: Number(c.catSprite.frame.name), catVisible: c.catSprite.visible, catScale: c.catSprite.scaleX, bearFrame: Number(c.bearSprite.frame.name),
+                        bearVisible: c.bearSprite.visible, things: c.thingArt.map(a => ({ visible: a.some(o => o.visible), frame: Number(a[0]?.frame.name) || 0 })), crystals: c.crystalsShown, moon: moonLight(c.progress, CHASE.LOOK.MOON.FROM) },
+                    cave: { decor: [...c.caveShown.decor], puddles: c.caveShown.puddles, drops: c.caveShown.drops, batsShown: c.caveShown.bats,
+                        bats: [...c.caveBats.values()].map(b => ({ x: b.x, z: b.z, h: b.h, phase: b.phase })),
+                        denBats: c.denBats.map(b => ({ x: b.x, z: b.z, h: b.h, phase: b.phase })),
+                        flocks: c.flocks.map(f => ({ z: f.at(0).z, t: f.t })), vignette: c.vignette.visible },
+                    finale: { phase: c.finale.phase, leap: c.finale.leap, roared: c.finale.roared, end: c.finale.end, chasmTo: c.finale.chasmTo, mouthZ: c.finale.mouthZ,
+                        eyeStop: c.finale.eyeStop, bearStop: c.finale.bearStop, outZ: c.finale.outZ, approachFrom: c.finale.approachFrom, earliestLeap: c.finale.earliestLeap } } : null,
                 river: r ? { x: r.boat.x, z: r.boat.z, vx: r.boat.vx, height: r.hop.height, airborne: r.hop.airborne, length: r.route.length, width: RIVER.WIDTH,
                     crashing: r.crashMs > 0, invulnerable: r.invulnerableMs > 0, big: r.big,
                     owls: r.route.things.flatMap((t, i) => t.type === 'owl' ? [{ z: t.z, side: t.side, frame: Number((r.thingArt[i][0] as Phaser.GameObjects.Sprite).frame.name), hooted: r.owlHoots.has(i) }] : []),
@@ -393,13 +460,17 @@ export function installTestApi (game: Phaser.Game): void
         }),
         teleport: (x, y) => {
             const rs = riverScene();
+            const cs = chaseScene();
             if (rs?.sys.isActive()) rs.teleport(x, y);
+            else if (cs?.sys.isActive()) cs.teleport(x, y);
             else gameScene().player.teleport(x, y);
         },
         wait: ms => new Promise(resolve => {
             afterGameTime(ms, resolve);
         }),
         playCutscene: (id, steps) => gameScene().startCutscene(id, steps ?? CUTSCENES[id]),
+        stumble: () => chaseScene().stumble(),
+        setChaseThings: things => chaseScene().setThings(things),
         audio: () => {
             const cache = window.__game!.game.cache.audio;
             const lengths: Record<string, number> = {};

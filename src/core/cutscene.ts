@@ -20,6 +20,8 @@ export type CutStep =
     | { do: 'camera'; dx: number; ms: number }              // the view glides to the cat + `dx` over `ms` and stays there until the end
     | { do: 'slide'; ms: number }                           // down the level's slide (top to lip) in `ms`, faster and faster; then off
                                                             // the lip, and the step lasts until the cat lands (at most `maxJumpMs` more)
+    | { do: 'move'; x: number; z: number; ms: number }      // the run from the bear (M13 step 8): the cat glides to (x across, z
+                                                            // along the tunnel) over `ms`, from where it is (`moveAt`); the platform levels just wait
     | { do: 'cue'; cue: string };                           // a prop's cue (`cutscene:cue`), e.g. the owl takes off
 
 /**
@@ -116,6 +118,15 @@ export class Cutscene
         return !this.done && this.index === this.steps.length - 1 && (s?.do === 'walk' || s?.do === 'jump');
     }
 
+    /** A `move` step under way: where to, and how far along (0..1, eased in and out), or null. */
+    get moveAt (): { x: number; z: number; t: number } | null
+    {
+        const s = this.step;
+        if (this.done || s?.do !== 'move') return null;
+        const t = s.ms > 0 ? Math.min(this.stepMs / s.ms, 1) : 1;
+        return { x: s.x, z: s.z, t: t * t * (3 - 2 * t) };
+    }
+
     /** One frame: the cat's centre x and whether it stands on something. */
     update (deltaMs: number, cat: { x: number; onGround: boolean }): { input: CutInput; started: CutStep | null }
     {
@@ -129,6 +140,8 @@ export class Cutscene
                 return this.stepMs >= s.ms ? this.next(cat) : this.hold();
             case 'pose':
                 return this.stepMs >= (s.ms ?? 0) ? this.next(cat) : this.hold();
+            case 'move':
+                return this.stepMs >= s.ms ? this.next(cat) : this.hold();
             case 'walk': {
                 const off = s.x - cat.x;
                 if (Math.abs(off) <= t.arrivePx || this.stepMs >= t.maxWalkMs) return this.next(cat);
@@ -225,6 +238,14 @@ export function endOf (steps: readonly CutStep[], start: { x: number; facing: 1 
         }
     }
     return { x, facing };
+}
+
+/** Where a script's `move` steps leave the cat (x across, z along: the run from the bear), or `start` if it has none. */
+export function moveEnd (steps: readonly CutStep[], start: { x: number; z: number }): { x: number; z: number }
+{
+    let end = start;
+    for (const s of steps) if (s.do === 'move') end = { x: s.x, z: s.z };
+    return end;
 }
 
 /** The level's opening scene plays on these ways in (e.g. 'new' only: not on a replay or a retry after game over). */

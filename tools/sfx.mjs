@@ -298,6 +298,83 @@ const SFX = {
         note({ from: 880, at: 0, dur: 0.05, vol: 0.28, duty: 0.25, decay: 2 }),
         note({ from: 1320, at: 0.06, dur: 0.09, vol: 0.28, duty: 0.25, decay: 1.6 })
     ],
+    // The bear's run (M13 step 6). A heavy paw hitting the ground: a low thump with a little grit (played louder the
+    // closer the bear is).
+    paws: [
+        note({ wave: 'triangle', from: 95, to: 48, dur: 0.13, vol: 0.6, attack: 0.003, decay: 1.8 }),
+        note({ wave: 'noise', from: 700, to: 200, dur: 0.08, vol: 0.25, attack: 0.002, decay: 2.2 })
+    ],
+    // The bear roars: a growl (a low buzzing square with a coarse wobble) that swells and breaks, over a rough breath.
+    roar: [
+        note({ from: 118, to: 72, dur: 0.95, vol: 0.34, duty: 0.4, attack: 0.08, decay: 0.7, vibrato: [27, 0.09] }),
+        note({ wave: 'triangle', from: 82, to: 55, dur: 1, vol: 0.5, attack: 0.1, decay: 0.8, vibrato: [13, 0.05] }),
+        note({ wave: 'noise', from: 1100, to: 320, dur: 0.9, vol: 0.32, attack: 0.12, decay: 0.8 })
+    ],
+    // The cat trips: paws scrabbling on stone and a startled little "mrrp!".
+    stumble: [
+        ...[0, 0.05, 0.1].map((at, i) => note({ wave: 'noise', from: 3400 - i * 400, to: 1800, at, dur: 0.04, vol: 0.3, attack: 0.002, decay: 2.2 })),
+        note({ from: 760, to: 1040, at: 0.08, dur: 0.07, vol: 0.2, duty: 0.3, attack: 0.008, decay: 0 }),
+        note({ from: 1040, to: 640, at: 0.15, dur: 0.12, vol: 0.2, duty: 0.3, decay: 1.4 })
+    ],
+    // Into a boulder: a dull knock on rock and a crunch of grit.
+    bonk: [
+        note({ wave: 'triangle', from: 170, to: 60, dur: 0.2, vol: 0.6, attack: 0.002, decay: 1.6 }),
+        note({ from: 120, to: 60, dur: 0.1, vol: 0.3, duty: 0.25, decay: 2 }),
+        note({ wave: 'noise', from: 2400, to: 500, at: 0.02, dur: 0.22, vol: 0.32, decay: 1.6 })
+    ],
+    // The bear's den (M13 step 8). Its voice in the dialogue box: short growls ("grr", "rrh", "rrah"), a low buzzing square
+    // with a coarse wobble over a breath, so a stream of them sounds like grumbling.
+    'voice-bear-1': [
+        note({ from: 110, to: 92, dur: 0.16, vol: 0.32, duty: 0.4, attack: 0.02, decay: 1.2, vibrato: [24, 0.08] }),
+        note({ wave: 'noise', from: 900, to: 400, dur: 0.14, vol: 0.14, attack: 0.02, decay: 1.4 })
+    ],
+    'voice-bear-2': [
+        note({ from: 98, to: 120, dur: 0.18, vol: 0.32, duty: 0.4, attack: 0.03, decay: 1.1, vibrato: [22, 0.09] }),
+        note({ wave: 'noise', from: 800, to: 350, dur: 0.16, vol: 0.14, attack: 0.03, decay: 1.4 })
+    ],
+    'voice-bear-3': [
+        note({ from: 130, to: 84, dur: 0.24, vol: 0.34, duty: 0.4, attack: 0.02, decay: 1, vibrato: [26, 0.1] }),
+        note({ wave: 'noise', from: 1000, to: 300, dur: 0.2, vol: 0.15, attack: 0.02, decay: 1.2 })
+    ],
+    // The sleeping bear snores: a slow rough breath in (rising noise over a low hum) and a sigh out.
+    snore: [
+        note({ wave: 'noise', from: 300, to: 700, dur: 0.7, vol: 0.18, attack: 0.5, decay: 0.6 }),
+        note({ wave: 'triangle', from: 60, to: 70, dur: 0.7, vol: 0.22, attack: 0.45, decay: 0.7, vibrato: [30, 0.12] }),
+        note({ wave: 'noise', from: 600, to: 250, at: 0.75, dur: 0.5, vol: 0.1, attack: 0.05, decay: 1.2 })
+    ],
+    // A pebble kicked loose by the sneaking cat: it clicks away over the stone, three bounces, each smaller.
+    pebble: [0, 0.13, 0.22].flatMap((at, i) => [
+        note({ wave: 'noise', from: 7000, to: 5000, at, dur: 0.02, vol: 0.32 - i * 0.08, attack: 0.001, decay: 3 }),
+        note({ wave: 'triangle', from: 2400 - i * 200, at, dur: 0.03, vol: 0.18 - i * 0.05, attack: 0.001, decay: 3 })
+    ]),
+    // The living cave (M13 step 9). A flock of bats goes by: a soft flurry of wing beats, faster than one bat's.
+    flutter: Array.from({ length: 9 }, (_, i) => note({ wave: 'noise', from: 1800 + (i % 3) * 300, to: 900, at: i * 0.045, dur: 0.05, vol: 0.2 - Math.abs(i - 4) * 0.025, attack: 0.008, decay: 1.6 }))
+        .concat([note({ from: 3400, to: 4100, at: 0.12, dur: 0.04, vol: 0.08, duty: 0.25, decay: 1.2 })]),
+    // A drop of water lands in a puddle: a tiny high "plip" that bends upward, with a wet click.
+    drip: [
+        note({ wave: 'triangle', from: 1300, to: 2300, dur: 0.07, vol: 0.32, attack: 0.002, decay: 1.6 }),
+        note({ wave: 'noise', from: 6000, to: 4000, dur: 0.015, vol: 0.12, attack: 0.001, decay: 3 })
+    ],
+    // Deeper and faster (M13 step 12). Down the wet chute: a long rising scrape with a hiss of water under it and grit
+    // ticking faster and faster (the cat gathers speed for ~2 s).
+    chute: [
+        note({ wave: 'noise', from: 900, to: 3200, dur: 1.9, vol: 0.22, attack: 0.2, decay: 0.5, vibrato: [11, 0.1] }),
+        note({ wave: 'noise', from: 7000, to: 8500, dur: 1.8, vol: 0.08, attack: 0.3, decay: 0.6 }),
+        ...[0.15, 0.4, 0.6, 0.77, 0.91, 1.03, 1.13, 1.22, 1.3, 1.37, 1.44, 1.5].map((at, i) => note({ wave: 'noise', from: 5500, to: 3800, at, dur: 0.022, vol: 0.08 + i * 0.01, decay: 3 }))
+    ],
+    // The ceiling caves in: a deep long rumble rolling under heavy crashes and a spill of stones.
+    'cave-in': [
+        note({ wave: 'noise', from: 260, to: 90, dur: 2.2, vol: 0.5, attack: 0.04, decay: 0.45, vibrato: [9, 0.2] }),
+        note({ wave: 'triangle', from: 70, to: 38, dur: 2, vol: 0.5, attack: 0.03, decay: 0.5, vibrato: [7, 0.1] }),
+        ...[0, 0.32, 0.6, 1.05].map((at, i) => note({ wave: 'noise', from: 3200 - i * 400, to: 400, at, dur: 0.28, vol: 0.42 - i * 0.06, attack: 0.003, decay: 1.6 })),
+        ...[0.2, 0.45, 0.8, 1.2, 1.5].map((at, i) => note({ wave: 'noise', from: 7000, to: 4500, at, dur: 0.03, vol: 0.16 - i * 0.02, decay: 3 }))
+    ],
+    // A rock of it hits the floor behind the cat: a dull thud and a crunch.
+    rockfall: [
+        note({ wave: 'triangle', from: 120, to: 45, dur: 0.22, vol: 0.55, attack: 0.002, decay: 1.5 }),
+        note({ wave: 'noise', from: 2000, to: 300, dur: 0.25, vol: 0.35, attack: 0.002, decay: 1.5 }),
+        note({ wave: 'noise', from: 6000, to: 4000, at: 0.06, dur: 0.03, vol: 0.12, decay: 3 })
+    ],
     // The level is done: the same little fanfare as before (C–E–G, then a held high C over a chord), but every note is
     // sung as a happy meow — three quick "mňau"s up the arpeggio and a long, wobbly "mňaaau" on top.
     goal: [

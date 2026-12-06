@@ -33,7 +33,25 @@ export const EV = {
     TREASURE_COLLECT: 'treasure:collect', // { x, y, id, firstTime } (a golden fish; firstTime = never found before)
     CRUMBLE_SHAKE: 'crumble:shake',     // { x, y, width } (top-left corner)
     CRUMBLE_FALL: 'crumble:fall',       // { x, y, width }
-    BOAT_HOP: 'boat:hop',               // { x, z } (the boat jumps, e.g. over a log; x across, z along the river)
+    CHASE_JUMP: 'chase:jump',           // { x, z } (the running cat jumps; x across, z along the tunnel, M13)
+    CHASE_LAND: 'chase:land',           // { x, z } (back on the floor)
+    CHASE_STUMBLE: 'chase:stumble',     // { x, z, close, kind } (the cat trips and slows; close = the bear is close now; kind: pebbles | root | null)
+    CHASE_CAUGHT: 'chase:caught',       // { x, z } (the bear has the cat; followed by player:die or player:shrink)
+    CHASE_CHECKPOINT: 'chase:checkpoint', // { z } (a checkpoint passed: it lights up, the run goes on from there)
+    CHASE_CRASH: 'chase:crash',         // { x, z, cause } (into a boulder, or a stalactite fell on the cat; then player:die or player:shrink)
+    CHASE_ESCAPE: 'chase:escape',       // { x, z } (the cat runs out of the cave mouth at the run's end, M13 step 10)
+    CHASE_FALL: 'chase:fall',           // { x, z } (into a crack: a life, even for a big cat; then player:die)
+    CHASE_STALACTITE: 'chase:stalactite', // { x, z, phase } (a stalactite in the tunnel: shaking (its shadow shows), falling, shattered)
+    CHASE_SLIDE: 'chase:slide',         // { x, z, ms } (the floor breaks into the chute: the cat slides down it for about ms, M13 step 12)
+    CHASE_SLIDE_END: 'chase:slide-end', // { x, z } (at the chute's bottom: running again, faster)
+    CHASE_COLLAPSE: 'chase:collapse',   // { x, z } (the ceiling caves in behind the cat; then bear:roar; faster from here)
+    CHASE_ROCKFALL: 'chase:rockfall',   // { x, z, size } (a rock of the cave-in hits the floor near the cat; looks only)
+    BEAR_ROAR: 'bear:roar',             // { x, z, gap } (the bear lunges with a roar; looks only; also its roar in the den)
+    BEAR_SNORE: 'bear:snore',           // { x, z } (the bear asleep in its den, M13 step 8)
+    CAVE_BATS: 'cave:bats',             // { x, z, count } (bats take off or a flock goes by in the run's tunnel, M13 step 9)
+    CAVE_DRIP: 'cave:drip',             // { x, z } (a drop of water lands near the running cat)
+    BEAR_STEP: 'bear:step',             // { x, z, gap } (a heavy paw hits the ground: every CHASE.SOUND.STEP_EVERY_PX the bear runs)
+    BOAT_HOP: 'boat:hop',              // { x, z } (the boat jumps, e.g. over a log; x across, z along the river)
     BOAT_LAND: 'boat:land',             // { x, z } (back on the water)
     BOAT_CRASH: 'boat:crash',           // { x, z } (into a rock or log; followed by player:die or player:shrink)
     BUOY_PASS: 'buoy:pass',             // { x, z } (a buoy passed: its lantern lights, it is the new checkpoint)
@@ -73,6 +91,6 @@ export const EV = {
     DIALOGUE_VOICE: 'dialogue:voice'    // { who, mood } (a syllable of the speaker's voice while the line types)
 } as const;
 
-export type DeathCause = 'pit' | 'spikes' | 'enemy' | 'poison' | 'stalactite' | 'crash';
+export type DeathCause = 'pit' | 'spikes' | 'enemy' | 'poison' | 'stalactite' | 'crash' | 'bear' | 'boulder' | 'crack';
 
 export const events = new Phaser.Events.EventEmitter();

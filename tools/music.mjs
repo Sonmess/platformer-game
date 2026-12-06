@@ -1,5 +1,5 @@
 // Project-owned 8-bit music. Run: `node tools/music.mjs` → tools/out/music/forest.wav, cave.wav, dusk.wav, river.wav,
-// dawn.wav, boss.wav, title.wav, ending.wav (not in git), then tools/encode.mjs makes the .ogg + .mp3 the game loads
+// dawn.wav, boss.wav, chase.wav, title.wav, ending.wav (not in git), then tools/encode.mjs makes the .ogg + .mp3 the game loads
 // (public/assets/own/music/).
 // Forest: a calm loop, 12 bars at 96 BPM (30 s) over Am–F–C–G. Bars 1–4 are bass + arpeggio only,
 // bars 5–8 add the melody, bars 9–12 vary it and end on G, which leads back into the Am of bar 1.
@@ -365,9 +365,79 @@ function endingTrack ()
     return { notes: out, length: bars * bar };
 }
 
+// Voices of the bear's run (chaseTrack): fuller drums than the ones above, brass-like stabs, a sweep. Chosen from three
+// rhythm-heavy previews (M13 step 6).
+const runKick = (at, v = 0.6) => [
+    note({ wave: 'triangle', from: 170, to: 42, at, dur: 0.16, vol: v, attack: 0.002, decay: 1.8 }),
+    note({ wave: 'noise', from: 3000, to: 800, at, dur: 0.02, vol: v * 0.4, attack: 0.001, decay: 2 })
+];
+const runBigDrum = (at, v = 0.7) => [
+    note({ wave: 'triangle', from: 110, to: 40, at, dur: 0.45, vol: v, attack: 0.003, decay: 1.4 }),
+    note({ wave: 'noise', from: 900, to: 200, at, dur: 0.12, vol: v * 0.35, attack: 0.002, decay: 2 })
+];
+const runTom = (at, f, v = 0.4) => [
+    note({ wave: 'triangle', from: f, to: f * 0.62, at, dur: 0.2, vol: v, attack: 0.002, decay: 1.6 }),
+    note({ wave: 'noise', from: 1600, to: 600, at, dur: 0.03, vol: v * 0.3, attack: 0.001, decay: 2 })
+];
+const runSnare = (at, v = 0.22) => [
+    note({ wave: 'noise', from: 5200, to: 2600, at, dur: 0.13, vol: v, attack: 0.001, decay: 2 }),
+    note({ wave: 'triangle', from: 240, to: 170, at, dur: 0.07, vol: v * 0.9, attack: 0.001, decay: 2 })
+];
+const runClap = (at, v = 0.18) => [0, 0.012, 0.024].map((d, i) => note({ wave: 'noise', from: 3800, to: 2200, at: at + d, dur: i === 2 ? 0.12 : 0.02, vol: v, attack: 0.001, decay: 2 }));
+const runHat = (at, v = 0.05) => [note({ wave: 'noise', from: 9500, at, dur: 0.03, vol: v, attack: 0.001, decay: 3 })];
+const runOpenHat = (at, v = 0.05) => [note({ wave: 'noise', from: 8000, to: 7000, at, dur: 0.16, vol: v, attack: 0.002, decay: 1.4 })];
+const runCrash = (at, v = 0.12) => [note({ wave: 'noise', from: 7000, to: 3000, at, dur: 1.2, vol: v, attack: 0.002, decay: 1.6 })];
+const runRiser = (at, dur, v = 0.1) => [note({ wave: 'noise', from: 500, to: 7000, at, dur, vol: v, attack: dur * 0.9, decay: 0.2 })];
+/** A brass-like stab: a detuned pair of pulses per chord tone, short and punchy. */
+const runStab = (at, midis, len = 0.16, v = 0.07) => midis.flatMap(m => [
+    note({ from: hz(m), at, dur: len, vol: v, duty: 0.5, attack: 0.008, decay: 1.3 }),
+    note({ from: hz(m) * 1.006, at, dur: len, vol: v * 0.8, duty: 0.3, attack: 0.008, decay: 1.3 })
+]);
+const runDrone = (at, m, dur, v = 0.22) => [note({ wave: 'triangle', from: hz(m), at, dur, vol: v, attack: 0.05, decay: 0.3 })];
+
+/**
+ * The bear's run (level 3, M13 step 6), "Tep" (the pulse): rhythm first, no tune. 168 BPM, E minor, 16 bars. A sixteenth-note bass ostinato with octave jumps over Em–C–Am–B (two
+ * bars each), four-on-the-floor kick, claps on 2 and 4, sixteenth hats with open hats off the beat, brass hits on 1 and
+ * the "and" of 2. Bars 9–10 drop to a heartbeat and a riser, then everything comes back with tom fills.
+ */
+function chaseTrack ()
+{
+    const beat = 60 / 168, bar = 4 * beat, s16 = beat / 4, bars = 16, out = [];
+    const roots = [40, 40, 36, 36, 45, 45, 47, 47];
+    const chords = { 40: [52, 55, 59], 36: [52, 55, 60], 45: [52, 57, 60], 47: [51, 54, 59] };
+    for (let b = 0; b < bars; b++) {
+        const t0 = b * bar, r = roots[b % 8], breakdown = b === 8 || b === 9;
+        if (breakdown) {
+            out.push(...runDrone(t0, r - 12, bar, 0.25));
+            for (const q of [0, 0.3, 2, 2.3]) out.push(...runKick(t0 + q * beat, q % 1 ? 0.35 : 0.55));
+            if (b === 9) out.push(...runRiser(t0, bar, 0.14));
+            for (let k = 0; k < 8; k++) out.push(...runHat(t0 + k * beat / 2, 0.02 + k * 0.004 + (b === 9 ? 0.02 : 0)));
+            continue;
+        }
+        for (let k = 0; k < 16; k++) {                                       // the ostinato
+            const m = r + ([0, 0, 12, 0][k % 4]) + (k === 14 ? 7 : 0);
+            out.push(note({ wave: 'triangle', from: hz(m), at: t0 + k * s16, dur: s16 * 0.85, vol: k % 4 === 0 ? 0.42 : 0.3, decay: 1.4 }));
+            out.push(note({ from: hz(m + 12), at: t0 + k * s16, dur: s16 * 0.5, vol: 0.025, duty: 0.125, decay: 2 }));
+        }
+        for (let q = 0; q < 4; q++) {
+            out.push(...runKick(t0 + q * beat, 0.55));
+            if (q % 2) out.push(...runClap(t0 + q * beat, 0.17), ...runSnare(t0 + q * beat, 0.1));
+            out.push(...runOpenHat(t0 + (q + 0.5) * beat, 0.04));
+        }
+        for (let k = 0; k < 16; k++) if (k % 2) out.push(...runHat(t0 + k * s16, 0.035));
+        if (b % 2 === 0) out.push(...runStab(t0, chords[r], 0.18, 0.06), ...runStab(t0 + 1.5 * beat, chords[r], 0.12, 0.05));
+        if (b === 0 || b === 10) out.push(...runCrash(t0, 0.13), ...runBigDrum(t0, 0.6));
+        if (b % 4 === 3) {                                                    // a tom fill and a sweep into the next phrase
+            [196, 175, 147, 131, 110, 98].forEach((f, i) => out.push(...runTom(t0 + 2.5 * beat + i * s16, f, 0.3)));
+            out.push(...runRiser(t0 + 2 * beat, 2 * beat, 0.07));
+        }
+    }
+    return { notes: out, length: bars * bar };
+}
+
 const OUT = `${WAV_DIR}/music`;
 mkdirSync(OUT, { recursive: true });
-for (const [name, track] of [['forest', { notes, length: BARS * BAR }], ['cave', caveTrack()], ['dusk', duskTrack()], ['river', riverTrack()], ['dawn', dawnTrack()], ['boss', bossTrack()], ['title', titleTrack()], ['ending', endingTrack()]]) {
+for (const [name, track] of [['forest', { notes, length: BARS * BAR }], ['cave', caveTrack()], ['dusk', duskTrack()], ['river', riverTrack()], ['dawn', dawnTrack()], ['boss', bossTrack()], ['chase', chaseTrack()], ['title', titleTrack()], ['ending', endingTrack()]]) {
     const file = `${OUT}/${name}.wav`;
     const bytes = wav(render(track.notes, { length: track.length, loop: true }));
     writeFileSync(file, bytes);

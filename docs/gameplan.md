@@ -1543,6 +1543,303 @@ s vetami o dyme z komína a o sove je preč).
 - Testy: `tests/e2e/viewport.spec.ts` (lišta cez stránku: hra je celá pod ňou, po zmiznutí lišty opäť celá výška),
   `tests/prod/build.spec.ts` (manifest a jeho ikony). Na skutočnom iPhone: čaká na skúšku po nasadení.
 
+## Milestone 13 — „Útek pred medveďom“
+
+> Stav: **HOTOVÝ** (2026-12-06, okrem playtestu celej hry), navrhnuté a schválené 2026-12-05. Rozsah: [ADR 0019](decisions/0019-rozsah-m13.md).
+
+Nový level 3 medzi jaskyňou a lesom za súmraku. Mačka v hlbinách jaskyne zobudí medveďa a uteká pred ním chodbou
+k ústiu jaskyne. Pohľad je pseudo-3D: kamera je pred mačkou a pozerá späť, takže mačka beží k hráčovi a za ňou
+dupe medveď. Ďalšie levely sa posunú o jedno (spolu ich bude šesť).
+
+Dohodnuté 2026-12-05:
+- Mačka beží k hráčovi. Medveď je stále vidno za ňou.
+- Medveď sa zobudí v úvodnej scénke nového levelu. Level 2 skončí vstupom hlbšie do tmavej chodby.
+- Koniec: skok cez priepasť pri ústí jaskyne, medveď zastane na kraji a zareve.
+- Zásah = život dole (veľká mačka sa len zmenší), pokračuje sa od checkpointu.
+- ← → plynulo do strán, skok. Mňau a pazúriky nie.
+- Pierka a jedno klbko, bez zlatej rybičky. Asi 2 minúty, 3 checkpointy.
+
+### Fáza A — rámec a beh
+
+- [x] **1. Nový level 3 a posunutie ostatných** — `LevelDef` druhu `chase`, prázdna scéna `Chase` (greybox: rovná
+  chodba, mačka ako obdĺžnik), `levelScene(n)`. Les za súmraku, plavba a svitanie sa posunú na 4–6: `LEVELS`,
+  `STORY.SCENES` (`before`), názvy levelov v `texts.ts`, `?play=n`, `landmarks(n)` a všetky testy levelov 3–5. Uložený
+  postup sa prevedie, aby nikto neprišiel o odomknutý level (kto mal odomknutý les za súmraku alebo ďalší, má ho aj
+  teraz a k tomu útek).
+  Test: hra ide celá od začiatku do konca (aj cez nový prázdny level), staré uložené číslo levelu sa správne prevedie
+  (unit test), výber levelu na úvode ponúka šesť levelov.
+  Stav (2026-12-05): levely majú mená (`id`: forest, cave, bear, dusk, river, dawn; `LEVEL_ORDER`, `levelOf()`). Príbeh
+  (`STORY.SCENES`, `STORY_SETS`) a testy ukazujú na level menom, nie číslom, takže ďalší vložený level už nič neposunie;
+  `?play=dusk` spustí level podľa mena. Kľúče máp a trás ostali (`level3` = les za súmraku, `level4` = plavba, `level5` =
+  svitanie), lebo uložené zlaté rybičky majú id `<mapa>:<n>`. Nový druh levelu `chase` (`ChaseLevelDef`, trasa
+  `src/levels/bear.json`, 2400 px) hrá scéna `Chase`: zatiaľ greybox zhora (chodba, mačka ako obdĺžnik, podlaha ubieha
+  hore, svetlý cieľ). Mačka beží sama 200 px/s, ← → do strán (`steer()` z plavby, steny ju zastavia), skok (`Hop`),
+  koniec trasy = výsledky, odtiaľ scéna `dusk` a les za súmraku. Pauza, HUD, dotykové tlačidlá (rozloženie ako na
+  lodičke) a otočenie telefónu fungujú ako pri plavbe. Uložený postup: `migrateUnlocked()` pri štarte posunie starý
+  uložený level (3 → 4 atď.; kto mal jaskyňu, ostáva pri nej), verzia zoznamu levelov sa ukladá zvlášť
+  (`lost-cat:level-order`) a vymazanie postupu ju nechá. Test API `chase`, `teleport(x, z)`. Testy: unit (prevod
+  postupu, poradie levelov, príbeh podľa mien), `chase.spec.ts` (beh, steny, skok, pauza, koniec → `dusk` → level 4,
+  reštart 10×, starý uložený postup), prepísané testy levelov 3–5 na mená; celá sada prechádza (325 e2e, 234 unit).
+- [x] **2. Beh k hráčovi** — perspektíva s kamerou pred mačkou a nad ňou (čistá funkcia v `src/core/`, zovšeobecnená
+  z plavby, unit testy), mačka beží sama stálou rýchlosťou, ← → plynulo do strán, skok, steny chodby ju zastavia.
+  Prekážka sa objaví dole a k mačke dorazí asi o 1,2 s (nastaví sa vzdialenosťou kamery). Dotykové ovládanie ako na
+  lodičke (kríž do strán + skok). HUD pri úteku bez lišty mňaukania (mňau sa tu nepoužíva). Test API `chase`.
+  Test: mačka beží, ← → ju posunú, skok ju zdvihne a vráti; stena chodby ju zastaví; na telefóne fungujú tlačidlá.
+  Pocit: overené playtestom.
+  Stav (2026-12-05): `chaseProject()` v `src/core/chase.ts` je projekcia z plavby so zrkadlenou vzdialenosťou (oko je
+  pred mačkou a pozerá späť). Úbežník je na riadku 40, nohy mačky na riadku 118 (horná polovica obrazovky). Vzdialenosť
+  oka (~363 px) sa odvodí z `CHASE.VIEW.REACTION_S` 1,2 s (`camDistFor()`): podlaha na spodnom okraji je 240 px pred
+  mačkou. Greybox: chodba vysoká 120 px z pásov (podlaha, steny, strop) od zadného konca (1600 px za mačkou, mizne do
+  tmy) po kúsok za spodný okraj. Kreslí sa od zadu dopredu, pásy podlahy sa striedajú a ubiehajú k úbežníku. Mačka je
+  zatiaľ obdĺžnik s tieňom, ktorý pri skoku ostáva na zemi. Cieľ je svetlá podlaha, ktorá príde zdola. Pri úteku HUD
+  nemá mňau (`levelHasMeow()`) a dotykové ovládanie má vlastné rozloženie `run`: kríž len do strán, skok a pauza, bez
+  mňau a pazúrov. Test API `chase.camDist`, `chase.bands`, `hud.meowShown`. Testy: `chase.test.ts` (projekcia,
+  reakčný čas, prúdenie podlahy, hmla), `chase.spec.ts` (pohľad, bez mňau), `touch.spec.ts` (útek na telefóne).
+  FPS 60. Pocit: čaká na playtest.
+- [x] **3. Medveď** — beží za mačkou v pevnej vzdialenosti a občas sa natiahne bližšie (revanie, tlak). Zakopnutie
+  o malú prekážku mačku spomalí a medveď sa priblíži. Mačka sa časom zase vzdiali, ale druhé zakopnutie, kým je medveď
+  blízko, znamená, že ju chytí. Logika v `src/core/` (unit testy). Zásah = život dole alebo zmenšenie veľkej mačky,
+  návrat na checkpoint s medveďom kúsok za mačkou, chvíľu nezraniteľná.
+  Test: zakopnutie priblíži medveďa, druhé zakopnutie zblízka stojí život, po chvíli bez zakopnutia sa medveď vzdiali,
+  checkpoint vráti mačku aj medveďa na začiatok úseku.
+  Stav (2026-12-05): `BearChase` v `src/core/bear.ts` (čistá logika, `tests/unit/bear.test.ts`), ladenie `CHASE.BEAR`.
+  Medveď beží 100 px za mačkou. Zakopnutie spomalí mačku na 45 % na 0,5 s, takže medveď sa priblíži na 45 px
+  (blízko = pod 60 px). Potom mačka naberá 25 px/s, kým nie je zase 100 px pred ním. Druhé zakopnutie, kým je medveď
+  blízko, ho dostane na 10 px, a to je chytenie. Občas sa natiahne (výpad o 30 px s revaním, pevný rytmus asi
+  každých 4,5 s). Výpad je len na pohľad a nikdy nesiahne až na mačku. Chytenie: veľká mačka sa len zmenší a medveď
+  odskočí na 100 px. Inak život dole a všetko na 0,9 s zastane (mačka červená). Potom návrat na posledný checkpoint
+  (z 800 a 1600 v `bear.json`, pásik na podlahe sa rozsvieti), medveď 170 px za mačkou, ktorý sa postupne dotiahne.
+  Mačka 1,6 s bliká a nič ju nezhodí. Pri 0 životoch nasleduje game over. Klbko vlny v trase (x 40, z 1100) mačku
+  zväčší. Udalosti `chase:stumble`, `chase:caught`, `chase:checkpoint`, `bear:roar`. Test API `chase.bear` (gap, x,
+  z, close, lunging), `stumbling`, `caught`, `invulnerable`, `big` a `stumble()` (zakopnutie bez prekážky, do kroku
+  4). V greyboxe je medveď hnedý kváder za mačkou. Testy: 5 unit (`bear.test.ts`), 5 e2e (`chase.spec.ts` "the bear").
+  Unit 244 zelených, e2e chase, touch, boot, performance a river 61 zelených. Pocit (vzdialenosť, výpady): čaká na
+  playtest.
+- [x] **4. Prekážky** — v trase (dátový súbor ako `level4.json` dnes):
+  - balvany: treba obísť, náraz stojí život;
+  - kamienky a korene: zakopnutie, dajú sa preskočiť;
+  - pukliny cez celú chodbu: treba preskočiť;
+  - padajúce stalaktity: najprv tieň na zemi, potom dopadnú.
+  Kolízie v súradniciach chodby (čistá logika, unit testy).
+  Test: každý druh prekážky robí, čo má (obísť, preskočiť, zakopnutie, tieň pred dopadom).
+  Stav (2026-12-05): typy vecí v trase (`ChaseThing` v `src/core/chase.ts`): `boulder` (x, z), `pebbles` a `root` (x, z,
+  width), `crack` (z, cez celú chodbu), `stalactite` (x, z). Rozmery a ladenie sú v `CHASE.OBSTACLE`, `CHASE.CRACK`
+  a `CHASE.STALACTITE`. Balvan je vysoký 40 px, vyšší ako skok (24 px): treba ho obísť, náraz stojí život. Kamienky
+  (6 px) a koreň (10 px) mačka preskočí. Ak ich nepreskočí, raz o ne zakopne (bez straty života, medveď sa priblíži).
+  Puklina je 40 px pozdĺž chodby. Ak je mačka nad ňou na zemi, spadne a stratí život, aj keď je veľká (ako jama).
+  Jeden skok ju preskočí aj pri zakopnutí (unit test). Stalaktit sa začne triasť, keď je mačka ~190 px pred ním
+  (vzdialenosť sa odvodí z trasenia 0,6 s a času pádu). Na zemi sa ukáže tieň a rastie. Stalaktit dopadne práve
+  vtedy, keď by tam mačka bežiaca plnou rýchlosťou dobehla: krok nabok ju zachráni. Pád riadi `StalactiteLife`
+  z levelu 2. Kolízie sú čisté funkcie (`chaseObstacle()`, `hits()` = `crashes()` z plavby, `overCrack()`,
+  `fallTimeS()`, `stalactiteTrigger()`, `under()`). Pri zásahu sa všetko na 0,9 s zastaví (`CHASE.HURT_MS`; pri
+  pukline mačka zmizne). Potom checkpoint: zakopnutia sa vynulujú a stalaktity visia znova. Nezraniteľná mačka
+  prebehne balvanom aj pod stalaktitom, puklina ju zhodí vždy. Stratený život vezme aj veľkosť z klbka. Udalosti
+  `chase:crash` (cause boulder/stalactite), `chase:fall`, `chase:stalactite` (phase), `chase:stumble` má `kind`.
+  Test API `chase.hurt`, `chase.things` (s `phase` / `tripped`), `chase.dropTrigger`, `setChaseThings()` (spec si dá
+  vlastné veci, nezávisle od návrhu levelu). `bear.json` má zatiaľ ukážkovú trasu s každým druhom prekážky (skutočný
+  návrh je krok 10). Testy: 4 nové unit (`chase.test.ts`), 7 e2e (`chase.spec.ts` "obstacles"). Unit 248, e2e chase,
+  touch, boot, performance, title, levels a music 85: všetko zelené. Pocit: čaká na playtest.
+
+### Fáza B — vzhľad a zvuk
+
+- [x] **5. Vzhľad úteku** — vlastná grafika (`tools/`): jaskynná chodba v perspektíve (steny, strop, zem s kamienkami,
+  modrasté svetlo svietiacich kryštálov), mačka spredu (beh, skok, zakopnutie, zásah), medveď spredu (beh, natiahnutie
+  s revaním), prekážky, checkpoint (napríklad kryštál, ktorý sa rozsvieti). Ku koncu pribúda mesačné svetlo z ústia
+  jaskyne (svieti zo strany kamery na mačku a steny). Pixel art sa zväčšuje po celých krokoch ako na plavbe.
+  Test: FPS ~60, test API `chase.art`. Vzhľad: overené playtestom.
+  Stav (2026-12-05): grafiku kreslí `node tools/chase.mjs` (→ `public/assets/own/chase/`, `CHASE.ART`). Mačka spredu
+  má 5 snímok (2 behu podľa prebehnutej vzdialenosti, skok, zakopnutie, zásah) a medveď 3 (2 behu, revanie pri výpade
+  a pri chytení; zamračený, s tesákmi). Ďalej balvan, kamienky a koreň (dlaždice do šírky, `TileSprite`) a kryštál
+  (tlmený / rozsvietený). Klbko a stalaktit sú obrázky z plošinových levelov. Chodbu stále kreslí Graphics, ale už
+  nie ako greybox (`CHASE.LOOK`): skalné steny s náhodnými odtieňmi, podlaha s kamienkami, strop, pukliny so svetlým
+  okrajom. Pozdĺž stien stoja svietiace kryštály (`wallCrystal()`, každý druhý slot po 90 px, pool 48 obrázkov)
+  a pod každým je modrá kaluž svetla. Na checkpointe stoja dva veľké kryštály, ktoré sa po prebehnutí rozsvietia
+  (pásik na podlahe je preč). Na poslednej štvrtine trasy farby postupne prechádzajú do mesačného svetla z ústia
+  (`moonLight()`, `mix()`). Sprity sa zväčšujú `pixelScale()` ako na plavbe, hĺbka = vzdialenosť `z` a za mačkou sa
+  stmievajú. Tiene sú elipsy v Graphics. Stalaktit, ktorý padá pred mačkou, je kvôli perspektíve vysoko na obrazovke
+  a číta sa hlavne podľa tieňa (overiť playtestom). Test API `chase.art` (snímky mačky a medveďa, viditeľnosť, mierka,
+  veci trasy, kryštály, mesiac). Testy: 2 unit, 3 e2e (`chase.spec.ts` "the look"). Unit 250, e2e (chase, touch, boot,
+  performance s FPS > 55 vo všetkých leveloch, title, levels, music, river) 117: všetko zelené. Vzhľad: čaká na playtest.
+- [x] **6. Zvuky a hudba** — dupot a revanie medveďa (hlasnejšie, keď je bližšie), zakopnutie, dopad stalaktitu,
+  skok; nová rýchla naháňačková slučka v `tools/music.mjs`.
+  Test: v leveli hrá nová slučka, zvuky v zázname `sfx`. Kvalita: overené playtestom.
+  Stav (2026-12-05): nové zvuky v `tools/sfx.mjs`: `paws` (ťažký dopad labky), `roar` (vrčanie, ktoré narastie
+  a zlomí sa), `stumble` (škrabot labiek a vyľakané „mrrp!“) a `bonk` (tupý náraz do skaly). Udalosť `bear:step` sa
+  vyšle každých 52 px, ktoré medveď prebehne (`CHASE.SOUND`), teda asi 4× za sekundu. Dupot aj revanie sú tým
+  hlasnejšie, čím je medveď bližšie (`bearLoudness()`: 20 % pri 170 px a ďalej, plná hlasitosť pri chytení).
+  Pri chytení zareve naplno. Ostatné zvuky sú z hry: skok, dopad (polovičná hlasitosť), pád do pukliny (`fall`),
+  stalaktit (`rumble` pri trasení, `shatter` pri dopade), checkpoint. Hudba `chase` v `tools/music.mjs`: prvú verziu
+  („Útek“, s melódiou) nahradila „Tep“, vybraná z troch rytmických ukážok (A „Bubny“, B „Tep“, C „Štvanica“). Má 168
+  BPM, e mol a 16 taktov (22,9 s), bez melódie. Bas pulzuje v šestnástinách s oktávovými skokmi cez Em–C–Am–H (po dva
+  takty), kopák hrá na každú dobu, tlesknutia na 2 a 4, otvorené činely medzi dobami a údery dychov. V taktoch 9–10
+  ostane len tlkot srdca a stúpajúci šum, potom sa všetko vráti s tomovými prechodmi. Bicie a údery majú vlastné
+  hlasy (`run*` v `tools/music.mjs`). Hlasitosť je podobná ako pri boss slučke. Level 3 má
+  `AUDIO.CHASE_MUSIC`, ktorú `MusicLoad` načíta na pozadí ako ostatné. Testy: 1 unit (`bear.test.ts`), 3 e2e
+  (`chase.spec.ts` "sounds"), `music.spec` (prechod z jaskyne na útek). Unit 251, e2e (chase, music, codec, boot,
+  performance, touch, title, river) 104 a `test:prod` (veľkosť stiahnutia): všetko zelené; po výmene hudby znova
+  unit 251 a music, codec a zvuky úteku. Kvalita zvuku: čaká na playtest.
+
+### Fáza C — príbeh a level
+
+- [x] **7. Koniec levelu 2** — namiesto mesačného oblúka tmavý vstup hlbšie do jaskyne (vlastná grafika, napríklad
+  stopy pazúrov na skale ako náznak). Úprava `route.spec` „level 2“.
+  Test: cieľ levelu 2 funguje, `route.spec` prejde.
+  Stav (2026-12-05): nový variant `tunnel` v `tools/exit.mjs` (`exit-tunnel.png`, 96×208 ako oblúk, ukotvený rovnako).
+  Koncová stena jaskyne má nízke, rozoklané ústie do tmy, ktorá hustne od okraja dovnútra, a podlaha v ňom slabo
+  pokračuje. Nad ústím sú tri ryhy od pazúrov, menšia sada je vpravo a dve ryhy na ľavom ostení. Na okraji visí chumáč
+  hnedej srsti a pred ústím leží zopár kamienkov. Nie je tam mesiac ani svetelný lúč. `LevelDef.exit` dostal voľbu
+  `fireflies: false` (`CaveExit` potom nevypúšťa svetlušky). Starý `exit-arch.png` ostal v repozitári (skript ho
+  stále vie nakresliť), hra ho už nenačítava. Testy: `levels.spec` (textúra `exit-tunnel`, žiadne svetlušky,
+  po cieli nasleduje útek) a `route.spec` „level 2“ (5 testov, posledný končí v tmavom ústí a overí, že ďalší je útek).
+  Prešli `levels`, `owlchase`, `boot`, `slide` a `route` „level 2“.
+- [x] **8. Úvodná scénka: medvedí brloh** — medveď spí (zZz), mačka sa potichu zakráda okolo, niečo ho zobudí
+  (napríklad kamienok spod labky), medveď otvorí oči a zareve, mačka sa otočí ku kamere a útek začne. Krátka replika
+  mačky (napríklad „Psst… tu niekto spí.“) a revanie medveďa v dialógovom okne s jeho portrétom. Hrá sa pri vstupe
+  z úvodu alebo z výsledkov, Esc preskočí, Enter / ťuk zrýchli (ako ostatné scénky).
+  Test: scénka sa zahrá a preskočí, po nej beží útek; po opakovaní levelu (R) ani po game over sa nehrá.
+  Stav (2026-12-05): rozhodnutie z ADR 0019: scéna `Chase` používa ten istý `Cutscene` ako plošinovky (kroky wait,
+  pose, say, cue). Pribudol krok `move` (mačka sa presunie na `x` / `z` za `ms`, plynulo; plošinovky pri ňom len čakajú)
+  a `moveEnd()` (kde mačku nechá preskočenie). `ChaseLevelDef.opening` = `bear-den` na `new` a `next` (`?play` ho
+  preskočí, ako pri ostatných leveloch). Priebeh: medveď spí tam, kde ho útek štartuje (`BEAR.GAP_PX` za štartom), nad
+  ním zZz (`Snore`) a chrápanie. Mačka sa zakráda zďaleka (`CHASE.DEN.START`, póza `chase-sneak`), zastane a šepne
+  „Psst… tu niekto spí.“, prejde popri medveďovi a kopne kamienok (`pebble`). Medveď otvorí oči, mačka sa obzrie
+  (`chase-back`, zozadu), medveď sa vzoprie a zareve („Grrr… RRRAAAUUU!“ s jeho portrétom a vrčivým hlasom, otras
+  kamery). Mačka sa otočí ku kamere a skočí na štart a útek začne. Hudba v brlohu mlčí a začne revom. Oko stojí bližšie
+  pri brlohu (`DEN.EYE_Z`) a pri poslednom skoku ide za mačkou, takže pohľad útek prevezme bez skoku. Počas scénky
+  stojí čas, HUD je skrytý a na telefóne je namiesto kríža len „Preskočiť“ (Touch `mode` 'scene'). Esc / P preskočí,
+  pootočenie telefónu pozastaví. Nová grafika: mačka plazivo ×2 a zozadu, ležiaci medveď spiaci a bdelý
+  (`tools/chase.mjs`), portrét medveďa (`tools/sprites.mjs`). Zvuky `voice-bear-1..3`, `snore`, `pebble`. Test API
+  `cutscene` (aj pre `Chase`), `zzz`, `chase.den` (`bear`, `eyeZ`). Testy: 4 unit (`cutscene.test.ts`: `move`,
+  `moveEnd`, preskočenie, skript `bear-den`) a `tests/e2e/den.spec.ts` (4: celá scénka, Esc, bez `?play` / R / game
+  over a z jaskyne áno, telefón). Prešli unit (255), den, chase, music, story, touch, tap, language, cutscene,
+  levelscenes, opening, boot (81) a performance (na druhý pokus: prvý padal aj v lese a jaskyni, keď bol stroj vyťažený).
+  Dojem a tempo scénky: čaká na playtest.
+- [x] **9. Živšia jaskyňa** (pridané 2026-12-05 po playteste krokov 1–8: chodba vyzerala ako striedanie sivých pásov
+  so svetielkami) — nepravidelné skalné steny s vrstvami a výčnelkami, kvaple zo stropu, stalagmity a kvapľové stĺpy pri
+  stenách, sutina, kaluže na podlahe, kvapky vody zo stropu, kryštály v rôznych farbách a veľkostiach s tmavšími úsekmi,
+  tma hustnúca k okrajom obrazovky. Ozdoby sú pri stenách a nikdy nevyzerajú ako prekážky. Netopiere (len pre radosť,
+  ako zvieratká na rieke): visia zo stropu a pri behu popod ne sa splašia a preletia okolo kamery, občas preletí kŕdeľ
+  chodbou preč od kamery, pri reve medveďa v brlohu vyletí roj. Zvuky: šuchot krídel, pišťanie, kvapky.
+  Test: ozdoby a netopiere sa ukážu, netopier sa splaší pred mačkou, kŕdeľ preletí, roj pri reve; FPS ~60.
+  Stav (2026-12-05): čistá logika `src/core/cave.ts` (deterministická, hashe slotov, rovnaká pri každom behu), ladenie
+  `CHASE.CAVE`. Steny idú rovno hore do `WALL.FROM` výšky (priestor mačky), potom sa nakláňajú dnu o 0–`BULGE_PX`,
+  plynulo sa meniacich pozdĺž chodby (`wallBulge()`, `wallAt()`); horná časť je tmavšia, farba skaly sa pomaly mení,
+  pozdĺž stien bežia tmavšie vrstvy (`STRATA`, mierne zvlnené) a podlaha pri stenách tmavne. Ozdoby (`caveDecor()`):
+  stalagmity, kvapľové stĺpy, sutina pri päte steny a malé kvaple pod okrajom stropu, všetky bližšie k stene, než
+  môže prísť stred mačky. Kryštály v úsekoch `CRYSTAL.STRETCH_PX` (tmavé / stredné / svetlé, `crystalShare()`) v troch
+  farbách (modrá, fialová, tyrkysová) a rôznej veľkosti, každý so svetlom svojej farby. Kaluže pri stenách s odleskom,
+  kvapky zo stropu s krúžkom na podlahe (`drop()`, zvuk `drip` blízko mačky, udalosť `cave:drip`). Vinetácia (plátno
+  `chase-vignette` nad všetkými spritmi; dialógové okno má teraz voliteľnú hĺbku, aby bolo nad ňou). Netopiere
+  (`CaveBat`): visia pod stropom, keď mačka vbehne popod netopiera, splaší sa (pišťanie), klesne a preletí okolo nej
+  ku kamere. Občas (`flockAt()`) priletí zdola kŕdeľ (`BatFlock`, šuchot krídel `flutter`) a odletí chodbou nad mačkou
+  a medveďom do tmy. V brlohu visí nad medveďom `BATS.DEN.COUNT` netopierov, mačku si nevšímajú a rev ich všetky
+  vyplaší ku kamere (pri preskočení scénky zmiznú). Udalosť `cave:bats` (`count`). Nová grafika v `tools/chase.mjs`:
+  kryštál fialový a tyrkysový, stalagmit, stĺp, kvaple, sutina, netopier spredu (visí, krídla hore, krídla dole).
+  Zvuky `flutter`, `drip`. Test API `chase.cave` (ozdoby, kaluže, kvapky, netopiere, kŕdle, netopiere brlohu,
+  vinetácia). Testy: `tests/unit/cave.test.ts` (13) a `tests/e2e/cave.spec.ts` (4: ozdoby, voda a vinetácia; netopier
+  sa splaší a preletí; kŕdeľ; roj pri reve). Prešli unit (268), cave, chase, den, music, touch, language, cutscene,
+  levelscenes, boot, story, tap (93), performance (10; level bear aj 3× bez opakovania) a `test:prod`.
+  Dojem (tma, hustota ozdôb, netopiere): čaká na playtest.
+- [x] **10. Koniec úteku** — pri ústí jaskyne puklina, ktorú mačka preskočí (posledný skok ide sám, ak ho hráč nestihne,
+  nie je to smrť). Medveď zastane na kraji a zareve, mačka vybehne von. Potom výsledky a les za súmraku ako doteraz
+  (mačka vyjde z ústia jaskyne). Scéna `dusk` pred lesom za súmraku ostáva.
+  Test: koniec úteku → výsledky → scéna `dusk` → level 4.
+  Stav (2026-12-05): čistá logika `src/core/finale.ts` (`ChaseFinale`: fázy run → approach → leap → escape → done,
+  `hopDistance()`), ladenie `CHASE.FINALE`. Koniec trasy (`route.length`) je bližší okraj priepasti (`CHASM_PX` = 56,
+  širšia ako puklina; skok pri plnej rýchlosti unesie mačku ~100 px), za ňou `LIP_PX` skaly a ústie jaskyne. Na poslednej
+  dĺžke skoku pred okrajom už nič nebolí ani nepodrazí, mačka beží plnou rýchlosťou (ani zakopnutie by neskrátilo skok).
+  Skok stlačený priskoro (dopadol by do priepasti) počká, kým ju preskočí; ak hráč neskočí, mačka skočí sama
+  `TAKEOFF_PX` pred okrajom. Smrť v priepasti teda nie je možná (unit test skúša stlačenie v každom bode). Oko zastane
+  `EYE_STOP_PX` pred ústím, takže koniec vidno zvonku: útes okolo ústia s otvorom v tvare oblúka (Graphics, vrstvy skaly,
+  popínavé rastliny), vonku tráva v mesačnom svetle (`OUTSIDE_MOON`), vnútri tmavšie (`MOON.MAX` znížené na 0,22).
+  Priepasť má steny klesajúce do tmy (`FACE_SLICES`). Medveď dobehne k okraju (`BEAR_STOP_PX`), zastane a zareve (otras
+  kamery), mačka zoskočí na druhú stranu a vybehne ústím popri kamere; keď zmizne (`OUT_PX`), o `HOLD_MS` prídu výsledky.
+  Vlastný obrázok `exit-arch` sa nepoužil (je zboku): ústie spredu je nakreslené v scéne. Kryštály, ozdoby, netopiere
+  a kaluže končia pri priepasti. Udalosť `chase:escape`; `chase:jump` má `auto`. Test API `chase.finale`. Testy:
+  `tests/unit/finale.test.ts` (6) a `tests/e2e/finale.spec.ts` (3: sám skočí a medveď zareve a výsledky; priskorý skok
+  počká; na konci nič nebolí); cesta výsledky → scéna `dusk` → level 4 je v `story.spec.ts`. Prešli unit (274), finale,
+  cave, chase, den, story, music, levels, touch, language, levelscenes, boot, tap (102), performance, route „level 2“
+  a `test:prod`. Dojem z konca (tempo, revanie, záber zvonku): čaká na playtest.
+- [x] **11. Level 3 „Útek pred medveďom“** — asi 2 minúty, 3 checkpointy, prvky prídu postupne (balvany → kamienky
+  a korene → pukliny → stalaktity → všetko spolu), pierka (~70–80 bodov), jedno klbko. Návrh trasy je skript (JSON je
+  jeho výstup).
+  Test: `route.spec` „level 3“ prebehne level po úsekoch malým botom bez zásahu. Férovosť a obtiažnosť: overené
+  playtestom.
+  Stav (2026-12-05): trasu kreslí `node tools/bear-route.mjs` do `src/levels/bear.json` (JSON je zdroj pravdy; skript
+  ho pri ďalšom spustení prepíše). 24000 px (asi 2 minúty pri 200 px/s), checkpointy 6000, 12000, 18000. Úseky:
+  1. balvany (jeden v ceste, dvojice s uličkou, slalom);
+  2. kamienky a korene (obísť alebo preskočiť, korene cez celú chodbu treba preskočiť, aj s balvanmi);
+  3. pukliny (najprv osamote, potom s balvanmi a kamienkami pred nimi), klbko bokom pri 12850;
+  4. stalaktity (najprv po jednom, dvojica), potom všetko spolu; posledných 700 px pred priepasťou je voľných.
+  Pierka v behu (nový druh vecí trasy `feather`: `value`, voliteľne `h`): ležia na zemi a ukazujú cestu okolo
+  prekážok, alebo sa vznášajú vo výške skoku (`CHASE.FEATHER.HIGH_PX`) nad tým, čo treba preskočiť; berú sa ako všade
+  (`state.collect`, `coin:collect`, život za každých 50 bodov), ostávajú zobraté aj po chytení. Spolu 63 pierok =
+  80 bodov (dve strieborné, jedno zlaté nad puklinou pri 15150). Čistá kontrola `featherReach()` v `src/core/chase.ts`.
+  Test API: veci trasy majú `collected`. `route.spec` „level 3“: robot `__bot.run(toZ)` (vyberie najvoľnejší pruh medzi
+  balvanmi a padajúcimi stalaktitmi, nejde cez balvan tesne pred sebou, skáče pukliny a kamienky / korene vo svojom
+  pruhu asi 50 px pred nimi). Päť testov: rozloženie levelu (dĺžka, 3 checkpointy, body, jedno klbko, druhy prekážok
+  po úsekoch) a štyri úseky bez straty života, posledný až po výsledky. Unit testy: `featherReach`, veci trasy v chodbe,
+  skoky cez celú chodbu aspoň 160 px od seba. Prešli unit (276), celý `route.spec` s „level 3“ (5) a chase, den, finale, cave, levels, story, music, touch, language,
+  coins, audio, boot (spolu 136), performance (10) a `test:prod`.
+  Férovosť a obtiažnosť: čaká na playtest.
+
+- [x] **12. Zošmyk do hlbín a zrútenie stropu** (dohodnuté 2026-12-05) — od tretiny levelu ide útek rýchlejšie, ako
+  vodopád v plavbe po rieke. Po prvej tretine sa dno chodby zlomí do strmého mokrého žľabu: mačka sa šmýka dole (vlastný
+  obrázok, skákať sa nedá, do strán áno, pierka v žľabe), medveď sa šmýka za ňou, obraz sa trasie, pohľad dobieha
+  klesajúce dno; dole mačka beží rýchlejšie (asi 250 px/s namiesto 200) a chodba ďalej mierne klesá. Po druhej tretine
+  sa za mačkou zrúti strop: veľké zatrasenie, rachot, medveď zareve, z povaly padajú kamene za mačkou (len na pohľad,
+  nezrania) a od tej chvíle sa beží ešte rýchlejšie (asi 300 px/s); kamene padajú za mačkou až do konca. Rýchlosť je
+  funkcia miesta v chodbe (čistá logika), takže po chytení pred zošmykom sa ide znovu pomaly. Pohľad sa od rýchlosti
+  vzďaľuje tak, aby reakčný čas ostal 1,2 s; stalaktity sa trasú podľa rýchlosti tam, kde visia. Trasa sa prepočíta tak,
+  aby medzery medzi prekážkami ostali v čase rovnaké (level ostane asi 2 minúty, len bude dlhší v px); žľab a miesto
+  zrútenia ostanú voľné. Nové zvuky: rachot, padajúce kamene.
+  Test: unit (rýchlosť a dno po celej chodbe, rozvrh padania kameňov, trasa a profil rýchlosti sedia), e2e: zošmyk
+  (bez skoku, rýchlejšie, dno klesá, udalosti), zrútenie (udalosti, kamene padajú za mačkou a nezrania), `route.spec`
+  „level 3“ prejde celý level. Pocit rýchlosti: overené playtestom.
+  Stav (2026-12-05): miesta sú v leveli (`bear.json` `descent`: žľab pri 8000 px, zrútenie pri 18236 px), ladenie
+  `CHASE.DESCENT`, čistá logika `src/core/descent.ts`: `speedAt()` (200 → v žľabe až 380 → 250, od zrútenia 300),
+  `floorAt()` (žľab 560 px dlhý a 150 px hlboký, potom mierny sklon až po zrútenie), `headroomAt()` (strop nad žľabom ostáva
+  hore, vznikne vysoká sieň; inak by pohľad pred mačkou skončil nad stropom), `travelS()`, `rocksOf()` / `rockFall()`.
+  Medzera medveďa sa ráta pri základnej rýchlosti, takže zakopnutie stojí rovnako aj pri 300 px/s. Pohľad dobieha klesajúce
+  dno s oneskorením a vzďaľuje sa podľa rýchlosti (najviac ako pri 300 px/s). Trasenie pri zošmyku a zrútení hýbe pohľadom,
+  nie kamerou (silné trasenie kamery ukazovalo čierny okraj obrazovky). Nové obrázky (`tools/chase.mjs`): mačka a medveď
+  v žľabe, kus povaly; zvuky (`tools/sfx.mjs`): `chute`, `cave-in`, `rockfall`; udalosti `chase:slide`, `chase:slide-end`,
+  `chase:collapse`, `chase:rockfall`. Trasa (`tools/bear-route.mjs`) sa píše v „u“ (px pri 200 px/s) a prepočíta sa tým istým
+  profilom rýchlosti: level má 30122 px, stále asi 2 minúty, checkpointy každých 30 s (6000, 13236, 21122); v žľabe sú len
+  pierka (65 pierok = 82 bodov), koreň a puklina za zrútením sa posunuli o 100 u. Hudba sa nemení.
+  Test API: `chase.speed`, `floor`, `camLevel`, `descent`; robot v `route.spec` naťahuje svoje vzdialenosti podľa rýchlosti.
+  Prešli unit (286, nový `descent.test.ts`, v `finale.test.ts` posledný skok pri 300 px/s), e2e `descent.spec` (3) a chase,
+  den, finale, cave, celý route, levels, story, music, touch, language, codec, boot (spolu 131), performance (10, les raz na
+  druhý pokus) a `test:prod`. Pocit rýchlosti: čaká na playtest.
+
+### Fáza D — záver
+
+- [x] **13. Finálna kontrola M13** — texty sk/en (`language.spec`), telefón, všetky testy, FPS ~60 vo všetkých šiestich
+  leveloch, reštart 10× v leveli 3, README (šesť levelov, ovládanie úteku), CLAUDE.md, playtest celej hry.
+  **Stav (2026-12-06):** hotové, okrem playtestu.
+  - Celá sada: 286 unit testov, 353 z 364 e2e prešlo. Zlyhalo 10 testov FPS a jeden úsek plavby na časový limit.
+  - FPS: ~40–45 vo všetkých leveloch aj na úvodnej obrazovke, aj keď bežal test samostatne. Prázdna stránka mala v tej
+    chvíli len 57,5 FPS a počítač bol z ~30 % vyťažený inými programami, takže ide o prostredie, nie o hru. V kroku 12
+    (pár hodín predtým) prešlo samostatne 10 z 10 testov FPS vrátane úteku. Zopakované neskôr v ten deň
+    (`npx playwright test tests/e2e/performance.spec.ts`): 10 z 10 prešlo na prvý pokus, bez opakovania (> 55 FPS vo
+    všetkých šiestich leveloch, pri súboji so sovou, na úvode aj na emulovanom telefóne).
+  - Úsek plavby samostatne prešiel (level 5, 6 z 6), `npm run test:prod` prechádza, `dist/` má 6,9 MB.
+  - Reštart 10× v leveli 3 (`chase.spec`): test z kroku 1 teraz pred koncom prebehne zrútením (padajú kamene, medveď
+    reve) a porovnáva aj rýchlosť, dno, pohľad, padajúce kamene, koniec, medveďa, netopiere a body.
+  - README: šesť levelov, odsek o úteku, ovládanie úteku na klávesnici aj na telefóne, anglický popis, `bear.json`.
+  - Hárok screenshotov úteku (brloh s replikami, beh, žľab, zrútenie, koniec, výsledky; počítač aj telefón, sk aj en):
+    texty sa zmestia, na telefóne sú pri úteku len kríž do strán, skok a pauza.
+
+### Predvolené rozhodnutia M13 (zmeníme, ak pri playteste nebudú sedieť)
+
+- Názov levelu: „Útek pred medveďom“ / „Bear Chase“.
+- Chodba je rovná, bez zákrut (ako rieka). Mačka sa nedá zrýchliť ani brzdiť; rýchlosť určuje miesto v chodbe (krok 12).
+- Medveď nehovorí slovami, len reve (portrét a „hlas“ revania v dialógovom okne).
+- Úvodná obrazovka nemá útek v prelínajúcom sa pozadí (ako plavbu), lebo pozadie berie len plošinové levely.
+- Po úteku sú výsledky ako po iných leveloch.
+- Svetlo v chodbe dávajú svietiace kryštály, ku koncu mesiac z ústia. Úplnú tmu nechávame pre nočný level so
+  svetluškami (backlog).
+
 ## Rozhodnutia
 
 | # | Téma | Rozhodnutie | ADR |
@@ -1570,6 +1867,7 @@ s vetami o dyme z komína a o sove je preč).
 | 21 | Rozsah M10 | Slovenčina a angličtina: slovník s kontrolou úplnosti, prvé spustenie podľa prehliadača (sk/cs → SK, inak EN), prepínač v Nastaveniach + „SK | EN“ na úvode, stránka a karta odkazu po anglicky; dokumenty ostávajú po slovensky | [0016](decisions/0016-rozsah-m10.md) |
 | 22 | Rozsah M11 | Ľahšia hra: zvuk ako OGG + MP3 namiesto WAV (vlastný kódovač v `tools/`, bez ffmpeg), slučky bez medzery, hudba levelov sa načíta na pozadí; cieľ build pod ~4 MB | [0017](decisions/0017-rozsah-m11.md) |
 | 23 | Rozsah M12 | Príbeh: mačka naháňa modrého vtáčika a stratí sa; animované scény medzi levelmi (úvod, epilóg, 1–2 vety) a scénky priamo v leveloch s dialógovým oknom (zobudenie v húštine, útek pred sovou do jaskyne, skĺznutie do jaskyne); sova z levelu 5 sa objaví už v leveli 1; doma sa nikto neukáže, mačka nemá meno; sk aj en, Esc preskočí | [0018](decisions/0018-rozsah-m12.md) |
+| 24 | Rozsah M13 | Nový level 3 „Útek pred medveďom“ medzi jaskyňou a lesom za súmraku (ďalšie sa posunú na 4–6): pseudo-3D, mačka beží k hráčovi a za ňou medveď; ← → a skok, bez mňau a pazúrov; zásah = život a checkpoint; pierka a klbko; medveď sa zobudí v úvodnej scénke, na konci mačka preskočí priepasť | [0019](decisions/0019-rozsah-m13.md) |
 
 ## Mimo rozsahu M1
 

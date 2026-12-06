@@ -64,7 +64,11 @@ const PALETTE = {
     7: '#b8a488',   //   breast
     8: '#4a3e34',   //   dark bars, brows, tuft edges
     9: '#d8c8a8',   //   facial disc
-    0: '#e0a040'    //   beak (eyes: the golden fish's gold V)
+    0: '#e0a040',   //   beak (eyes: the golden fish's gold V)
+    '!': '#5a3a26', // bear (its portrait, M13 step 8; the browns of tools/chase.mjs): fur
+    '+': '#3e281a', //   dark fur, brows
+    '%': '#a8845e', //   muzzle, inside the ears
+    '=': '#6a1a1e'  //   the open mouth (teeth w, nose n, eyes K with a gold V glint)
 };
 
 // ── Cat: 32×22 frames, facing right, feet on the bottom row ────────────────────────────────
@@ -1022,6 +1026,34 @@ const PORTRAIT_OWL = [
     owlPortrait({ sly: true, open: false }), owlPortrait({ sly: true, open: true })
 ];
 
+// The bear from the front (level 3's den, M13 step 8): round ears, a shaggy brown head, brows down, a light muzzle; open =
+// the jaw drops into a roar, fangs showing.
+function bearPortrait ({ open })
+{
+    const g = pcanvas();
+    for (const [cx, cy] of [[8, 9], [31, 9]]) { pellipse(g, cx, cy, 6, 6, '!'); pellipse(g, cx, cy, 3, 3, '%'); }
+    pellipse(g, 20, 42, 19, 9, '!');
+    pellipse(g, 20, 22, 16, 15, '!');
+    for (const [x, y] of [[5, 18], [4, 23], [5, 28], [7, 32], [10, 35], [8, 14]]) pboth(g, x, y, '+');      // shaggy tufts
+    // Brows slanting down to the nose, small eyes under them with a gold glint.
+    for (const [x, y] of [[9, 14], [10, 14], [11, 15], [12, 15], [13, 16], [14, 16], [15, 17], [16, 17]]) { pboth(g, x, y, '+'); pboth(g, x, y + 1, '+'); }
+    for (const x of [12, 13]) for (const y of [19, 20]) pboth(g, x, y, 'K');
+    pboth(g, 13, 19, 'V');
+    // The muzzle and nose; the mouth shut (a dark line) or roaring wide (red, two fangs above and below).
+    pellipse(g, 20, open ? 29 : 27, 8, open ? 8 : 6, '%');
+    pellipse(g, 20, 23, 3.5, 2.2, 'n');
+    if (open) {
+        pellipse(g, 20, 31, 5, 4.5, '=');
+        for (const x of [16, 17]) { pboth(g, x, 27, 'w'); pboth(g, x, 28, 'w'); }
+        pboth(g, 17, 34, 'w');
+    } else {
+        for (let x = 16; x <= 19; x++) pboth(g, x, 29, '+');
+        pboth(g, 16, 30, 'w');
+    }
+    return g.map(r => r.join(''));
+}
+const PORTRAIT_BEAR = [bearPortrait({ open: false }), bearPortrait({ open: true })];
+
 const PORTRAIT_CAT = [
     catPortrait({ sad: false, open: false }), catPortrait({ sad: false, open: true }),
     catPortrait({ sad: true, open: false }), catPortrait({ sad: true, open: true }),
@@ -1130,6 +1162,7 @@ write('zzz', ZZZ, true);
 write('portrait-cat', PORTRAIT_CAT, true);
 write('portrait-owl', PORTRAIT_OWL, true);
 write('portrait-bird', PORTRAIT_BIRD, true);
+write('portrait-bear', PORTRAIT_BEAR, true);
 write('thicket', [THICKET], true);
 write('thicket-front', [THICKET_FRONT], true);
 write('trunk-bark', [TRUNK_BARK], false);

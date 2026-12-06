@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { ENDING, GAME, GAME_OVER, HUD, LEVELS, PAUSE, PROGRESS, RESULTS, SETTINGS, STORY, TAP, TITLE, TOUCH } from '../../src/config/constants';
+import { ENDING, GAME, GAME_OVER, HUD, LEVELS, PAUSE, PROGRESS, RESULTS, SETTINGS, STORY, TAP, TITLE, TOUCH, levelOf } from '../../src/config/constants';
 import { landmarks } from './landmarks';
 import { skipEpilogue, skipStory } from './flow';
 
@@ -47,17 +47,18 @@ test('the title by tapping: an item opens at once, the level line steps the leve
     await tap(page, 'Title', `back-${TITLE.TEXT.CONTROLS_ITEM}`);
     expect((await state(page)).title!.menu.screen).toBe('menu');
 
-    await page.evaluate(k => localStorage.setItem(k, '3'), PROGRESS.STORAGE_KEY);
+    const dusk = levelOf('dusk');
+    await page.evaluate(([k, v]) => localStorage.setItem(k, v), [PROGRESS.STORAGE_KEY, String(dusk)]);
     await page.reload();
     await page.waitForFunction(() => window.__game?.getState().scene === 'Title');
     await wait(page, TITLE.INPUT_DELAY_MS);
     await tap(page, 'Title', 'level-left');
-    expect((await state(page)).title!.selected).toBe(2);
+    expect((await state(page)).title!.selected).toBe(dusk - 1);
     await tap(page, 'Title', 'level-right');
-    expect((await state(page)).title!.selected).toBe(3);
+    expect((await state(page)).title!.selected).toBe(dusk);
     await tap(page, 'Title', 'play');
     await skipStory(page);
-    await page.waitForFunction(() => window.__game!.getState().scene === 'Game' && window.__game!.getState().levelNumber === 3);
+    await page.waitForFunction(n => window.__game!.getState().scene === 'Game' && window.__game!.getState().levelNumber === n, dusk);
     expect((await state(page)).hud!.meowReady).toBe(true);
 });
 

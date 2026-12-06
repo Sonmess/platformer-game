@@ -20,7 +20,8 @@ export class DialogueBox
     private clockMs = 0;
     private readonly wraps = new Map<string, string>();
 
-    constructor (private readonly scene: Phaser.Scene)
+    /** `depth`: over everything of the scene (the run from the bear draws its vignette over every sprite). */
+    constructor (private readonly scene: Phaser.Scene, depth: number = DIALOGUE.DEPTH)
     {
         const B = DIALOGUE.BOX, P = DIALOGUE.PORTRAIT, T = DIALOGUE.TEXT, N = DIALOGUE.NEXT;
         const box = scene.add.graphics();
@@ -38,7 +39,7 @@ export class DialogueBox
         const nx = B.X + B.W - N.DX, ny = B.Y + B.H - N.DY;
         this.next = scene.add.graphics().fillStyle(B.EDGE).fillTriangle(nx - N.W, ny - N.H / 2, nx - N.W, ny + N.H / 2, nx, ny);
         this.root = scene.add.container(0, 0, [box, this.portrait, this.text, this.next])
-            .setScrollFactor(0, 0, true).setDepth(DIALOGUE.DEPTH).setVisible(false).setAlpha(0);
+            .setScrollFactor(0, 0, true).setDepth(depth).setVisible(false).setAlpha(0);
     }
 
     /** The line as it is shown: wrapped into rows (a space at a row's end becomes the line break). */

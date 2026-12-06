@@ -347,6 +347,62 @@ const VARIANTS = {
     }
 };
 
+// ── Level 2's end since M13 (step 7) ─────────────────────────────────────────────────────────
+// The cave goes on: the end wall with a low, ragged mouth into the dark, deeper into the mountain (the bear's run, level
+// 3, starts in there). No moon and no fireflies: only the cave's own dim light catches its rim. Three claw marks gouged
+// in the rock above it, two more on its left jamb and a tuft of brown fur snagged on the rim hint at who lives inside.
+// Same size and anchor as the arch (96×208, bottom-right on the floor at the level's right edge).
+const TUNNEL = { rim: '#4d4a66', deep: ['#1a1826', '#121019', '#0b0a10', '#060509'], scratch: '#9a96b4', scratchD: '#100e16',
+    fur: ['#6b4a32', '#8a6446', '#4a3222'] };
+VARIANTS.tunnel = () => {
+    const c = canvas();
+    const cx = 67, top = 100, half = 19;                                            // the mouth: a rough round top, sides down to the floor
+    const ragged = y => Math.round((hash(Math.floor(y / 4), 91) - 0.5) * 3);
+    const inOpening = (x, y) => {
+        if (y > H - 1 || y < top) return false;
+        const r = half + ragged(y);
+        if (y >= top + half) return Math.abs(x - cx) <= r + Math.max(0, Math.round((y - 180) / 9));   // wider at the floor
+        return Math.hypot((x - cx) * 0.95, y - (top + half)) <= r;
+    };
+    const inRock = (x, y) => x >= 30 + Math.round(Math.sin(y / 9) * 3 + Math.sin(y / 23) * 2) && !inOpening(x, y);
+    // The dark inside: darker the farther from the rim (the walls of the tunnel recede), the floor going on in a dim strip.
+    const depth = (x, y) => {
+        for (let d = 1; d < 14; d++) for (let a = 0; a < 16; a++) {
+            const px = Math.round(x + Math.cos(a / 16 * Math.PI * 2) * d), py = Math.round(y + Math.sin(a / 16 * Math.PI * 2) * d);
+            if (py < H && !inOpening(px, py)) return d;
+        }
+        return 14;
+    };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        if (!inOpening(x, y)) continue;
+        const d = depth(x, y) + (hash(x, y, 92) - 0.5) * 2.5;
+        c.put(x, y, d < 3 ? TUNNEL.deep[0] : d < 6 ? TUNNEL.deep[1] : d < 10 ? TUNNEL.deep[2] : TUNNEL.deep[3]);
+        if (y >= H - 5 && Math.abs(x - cx) < half - (H - 1 - y) * 2 && (x + y) % 2 === 0) c.put(x, y, ROCK.r3, 0.6 - (H - 1 - y) * 0.1);
+    }
+    rock(c, inRock, inOpening, TUNNEL.rim);
+    // Claw marks: three (or two) parallel gouges, each a pale scratch with a dark groove under it, thinning at both ends.
+    const claws = (x0, y0, n, len, slope, gap) => {
+        for (let k = 0; k < n; k++) for (let i = 0; i < len; i++) {
+            const x = x0 + k * gap + i * 0.35, y = y0 + i + k * 1.5 + Math.round(Math.sin(i / 4) * 0.6);
+            const px = Math.round(x + i * slope), end = i < 2 || i > len - 3;
+            if (!inRock(px, y)) continue;
+            const wide = i > len * 0.25 && i < len * 0.7;
+            c.put(px + (wide ? 2 : 1), y, TUNNEL.scratchD, end ? 0.5 : 0.9);
+            if (wide) c.put(px + 1, y, TUNNEL.scratch, 0.8);
+            c.put(px, y, TUNNEL.scratch, end ? 0.45 : 0.95);
+        }
+    };
+    claws(46, 50, 3, 20, 0.25, 6);                                                  // above the mouth
+    claws(34, 128, 2, 14, 0.15, 6);                                                 // on its left jamb, lower
+    claws(76, 74, 3, 12, 0.2, 5);                                                   // a smaller set to the right
+    // The tuft of fur caught on the rim, at the top left of the mouth.
+    const tuft = ['.0.1..', '010210', '120101', '.0120.', '.1.02.', '..0.1.', '...0..'];
+    tuft.forEach((row, dy) => [...row].forEach((k, dx) => { if (k !== '.') c.put(49 + dx, 107 + dy, TUNNEL.fur[+k]); }));
+    // A few pebbles kicked out onto the floor in front of the mouth.
+    for (const [x, w] of [[44, 3], [49, 2], [58, 2]]) for (let i = 0; i < w; i++) { c.put(x + i, H - 1, ROCK.rim); c.put(x + i, H - 2, i ? ROCK.r2 : ROCK.r1); }
+    return c;
+};
+
 // ── Level 3, the dusk forest ─────────────────────────────────────────────────────────────────
 // The cave seen from outside, where level 3 starts (80×144, anchored on the floor at the level's left edge): a mound of
 // cave rock with the dark mouth the cat came out of, lit violet by the dusk along its right side, grass on top.
@@ -499,8 +555,8 @@ function png ({ data, w: W = 96, h: H = 208 })
 
 const OUT = process.argv[2] ?? 'public/assets/own/exit';
 mkdirSync(OUT, { recursive: true });
-// The game uses 'arch' (chosen 2026-11-20); name others to render them too: node tools/exit.mjs <outDir> fullMoon crack
-const names = process.argv.slice(3).length ? process.argv.slice(3) : ['arch', 'caveMouth', 'lake', 'jetty', 'hole', 'owl-tree', 'cave-slide'];
+// Level 2 used 'arch' (chosen 2026-11-20) until M13 put the bear's run after it ('tunnel'); name others to render them too: node tools/exit.mjs <outDir> fullMoon crack
+const names = process.argv.slice(3).length ? process.argv.slice(3) : ['arch', 'tunnel', 'caveMouth', 'lake', 'jetty', 'hole', 'owl-tree', 'cave-slide'];
 for (const [name, draw] of Object.entries(VARIANTS).filter(([n]) => names.includes(n))) {
     const c = draw();
     writeFileSync(`${OUT}/exit-${name}.png`, png(c));

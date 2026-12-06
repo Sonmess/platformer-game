@@ -6,7 +6,7 @@ import { browserStore, loadFound } from '../core/progress';
 import { state } from '../core/state';
 import { tileVariant } from '../core/tiles';
 import { Cottage } from '../entities/Cottage';
-import { LEVEL_MAPS, RIVER_ROUTES } from '../levels';
+import { CHASE_ROUTES, LEVEL_MAPS, RIVER_ROUTES } from '../levels';
 import { Input } from '../systems/Input';
 import { music } from '../systems/Music';
 import { touchControls } from '../systems/tap';
@@ -63,7 +63,7 @@ export class Ending extends Scene
         const t = ENDING.TEXT, x = ENDING.COLUMN_X;
         this.add.text(x, ENDING.TITLE_Y, t.TITLE, style(ENDING.TITLE_SIZE)).setOrigin(0.5).setDepth(DEPTH.EFFECTS);
 
-        const totals = journeyTotals(Object.values(LEVEL_MAPS) as TiledMap[], Object.values(RIVER_ROUTES) as unknown as Route[], COIN.VALUE_PROPERTY);
+        const totals = journeyTotals(Object.values(LEVEL_MAPS) as TiledMap[], [...Object.values(RIVER_ROUTES), ...Object.values(CHASE_ROUTES)] as unknown as Route[], COIN.VALUE_PROPERTY);
         const found = Math.min(loadFound(browserStore(), PROGRESS.TREASURES_KEY).length, totals.treasures);
         this.lines = [
             `${t.COINS}: ${state.totalPoints}/${totals.points}`,

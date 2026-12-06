@@ -216,7 +216,8 @@ test('Settings: clearing the progress asks first; No keeps it, Yes clears the le
     expect(s.treasures.saved).toEqual([]);
     expect(s.settings).toEqual({ music: 5, sfx: 6, touch: 'auto', language: 'sk' });
     const stored = await page.evaluate(() => ({ ...localStorage }));
-    expect(stored).toEqual({ [SETTINGS.STORAGE_KEY]: JSON.stringify({ music: 5, sfx: 6 }) });
+    // The level list's version stays (M13): without it the next visit would take a new unlock for an old save.
+    expect(stored).toEqual({ [SETTINGS.STORAGE_KEY]: JSON.stringify({ music: 5, sfx: 6 }), [PROGRESS.ORDER_KEY]: String(PROGRESS.INSERTED.at(-1)!.version) });
 
     await key(page, 'Escape');                                                 // back in the menu: Play, level 1
     expect((await state(page)).title!.menu).toEqual({ screen: 'menu', item: 'settings' });
@@ -252,6 +253,7 @@ test('the background goes through the platform levels in turn, fading from one i
     b = (await state(page)).title!.backdrop;
     expect(b).toMatchObject({ level: order[1], next: order[2] });
     expect(order).not.toContain(LEVELS.findIndex(l => l.kind === 'river') + 1);   // the boat ride has another view
+    expect(order).not.toContain(LEVELS.findIndex(l => l.kind === 'chase') + 1);   // so has the bear's run (M13)
 });
 
 // ── Language (M10 step 1) ───────────────────────────────────────────────────────────────────

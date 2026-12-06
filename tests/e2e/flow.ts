@@ -8,7 +8,7 @@ import { STORY } from '../../src/config/constants';
  */
 export async function skipStory (page: Page): Promise<void>
 {
-    await page.waitForFunction(() => ['Story', 'Game', 'River'].includes(window.__game?.getState().scene ?? ''));
+    await page.waitForFunction(() => ['Story', 'Game', 'River', 'Chase'].includes(window.__game?.getState().scene ?? ''));
     if ((await page.evaluate(() => window.__game!.getState().scene)) === 'Story') {
         await page.evaluate(ms => window.__game!.wait(ms), STORY.INPUT_DELAY_MS);
         await page.evaluate(() => window.__game!.press(['back'], 50));
@@ -33,7 +33,7 @@ export async function skipEpilogue (page: Page): Promise<void>
 /** If the level just started with an opening scene, Esc skips it (the cat stands where the scene would leave it). */
 export async function skipOpening (page: Page): Promise<void>
 {
-    await page.waitForFunction(() => ['Game', 'River'].includes(window.__game?.getState().scene ?? ''));
+    await page.waitForFunction(() => ['Game', 'River', 'Chase'].includes(window.__game?.getState().scene ?? ''));
     if (!(await page.evaluate(() => window.__game!.getState().cutscene))) return;
     await page.evaluate(() => window.__game!.press(['back'], 50));
     await page.waitForFunction(() => window.__game!.getState().cutscene === null);

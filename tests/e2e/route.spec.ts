@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
-import { CLAW, LEVELS, PLAYER, TILE } from '../../src/config/constants';
+import { CHASE, CLAW, LEVELS, PLAYER, TILE, levelOf } from '../../src/config/constants';
+import { travelS } from '../../src/core/descent';
 import { skipEpilogue } from './flow';
 import { CROWS, PLATFORMS, SNAKES, TRUNKS, VINES, landmarks, snakeIndex } from './landmarks';
 
@@ -23,6 +24,7 @@ declare global {
             jumpRight (releaseAtX: number, jumpMs?: number, meow?: boolean): Promise<void>;
             clawSnake (index: number): Promise<void>;
             sail (toZ: number, timeoutMs?: number): Promise<void>;
+            run (toZ: number, timeoutMs?: number): Promise<void>;
         };
     }
 }
@@ -178,6 +180,69 @@ function installBot ()
                     }
                     const err = best - r.x;
                     steer(err > 3 ? 'right' : err < -3 ? 'left' : null);
+                    await g().wait(16);
+                }
+            } finally {
+                steer(null);
+            }
+        },
+        /**
+         * The bear's run: runs until the cat is `toZ` along the tunnel (or the level is done). Each step it picks the lane
+         * clearest of boulders, stalactites about to fall and (less) pebbles and roots that do not span the tunnel, steers
+         * to it, and jumps cracks and the pebbles and roots in its lane just before them.
+         */
+        async run (toZ, timeoutMs = 90000)
+        {
+            const start = g().getState().deaths;
+            const CAT_W = 18, HALF = 120 - CAT_W / 2;
+            const trail: number[][] = [];          // where it was and where it was heading, for the error message
+            let held: 'left' | 'right' | null = null;
+            const steer = (k: 'left' | 'right' | null) => {
+                if (k === held) return;
+                if (held) g().release([held]);
+                if (k) g().hold([k]);
+                held = k;
+            };
+            try {
+                for (let t = 0; ; t += 16) {
+                    const s = g().getState(), c = s.chase;
+                    if (s.deaths !== start) throw new Error(`bot: ${c?.hurt ?? 'hurt'} at z=${Math.round(c?.z ?? -1)}, x=${Math.round(c?.x ?? 0)} (last z, x, lane: ${JSON.stringify(trail.slice(-12))})`);
+                    if (!c || s.scene !== 'Chase' || c.z >= toZ) return;
+                    if (t > timeoutMs) throw new Error(`bot: run timed out at z=${Math.round(c.z)}`);
+                    if (c.hurt) { steer(null); await g().wait(16); continue; }
+                    // Distances below are for the base speed (200 px/s); faster (M13 step 12) they stretch with the speed.
+                    const k = c.speed / 200, LOOK = 300 * k;
+                    // Cracks, and pebbles and roots in the lane: jump ~50 px before (a hop carries the cat ~100 px at 200 px/s).
+                    if (!c.airborne) for (const o of c.things) {
+                        if (o.type !== 'crack' && o.type !== 'pebbles' && o.type !== 'root') continue;
+                        if (o.type !== 'crack' && Math.abs(c.x - o.x) >= (CAT_W + o.width) / 2 + 6) continue;
+                        const dz = o.z - c.z;
+                        if (dz > 30 * k && dz < 58 * k) { g().press(['jump'], 80); break; }
+                    }
+                    // The clearest lane.
+                    const hazards: { x: number; z: number; clear: number; weight: number; hit?: number }[] = [];
+                    for (const o of c.things) {
+                        const dz = o.z - c.z;
+                        if (dz < -20 || dz > LOOK) continue;
+                        if (o.type === 'boulder') hazards.push({ x: o.x, z: o.z, clear: (44 + CAT_W) / 2 + 9, weight: 1000, hit: (44 + CAT_W) / 2 });
+                        if (o.type === 'stalactite' && o.phase !== 'shattered' && dz < c.dropTrigger + 40 * k) hazards.push({ x: o.x, z: o.z, clear: (16 + CAT_W) / 2 + 9, weight: 1000 });
+                        if ((o.type === 'pebbles' || o.type === 'root') && o.width < 200) hazards.push({ x: o.x, z: o.z, clear: (o.width + CAT_W) / 2 + 4, weight: 150 });
+                    }
+                    let best = c.x, bestCost = Infinity;
+                    for (let lane = -HALF; lane <= HALF; lane += 3) {
+                        let cost = Math.abs(lane - c.x) * 0.02 + Math.abs(lane) * 0.005;
+                        for (const h of hazards) {
+                            const dz = (h.z - c.z) / k;
+                            if (Math.abs(lane - h.x) < h.clear) cost += h.weight / Math.max(dz + 40, 20) * (1.2 - Math.abs(lane - h.x) / h.clear * 0.4);
+                            // No way through a boulder close ahead: lanes beyond it are out of reach.
+                            if (h.hit && dz < 140 && Math.min(lane, c.x) < h.x + h.hit && Math.max(lane, c.x) > h.x - h.hit) cost += h.weight;
+                        }
+                        if (cost < bestCost) { bestCost = cost; best = lane; }
+                    }
+                    const err = best - (c.x + c.vx * 0.09);       // where it would stop (the steering eases out)
+                    trail.push([Math.round(c.z), Math.round(c.x), best]);
+                    if (trail.length > 50) trail.shift();
+                    steer(err > 2 ? 'right' : err < -2 ? 'left' : null);
                     await g().wait(16);
                 }
             } finally {
@@ -423,7 +488,7 @@ test.describe('level 2 (the cave)', () => {
         expect(s.checkpoint.x).toBe(at(171));
     });
 
-    test('the exit: past the two hedgehogs (meow, claw, wait for the meow), over the crumbles, out of the cave', async ({ page }) => {
+    test('the exit: past the two hedgehogs (meow, claw, wait for the meow), over the crumbles, into the dark mouth deeper in', async ({ page }) => {
         await startAt(page, 171, 15);
         await runRight(page, 182.5 * TILE, { meow: true, careful: true });      // two hedgehogs side by side
         await jumpRight(page, 185 * TILE, 300);                                  // onto the first crumble
@@ -433,18 +498,84 @@ test.describe('level 2 (the cave)', () => {
         await page.evaluate(() => window.__game!.release(['right']));
         const s = await state(page);
         expect(s.deaths).toBe(0);
-        expect(s.finalScreen).toBe(false);                                     // the dusk forest comes next
+        expect(s.finalScreen).toBe(false);
+        expect(s.levelNumber + 1).toBe(levelOf('bear'));                       // the bear's run comes next
     });
 });
 
-test.describe('level 3 (the dusk forest)', () => {
-    const L3 = landmarks(3);
+test.describe('level 3 (the bear\'s run)', () => {
+    test.describe.configure({ timeout: 120_000 });
+    test.beforeEach(async ({ page }) => {
+        await page.goto('/?play=bear');
+        await page.waitForFunction(() => window.__game?.getState().chase != null && window.__game.getState().hud !== null);
+    });
+
+    const run = (page: Page, toZ: number, timeoutMs?: number) => page.evaluate(([z, t]) => window.__bot.run(z, t), [toZ, timeoutMs] as const);
+    const checkpoints = async (page: Page) => (await state(page)).chase!.things.filter(t => t.type === 'checkpoint').map(t => t.z).sort((a, b) => a - b);
+    /** From a checkpoint (or the start) to the next one without losing a life. */
+    const stretch = async (page: Page, from: number | null, to: number) => {
+        if (from !== null) {
+            await page.evaluate(z => window.__game!.teleport(0, z), from);
+            await page.waitForFunction(z => window.__game!.getState().checkpoint.y === z, from);
+        }
+        await run(page, to + 5);
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.checkpoint.y).toBe(to);
+    };
+
+    test('the level: about two minutes, three checkpoints, ~75 feather points, one yarn ball', async ({ page }) => {
+        const c = (await state(page)).chase!;
+        const seconds = travelS(0, c.length, CHASE.SPEED, c.descent!, CHASE.DESCENT);     // faster after the chute (M13 step 12)
+        expect(seconds).toBeGreaterThan(100);
+        expect(seconds).toBeLessThan(140);
+        expect(await checkpoints(page)).toHaveLength(3);
+        const points = c.things.reduce((sum, t) => sum + (t.type === 'feather' ? t.value : 0), 0);
+        expect(points).toBeGreaterThanOrEqual(70);
+        expect(points).toBeLessThanOrEqual(85);
+        expect(c.things.filter(t => t.type === 'yarn')).toHaveLength(1);
+        // The kinds come one at a time: each section brings a new one.
+        const cps = await checkpoints(page), kinds = (from: number, to: number) => new Set(c.things.filter(t => t.z >= from && t.z < to && !['feather', 'checkpoint', 'yarn'].includes(t.type)).map(t => t.type));
+        expect([...kinds(0, cps[0])]).toEqual(['boulder']);
+        expect([...kinds(cps[0], cps[1])].sort()).toEqual(['boulder', 'pebbles', 'root']);
+        expect(kinds(cps[1], cps[2]).has('crack')).toBe(true);
+        expect(kinds(cps[1], cps[2]).has('stalactite')).toBe(false);
+        expect(kinds(cps[2], c.length).has('stalactite')).toBe(true);
+        expect((await state(page)).pointsTotal).toBe(points);
+    });
+
+    test('1: boulders, one in the way, then pairs and a slalom', async ({ page }) => {
+        const cp = await checkpoints(page);
+        await stretch(page, null, cp[0]);
+    });
+
+    test('2: pebbles and roots (round them or over them)', async ({ page }) => {
+        const cp = await checkpoints(page);
+        await stretch(page, cp[0], cp[1]);
+    });
+
+    test('3: cracks across the tunnel', async ({ page }) => {
+        const cp = await checkpoints(page);
+        await stretch(page, cp[1], cp[2]);
+    });
+
+    test('4: stalactites, then everything together; the chasm and the results', async ({ page }) => {
+        const cp = await checkpoints(page);
+        await page.evaluate(z => window.__game!.teleport(0, z), cp[2]);
+        await run(page, Infinity, 100000);
+        await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
+        expect((await state(page)).deaths).toBe(0);
+    });
+});
+
+test.describe('level 4 (the dusk forest)', () => {
+    const L3 = landmarks(levelOf('dusk'));
     const platform = L3.PLATFORMS[0];
     const vine = L3.VINES.find(v => v.col === 116)!;
 
     test.beforeEach(async ({ page }) => {
-        await page.goto('/?play=3');
-        await page.waitForFunction(() => window.__game?.getState().player?.onGround === true && window.__game.getState().levelNumber === 3);
+        await page.goto('/?play=dusk');
+        await page.waitForFunction(n => window.__game?.getState().player?.onGround === true && window.__game.getState().levelNumber === n, levelOf('dusk'));
     });
 
     test('out of the cave: under the first bat to the first campfire', async ({ page }) => {
@@ -554,9 +685,9 @@ test.describe('level 3 (the dusk forest)', () => {
     });
 });
 
-test.describe('level 4 (the river)', () => {
+test.describe('level 5 (the river)', () => {
     test.beforeEach(async ({ page }) => {
-        await page.goto('/?play=4');
+        await page.goto('/?play=river');
         await page.waitForFunction(() => window.__game?.getState().river != null && window.__game.getState().hud !== null);
     });
 
@@ -612,7 +743,7 @@ test.describe('level 4 (the river)', () => {
     });
 });
 
-test.describe('level 5 (the dawn)', () => {
+test.describe('level 6 (the dawn)', () => {
     const N = LEVELS.findIndex(l => l.kind === 'platform' && l.sun) + 1;
     const L5 = landmarks(N);
     const lift = L5.PLATFORMS.findIndex(p => p.vertical);

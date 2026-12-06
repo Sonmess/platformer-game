@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ANIM, AUDIO, LEVELS, STORY, STORY_SETS, STORY_SHOTS, type StoryId } from '../../src/config/constants';
+import { ANIM, AUDIO, LEVELS, STORY, levelOf, STORY_SETS, STORY_SHOTS, type StoryId } from '../../src/config/constants';
 import { TEXTS } from '../../src/config/texts';
 import { actorAt, cuesBetween, shotAt, storyBefore, StoryPlayer, type BeatDef } from '../../src/core/story';
 
@@ -8,19 +8,20 @@ const timing = { typeCps: 40, holdMs: 1000, readMsPerChar: 10 };
 describe('storyBefore', () => {
     it('shows a scene on the way in from the title or the results', () => {
         expect(storyBefore(1, 'new', STORY.SCENES)?.id).toBe('intro');
-        expect(storyBefore(3, 'next', STORY.SCENES)?.id).toBe('dusk');
-        expect(storyBefore(3, 'new', STORY.SCENES)?.id).toBe('dusk');     // a later level chosen on the title
+        expect(storyBefore(levelOf('dusk'), 'next', STORY.SCENES)?.id).toBe('dusk');
+        expect(storyBefore(levelOf('dusk'), 'new', STORY.SCENES)?.id).toBe('dusk');     // a later level chosen on the title
     });
 
     it('never on a replay or a retry after game over', () => {
         expect(storyBefore(1, 'replay', STORY.SCENES)).toBeNull();
         expect(storyBefore(1, 'retry', STORY.SCENES)).toBeNull();
-        expect(storyBefore(4, 'retry', STORY.SCENES)).toBeNull();
+        expect(storyBefore(levelOf('dusk'), 'retry', STORY.SCENES)).toBeNull();
     });
 
     it('nothing before a level without a scene', () => {
-        expect(storyBefore(2, 'next', STORY.SCENES)).toBeNull();      // level 2 opens with a scene inside the level (step 7)
-        expect(storyBefore(5, 'next', STORY.SCENES)).toBeNull();      // so does level 5 (step 9: off the boat, the sniff)
+        expect(storyBefore(levelOf('cave'), 'next', STORY.SCENES)).toBeNull();     // the cave opens with a scene inside the level (step 7)
+        expect(storyBefore(levelOf('bear'), 'next', STORY.SCENES)).toBeNull();     // so will the bear's run (M13 step 8)
+        expect(storyBefore(levelOf('dawn'), 'next', STORY.SCENES)).toBeNull();     // so does the dawn (step 9: off the boat, the sniff)
     });
 
     it('every scene is before a real level, has a platform background, and texts in both languages', () => {

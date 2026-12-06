@@ -16,6 +16,7 @@ import { skipButton, touchControls } from '../systems/tap';
  */
 /** Keys that do nothing on the boat: there is nothing to climb and nothing to claw. */
 const NOT_ON_BOAT: readonly TouchKey[] = ['up', 'down', 'claw'];
+const NOT_ON_RUN: readonly TouchKey[] = [...NOT_ON_BOAT, 'meow'];      // the bear's run (M13): nothing scares the bear
 
 export class Touch extends Scene
 {
@@ -29,7 +30,7 @@ export class Touch extends Scene
     visible = false;
     held: TouchKey[] = [];
     /** Which controls: a platform level's, the boat's, or a little scene's (only "Preskočiť"). */
-    mode: 'level' | 'boat' | 'scene' = 'level';
+    mode: 'level' | 'boat' | 'run' | 'scene' = 'level';
     private drawn = '';
     private skip!: Phaser.GameObjects.Container;
     /** Keys a tap pressed during a little scene, held for one frame (Enter, or Esc from the button). */
@@ -60,14 +61,17 @@ export class Touch extends Scene
 
     update ()
     {
-        const boat = this.scene.isActive('River') || this.scene.isPaused('River');
-        const paused = this.scene.isPaused('Game') || this.scene.isPaused('River');
+        // On the boat the cross only steers sideways and there are no claws; the bear's run (M13) has no meow either.
+        const on = (k: string) => this.scene.isActive(k) || this.scene.isPaused(k);
+        const run = on('Chase'), boat = on('River') || run;
+        const paused = ['Game', 'River', 'Chase'].some(k => this.scene.isPaused(k));
         const show = touchControls() && (boat || this.scene.isActive('Game') || paused);
-        const inScene = show && !paused && !boat && state.inCutscene;
-        this.mode = boat ? 'boat' : inScene ? 'scene' : 'level';
+        // A little scene: in a platform level, or the opening of the bear's run (M13 step 8); never on the boat.
+        const inScene = show && !paused && !on('River') && state.inCutscene;
+        this.mode = inScene ? 'scene' : run ? 'run' : boat ? 'boat' : 'level';
         if (!show || inScene) this.taps.length = 0;     // taps on other screens (the menu) are not button presses
         const keys = show && !inScene ? this.read(paused) : new Set<TouchKey>();
-        if (boat) for (const k of NOT_ON_BOAT) keys.delete(k);
+        if (boat) for (const k of run ? NOT_ON_RUN : NOT_ON_BOAT) keys.delete(k);
         touchHeld.clear();
         for (const k of keys) touchHeld.add(k);
         if (inScene) for (const k of this.sceneKeys) touchHeld.add(k);
@@ -101,7 +105,7 @@ export class Touch extends Scene
         if (state === this.drawn) return;
         this.drawn = state;
         const g = this.gfx.clear(), T = TOUCH, L = T.LAYOUT;
-        this.meowIcon.setVisible(show && !paused && this.mode !== 'scene');
+        this.meowIcon.setVisible(show && !paused && this.mode !== 'scene' && this.mode !== 'run');
         if (!show || this.mode === 'scene') return;
         const disc = (x: number, y: number, r: number, on: boolean) => {
             g.fillStyle(T.FILL, on ? T.PRESSED_ALPHA : T.ALPHA).fillCircle(x, y, r);
@@ -115,7 +119,7 @@ export class Touch extends Scene
         g.fillRect(p.x - 4, p.y - 4, 3, 8).fillRect(p.x + 1, p.y - 4, 3, 8);
         if (paused) return;
         // The cross: a soft disc with four arms (on the boat only the sideways ones); the arms held light up.
-        const boat = this.mode === 'boat';
+        const run = this.mode === 'run', boat = this.mode === 'boat' || run;
         const d = L.dpad, w = T.ARM_W / 2, reach = d.r - 4;
         disc(d.x, d.y, d.r, false);
         const allArms: [TouchKey, number, number, number, number][] = [
@@ -132,7 +136,7 @@ export class Touch extends Scene
         if (!boat) { tri(d.x, d.y - reach + 8, 0, -1); tri(d.x, d.y + reach - 8, 0, 1); }
         // Jump: an upward chevron. Meow: the cat's head (an image). Claw: three slashes.
         for (const [name, b] of Object.entries(L.buttons) as [TouchButton, { x: number; y: number; r: number }][]) {
-            if (name === 'pause' || (boat && name === 'claw')) continue;
+            if (name === 'pause' || (boat && name === 'claw') || (run && name === 'meow')) continue;
             disc(b.x, b.y, b.r, keys.has(name));
         }
         icon();

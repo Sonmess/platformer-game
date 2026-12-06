@@ -53,7 +53,7 @@ export function installOrientationGuard (game: Phaser.Game): void
         portrait = upright;
         overlay.style.display = upright ? 'flex' : 'none';
         // A level being played pauses (it reads the request on its next frame); nothing else needs to.
-        if (upright && (game.scene.isActive('Game') || game.scene.isActive('River'))) pauseRequested = true;
+        if (upright && (game.scene.isActive('Game') || game.scene.isActive('River') || game.scene.isActive('Chase'))) pauseRequested = true;
     };
     window.addEventListener('resize', check);
     window.addEventListener('orientationchange', check);

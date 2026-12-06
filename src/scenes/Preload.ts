@@ -1,7 +1,7 @@
 import { Scene } from 'phaser';
-import { ANIM, ASSETS, AUDIO, BOULDER, audioUrls, BIRD_ANIMS, FEATHER_SHEET, FEATHERS, HOME, PLATFORM_LEVELS, RIVER, SETTINGS, TREASURE, levelScene } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, BOULDER, audioUrls, BIRD_ANIMS, FEATHER_SHEET, FEATHERS, HOME, LEVEL_ORDER, PLATFORM_LEVELS, PROGRESS, RIVER, SETTINGS, TREASURE, levelOf, levelScene, type LevelId, CHASE } from '../config/constants';
 import { audioFormats, chooseFormat, trimMp3Buffers } from '../systems/audioTrim';
-import { browserStore } from '../core/progress';
+import { browserStore, migrateUnlocked } from '../core/progress';
 import { loadSettings, playerSettings } from '../core/settings';
 import { syncPage } from '../systems/language';
 import { LEVEL_MAPS } from '../levels';
@@ -49,6 +49,7 @@ export class Preload extends Scene
         // The story's props (M12).
         this.load.spritesheet(ASSETS.ZZZ.key, ASSETS.ZZZ.url, { frameWidth: ASSETS.ZZZ.frameWidth, frameHeight: ASSETS.ZZZ.frameHeight });
         this.load.spritesheet(ASSETS.PORTRAIT_OWL.key, ASSETS.PORTRAIT_OWL.url, { frameWidth: ASSETS.PORTRAIT_OWL.frameWidth, frameHeight: ASSETS.PORTRAIT_OWL.frameHeight });
+        this.load.spritesheet(ASSETS.PORTRAIT_BEAR.key, ASSETS.PORTRAIT_BEAR.url, { frameWidth: ASSETS.PORTRAIT_BEAR.frameWidth, frameHeight: ASSETS.PORTRAIT_BEAR.frameHeight });
         this.load.spritesheet(ASSETS.PORTRAIT_BIRD.key, ASSETS.PORTRAIT_BIRD.url, { frameWidth: ASSETS.PORTRAIT_BIRD.frameWidth, frameHeight: ASSETS.PORTRAIT_BIRD.frameHeight });
         this.load.spritesheet(ASSETS.PORTRAIT_CAT.key, ASSETS.PORTRAIT_CAT.url, { frameWidth: ASSETS.PORTRAIT_CAT.frameWidth, frameHeight: ASSETS.PORTRAIT_CAT.frameHeight });
         this.load.image(ASSETS.THICKET.key, ASSETS.THICKET.url);
@@ -101,6 +102,10 @@ export class Preload extends Scene
         for (const s of [ART.SHORE_BEAVER, ART.DEER, ART.OWL]) this.load.spritesheet(s.key, s.url, { frameWidth: s.frameWidth, frameHeight: s.frameHeight });
         this.load.spritesheet(ART.BEAVER.key, ART.BEAVER.url, { frameWidth: ART.BEAVER.frameWidth, frameHeight: ART.BEAVER.frameHeight });
         for (const img of [ART.ROCK, ART.LOG_MIDDLE, ART.LOG_END, ART.JETTY, ART.POST, ...ART.DECOR]) this.load.image(img.key, img.url);
+        // The bear's run (tools/chase.mjs).
+        const RUN = CHASE.ART;
+        for (const sh of [RUN.CAT, RUN.BEAR, RUN.CRYSTAL, RUN.BAT]) this.load.spritesheet(sh.key, sh.url, { frameWidth: sh.frameWidth, frameHeight: sh.frameHeight });
+        for (const img of [RUN.BOULDER, RUN.PEBBLES, RUN.ROOT, RUN.STALAGMITE, RUN.COLUMN, RUN.DRIPS, RUN.RUBBLE, RUN.ROCK]) this.load.image(img.key, img.url);
         const formats = audioFormats();
         chooseFormat(this.game, formats);
         for (const sound of firstSounds()) this.load.audio(sound.key, audioUrls(sound.url, formats));
@@ -110,6 +115,8 @@ export class Preload extends Scene
     {
         // The player's saved settings (volumes) are in force from the first sound on.
         Object.assign(playerSettings, loadSettings(browserStore(), SETTINGS.STORAGE_KEY, SETTINGS.STEPS, SETTINGS.DEFAULTS, navigator.languages ?? [navigator.language]));
+        // A level put in between since the last visit (M13): the saved unlocked level moves on with the ones after it.
+        migrateUnlocked(browserStore(), PROGRESS.STORAGE_KEY, PROGRESS.ORDER_KEY, PROGRESS.INSERTED);
         syncPage();             // the page's language, the tab's title and the phone overlay follow the setting
         trimMp3Buffers(this.game, firstSounds());     // MP3: cut out the exact sounds, so loops have no gap (M11)
         this.createAnimations();
@@ -117,9 +124,10 @@ export class Preload extends Scene
         bakeEffectTextures(this);
         this.scene.launch('MusicLoad');     // the levels' music, while the title shows
         this.scene.launch('Touch');         // the touch buttons, over every scene from now on (they show only when needed)
-        // Dev only: "?play" skips the title screen (e2e tests start in the level); "?play=2" starts level 2 (in its scene).
+        // Dev only: "?play" skips the title screen (e2e tests start in the level); "?play=2" starts level 2 (in its scene),
+        // "?play=dusk" the level of that id (LEVEL_ORDER).
         const play = import.meta.env.DEV ? new URLSearchParams(location.search).get('play') : null;
-        const level = Number(play) || 1;
+        const level = LEVEL_ORDER.includes(play as LevelId) ? levelOf(play as LevelId) : Number(play) || 1;
         if (play !== null) this.scene.start(levelScene(level), { level, entry: 'new', skipOpening: true });
         else this.scene.start('Title');
     }

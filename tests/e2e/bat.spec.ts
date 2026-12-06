@@ -1,9 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
-import { ASSETS, AUDIO, BAT, PLAYER, TILE } from '../../src/config/constants';
+import { ASSETS, AUDIO, BAT, PLAYER, TILE, levelOf } from '../../src/config/constants';
 import { landmarks } from './landmarks';
 
 // Bats (M5 step 4), in level 3: the first of the bat grove hangs high (under a ledge in row 9) over flat floor (row 15).
-const L = landmarks(3);
+const L = landmarks(levelOf('dusk'));
 const GROVE = L.BATS.findIndex(b => b.x > 145 * TILE);
 const B = L.BATS[GROVE];
 const I = L.batIndex(GROVE);
@@ -32,7 +32,7 @@ async function standAndWaitForTheDive (page: Page, gap: number)
 }
 
 test.beforeEach(async ({ page }) => {
-    await page.goto('/?play=3');
+    await page.goto('/?play=dusk');
     await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
     await teleport(page, B.x - 5 * TILE);                                   // near the grove first: the camera catches up (sounds play only near it)
     await wait(page, 1200);
