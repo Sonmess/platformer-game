@@ -18,6 +18,14 @@ describe('storyBefore', () => {
         expect(storyBefore(levelOf('dusk'), 'retry', STORY.SCENES)).toBeNull();
     });
 
+    it('the hill (M15 step 9): the calm river and the hill in first light, on new / next, never on a replay or retry', () => {
+        const hill = levelOf('hill');
+        expect(storyBefore(hill, 'next', STORY.SCENES)).toMatchObject({ id: 'hill', backdrop: hill });
+        expect(storyBefore(hill, 'new', STORY.SCENES)?.id).toBe('hill');
+        expect(storyBefore(hill, 'replay', STORY.SCENES)).toBeNull();
+        expect(storyBefore(hill, 'retry', STORY.SCENES)).toBeNull();
+    });
+
     it('nothing before a level without a scene', () => {
         expect(storyBefore(levelOf('cave'), 'next', STORY.SCENES)).toBeNull();     // the cave opens with a scene inside the level (step 7)
         expect(storyBefore(levelOf('bear'), 'next', STORY.SCENES)).toBeNull();     // so will the bear's run (M13 step 8)

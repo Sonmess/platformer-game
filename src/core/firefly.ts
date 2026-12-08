@@ -19,7 +19,7 @@
 
 export interface Point { x: number; y: number }
 
-export type FireflyPhase = 'following' | 'out' | 'hover' | 'back' | 'caught' | 'perched';
+export type FireflyPhase = 'following' | 'out' | 'hover' | 'back' | 'caught' | 'perched' | 'leaving' | 'gone';
 
 /** What the firefly needs to know of the cat each frame. */
 export interface CatView
@@ -40,6 +40,8 @@ export interface FireflyTuning
     SCOUT: { IDLE_MS: number; REACH_PX: number; SPEED_PX_S: number; HOVER_MS: number };
     DOUSE: { DARK_MS: number; RELIGHT_MS: number };
     CAUGHT: { LIGHT_SHARE: number; STRUGGLE_PX: number; STRUGGLE_MS: number };
+    /** Flying home to its swarm (the hill's foot, M15): this long, slower than it follows, fading out on the way. */
+    LEAVE: { MS: number; OMEGA: number; FADE_FROM: number };
 }
 
 /** A firefly's path: its points and their running length. */
@@ -126,6 +128,9 @@ export class Firefly
     private stunned = false;
     /** Where it sits for good (the lantern), or null. */
     private perch: Point | null = null;
+    /** Where it flies off to (home to its swarm), and how long it has been on its way. */
+    private away: Point | null = null;
+    private leaveMs = 0;
 
     constructor (cat: CatView, private readonly paths: readonly FlightPath[], private readonly t: FireflyTuning)
     {
@@ -150,6 +155,21 @@ export class Firefly
     get stunnedNow (): boolean
     {
         return this.stunned;
+    }
+
+    /** Flown home: not drawn, no light, nothing more to do (M15). */
+    get gone (): boolean
+    {
+        return this.phase === 'gone';
+    }
+
+    /** How much of it is still seen (1 … 0 as it flies off home and fades, M15). */
+    get fade (): number
+    {
+        if (this.phase === 'gone') return 0;
+        if (this.phase !== 'leaving') return 1;
+        const L = this.t.LEAVE, t = (this.leaveMs / L.MS - L.FADE_FROM) / (1 - L.FADE_FROM);
+        return 1 - Math.min(1, Math.max(0, t));
     }
 
     get flashing (): boolean
@@ -177,13 +197,13 @@ export class Firefly
         const L = this.t.LIGHT;
         const pulse = 1 + L.PULSE * Math.sin(2 * Math.PI * this.ms / L.PULSE_PERIOD_MS);
         if (this.web) return L.RADIUS_PX * this.t.CAUGHT.LIGHT_SHARE * pulse;
-        return L.RADIUS_PX * pulse * flashScale(this.flashMs, this.t.FLASH) * this.lightShare;
+        return L.RADIUS_PX * pulse * flashScale(this.flashMs, this.t.FLASH) * this.lightShare * this.fade;
     }
 
     /** The cat meowed: the light swells (again from the start if it was already flashing). Not while it is dark. */
     flash (): boolean
     {
-        if (this.dark || this.web || this.perch) return false;
+        if (this.dark || this.web || this.perch || this.away) return false;
         this.flashMs = 0;
         return true;
     }
@@ -249,10 +269,37 @@ export class Firefly
         this.path = -1;
     }
 
+    /** Off its perch (the boat's lantern at the hill's foot, M15): it flies to the cat and follows it. False if not perched. */
+    unperch (): boolean
+    {
+        if (!this.perch) return false;
+        this.perch = null;
+        this.phase = 'following';
+        this.armed = false;
+        return true;
+    }
+
+    /**
+     * Home to its swarm (M15): it flies off toward `to`, fading, and is gone for good after LEAVE.MS. `skipped` (a skipped
+     * scene, or a level started without it): gone at once.
+     */
+    leave (to: Point, skipped = false): void
+    {
+        this.web = null;
+        this.perch = null;
+        this.stunned = false;
+        this.away = { ...to };
+        this.path = -1;
+        this.flashMs = -1;
+        this.leaveMs = skipped ? this.t.LEAVE.MS : 0;
+        this.phase = skipped ? 'gone' : 'leaving';
+        if (skipped) { this.x = to.x; this.y = to.y; }
+    }
+
     /** Back by the cat at once, following (a respawn). Still caught in the web, it stays there; stunned, it stays dark. */
     snapTo (cat: CatView): void
     {
-        if (this.web || this.perch) return;
+        if (this.web || this.perch || this.away) return;
         const home = this.home(cat);
         this.x = home.x;
         this.y = home.y;
@@ -295,6 +342,16 @@ export class Firefly
             if (this.flashMs >= f.RISE_MS + f.HOLD_MS + f.FALL_MS) this.flashMs = -1;
         }
         let event: 'scout' | 'home' | 'relight' | null = relit ? 'relight' : null;
+        if (this.away) {
+            // Flying home (M15): a slow spring toward the far spot, then gone.
+            if (this.phase === 'gone') return null;
+            this.leaveMs += deltaMs;
+            const dt = deltaMs / 1000;
+            [this.x, this.vx] = springStep(this.x, this.vx, this.away.x, this.t.LEAVE.OMEGA, dt);
+            [this.y, this.vy] = springStep(this.y, this.vy, this.away.y, this.t.LEAVE.OMEGA, dt);
+            if (this.leaveMs >= this.t.LEAVE.MS) this.phase = 'gone';
+            return event;
+        }
         if (this.perch) {
             // Sitting on its spot: it flies there and stays, no weave, no scouting.
             const dt = deltaMs / 1000;

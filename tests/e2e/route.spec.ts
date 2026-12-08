@@ -25,6 +25,8 @@ declare global {
             clawSnake (index: number): Promise<void>;
             sail (toZ: number, timeoutMs?: number): Promise<void>;
             run (toZ: number, timeoutMs?: number): Promise<void>;
+            guard (on: boolean): void;
+            guarding: boolean;
         };
     }
 }
@@ -35,6 +37,21 @@ function installBot ()
     const g = () => window.__game!;
     const died = (deaths: number) => g().getState().deaths !== deaths;
     window.__bot = {
+        guarding: false,
+        /** The hill (M15): while on, meows at every owl's warning or lock (it gives up and keeps away a while), alongside the other moves. */
+        guard (on)
+        {
+            if (on === this.guarding) return;
+            this.guarding = on;
+            if (!on) return;
+            void (async () => {
+                while (this.guarding) {
+                    const s = g().getState(), o = s.owlStrike;
+                    if (o && (o.phase === 'warning' || o.phase === 'locked') && !o.scared && s.meow.cooldownMs === 0) g().press(['meow'], 50);
+                    await g().wait(16);
+                }
+            })();
+        },
         async until (pred, timeoutMs = 20000)
         {
             const test = new Function('s', `return (${pred});`) as (s: ReturnType<NonNullable<typeof window.__game>["getState"]>) => boolean;
@@ -839,18 +856,161 @@ test.describe('level 6 (the river)', () => {
         await stretch(page, b[3], b[4]);
     });
 
-    test('6: the finale, then the jetty: on to the last level', async ({ page }) => {
+    test('6: the finale, then the landing: on to the hill', async ({ page }) => {
         const b = await buoys(page);
         await page.evaluate(z => window.__game!.teleport(0, z), b[4]);
         await sail(page, Infinity);
         await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
         const s = await state(page);
         expect(s.deaths).toBe(0);
-        expect(s.finalScreen).toBe(false);                                     // the dawn comes next
+        expect(s.finalScreen).toBe(false);                                     // the hill comes next (M15)
     });
 });
 
-test.describe('level 7 (the dawn)', () => {
+test.describe('level 7 (the hill)', () => {
+    test.describe.configure({ timeout: 90_000 });
+    const HILL = levelOf('hill');
+    const L7 = landmarks(HILL);
+    const lift = L7.PLATFORMS.findIndex(p => p.vertical);
+    const vine7 = (col: number) => L7.VINES.find(v => v.col === col)!;
+    /** Meows at every owl's warning (or lock) while `on`: the owl gives up and keeps away a while. */
+    const guard = (page: Page, on: boolean) => page.evaluate(o => window.__bot.guard(o), on);
+    /** Climbs the climbable it is at (holding up) until its feet are above `row`. */
+    const climbAbove = async (page: Page, row: number) => {
+        await hold(page, ['up']);
+        await until(page, 's.player.climbing');
+        await until(page, `s.player.y < ${feet(row) - 6}`);
+        await release(page, ['up']);
+    };
+    /** Off the climbable to the right onto the ground there (a little jump), until it stands above `row` + 1. */
+    const hopRight = async (page: Page, row: number, jumpMs = 250) => {
+        await hold(page, ['right']);
+        await page.evaluate(ms => window.__game!.press(['jump'], ms), jumpMs);
+        await until(page, `s.player.onGround && s.player.y < ${feet(row + 1)}`);
+        await release(page, ['right']);
+    };
+    /** Walks left until its centre is at or left of `x`. */
+    const walkLeft = async (page: Page, x: number) => {
+        await hold(page, ['left']);
+        await until(page, `s.player.x <= ${x}`);
+        await release(page, ['left']);
+    };
+    const checkpointAt = (col: number) => L7.CHECKPOINTS.find(c => c.col === col)!;
+    const reached = async (page: Page, col: number) => {
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.checkpoint.x).toBe(at(col));
+    };
+
+    test.beforeEach(async ({ page }) => {
+        await page.goto('/?play=hill');
+        await page.waitForFunction(n => window.__game?.getState().player?.onGround === true && window.__game.getState().levelNumber === n, HILL);
+    });
+
+    test('the level: five checkpoints, a lift, a trunk and two vines, one golden fish, one yarn ball, the owl in three places', async () => {
+        expect(L7.CHECKPOINTS.map(c => c.col)).toEqual([45, 71, 78, 113, 126]);
+        expect(L7.PLATFORMS.map(p => p.vertical)).toEqual([true]);
+        expect(L7.TRUNKS).toHaveLength(1);
+        expect(L7.VINES).toHaveLength(2);
+        expect(L7.TREASURES).toHaveLength(1);
+        expect(L7.YARNS).toHaveLength(1);
+        expect(L7.OWL_SKY).toHaveLength(4);
+        expect(L7.FEATHERS.length).toBeGreaterThan(30);
+        // No pit kills: every column but the jetty's has ground at the map's bottom (a fall costs at most a stretch).
+        expect(checkpointAt(45)).toBeDefined();
+    });
+
+    test('A: off the jetty, over the foot, up the steps under the spruces to the first campfire', async ({ page }) => {
+        await runRight(page, at(45.5), { jumps: [29.4 * TILE, 36.4 * TILE, 43.4 * TILE] });
+        await reached(page, 45);
+    });
+
+    test('B: past the hedgehog, up the trunk, over the clearing under the owl, up the vine to the wall\'s foot', async ({ page }) => {
+        await startAt(page, 45, 55);
+        await guard(page, true);
+        await runRight(page, L7.TRUNKS[0].x + 2, { meow: true });
+        await climbAbove(page, 50);                                              // up the trunk, onto the clearing
+        await hopRight(page, 50);
+        await runRight(page, vine7(65).x + 4);
+        await climbAbove(page, 45);                                              // up the vine, onto the wall's foot
+        await hopRight(page, 45);
+        await runRight(page, at(71.5));
+        await guard(page, false);
+        await reached(page, 71);
+    });
+
+    test('C: up the wall: the vine, the gold on the first ledge, the golden fish in the crack, the lift to the top', async ({ page }) => {
+        await startAt(page, 71, 45);
+        await guard(page, true);
+        const vine = vine7(67);
+        await walkLeft(page, vine.x + 10);
+        await climbAbove(page, 39);                                              // level with the first ledge: hop onto it
+        await hopRight(page, 39, 150);
+        await until(page, 's.points >= 12');                                     // the gold (and the two feathers on the vine)
+        await hold(page, ['left', 'up']);                                        // back off its end onto the vine
+        await until(page, 's.player.climbing');
+        await release(page, ['left']);
+        await until(page, "s.climb.lastLetGo === 'top'");                       // to the vine's top, pulled up beside the second ledge
+        await release(page, ['up']);
+        await hold(page, ['right']);
+        await until(page, 's.treasures.found === 1');                             // into the crack in the wall
+        await release(page, ['right']);
+        await walkLeft(page, at(69));                                            // back to the ledge's end, by the lift
+        await until(page, `s.platforms[${lift}].y >= ${L7.PLATFORMS[lift].y + L7.PLATFORMS[lift].height - TILE - 1} && s.player.onGround`);
+        await hold(page, ['left']);                                              // a hop over the gap onto the lift: let go over it
+        await page.evaluate(() => window.__game!.press(['jump'], 200));
+        await until(page, `s.player.x <= ${L7.PLATFORMS[lift].x + L7.PLATFORMS[lift].width - 12}`);
+        await release(page, ['left']);
+        await until(page, 's.player.onGround');
+        expect(Math.abs((await state(page)).player!.x - centre(L7.PLATFORMS[lift]))).toBeLessThan(L7.PLATFORMS[lift].width / 2);
+        await until(page, `s.platforms[${lift}].y <= ${L7.PLATFORMS[lift].y + 1}`);   // up with it
+        await runRight(page, at(78.5));
+        await guard(page, false);
+        await reached(page, 78);
+        expect((await state(page)).treasures.found).toBe(1);
+    });
+
+    test('D: over the crumbling rocks, the yarn, the zigzag up (the gold off to the left), claw the snake', async ({ page }) => {
+        await startAt(page, 78, 27);
+        await runRight(page, at(99), { jumps: [89.2 * TILE] });                  // over the crumbles, up onto the scree floor, to the yarn
+        await until(page, 's.player.big');
+        await walkLeft(page, at(91) - 2);                                        // back, up left onto the first ledge
+        await hold(page, ['left']);
+        await page.evaluate(() => window.__game!.press(['jump'], 300));
+        await until(page, `s.player.onGround && s.player.y < ${feet(24)}`);
+        await until(page, `s.player.x <= ${at(82.5)}`);                         // the gold at its far end
+        await release(page, ['left']);
+        await runRight(page, at(102), { jumps: [88.4 * TILE, 101.3 * TILE] });   // up right onto the second ledge, along it
+        await until(page, `s.player.onGround && s.player.y < ${feet(20)}`);
+        await clawSnake(page, L7.snakeIndex(0));
+        await runRight(page, at(113.5));
+        await reached(page, 113);
+    });
+
+    test('E: up the steps under the last spruce, the owl, onto the ridge', async ({ page }) => {
+        await startAt(page, 113, 19);
+        await guard(page, true);
+        await runRight(page, at(126.5), { jumps: [114.4 * TILE, 118.4 * TILE, 125.4 * TILE] });
+        await guard(page, false);
+        await reached(page, 126);
+    });
+
+    test('F: over the gaps in a lull of the wind, the owl kept off; the hilltop scene, the goal', async ({ page }) => {
+        test.setTimeout(120_000);
+        await startAt(page, 126, 13);
+        await guard(page, true);
+        await until(page, "s.winds[0].phase === 'calm' && s.winds[0].elapsedMs < 400");
+        await runRight(page, at(140.5), { jumps: [130.3 * TILE, 137.4 * TILE] });
+        await until(page, "s.cutscene !== null && s.cutscene.id === 'hill-top'");
+        await guard(page, false);
+        await until(page, "s.scene === 'LevelComplete'", 40000);
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.finalScreen).toBe(false);                                         // the dawn comes next
+    });
+});
+
+test.describe('level 8 (the dawn)', () => {
     const N = LEVELS.findIndex(l => l.kind === 'platform' && l.sun) + 1;
     const L5 = landmarks(N);
     const lift = L5.PLATFORMS.findIndex(p => p.vertical);
@@ -912,7 +1072,7 @@ test.describe('level 7 (the dawn)', () => {
         await page.waitForFunction(n => window.__game?.getState().player?.onGround === true && window.__game.getState().levelNumber === n, N);
     });
 
-    test('off the jetty, past the hedgehog on the shore, over the pit', async ({ page }) => {
+    test('down from the hill (M15; off the jetty until then), past the hedgehog, over the pit', async ({ page }) => {
         await runRight(page, at(39), { meow: true, careful: true, jumps: [33.4 * TILE] });
         const s = await state(page);
         expect(s.deaths).toBe(0);

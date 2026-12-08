@@ -66,6 +66,14 @@ export const EV = {
     OWL_HOOT: 'owl:hoot',               // { side, z } (an owl on the bank hoots as the boat comes)
     OWL_WAKE: 'owl:wake',               // { x, y } (the owl at the end of level 1 wakes and hoots, M12)
     OWL_SWOOP: 'owl:swoop',             // { x, y } (… and dives at the cat)
+    OWL_WARN: 'owl:warn',               // { x, y } (the hill's owl hoots and aims at the cat, M15; x, y = the owl)
+    OWL_LOCK: 'owl:lock',               // { x, y } (… locks the spot it will swoop through)
+    OWL_STRIKE: 'owl:strike',           // { x, y, dir, target } (… swoops; `owl:swoop` is level 1's owl)
+    OWL_MISS: 'owl:miss',               // { x, y } (… the swoop missed the cat)
+    OWL_SCARE: 'owl:scare',             // { x, y } (… a meow scared it off while it aimed)
+    WIND_WARN: 'wind:warn',             // { x, y, dir } (M15 step 7: a gust is coming; the point of its zone nearest the view's centre)
+    WIND_GUST: 'wind:gust',             // { x, y, dir } (… and it blows)
+    OWL_GIVE_UP: 'owl:give-up',         // { x, y } (… the cat was under cover at the lock: it pulls up, screeching)
     MENU_MOVE: 'menu:move',             // {} (the title menu's selection moved, or the level choice changed)
     MENU_SELECT: 'menu:select',         // {} (an item was chosen: a screen opens or closes, the game starts)
     BOSS_START: 'boss:start',           // { hp } (the cat walked into the arena: the screen locks, the fight is on)
@@ -106,9 +114,10 @@ export const EV = {
     FIREFLY_STUN: 'firefly:stun',       // { x, y } (the toad of a `cue` zone stunned it: dark until it wakes)
     SWARM_ARRIVE: 'swarm:arrive',       // { x, y } (the firefly's swarm comes at the night's end)
     FIREFLY_PERCH: 'firefly:perch',     // { x, y } (it flies to the boat's lantern)
+    FIREFLY_LEAVE: 'firefly:leave',     // { x, y } (it flies home to its swarm at the hill's foot, M15)
     GLOW_KINDLE: 'glow:kindle'          // { x, y, checkpoint } (glowing mushrooms start to glow: the firefly came near, or a night checkpoint)
 } as const;
 
-export type DeathCause = 'pit' | 'spikes' | 'enemy' | 'poison' | 'stalactite' | 'crash' | 'bear' | 'boulder' | 'crack';
+export type DeathCause = 'pit' | 'spikes' | 'enemy' | 'poison' | 'stalactite' | 'crash' | 'bear' | 'boulder' | 'crack' | 'owl';
 
 export const events = new Phaser.Events.EventEmitter();

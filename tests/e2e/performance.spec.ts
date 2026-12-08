@@ -88,7 +88,7 @@ test('holds ~60 FPS on the title while the backgrounds fade from one level into 
 test.describe('on a phone', () => {
     test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
-    for (const level of ['forest', 'river', 'night']) test(`holds ~60 FPS with the touch buttons in the level ${level}`, async ({ page }) => {
+    for (const level of ['forest', 'river', 'night', 'hill']) test(`holds ~60 FPS with the touch buttons in the level ${level}`, async ({ page }) => {
         await page.goto(`/?play=${level}`);
         await page.waitForFunction(() => window.__game?.getState().player?.onGround === true || window.__game?.getState().river != null);
         expect((await page.evaluate(() => window.__game!.getState().touch.visible))).toBe(true);

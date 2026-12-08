@@ -2098,6 +2098,360 @@ Dohodnuté 2026-12-06:
 - Odohnaný pavúk ostane preč aj po smrti (ako vrana a ježko), ropucha sa po smrti vráti na miesto.
 - Úvodná obrazovka ukáže hustý les bez vrstvy tmy (inak by tam nebolo nič vidno).
 
+## Milestone 15 — „Výstup do kopca“
+
+> Stav: **HOTOVÝ** (2026-12-08, okrem playtestu celej hry), navrhnuté a schválené 2026-12-06. Rozsah:
+> [ADR 0021](decisions/0021-rozsah-m15.md).
+
+Nový level 7 medzi plavbou a svitaním. Lodička pristane pod vysokým kopcom, mačka z nej vyskočí a ide za modrým
+vtáčikom hore. Je úsvit: noc ešte neskončila a obloha bledne, čím vyššie mačka vystúpi. Na otvorených úsekoch na ňu
+z diaľky útočí sova, tá istá ako v leveli 1 a v súboji na konci. Tu sa s ňou nebojuje, treba jej uhnúť, schovať sa
+alebo ju včas odplašiť mňauknutím. Na hrebeni fúka vietor. Svitanie sa posunie na 8 (spolu osem levelov) a začne na vrchu kopca namiesto móla.
+
+Zadanie od používateľa (2026-12-06):
+- Predposledný level, viac vertikálny: mačka stúpa hore do kopca.
+- Začína tým, že mačka vyskočí z lodičky a ide ďalej za modrým vtáčikom.
+- Úsvit: noc ešte neskončila, len prvé svetlo.
+- Sova útočí z diaľky ako prekážka, nebojuje sa s ňou; vysporiadame sa s ňou až v súboji v poslednom leveli.
+
+Dohodnuté 2026-12-06:
+- Svetluška sa pri pristátí s mačkou rozlúči a odletí domov k svojmu roju.
+- Mapa ide šikmo hore: asi 150 × 64 dlaždíc (5 obrazoviek na šírku, 4 na výšku), s jedným zvislým úsekom (skalná
+  stena). Ak sa pri playteste neosvedčí, skúsi sa iný tvar.
+- Pred sovou chráni uhnutie a úkryt; mňau ju na chvíľu odplaší (len kým varuje alebo mieri, počas preletu je neskoro),
+  pazúr na ňu neplatí.
+- Názov levelu „Výstup do kopca“ (po anglicky „Up the Hill“).
+
+### Fáza A — rámec
+
+- [x] **1. Nový level 7 a posunutie svitania** — id `hill` v `LEVEL_ORDER` medzi `river` a `dawn`, greybox mapa
+  `src/levels/hill.json` (zatiaľ nízka: rovina, pár ríms, cieľ), názov levelu v `texts.ts` (sk aj en),
+  `migrateUnlocked()` (`PROGRESS.INSERTED` verzia 4 na pozícii 7): kto mal odomknuté svitanie, má ho aj teraz a k tomu
+  kopec. Skupiny v `route.spec` podľa nového poradia (svitanie = level 8).
+  Test: hra ide celá od začiatku do konca (aj cez nový level), prevod uloženého postupu (unit), úvod ponúka osem
+  levelov, `?play=hill`, výsledky plavby → kopec → svitanie.
+  Stav (2026-12-06): level `hill` je v `LEVEL_ORDER` medzi `river` a `dawn` (číslo 7), svitanie je 8. Názov
+  „Výstup do kopca“ / „Up the Hill“. Mapa `src/levels/hill.json` (kľúč `hill`, zlaté rybičky budú mať id `hill:<n>`)
+  píše skript `tools/hill-map.mjs` (rozloženie je v ňom, ako pri noci); zatiaľ greybox 120 × 17: rovina s dvoma jamami,
+  rímsy po schodoch hore, vyvýšenina pred cieľom, 7 pierok (15 bodov), 2 kontrolné body. Vzhľad (dlaždice, pozadie) a hudba
+  sú zatiaľ z lesa za súmraku. Uložený postup: `PROGRESS.INSERTED` má verziu 4 (vložené na 7), takže kto mal odomknuté
+  svitanie, má ho aj teraz a k tomu kopec; kto mal plavbu, ostáva pri nej. Testy: unit (prevod zo siedmich levelov,
+  kopec je level 7 v `Game` medzi plavbou a svitaním, poradie), `levels.spec` (výsledky plavby → kopec s rovnakými
+  životmi a vlastnou mapou → cieľ → výsledky → svitanie), `progress.spec` (starý uložený postup so svitaním),
+  `music.spec` (plavba → kopec, kopec → svitanie), `route.spec` (skupina „level 8“ = svitanie, plavba končí „on to the
+  hill“). Úvod ponúka osem levelov („level 7: Výstup do kopca“ sa zmestí).
+- [x] **2. Vysoká mapa: kamera a pozadie zvislo** — greybox mapa asi 4 obrazovky vysoká. `CameraRig`: pri stúpaní
+  (šplhanie, skok hore, cesta hore) ukáže viac priestoru nad mačkou, pri páde pod ňou, plynulo (ladenie v `CAMERA`, len
+  pre levely, ktoré to majú v `PlatformLevelDef`). `Parallax`: vrstvy sa posúvajú aj zvislo (každá svojím pomerom),
+  nad nimi obloha a pod nimi výplň, aby sa nikde neukázal okraj. Úsvit podľa výšky: `src/core/dawn.ts` dostane os
+  (doprava / hore), obloha a obzor sa rozjasňujú, čím vyššie je kamera. Smrť pádom len pod spodkom mapy.
+  Test: kamera ide za mačkou hore aj dole a pri šplhaní ukáže viac nad ňou; vrstvy pozadia sa pohnú zvislo a okraj
+  nevidno (pixely na vrchu aj spodku mapy); úsvit je na vrchu svetlejší ako dole; ostatné levely bez zmeny (kamera,
+  pozadie, svitanie podľa postupu); FPS ~60 aj na emulovanom telefóne.
+  Pocit (kamera): overené playtestom.
+  Stav (2026-12-06): greybox mapa má 150 × 64 dlaždíc (5 obrazoviek na šírku, takmer 4 na výšku): úpätie, schody po
+  dva riadky, rímsa pod skalou, skala s lianou (stĺpec 56), schody, stena s kmeňom (stĺpec 95), schody na hrebeň (riadok 13)
+  s cieľom; 11 pierok, 3 kontrolné body. `PlatformLevelDef.tall` (zatiaľ len kopec) zapne tri veci:
+  - Kamera (`CameraRig`, čistá funkcia `verticalLead()` v `src/core/tall.ts`, ladenie `CAMERA.TALL`): na zemi ukazuje
+    o 24 px viac nad mačkou, pri šplhaní a stúpaní o 64 px, pri rýchlom páde (od 260 px/s) o 56 px viac pod ňou; prechod
+    je plynulý (3 % za snímku pri 60 FPS, rovnako pri každom FPS).
+  - Pozadie (`Parallax.setVerticalRange()`, `layerOffsetY()`): pri spodku mapy sú vrstvy ako v každom leveli, čím vyššie
+    je kamera, tým nižšie klesnú, každá svojím `factorY` (obloha 0,02, vzdialený les 0,08, stredný 0,15, blízky 0,25), takže
+    les klesá pod mačku. Nad vrstvami je farba oblohy (rovnaká ako vrch textúry oblohy, bez švu), výplň pod vzdialeným lesom
+    klesá s ním.
+  - Úsvit podľa výšky (`setProgressRange(…, 'y')`, `heightProgress()` v `src/core/dawn.ts`): dole je obloha a les ako za
+    súmraku, hore obloha z prvého svitania (`dawn-sky-night` sa prelína, `skyColorTo` mení farbu pozadia kamery) a farby
+    lesa ako na začiatku svitania, takže vrch kopca nadväzuje na svitanie. Pozadie `HILL_PARALLAX` je dočasné (vlastné
+    príde v kroku 8); na jeho polceste vidno dva mesiace (súmraku aj svitania), čo vyrieši vlastná obloha.
+  Smrť pádom ostáva len pod spodkom mapy (pád z výšky mačke neublíži). Test API: `camera.leadY`, `parallax[].y` a
+  `fillY`, `skyColor`, `dawn` aj bez slnka. Testy: `tests/unit/tall.test.ts` (predbiehanie, klesanie vrstiev, postup
+  podľa výšky, kopec nadväzuje na svitanie), `tests/e2e/tall.spec.ts` (kamera na spodku a pri šplhaní po liane hore,
+  pri páde dole a pád bez smrti; vrstvy klesnú podľa `factorY`, nad oblohou farba oblohy bez švu podľa pixelov, dole
+  nikdy obloha; úsvit dole 0, hore > 0,85 s farbou svitania; les a svitanie bez zmeny), FPS v kopci na emulovanom telefóne
+  (`performance.spec`; na počítači ho už pokrýva test pre každý level).
+- [x] **3. Pristátie pod kopcom a nový začiatok svitania** — začiatok kopca: mólo z dnešného svitania (`exit-jetty`,
+  `entrance.at: 'mapStart'`) a úvodná scénka: mačka vyskočí z lodičky, svetluška sa rozlúči a odletí domov k svojmu roju,
+  vtáčik zaštebotá a odletí hore, z diaľky zahúka sova, mačka sa pozrie hore na kopec, krátka veta. Svitanie: prvé
+  stĺpce `level5.json` (mólo nad vodou) budú zem, nový obrázok začiatku (chodník z vrchu kopca, `tools/dawn.mjs` alebo
+  `tools/exit.mjs`), úvodná scénka bez skoku z lodičky (privoňanie a „Cítim vôňu domova.“ ostávajú). Koniec plavby:
+  breh pri pristátí ladí s úpätím kopca (ak treba). Texty sk aj en.
+  Test: scénka na začiatku kopca odohrá aj sa dá preskočiť (mačka skončí na rovnakom mieste), svitanie začne na zemi
+  a jeho prvý úsek `route.spec` prejde, `levelscenes.spec`, `cutscene.test`.
+  Pocit a tempo scénky: overí playtest.
+  Stav (2026-12-06):
+  - Kopec: mapa má 150 × 63 dlaždíc (o riadok menej, aby mólo sedelo na spodku mapy ako kedysi na svitaní). Stĺpce 0–7
+    majú len jeden riadok dosiek nad vodou (zakrýva ich `exit-jetty.png`), zem začína stĺpcom 8; mačka štartuje na x 72.
+    Tiled body `place` `boat` (v lodičke), `lantern` (lampáš na obrázku móla) a `firefly-home` (nad vodou za ľavým
+    okrajom, kam svetluška odletí) a vtáčik `hill-start` (vlastnosť `opening`: len keď sa scénka hrá) na brehu.
+  - Scénka `hill-landing` (`on: ['new', 'next']`): mačka v lodičke vyskočí na mólo, otočí sa, svetluška zletí z lampáša
+    (cue `firefly-bye`), povie „Tu sa rozlúčime…“, mačka poďakuje, svetluška odletí domov (cue `firefly-home`, zvonček),
+    vtáčik zaštebotá a odletí hore (`hill-start:chirp` / `:off`), z diaľky zahúka sova (cue `owl-far`, zvuk `hoot`) a
+    mačka smutne: „Taký vysoký kopec… a niekde tam húka sova.“ Texty `fireflyBye`, `catThanksFirefly`, `hillHigh` (sk, en).
+  - Svetluška (`PlatformLevelDef.firefly: 'farewell'`): v kopci je od začiatku, ale len na rozlúčku. `Firefly` v
+    `src/core/firefly.ts` má nové fázy `leaving` (pruží k domovu, `FIREFLY.LEAVE`: 2,4 s, od 45 % času slabne) a `gone`
+    (bez svetla, bez zablikania, návrat na kontrolný bod ju nevráti); `unperch()` ju pustí z lampáša k mačke,
+    `leave(to, skipped)` (preskočená scénka = preč hneď). Bez scénky (`?play`, opakovanie) je preč od začiatku. Udalosť
+    `firefly:leave` (zvonček), test API `firefly.fade`.
+  - Svitanie: stĺpce 0–8 `level5.json` sú zem (dva riadky), miesto `boat` zmizlo. Nový obrázok začiatku
+    `exit-hilltop.png` (`tools/exit.mjs`, variant `hilltop`, 96 × 96): svah kopca zľava dole po zem, kamenné pásy,
+    vychodený chodník, trsy trávy; stojí na zemi pri ľavom okraji (bez `at`). Úvodná scénka `dawn-home` (namiesto
+    `jetty-home`) bez skoku z lodičky: otočenie, privoňanie, „Cítim vôňu domova.“
+  - Koniec plavby ostal bez zmeny (breh pri pristátí netreba ladiť: kopec začína na móle).
+  Testy: `cutscene.test` (svitanie bez lodičky, scénka kopca s cues, miestami a vtáčikom na mape), `firefly.test`
+  (rozlúčka: z lampáša k mačke, domov, zoslabne, preč natrvalo; preskočená = preč hneď), `levelscenes.spec` (svitanie
+  stojí na mieste; kopec: v lodičke → na móle, štyri vety, svetluška perched → following → leaving → gone, vtáčik preč,
+  zvonček aj húkanie; preskočenie = rovnaký koniec; `?play=hill` bez svetlušky a vtáčika), `levels.spec` (svitanie na
+  zemi pri svahu, mačka dôjde k ľavému okraju a stojí; kopec na móle), `route.spec` prvý úsek svitania („down from the hill“).
+
+### Fáza B — sova
+
+- [x] **4. Útok sovy** — čistá logika `src/core/owlStrike.ts` (unit testy): preč → krúži → varuje → uzamkne → letí →
+  odlieta → oddychuje. Tiled obdĺžniky `owl-sky` = otvorené úseky, kde útočí. Pri varovaní (~1 s, zahúkanie) sleduje
+  miesto, kam mačka dobehne alebo došplhá za čas preletu (rýchlosť mačky, pri behu povrch pod tým miestom ako
+  `surfaceBelow()` pri bossovi), potom ho uzamkne (~0,4 s) a preletí cez neho rýchlo šikmo a preč z obrazovky. Dotyk =
+  zásah ako od nepriateľa (`killPlayer('owl')`: veľká mačka sa zmenší, malá stratí život). Útoky po jednom, prestávka
+  medzi nimi, žiadny počas scénky a chvíľu po návrate na kontrolný bod. Greybox (bodka v pozadí, značka cieľa,
+  obdĺžnik pri prelete). Mňau počas varovania alebo po uzamknutí (bez ohľadu na dosah vlny, sova ho počuje) sovu
+  odplaší: útok vzdá, odletí a neútočí `SCARED_MS` (dlhšie ako bežná prestávka); počas preletu mňau nepomôže. Entita
+  `src/entities/OwlStrike.ts`, nie v `enemies` (pazúr na ňu neplatí). Ladenie `OWL_STRIKE`, udalosti `owl:warn|lock|swoop|miss`, test API `owlStrike`.
+  Test: mimo zón neútočí; v zóne po prestávke varuje, cieľ je pred bežiacou mačkou; mačka, ktorá beží ďalej, dostane
+  zásah; mačka, ktorá zastaví alebo sa otočí po uzamknutí, nie; šplhajúcu mačku cieli vyššie na liane; mňau pri
+  varovaní útok zruší a sova dlhšie neútočí, mňau počas preletu nie; po smrti a v scénke neútočí; 10× reštart bez zvyškov.
+  Stav (2026-12-06):
+  - Logika `src/core/owlStrike.ts` (`OwlStrike`, fázy away → circling → warning → locked → swooping → leaving → resting):
+    v zóne krúži v hornej časti pohľadu (`PAUSE_MS` 2,6 s), potom zahúka a mieri (`WARN_MS` 1 s), uzamkne (`LOCK_MS`
+    0,4 s) a preletí po parabole: zo 220 px za cieľom a 230 px nad ním, najnižšie v cieli v polovici (`SWOOP_MS` 0,7 s),
+    von rovnako pred cieľom; potom odletí (`LEAVE_MS`) a oddychuje (`REST_MS` 1,4 s; po mňau `SCARED_MS` 7 s; po návrate
+    na kontrolný bod `RESPAWN_MS` 3 s). Prichádza zozadu (smer = kam mačka hľadí pri uzamknutí). Mimo zóny, v scénke
+    alebo pri smrti z krúženia odíde, pri mierení to vzdá (`leaving`); začatý prelet dokončí.
+  - Mierenie `aimPoint()`: s predstihom `LOCK_MS + SWOOP_MS / 2` (0,75 s, najviac `MAX_LEAD_PX` 120): bežiaca alebo
+    skákajúca mačka = kam dobehne, na povrchu pod tým miestom (`Game.surfaceBelow()`), šplhajúca = vyššie/nižšie na liane.
+    Pri plnom behu je cieľ ~100 px pred mačkou; mačka, ktorá po uzamknutí zastaví alebo sa otočí, má sovu nad sebou ~45 px
+    vysoko (minie). Zásah `sweptHits()` skúša celú dráhu od minulého kroku po 6 px (pri každom FPS rovnako, unit test pri
+    30/60/144 FPS) = `killPlayer('owl')` (nová príčina; veľká mačka sa zmenší, počas nezraniteľnosti nič).
+  - Mňau kdekoľvek (nie cez dosah vlny) pri varovaní alebo uzamknutí = `scare()`; počas preletu nič; pazúr nič.
+  - Entita `src/entities/OwlStrike.ts` (nie v `enemies`), greybox: svetlá bodka krúži za terénom, hnedý obdĺžnik pri
+    uzamknutí a prelete (nad mačkou), oranžová značka na zemi pod cieľom (slabá pri mierení, pulzuje po uzamknutí).
+    Ladenie `OWL_STRIKE`. Udalosti `owl:warn` (zvuk `hoot`), `owl:lock`, `owl:strike` (`owl:swoop` už patrí sove
+    z levelu 1), `owl:miss`, `owl:scare`. Test API `owlStrike` (fáza, poloha, cieľ, smer, `markVisible`, `scared`,
+    `struck`, `zones`) a `setOwlSky(zones)` (vlastné zóny špecifikácie, napr. nad rovným úpätím); landmarks `OWL_SKY`.
+  - Greybox mapa kopca má tri zóny `owl-sky` (`tools/hill-map.mjs`): schody svahu (stĺpce 30–49), schody pod stenou
+    s kmeňom (81–96) a schody na hrebeň (114–135); úpätie, kontrolné body, liana a vrch sú pokojné.
+  Testy: `tests/unit/owlStrike.test.ts` (fázy, mierenie, parabola, beh/zastavenie/otočka pri 30/60/144 FPS, šplhanie,
+  mňau, vzdanie, reset), `tests/e2e/owlstrike.spec.ts` (mimo zón nič, v zóne krúži; stojaca mačka: zahúkanie, cieľ na
+  nej, zásah, po návrate pokoj; beh = zásah, zastavenie aj otočka = minie; šplhajúcu cieli vyššie na kmeni, zastavená
+  minie; mňau pri mierení odplaší na dlhšie, počas preletu nie; scénka útok zruší; 10× reštart bez zvyškov).
+- [x] **5. Úkryty a férovosť** — pri uzamknutí sa skontroluje čiara letu: keď je medzi sovou a mačkou terén (rímsa,
+  previs) alebo Tiled obdĺžnik `cover` (koruna stromu), sova útok vzdá (vytiahne sa hore a zaškrečí). Značka cieľa je
+  vidno vždy aj mimo obrazovky (šípka pri okraji, odkiaľ príde). Dĺžky varovania a prestávok sa ladia tak, aby sa dalo
+  uhnúť behom aj zo šplhania (zoskočiť z liany).
+  Test: mačka pod previsom alebo pod korunou pri uzamknutí = útok vzdaný; šípka ukazuje správnu stranu; bot, ktorý pri
+  značke zastaví, sa schová alebo mňaukne, prejde zónu bez zásahu.
+  Obtiažnosť: overené playtestom.
+  Stav (2026-12-06):
+  - Čiara útoku: pri uzamknutí sova skontroluje priamku od začiatku preletu (220 px za mačkou a 230 px nad ňou, teda
+    zozadu) po cieľ, každé 4 px (`lineClear()` v `src/core/owlStrike.ts`, `OWL_STRIKE.COVER_STEP_PX`). Pevná dlaždica
+    (rímsa, previs, stena za mačkou) alebo Tiled obdĺžnik `cover` (koruna) na nej = útok vzdá: fáza `leaving` s
+    `gaveUp` (vytiahne sa hore), udalosť `owl:give-up` (zvuk `screech`), bežný oddych. Kontrola nezávisí od toho, kde
+    práve krúži (opakovateľné), len od cieľa, smeru mačky a terénu; preto aj mačka otočená k stene (sova by prišla cez ňu)
+    je v bezpečí.
+  - Šípka: kým sova varuje a mieri, šípka pri okraji pohľadu ukazuje, odkiaľ príde (začiatok preletu; počas preletu
+    sova sama, kým je mimo pohľadu): `edgeArrow()` (bod na okraji odsadenom o `ARROW_INSET_PX` 14 px, kde ho pretne
+    čiara zo stredu pohľadu, otočená k sove), greybox oranžový trojuholník pripnutý k obrazovke. Otočenie mačky pri
+    varovaní šípku presunie na druhú stranu.
+  - Férovosť: zoskok z liany alebo kmeňa po uzamknutí vyjde (unit aj e2e). Dĺžky (varovanie 1 s, uzamknutie 0,4 s,
+    prestávka 2,6 s) ostávajú, ladiť sa budú pri playteste so skutočnou mapou (krok 10).
+  - Greybox mapa: previs nad druhým schodom (stĺpce 35–37, riadky 53–54; pierko presunuté naň; pôvodne siahal po stĺpec
+    38, ale otvor hore na ďalší schod mal potom len jednu dlaždicu, užší ako mačka, opravené po playteste 2026-12-07) a dve zelené koruny
+    (`cover`: stĺpce 39–45 riadky 50–52, stĺpce 119–125 riadky 10–12). Test API `owlStrike.gaveUp`, `arrow` (view px,
+    `side`), `covers`; landmarks `COVERS`.
+  Testy: `owlStrike.test.ts` (`lineClear`, vzdanie pri uzamknutí a čiara zozadu, `comingFrom` a `edgeArrow`, zoskok
+  z liany), `owlstrike.spec.ts` (pod korunou aj previsom vzdá so škrekom; šípka vľavo hore za mačkou, po otočení vpravo
+  a stena ju ochráni; zoskok z kmeňa; bot, ktorý sa pri každom uzamknutí otočí, prejde tri útoky, bot, ktorý mňaukne pri
+  každom varovaní, dva). Popri tom: `levelscenes.spec` „the dusk forest ends at the deep woods“ kontroluje, že vtáčik je
+  preč, ešte pred scénkou (počas nej je preč len krátko a vzorkovanie po 40 ms to pri záťaži minulo).
+- [x] **6. Vzhľad a zvuk sovy** — sova z bossa (`OWL_BOSS`, obrázok sovy z boku) zmenšená, keď krúži v pozadí (za
+  terénom, pomaly), väčšia pri prelete s vystretými pazúrmi; značka cieľa ako pri bossovi; šípka pri okraji (oči
+  v tme). Zvuky: zahúkanie (existuje `owl:hoot`), škrek pri vzdaní, šum krídel pri prelete (cez `playNear`). Grafika
+  vlastná (`tools/`), zápis do CREDITS.
+  Test: sprite sovy podľa fázy (test API `owlStrike.art`), zvuky v logu `sfx`.
+  Vzhľad: overené playtestom.
+  Stav (2026-12-07):
+  - Grafika (`tools/dawn.mjs`): k sove z boku pribudli dva snímky na koniec listu (staré indexy ostali): `swoop` (krídla
+    zahnuté dozadu, pazúry vystreté dopredu, oči dokorán) a `far` (tmavá silueta v kĺzavom lete s roztiahnutými
+    krídlami a dvoma zábleskami očí); nový obrázok `owl-eyes.png` (14 × 12: okrúhla hlava, lícne disky, zlaté oči, zobák).
+  - Vzhľad podľa fázy (čistá `strikeLook()` v `src/core/owlStrike.ts`): krúženie a varovanie = `far` v mierke 1 za
+    terénom (`LOOK.FAR`), po uzamknutí letí mávajúc (`fly`) pred terénom a rastie na veľkosť bossa (mierka 2), prelet =
+    `swoop` naklonená podľa smeru dráhy (najviac `TILT_MAX` 0,6 rad: dolu nosom pri nálete, hore pri odlete), odlet =
+    `fly` (po vzdaní `scared`, rozstrapatená) a v druhej polovici zmizne. Značka cieľa ako pri bossovi (36 × 7, pulz
+    160 ms). Šípka pri okraji = oči sovy a pred nimi oranžový ukazovateľ smerom k sove; po uzamknutí oči blikajú.
+  - Zvuky: zahúkanie pri varovaní (`owl:warn` → `hoot`), škrek pri vzdaní (`owl:give-up` → `screech`), nový `whoosh`
+    (`tools/sfx.mjs`: šum krídel, ktorý zosilnie a doznie) pri prelete cez `playNear` pri cieli (`owl:strike` nesie aj
+    `target`; sova sama začína mimo obrazovky).
+  - Test API `owlStrike.art` (snímok, mierka, hĺbka, otočenie, náklon, priehľadnosť, oči šípky).
+  Testy: `owlStrike.test.ts` (`strikeLook` po fázach), `owlstrike.spec.ts` (vzhľad cez celý útok: silueta za terénom,
+  rast po uzamknutí, `swoop` naklonená, mizne pri odlete, `hoot` a `whoosh` v logu; po vzdaní `scared`; oči na šípke),
+  `boss.spec` a `owlchase.spec` (rovnaký list sovy) bez zmeny.
+
+### Fáza C — svah a príbeh
+
+- [x] **7. Vietor na hrebeni** — Tiled obdĺžniky `wind` (smer, sila): čistá logika `src/core/wind.ts` (pokoj → varovanie
+  → náraz → doznieva), náraz tlačí mačku nabok (vo vzduchu viac, pri šplhaní nie), pred nárazom ho vidno (častice
+  trávy a lístia, čiary vo vzduchu) a počuť. Ladenie `WIND`, udalosti `wind:warn|gust`, test API `winds`.
+  Test: náraz posunie stojacu aj skákajúcu mačku po vetre, šplhajúcu nie; mimo zóny nič; varovanie príde pred nárazom;
+  pri každom FPS rovnako (unit).
+  Pocit: overené playtestom.
+  Stav (2026-12-07):
+  - Logika (`src/core/wind.ts`, čistá): `Gust` = cyklus pokoj (2,6 s) → varovanie (1,1 s) → náraz (1,7 s, z toho 0,25 s
+    nábeh) → doznieva (0,6 s); čas sa prenáša z fázy do fázy, takže cyklus vyjde rovnako pri každom FPS a dlhý snímok
+    nepreskočí žiadnu fázu. `strength` 0..1 (pri pokoji a varovaní 0), `windPush()` = smer × sila zóny × `strength`, vo
+    vzduchu × `AIR_MULT` 1,6, pri šplhaní 0. Zóna môže začať v strede cyklu (vlastnosť `offset`).
+  - Tiled obdĺžnik `wind` (`LEVEL.WIND_TYPE`; vlastnosti `dir` 'left' | 'right', `power` px/s, predvolene `WIND.POWER` 50,
+    `offset` ms) → `src/entities/Wind.ts` (`WindZone`). Mačku tlačí `Player.blow()` raz za fyzikálny krok (po kolíziách,
+    priamo telom, takže nepridáva hybnosť: keď vietor ustane, prestane aj posun); stenu (kolidujúce dlaždice) a okraj
+    levelu nepreskočí (`Game.windWall()`). Proti vetru mačka ide pomalšie (130 − 50 px/s), s vetrom rýchlejšie; skok cez
+    medzeru proti nárazu nedoletí. V scéne, pri smrti a na ceste domov vietor netlačí.
+  - Vidno ho len v časti zóny na obrazovke: čiary vo vzduchu a stebielka a lístie zdvihnuté zo zeme, pri varovaní
+    riedke a pribúdajú, v náraze husté (greybox; vzhľad v kroku 8). Počuť: `wind:warn` → `breeze` (stúpajúci vánok so
+    slabým hvizdom), `wind:gust` → `gust` (nápor vzduchu), oba cez `playNear` v bode zóny najbližšie k stredu obrazovky.
+  - Greybox mapy: na hrebeni dve medzery (stĺpce 131–133 a 138–139, až na dno mapy) a zóna nad stĺpcami 128–144 (fúka
+    doľava, proti ceste k cieľu); kontrolný bod a cieľ sú mimo nej.
+  - Test API `winds` (zóna, smer, sila, fáza, `strength`, počet čiar a lístkov), `player.wind`, `setWinds(zones)`;
+    landmarks `WINDS`.
+  Testy: `tests/unit/wind.test.ts` (cyklus a varovanie pred nárazom, sila, tlak po vetre / vo vzduchu viac / pri šplhaní
+  nie, rovnako pri 30 / 60 / 144 FPS, posun cyklu, `dir`), `tests/e2e/wind.spec.ts` (zóna mapy; varovanie vidno a
+  počuť bez tlaku, potom náraz posunie stojacu mačku o očakávanú vzdialenosť; doľava aj vo vzduchu viac; proti vetru
+  pomalšie, s ním rýchlejšie; šplhajúcu nie, mimo zóny nič; stena posun zastaví).
+- [x] **8. Vzhľad a zvuk levelu** — terén „vrstvená skala“ s trávou (`tools/tiles.mjs`, štýl `hill`), prepadávacie
+  plošiny „červenkastá skala“, vysoké pozadie (`tools/parallax.mjs` `hill-*`: obloha od noci k prvému svetlu, vzdialené
+  hrebene, dolina s riekou a hmlou dole), rekvizity (suchý strom na vrchu, kamene, kríky), hudba `hill` (`tools/music.mjs`),
+  zvuky vetra. Úvodná obrazovka: pás zeme a pozadie zo spodku mapy. CREDITS.
+  Test: textúry sa načítajú, úvod ukáže kopec, hudba `hill`, sťahovanie pod 6 MB (`npm run test:prod`).
+  Stav (2026-12-07):
+  - Terén (`tools/tiles.mjs`, štýl `hill` → `tiles/hill.png`): vlny bridlicovej skaly (zo štýlu `rock`, bez kryštálov) v
+    studených farbách pred svitaním, varianty s puklinou, kamienkami a koreňom, tlmeným machom; navrchu hrubý trávnik so
+    strapatým okrajom a bledými kvetmi. Prepadávacie plošiny `crumble-hill.png`: červenkastá drobivá skala sute (štýl
+    `rock`, ochladený).
+  - Pozadie (`tools/parallax.mjs`, `HILL_PARALLAX`): `hill-sky` (nočná obloha, hviezdy, starý mesiac, dve pásma vzdialených
+    hrebeňov) a `hill-sky-dawn` (rovnaké hrebene s ružovým pásom za nimi, pár posledných hviezd a obláčikov; prelína sa podľa
+    výšky, jej vrch je farba oblohy svitania, takže levely na seba nadväzujú), `hill-far` (dolina s riekou, smrekmi na
+    kopcoch a hmlou), `hill-mid` (skalné svahy so smrekmi, hmla pri úpätí), `hill-near` (balvany, vres, suchá tráva).
+    Vrstvy pod oblohou sú kreslené vo svetle svitania a dole tónované do tmy (`tint` → `tintTo` podľa výšky); všetky sú
+    vysoké ako obrazovka, takže výplň pod nimi netreba.
+  - Rekvizity (`tools/hill.mjs` → `hill/`): Tiled body `prop` (meno = obrázok: `dead-tree`, `rock`, `rock-small`,
+    `bush`, `grass`; bool `front` = pred mačkou), `src/entities/Props.ts`. Suchý strom stojí na hrebeni pri cieli (stĺpec
+    142, v kroku 9 posunutý na 143), naklonený po vetre, s dlhou vodorovnou vetvou pre sovu (krok 9). Úkryty (`cover`) sú smreky (obrázok pre zónu
+    7 × 3 dlaždice, stojí na jej spodku): pred mačkou, a kým je mačka pod smrekom, priesvitný (`HILL.COVER.INSIDE_ALPHA`).
+    Greybox mapa: obe zóny `cover` posunuté na zem (stĺpce 40–46 riadky 52–54, 119–125 riadky 12–14), 15 rekvizít.
+  - Hudba `hill` (`tools/music.mjs`, `AUDIO.HILL_MUSIC`): 10 taktov pri 80 BPM (30 s) v e mol, Em–C–G–D dvakrát, potom
+    Am–B; basa krokuje v osminách, flauta stúpa v frázach, každá končí vyššie, vietor sa dlho dvíha a opadá, raz zahúka
+    sova, na konci prvý vtáčik. Zvuky vetra sú z kroku 7 (`breeze`, `gust`), častice vetra dostali farby kopca (suchá
+    tráva, vres, trávnik).
+  - Úvodná obrazovka: kopec sa striedá s ostatnými levelmi, pás zeme z dlaždíc kopca a pozadie zo spodku mapy (noc nad
+    dolinou).
+  - Test API `props`, `coverArt`; landmarks `PROPS`.
+  Testy: `tests/e2e/hilllook.spec.ts` (textúry kopca sa načítajú a mapa je kreslená jeho dlaždicami; rekvizity podľa mapy,
+  suchý strom na hrebeni pri cieli; smrek nad každým úkrytom, priesvitný pod ním a znova plný mimo; hudba `hill`; úvodná
+  obrazovka ukáže kopec s jeho pozadím a pásom zeme), `tall.spec` a `tall.test` na nové vrstvy (vrch = obloha svitania,
+  vrstvy dole tmavšie ako hore), `owlstrike.spec` (mačka pod korunou stojí priamo pod zónou). Sťahovanie 4,7 MB
+  (`npm run test:prod` prechádza).
+  Vzhľad a hudba: overí playtest.
+- [x] **9. Príbeh** — krátka scéna pred levelom (rieka sa upokojila, lodička narazila na breh pod vysokým kopcom, obloha
+  za ním začína blednúť); cestou hore vtáčik čaká na konároch (Tiled `bird`); na vrchu scénka: sova pristane na suchom
+  strome, zahúka a odletí smerom k lesu za kopcom (sova sa ozve jednou vetou, speaker `owl`), mačka zbadá v doline dym
+  z komína, vtáčik odletí dolu, mačka ide za ním do cieľa. Texty sk aj en.
+  Test: scéna pred levelom pri „new“ / „next“, nie pri „replay“; scénka na vrchu odohrá aj sa dá preskočiť (level
+  hotový), `language.spec`.
+  Stav (2026-12-07): hotové.
+  - Scéna pred levelom `hill` (`STORY.SCENES`, dve vety: rieka sa upokojila, lodička tíško narazila na breh; nad ňou
+    vysoký kopec, obloha za ním začínala blednúť). Pozadie kopca s úsvitom 0,35; jeho vrstvy majú zem nízko (pod pásom
+    s textom), preto ich nové `StorySceneDef.lift` zdvihne o 64 px (`Parallax.lift()`), aby bolo vidno dolinu so
+    smrekmi. Na kopec teraz vedie aj z výsledkov rieky (`skipStory()` v testoch to už preskakoval).
+  - Vtáčik čaká cestou hore: Tiled `bird` s bool `waits` a stringom `next` (ďalší vtáčik). Sedí, kým mačka nepríde
+    na `BIRD_PROP.WAIT.NEAR_X` / `NEAR_Y` px, zaštebotá, o `CHIRP_MS` odletí rovno na miesto ďalšieho, a ten je tam až
+    potom (jeden vtáčik celou cestou; let trvá podľa vzdialenosti, `FLY_PX_S`). Čistá logika `BirdWait` a `flightMs()`
+    v `src/core/birdFlight.ts`, `PerchBird` dostal `next` a predáva čakanie. Miesta: špička smreka nad tretím schodom,
+    balvan na vrchu útesu (stĺpec 72), balvan na vrchu steny (stĺpec 100), kamienok na konci hrebeňa (`hill-top`).
+  - Scénka na vrchu `hill-top` (Tiled `scene` cez stĺpce 140–141 za poslednou medzerou, `landing`): mačka prejde na
+    miesto `summit`; sova (`src/entities/HilltopOwl.ts`, `BirdFlight` s časovaním `HILL.OWL`, list bočnej sovy) priletí
+    zľava zhora a sadne na dlhú vetvu suchého stromu (Tiled `owl-perch`; strom posunutý na stĺpec 143), pozerá na
+    mačku, zahúka (`owl:hoot`, oči dokorán), povie `owlNotOver` („dnes si mi ušla, v lese za kopcom sa ešte
+    stretneme“) a odletí doprava k lesu; z doliny stúpa dym z komína (`src/entities/ChimneySmoke.ts`, Tiled bod `smoke`,
+    `HILL.SMOKE`: častice za terénom, posúvajú sa s vrstvou `hill-far`, unáša ich vietor doľava); mačka povie
+    `chimneySmoke`; vtáčik (už čaká pri konci hrebeňa, inak priletí) zaštebotá a odletí dolu (`down`,
+    `BIRD_PROP.LEAVE_DOWN`); mačka ide za ním do cieľa a level je hotový. Preskočenie (Esc) skončí rovnako.
+    Greybox: koniec hrebeňa (stĺpce 148–149) klesá na riadok 16, aby dym stúpal spoza okraja; skutočný zostup do doliny
+    príde s mapou (krok 10).
+  - Test API `hilltopOwl`, `smoke`, `birds[].wait`; landmarks `BIRDS`, `OWL_PERCH`, `SMOKE`.
+  Testy: `tests/e2e/hilltop.spec.ts` (scéna pred kopcom z výsledkov rieky, pri „replay“ nie; vtáčik čaká a predáva
+  čakanie až na koniec hrebeňa; scénka na vrchu celá; preskočená skončí levelom), `story.test` (pred kopcom pri
+  new / next, nie pri replay / retry), `cutscene.test` (skript `hill-top` a jeho objekty na mape, reťaz vtáčikov hore
+  kopcom), `birdFlight.test` (`BirdWait`, `flightMs`, let na zadané miesto), `levelscenes.spec` (nová hra na kopci má
+  najprv scénu), `language.spec` (anglická veta o lodičke a veta sovy skrátené, aby sa zmestili).
+  Tempo a texty: overí playtest.
+- [x] **10. Mapa levelu** — `tools/hill-map.mjs` píše `src/levels/hill.json` (rozloženie je v skripte). Úseky (návrh):
+  A breh a úpätie (pristátie, voda ako jediná smrteľná jama, prvé stúpanie pod stromami, bez sovy); B les na svahu
+  (kmene, liany, ježko, prvá zóna sovy na čistine, koruny ako úkryt); C skalná stena (zvislý úsek: liany, rímsy
+  s prevismi, výťah, sova útočí na šplhajúcu mačku, tajná skrýša so zlatou rybičkou); D suť (prepadávacie plošiny,
+  hadík, cik-cak chodník); E hrebeň (vietor, sova, posledné úkryty); F vrch (scénka, cieľ). 5 kontrolných bodov, pierka
+  (1/5/10), klbko. Pád zhodí najviac o jeden úsek. `route.spec` „level 7 (the hill)“ prejde úsek po úseku s botom (šplhá,
+  pri značke sovy zastaví, schová sa alebo mňaukne).
+  Test: každý úsek prejde bot bez smrti; `landmarks()` číta zóny sovy, úkryty, vietor; reštart 10×.
+  Stav (2026-12-08): hotové. Mapa 150 × 63 (rozloženie a jeho história v hlavičke `tools/hill-map.mjs`), 34 pierok =
+  68 bodov, kontrolné body na stĺpcoch 45, 71, 78, 113, 126.
+  - A (0–44) mólo a úpätie: rovina po stĺpec 29, dva schody pod dvoma smrekmi (úkryty bez sovy), vtáčik čaká na
+    špičke smreka. Voda pod mólom je mimo dosahu (kresba móla ju zakrýva), takže na kopci nezabíja nič okrem sovy
+    a hadíka; pád zhodí najviac o úsek (žiadna jama do hĺbky).
+  - B (45–65) les na svahu: ježko (47–51), kmeň na stĺpci 53 hore stenou, nad ňou čistina (riadok 50) s prvou zónou
+    sovy a smrekom ako úkrytom, liana na stĺpci 65 k úpätiu skalnej steny.
+  - C (66–78) skalná stena: liana na stĺpci 67 popri prvej rímse (riadok 39, zlaté pierko) na druhú (riadok 33);
+    z nej vedie puklina v stene do tajnej skrýše so zlatou rybičkou; nad ňou hrubý previs (riadky 27–30, pod ním je
+    mačka pred sovou skrytá); výťah (stĺpce 65–66) hore na vrch steny. Sova útočí aj na šplhajúcu mačku; liana a
+    výťah majú vedľa seba voľný stĺpec, inak by šplhajúca mačka narážala do ríms.
+  - D (79–113) suť: prepadávacie skaly nad priehlbinou (87–90), cik-cak ríms (doľava hore k zlatému pierku nad
+    stenou, doprava hore), klbko na stĺpci 99, hadík na stĺpcoch 105–109.
+  - E (114–125) schody k hrebeňu pod posledným smrekom, zóna sovy.
+  - F (126–149) hrebeň: sova a vietor (128–144, doľava) nad dvoma plytkými medzerami (dno riadok 16, pád stojí
+    jeden skok), scénka `hill-top`, suchý strom (stĺpec 143), cieľ (145–147), koniec hrebeňa klesá k doline s dymom.
+  - Štyri zóny sovy (čistina, stena, schody k hrebeňu, hrebeň), štyri smreky (dva na úpätí, jeden na čistine, jeden
+    na schodoch).
+  Testy: `route.spec` „level 7 (the hill)“ (sedem testov: mapa a úseky A–F; bot `guard()` mňaukne pri každom
+  varovaní sovy, na hrebeni počká na bezvetrie, hadíka odoženie pazúrmi; v C zoberie rybičku a vyvezie sa výťahom),
+  `owlstrike.spec` prestavaný na nové miesta (zóny na mape, liana namiesto kmeňa, úkryty v zónach, previs nad druhou
+  rímsou, šípka pri stene; reštart 10×).
+  Obtiažnosť: overené playtestom.
+
+### Fáza D — záver
+
+- [x] **11. Finálna kontrola M15** — texty sk/en (`language.spec`), telefón (tlačidlá pri šplhaní, šípka sovy nie je
+  pod tlačidlami), všetky testy, FPS ~60 vo všetkých ôsmich leveloch, reštart 10× v novom leveli, `npm run test:prod`
+  (pod 6 MB), README (osem levelov, kopec a sova), CLAUDE.md, playtest celej hry.
+  **Stav (2026-12-08):** hotové, okrem playtestu.
+  - Celá sada: 365 unit testov, 460 z 461 e2e prešlo za 30 min. Zlyhal jeden úsek svitania v `route.spec` (skok na
+    prepadávacie dosky nedopadol, počítač bol vyťažený); samostatne prešiel 3 z 3. Mapa svitania sa v tomto kroku nemenila.
+  - FPS: `performance.spec` 15 z 15 (> 55 FPS vo všetkých leveloch, na kopci aj s dotykovými tlačidlami).
+  - Reštart 10×: nový test v `levels.spec` reštartuje kopec z výsledkov 10× (pierko, vtáčik poslaný ďalej, rybička
+    v pukline, klbko, prepadávacia skala, zásah sovy, scénka na vrchu) a všetko je ako na začiatku (sova preč,
+    vtáčik čaká, vietor, rekvizity, kamera, hudba, poslucháči). `owlstrike.spec` reštartuje 10× samotnú sovu.
+  - Telefón: šípka sovy pri okraji obrazovky nikdy nie je pod tlačidlami (najbližšie 42 px od kríža pri šplhaní, od
+    pauzy ~80 px), ale na hornom okraji prekrývala hlávky životov (a pri deviatich životoch by siahala ďalej doľava).
+    Oprava: na hornom okraji stojí šípka nižšie, pod riadkom HUD (`OWL_STRIKE.ARROW_INSET_TOP_PX` 36 px; bočné okraje
+    ostávajú 16 px; keď je sova na obrazovke, šípka sa neukáže ako doteraz). `edgeArrow()` dostal štvrtý parameter,
+    unit test ho overuje; nový test v `owlstrike.spec` prejde útoky na mape (čistina oboma smermi, vrch steny, šplhanie
+    po liane) a kontroluje, že šípka je pod HUD a ďaleko od všetkých tlačidiel. Screenshoty z emulovaného telefónu.
+  - `npm run test:prod`: hráč stiahne 4,60 MB (po M14 4,26 MB), `dist/` má 8,2 MB; pod limitom 6 MB.
+  - README: osem levelov, odsek o kopci (sova z diaľky, úkryty, mňauknutie, vietor, rybička v pukline), anglický
+    popis, súbory `hill.json`, `hill-map.mjs`, `hill.mjs`, veľkosti po M15. CLAUDE.md: M15 hotový.
+
+### Predvolené rozhodnutia M15 (zmeníme, ak pri playteste nebudú sedieť)
+
+- Pád nie je smrť (hra nemá zranenie pádom); smrteľná je len voda pri pristátí.
+- Vietor áno, gejzír ostáva v backlogu (do kopca nepatrí).
+- Vrana v tomto leveli nie je, vzduch patrí sove.
+- Krátka scéna pred levelom (dve vety), ako pred nocou.
+- Po smrti mačky sova chvíľu neútočí a začne znova krúžením.
+- Úvodná obrazovka berie zo spodku mapy pás zeme a pozadie (sova sa tam neukáže).
+
 ## Rozhodnutia
 
 | # | Téma | Rozhodnutie | ADR |
@@ -2127,6 +2481,7 @@ Dohodnuté 2026-12-06:
 | 23 | Rozsah M12 | Príbeh: mačka naháňa modrého vtáčika a stratí sa; animované scény medzi levelmi (úvod, epilóg, 1–2 vety) a scénky priamo v leveloch s dialógovým oknom (zobudenie v húštine, útek pred sovou do jaskyne, skĺznutie do jaskyne); sova z levelu 5 sa objaví už v leveli 1; doma sa nikto neukáže, mačka nemá meno; sk aj en, Esc preskočí | [0018](decisions/0018-rozsah-m12.md) |
 | 24 | Rozsah M13 | Nový level 3 „Útek pred medveďom“ medzi jaskyňou a lesom za súmraku (ďalšie sa posunú na 4–6): pseudo-3D, mačka beží k hráčovi a za ňou medveď; ← → a skok, bez mňau a pazúrov; zásah = život a checkpoint; pierka a klbko; medveď sa zobudí v úvodnej scénke, na konci mačka preskočí priepasť | [0019](decisions/0019-rozsah-m13.md) |
 | 25 | Rozsah M14 | Nový level 5 „Noc v hustom lese“ medzi lesom za súmraku a plavbou (ďalšie sa posunú na 6–7): tma od hustého lesa, svetluška bez mena svieti mačke na cestu, mňau = zablikanie, svetlo neslabne; svietiace huby, ropucha, pavúk, mory; lodička sa presunie z konca súmraku na koniec nového levelu | [0020](decisions/0020-rozsah-m14.md) |
+| 26 | Rozsah M15 | Nový level 7 „Výstup do kopca“ medzi plavbou a svitaním (svitanie bude 8): vysoká mapa šikmo hore (~150 × 64), kamera a pozadie aj zvislo, úsvit podľa výšky; sova útočí z diaľky (varovanie, mieri s predstihom, úkryty pod rímsami, mňau ju na chvíľu odplaší), nebojuje sa s ňou; vietor na hrebeni; mólo a skok z lodičky sa presunú zo svitania na začiatok nového levelu, svetluška sa tam rozlúči | [0021](decisions/0021-rozsah-m15.md) |
 
 ## Mimo rozsahu M1
 

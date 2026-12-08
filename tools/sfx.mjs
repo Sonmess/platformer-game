@@ -218,6 +218,23 @@ const SFX = {
         note({ from: 1800, to: 900, dur: 0.22, vol: 0.28, duty: 0.25, decay: 1.4, vibrato: [24, 0.03] }),
         note({ wave: 'noise', from: 2200, to: 900, at: 0.05, dur: 0.35, vol: 0.22, attack: 0.05, decay: 1.2 })
     ],
+    // The hill's owl swoops past (M15 step 6): a rush of wings swelling as it comes and dying away as it goes.
+    whoosh: [
+        note({ wave: 'noise', from: 500, to: 1500, dur: 0.32, vol: 0.28, attack: 0.26, decay: 1.1 }),
+        note({ wave: 'noise', from: 1500, to: 450, at: 0.3, dur: 0.34, vol: 0.26, attack: 0.01, decay: 1.4 }),
+        ...[0.08, 0.2, 0.32].map(at => note({ wave: 'noise', from: 900, to: 700, at, dur: 0.05, vol: 0.12, attack: 0.01, decay: 2 }))
+    ],
+    // A gust is coming on the ridge (M15 step 7): the breeze rising through the grass, a thin whistle over it.
+    breeze: [
+        note({ wave: 'noise', from: 300, to: 900, dur: 1.0, vol: 0.2, attack: 0.8, decay: 0.6 }),
+        note({ wave: 'triangle', from: 620, to: 880, at: 0.25, dur: 0.75, vol: 0.05, attack: 0.5, decay: 0.8 })
+    ],
+    // … and it blows: a rush of air, swelling and dying away.
+    gust: [
+        note({ wave: 'noise', from: 900, to: 1400, dur: 0.5, vol: 0.32, attack: 0.15, decay: 0.4 }),
+        note({ wave: 'noise', from: 1400, to: 500, at: 0.45, dur: 0.9, vol: 0.28, attack: 0.02, decay: 1.2 }),
+        note({ wave: 'triangle', from: 760, to: 520, at: 0.1, dur: 0.9, vol: 0.04, attack: 0.2, decay: 1 })
+    ],
     // A hedgehog at the water: three quick snuffles.
     sniff: [0, 0.1, 0.2].map(at => note({ wave: 'noise', from: 2600, to: 1800, at, dur: 0.05, vol: 0.25, attack: 0.005, decay: 2 })),
     // A beaver on the bank gnawing a branch: dry little crunches.

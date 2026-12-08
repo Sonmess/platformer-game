@@ -1,5 +1,5 @@
 // Project-owned 8-bit music. Run: `node tools/music.mjs` → tools/out/music/forest.wav, cave.wav, dusk.wav, night.wav, river.wav,
-// dawn.wav, boss.wav, chase.wav, title.wav, ending.wav (not in git), then tools/encode.mjs makes the .ogg + .mp3 the game loads
+// hill.wav, dawn.wav, boss.wav, chase.wav, title.wav, ending.wav (not in git), then tools/encode.mjs makes the .ogg + .mp3 the game loads
 // (public/assets/own/music/).
 // Forest: a calm loop, 12 bars at 96 BPM (30 s) over Am–F–C–G. Bars 1–4 are bass + arpeggio only,
 // bars 5–8 add the melody, bars 9–12 vary it and end on G, which leads back into the Am of bar 1.
@@ -268,6 +268,57 @@ function riverTrack ()
 }
 
 /**
+ * Up the hill at first light (level 7, M15 step 8): 10 bars at 80 BPM (30 s) in E minor, Em–C–G–D twice, then Am–B
+ * leading back. A plucked bass walks in steady eighths (paws on the way up), a soft flute climbs in phrases that end a step
+ * higher each time, a pad breathes under it; the wind swells through the loop in long noise sweeps, a far owl hoots once,
+ * and near the end the first bird tries a note (the morning is coming).
+ */
+function hillTrack ()
+{
+    const bpm = 80, beat = 60 / bpm, bar = 4 * beat, bars = 10;
+    const chords = [{ notes: [52, 55, 59], bass: 40 }, { notes: [48, 52, 55], bass: 36 }, { notes: [55, 59, 62], bass: 43 }, { notes: [50, 54, 57], bass: 38 },
+        { notes: [52, 55, 59], bass: 40 }, { notes: [48, 52, 55], bass: 36 }, { notes: [55, 59, 62], bass: 43 }, { notes: [50, 54, 57], bass: 38 },
+        { notes: [45, 48, 52], bass: 45 }, { notes: [47, 51, 54], bass: 47 }];
+    // The flute: [midi, beats] per bar (0 = rest), each phrase ending higher than the last.
+    const flute = [
+        [[0, 1], [64, 1], [67, 1], [71, 1]], [[72, 2], [71, 1], [67, 1]], [[0, 1], [67, 1], [71, 1], [74, 1]], [[73, 3], [0, 1]],
+        [[0, 1], [71, 1], [74, 1], [76, 1]], [[79, 2], [76, 1], [74, 1]], [[0, 1], [74, 1], [79, 1], [81, 1]], [[78, 3], [0, 1]],
+        [[76, 2], [72, 1], [69, 1]], [[71, 3], [0, 1]]
+    ];
+    const out = [];
+    for (let b = 0; b < bars; b++) {
+        const t0 = b * bar, c = chords[b];
+        for (const m of c.notes) out.push(note({ wave: 'triangle', from: hz(m), at: t0, dur: bar * 0.98, vol: 0.08, attack: 0.6, decay: 0.4 }));
+        // The walking bass: root, root, fifth, root … in eighths, a little accent on the beat.
+        [0, 0, 7, 0, 12, 0, 7, 0].forEach((iv, k) => out.push(note({ wave: 'triangle', from: hz(c.bass + iv), at: t0 + k * beat / 2, dur: beat * 0.42, vol: k % 2 ? 0.22 : 0.3, attack: 0.005, decay: 2.4 })));
+        let at = t0;
+        for (const [midi, beats] of flute[b]) {
+            if (midi) {
+                out.push(note({ wave: 'triangle', from: hz(midi), at, dur: beats * beat * 0.94, vol: 0.18, attack: 0.04, decay: 0.7, vibrato: [5, 0.007] }));
+                out.push(note({ wave: 'noise', from: 6000, at, dur: 0.05, vol: 0.012, decay: 3 }));            // breath
+            }
+            at += beats * beat;
+        }
+        // A soft brush on beats 2 and 4.
+        for (const k of [1, 3]) out.push(note({ wave: 'noise', from: 5200, to: 4000, at: t0 + k * beat, dur: 0.08, vol: 0.025, decay: 2.5 }));
+    }
+    // The wind: long sweeps of noise rising and falling, overlapping the bars.
+    for (const [startBar, lenBars, vol] of [[0.5, 3, 0.05], [4.5, 2.5, 0.06], [7.5, 3, 0.05]]) {
+        const at = startBar * bar, dur = lenBars * bar;
+        out.push(note({ wave: 'noise', from: 300, to: 900, at, dur: dur / 2, vol, attack: dur / 2 * 0.9, decay: 0.1 }));
+        out.push(note({ wave: 'noise', from: 900, to: 280, at: at + dur / 2, dur: dur / 2, vol, attack: 0.05, decay: 1.2 }));
+    }
+    // A far owl in bar 5: "hoo … hoo-hoo".
+    const owl = 5 * bar + 2 * beat;
+    out.push(note({ wave: 'triangle', from: hz(64), to: hz(63), at: owl, dur: 0.4, vol: 0.1, attack: 0.05, decay: 1, vibrato: [5, 0.01] }));
+    out.push(note({ wave: 'triangle', from: hz(62), to: hz(61), at: owl + 0.8 * beat, dur: 0.25, vol: 0.09, attack: 0.04, decay: 1.2, vibrato: [5, 0.012] }));
+    out.push(note({ wave: 'triangle', from: hz(62), to: hz(60), at: owl + 1.15 * beat, dur: 0.4, vol: 0.09, attack: 0.04, decay: 1.2, vibrato: [5, 0.012] }));
+    // The first bird, near the end: two rising chirps.
+    for (const k of [0, 1]) out.push(note({ from: 2900 + k * 300, to: 3900 + k * 300, at: 8 * bar + 3 * beat + k * 0.12, dur: 0.07, vol: 0.04, duty: 0.25, decay: 1.6 }));
+    return { notes: out, length: bars * bar };
+}
+
+/**
  * The last level at dawn: 10 bars at 84 BPM (~29 s) in G major, G–Em–C–D. The forest waking up: soft pads swelling in,
  * a gentle melody that climbs a little higher every two bars (the sun coming up), a light plucked bass, and birdsong —
  * short rising chirps and little trills here and there, more of them as the loop goes on.
@@ -497,7 +548,7 @@ function chaseTrack ()
 
 const OUT = `${WAV_DIR}/music`;
 mkdirSync(OUT, { recursive: true });
-for (const [name, track] of [['forest', { notes, length: BARS * BAR }], ['cave', caveTrack()], ['dusk', duskTrack()], ['night', nightTrack()], ['river', riverTrack()], ['dawn', dawnTrack()], ['boss', bossTrack()], ['chase', chaseTrack()], ['title', titleTrack()], ['ending', endingTrack()]]) {
+for (const [name, track] of [['forest', { notes, length: BARS * BAR }], ['cave', caveTrack()], ['dusk', duskTrack()], ['night', nightTrack()], ['river', riverTrack()], ['hill', hillTrack()], ['dawn', dawnTrack()], ['boss', bossTrack()], ['chase', chaseTrack()], ['title', titleTrack()], ['ending', endingTrack()]]) {
     const file = `${OUT}/${name}.wav`;
     const bytes = wav(render(track.notes, { length: track.length, loop: true }));
     writeFileSync(file, bytes);

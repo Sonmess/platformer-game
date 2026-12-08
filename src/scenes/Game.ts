@@ -1,5 +1,5 @@
 import Phaser, { Scene } from 'phaser';
-import { ANIM, ASSETS, AUDIO, BIRD_PROP, COIN, CUTSCENE, CUTSCENES, DEATH, DIALOGUE, OWL_CHASE, STORY, DEPTH, GLOW, GROUND_TILES, HAZARD, HOME, LEVEL, LEVELS, NIGHT, OWL_BOSS, PLATFORM, PLAYER, PROGRESS, SECRET, SPIDER, STALACTITE, TILE, TITLE, levelDef, levelNumber, type PlatformLevelDef, WEB, NIGHT_CUES, TOAD } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, BIRD_PROP, COIN, CUTSCENE, CUTSCENES, DEATH, DIALOGUE, OWL_CHASE, STORY, DEPTH, GLOW, GROUND_TILES, HAZARD, HOME, LEVEL, LEVELS, NIGHT, OWL_BOSS, PLATFORM, PLAYER, PROGRESS, SECRET, SPIDER, STALACTITE, TILE, TITLE, levelDef, levelNumber, type PlatformLevelDef, WEB, NIGHT_CUES, TOAD, OWL_STRIKE, WIND } from '../config/constants';
 import { EV, events, type DeathCause } from '../core/events';
 import { clawHits, clawOutcome, type ClawSwipe } from '../core/claw';
 import { inMeowRange, type MeowWave } from '../core/meow';
@@ -36,6 +36,8 @@ import { MovingPlatform, bakePlatformTextures, platformTexturePrefix } from '../
 import { Player } from '../entities/Player';
 import { PerchOwl } from '../entities/PerchOwl';
 import { PerchBird } from '../entities/PerchBird';
+import { HilltopOwl } from '../entities/HilltopOwl';
+import { ChimneySmoke } from '../entities/ChimneySmoke';
 import { FireflyEntity } from '../entities/Firefly';
 import { GlowMushrooms } from '../entities/GlowMushrooms';
 import { SoundEffects } from '../systems/Audio';
@@ -51,6 +53,11 @@ import { Darkness } from '../systems/Darkness';
 import type { Light } from '../core/light';
 import type { CatView } from '../core/firefly';
 import { nearCap } from '../core/glow';
+import { aimPoint, lineClear } from '../core/owlStrike';
+import { OwlStrikeEntity } from '../entities/OwlStrike';
+import { WindZone, type WindZoneDef } from '../entities/Wind';
+import { Cover, placeProp } from '../entities/Props';
+import { windDir, windPush } from '../core/wind';
 
 export class Game extends Scene
 {
@@ -97,6 +104,8 @@ export class Game extends Scene
     perchOwl: PerchOwl | null = null;
     /** The blue bird(s) of the level's little scenes (Tiled `bird` points). */
     perchBirds: PerchBird[] = [];
+    hilltopOwl: HilltopOwl | null = null;
+    smoke: ChimneySmoke | null = null;
     /** Where the scenes' `glint` cue sparkles (Tiled `glint` points). */
     private glints: { x: number; y: number }[] = [];
     /** The goal's box (a skipped scene that ends in it ends the level). */
@@ -109,6 +118,17 @@ export class Game extends Scene
     boss: OwlBossEntity | null = null;
     arena: { x: number; y: number; width: number; height: number } | null = null;
     private arenaWalls: Phaser.Physics.Arcade.Collider | null = null;
+    /** The owl attacking from afar on the hill (M15 step 4) and the open stretches where it does (Tiled `owl-sky`). */
+    owlStrike: OwlStrikeEntity | null = null;
+    owlSky: Phaser.Geom.Rectangle[] = [];
+    /** Tree crowns the owl cannot attack through (Tiled `cover`, M15 step 5). */
+    covers: Phaser.Geom.Rectangle[] = [];
+    /** The spruces drawn over the covers (M15 step 8). */
+    coverArt: Cover[] = [];
+    /** The hill's props (M15 step 8), for the test API. */
+    props: { name: string; image: Phaser.GameObjects.Image }[] = [];
+    /** Stretches where gusts blow (M15 step 7, Tiled `wind`). */
+    winds: WindZone[] = [];
     /** The cat walking home through the cottage door (the goal of the last level touched); null otherwise. */
     homecoming: Homecoming | null = null;
     /** A little scene playing (M12 step 4): the cat is the script's, nothing hurts it, the level's clock stands still. */
@@ -159,7 +179,7 @@ export class Game extends Scene
     create ()
     {
         const def = this.def;
-        this.parallax = new Parallax(this, def.parallax, def.skyColor, def.sun);
+        this.parallax = new Parallax(this, def.parallax, def.skyColor, def.sun, { skyTo: def.skyColorTo });
 
         this.map = this.make.tilemap({ key: def.map });
         const tileset = this.map.addTilesetImage(this.map.tilesets[0].name, def.tiles.key)!;
@@ -238,12 +258,24 @@ export class Game extends Scene
         for (const o of this.objectsOfType(LEVEL.PLACE_TYPE)) this.places[o.name] = o.x!;
         this.glints = this.objectsOfType(LEVEL.GLINT_TYPE).map(o => ({ x: o.x!, y: o.y! }));
         const openingNow = !!this.def.opening && !this.skipOpening && openingPlays(this.def.opening, this.entry);
-        this.perchBirds = this.objectsOfType(LEVEL.BIRD_TYPE).map(o => {
-            const props = (o.properties ?? []) as { name: string; value: unknown }[];
-            const flag = (name: string) => props.find(p => p.name === name)?.value === true;
-            const present = !flag(BIRD_PROP.ARRIVES_PROPERTY) && (!flag(BIRD_PROP.OPENING_PROPERTY) || openingNow);
-            return new PerchBird(this, o.name, { x: o.x!, y: o.y! }, present);
+        // M15 step 9: a bird that waits flies off to its `next` (that one is there only from then on), or `down`.
+        const birdObjects = this.objectsOfType(LEVEL.BIRD_TYPE);
+        const propOf = (o: Phaser.Types.Tilemaps.TiledObject, name: string) =>
+            ((o.properties ?? []) as { name: string; value: unknown }[]).find(p => p.name === name)?.value;
+        const nextOf = (o: Phaser.Types.Tilemaps.TiledObject) => birdObjects.find(b => b.name === propOf(o, BIRD_PROP.NEXT_PROPERTY));
+        this.perchBirds = birdObjects.map(o => {
+            const flag = (name: string) => propOf(o, name) === true;
+            const handedOn = birdObjects.some(b => nextOf(b) === o);
+            const present = !handedOn && !flag(BIRD_PROP.ARRIVES_PROPERTY) && (!flag(BIRD_PROP.OPENING_PROPERTY) || openingNow);
+            const next = nextOf(o), D = BIRD_PROP.LEAVE_DOWN;
+            const leaveTo = next ? { dx: next.x! - o.x!, dy: next.y! - o.y! } : flag(BIRD_PROP.DOWN_PROPERTY) ? { dx: D.DX, dy: D.DY } : undefined;
+            return new PerchBird(this, o.name, { x: o.x!, y: o.y! }, { present, waits: flag(BIRD_PROP.WAITS_PROPERTY), leaveTo });
         });
+        for (const bird of this.perchBirds) bird.next = this.perchBirds.find(b => b.id === propOf(birdObjects.find(o => o.name === bird.id)!, BIRD_PROP.NEXT_PROPERTY)) ?? null;
+        const owlPerch = this.objectsOfType(LEVEL.OWL_PERCH_TYPE)[0];
+        this.hilltopOwl = owlPerch ? new HilltopOwl(this, { x: owlPerch.x!, y: owlPerch.y! }) : null;
+        const smoke = this.objectsOfType(LEVEL.SMOKE_TYPE)[0];
+        this.smoke = smoke ? new ChimneySmoke(this, { x: smoke.x!, y: smoke.y! }, this.def.parallax, w - this.cameras.main.width) : null;
         const perch = this.objectsOfType(LEVEL.OWL_TYPE)[0];
         this.perchOwl = perch && goal ? new PerchOwl(this, { x: perch.x!, y: perch.y! },
             { x: goal.x - OWL_CHASE.BRAKE.BEFORE_GOAL_PX, y: goal.y + goal.height - OWL_CHASE.BRAKE.HEIGHT_PX }) : null;
@@ -297,6 +329,20 @@ export class Game extends Scene
         this.physics.add.collider([...hedgehogs, ...snakes], ground);     // crows fly a fixed path
         this.physics.add.overlap(this.player, this.enemies, (_p, e) => { if ((e as Enemy).harmful) this.killPlayer('enemy'); });
         this.createBoss(rect, h);
+        this.owlSky = this.objectsOfType(LEVEL.OWL_SKY_TYPE).map(o => new Phaser.Geom.Rectangle(o.x!, o.y!, o.width!, o.height!));
+        this.owlStrike = this.owlSky.length > 0 ? new OwlStrikeEntity(this) : null;
+        // Spruces whose low branches hide the cat from the owl, in front of it (see-through while it is under one).
+        this.covers = this.objectsOfType(LEVEL.COVER_TYPE).map(o => new Phaser.Geom.Rectangle(o.x!, o.y!, o.width!, o.height!));
+        this.coverArt = this.covers.map(r => new Cover(this, r));
+        // The hill's props (M15 step 8): the dry tree, boulders, heather, dry grass.
+        this.props = this.objectsOfType(LEVEL.PROP_TYPE).flatMap(o => { const image = placeProp(this, o); return image ? [{ name: o.name, image }] : []; });
+        this.winds = this.objectsOfType(LEVEL.WIND_TYPE).map(o => {
+            const props = (o.properties ?? []) as { name: string; value: unknown }[];
+            const prop = (name: string) => props.find(p => p.name === name)?.value;
+            return new WindZone(this, { x: o.x!, y: o.y!, width: o.width!, height: o.height!, dir: windDir(prop('dir')),
+                power: Number(prop('power') ?? WIND.POWER), offsetMs: Number(prop('offset') ?? 0) });
+        });
+        this.player.windBlocked = (box, dx) => this.windWall(box, dx);
         // Little scenes: one walked into plays once a level (the cat dying does not bring it back).
         for (const o of this.objectsOfType(LEVEL.SCENE_TYPE)) {
             const props = (o.properties ?? []) as { name: string; value: unknown }[];
@@ -328,6 +374,7 @@ export class Game extends Scene
         // The firefly (M14) flashes on every meow.
         const onMeow = (wave: MeowWave) => {
             this.enemies.forEach(e => { if (!e.gone && inMeowRange(wave, e.body.center)) e.scare(); });
+            this.owlStrike?.scare();        // the hill's owl hears it from anywhere (only while it warns or aims)
             if (this.firefly?.logic.flash()) {
                 const at = { x: this.firefly.logic.x, y: this.firefly.logic.y };
                 events.emit(EV.FIREFLY_FLASH, at);
@@ -349,8 +396,13 @@ export class Game extends Scene
         this.effects = new Effects(this, this.player);
         this.controls = new Input(this);
         music.start(this, def.music);     // crossfades when the level's track differs
-        if (def.sun || def.parallax.some(l => l.tintTo !== undefined || l.fadeIn)) this.parallax.setProgressRange(w - this.cameras.main.width);
-        this.cameraRig = new CameraRig(this.cameras.main, this.player, { width: w, height: h });
+        // A tall level (M15): the layers sink as the camera climbs, and its dawn follows the height.
+        const maxScrollY = h - this.cameras.main.height;
+        if (def.tall) this.parallax.setVerticalRange(maxScrollY);
+        if (def.sun || def.parallax.some(l => l.tintTo !== undefined || l.fadeIn)) {
+            this.parallax.setProgressRange(def.tall ? maxScrollY : w - this.cameras.main.width, def.tall ? 'y' : 'x');
+        }
+        this.cameraRig = new CameraRig(this.cameras.main, this.player, { width: w, height: h }, def.tall);
         this.cameraRig.snap();     // the camera survives scene restarts; never start from the old scroll
         // M14: pitch dark under the canopy; the cat sees a little around itself, the enemies' eyes glow.
         this.glows = this.objectsOfType(LEVEL.GLOW_TYPE).map(o => new GlowMushrooms(this, o.x!, o.y!));
@@ -366,6 +418,18 @@ export class Game extends Scene
         this.web = webObject ? new Web(this, rect(webObject), openingNow && !!this.firefly) : null;
         if (this.web) this.physics.add.collider(this.player, this.web.zone);
         if (this.web && !this.web.torn) this.firefly?.logic.catchAt(this.web.catchAt);
+        // M15 step 3: at the hill's foot it sits on the boat's lantern while the opening plays (it says goodbye and flies
+        // home in it); without the opening it is gone from the start.
+        if (this.firefly && def.firefly === 'farewell') {
+            const f = this.firefly.logic;
+            if (openingNow && this.lantern) {
+                f.perchAt(this.lantern);
+                f.x = this.lantern.x;
+                f.y = this.lantern.y;
+            } else {
+                f.leave({ x: f.x, y: f.y }, true);
+            }
+        }
         this.darkness = def.darkness ? new Darkness(this, ground, () => this.nightLights(), () => this.enemies
             .filter(e => !e.gone)
             .map(e => ({ kind: e.kind, x: e.sprite.x, top: e.sprite.getTopCenter().y!, dir: e.kind === 'bat' ? 1 : e.dir }))) : null;
@@ -388,6 +452,7 @@ export class Game extends Scene
         music.handleKeys(keys);
         if (this.homecoming) {
             // On the way home the keys do nothing: the cat walks to the door by itself; nothing can hurt it.
+            this.player.wind = 0;
             this.player.update(this.walkHome(delta), delta);
             this.cameraRig.update(delta);
             for (const enemy of this.enemies) enemy.update(delta, this.player.getBounds());
@@ -433,12 +498,77 @@ export class Game extends Scene
         if (this.stalactites.some(s => s.hurts(playerBounds))) this.killPlayer('stalactite');
         for (const enemy of this.enemies) enemy.update(delta, playerBounds);
         this.perchOwl?.update(delta);
-        for (const bird of this.perchBirds) bird.update(delta);
+        const catFeet = !this.player.dying && !this.cutscene && !this.completed ? { x: this.player.body.center.x, y: this.player.body.bottom } : null;
+        for (const bird of this.perchBirds) bird.update(delta, catFeet);
+        this.hilltopOwl?.update(delta, this.player.body.center.x);
         this.updateFirefly(delta);
         for (const g of this.glows) g.update(delta);
         for (const c of this.checkpoints) c.update(delta);
         if (this.enemies.some(e => e.poisons(playerBounds))) this.killPlayer('poison');
         this.updateBoss(delta);
+        this.updateOwlStrike(delta);
+        this.updateWinds(delta);
+        const centre = this.player.body.center;
+        for (const c of this.coverArt) c.update(delta, c.rect.contains(centre.x, centre.y));
+    }
+
+    /** The test API's own wind zones (specs stay apart from the map's): replaces the level's. */
+    setWinds (zones: WindZoneDef[]): void
+    {
+        for (const w of this.winds) w.destroy();
+        this.winds = zones.map(z => new WindZone(this, z));
+    }
+
+    /** The gusts (M15 step 7): every zone runs its cycle; the one the cat is in pushes it (Player.blow(), per physics step). */
+    private updateWinds (delta: number): void
+    {
+        const p = this.player;
+        if (this.winds.length === 0) { p.wind = 0; return; }
+        const view = this.cameras.main.worldView;
+        for (const w of this.winds) w.update(delta, view);
+        const c = p.body.center;
+        const zone = p.dying || this.cutscene || this.completed ? undefined : this.winds.find(w => w.contains(c.x, c.y));
+        p.wind = zone ? windPush(zone.power, zone.dir, zone.gust.strength, { airborne: !p.onGround, climbing: p.climbing }, WIND.AIR_MULT) : 0;
+    }
+
+    /** Would the cat's box moved `dx` sideways be in a wall (a colliding ground tile) or out of the level? */
+    private windWall (box: { left: number; right: number; top: number; bottom: number }, dx: number): boolean
+    {
+        const x = dx > 0 ? box.right + dx - 0.01 : box.left + dx;
+        if (x < 0 || x >= this.map.widthInPixels) return true;
+        const ground = this.map.getLayer(LEVEL.GROUND_LAYER)!.tilemapLayer;
+        const bottom = box.bottom - 0.5;           // not the floor it stands on
+        for (let y = box.top; ; y = Math.min(bottom, y + WIND.BLOCK_STEP_PX)) {
+            if (ground.getTileAtWorldXY(x, y)?.collides === true) return true;
+            if (y >= bottom) return false;
+        }
+    }
+
+    /** The test API's own open stretches for the owl (specs stay apart from the map); makes the owl in a level without one. */
+    setOwlSky (zones: { x: number; y: number; width: number; height: number }[]): void
+    {
+        this.owlSky = zones.map(z => new Phaser.Geom.Rectangle(z.x, z.y, z.width, z.height));
+        this.owlStrike ??= new OwlStrikeEntity(this);
+    }
+
+    /** The hill's owl (M15 step 4): it attacks while the cat is in an open stretch, in control; its swoop hurts. */
+    private updateOwlStrike (delta: number): void
+    {
+        const owl = this.owlStrike;
+        if (!owl) return;
+        const p = this.player, body = p.body;
+        const cat = { x: body.center.x, y: body.center.y, bottom: body.bottom, vx: body.velocity.x, vy: body.velocity.y, climbing: !!p.climbingOn };
+        const active = !p.dying && !this.cutscene && !this.completed && this.owlSky.some(z => z.contains(cat.x, cat.y));
+        const aim = aimPoint(cat, owl.logic.leadS, OWL_STRIKE.MAX_LEAD_PX, (x, fromY) => this.surfaceBelow(x, fromY));
+        const v = this.cameras.main.worldView;
+        const ground = this.map.getLayer(LEVEL.GROUND_LAYER)!.tilemapLayer;
+        const solidAt = (x: number, y: number) => ground.getTileAtWorldXY(x, y)?.collides === true;
+        const clear = (from: { x: number; y: number }, to: { x: number; y: number }) => lineClear(from, to, solidAt, this.covers, OWL_STRIKE.COVER_STEP_PX);
+        owl.update(delta, { active, aim, facing: p.facing, view: { x: v.x, y: v.y, width: v.width, height: v.height }, clear });
+        if (!p.dying && !p.invulnerable && !this.cutscene && owl.sweptHits(p.getBounds())) {
+            owl.logic.hitCat();
+            this.killPlayer('owl');
+        }
     }
 
     /** Starts a little scene (a key of CUTSCENES; the test API may pass its own steps). Not while one plays or the cat is down. */
@@ -813,6 +943,14 @@ export class Game extends Scene
         } else if (cue === C.LANTERN && f && this.lantern) {
             f.perchAt(this.lantern);
             events.emit(EV.FIREFLY_PERCH, { ...this.lantern });
+        } else if (cue === C.FIREFLY_BYE && f && !skipped) {
+            f.unperch();
+        } else if (cue === C.FIREFLY_HOME && f) {
+            const home = this.objectsOfType(LEVEL.PLACE_TYPE).find(o => o.name === C.HOME_PLACE);
+            f.leave(home ? { x: home.x!, y: home.y! } : { x: f.x, y: f.y }, skipped);
+            if (!skipped) events.emit(EV.FIREFLY_LEAVE, { x: f.x, y: f.y });
+        } else if (cue === C.OWL_FAR && !skipped) {
+            events.emit(EV.OWL_HOOT, { side: 0, z: 0 });
         }
     }
 
@@ -916,6 +1054,7 @@ export class Game extends Scene
         this.swarms.forEach(s => s.logic.reset());     // scattered moths are back on their spot
         this.crumbles.forEach(c => c.reset());
         this.stalactites.forEach(s => s.reset());
+        this.owlStrike?.reset();                // away a while, then circling again
         if (this.boss?.logic.fighting) {        // the fight starts over when the cat comes back
             this.boss.reset();
             this.openArena();

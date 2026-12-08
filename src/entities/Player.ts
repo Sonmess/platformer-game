@@ -65,6 +65,13 @@ export class Player extends Phaser.GameObjects.Rectangle
     private shownPose: string | null = null;
     /** Sliding down a rock in a scene (level 2's opening): the slope's angle (degrees) the sprite is tilted by; null = not. */
     slideAngle: number | null = null;
+    /**
+     * A gust's push (px/s, + = right; set by Game each frame from the wind zone the cat is in, M15 step 7). Moves the cat
+     * each physics step on top of its own running, so it never adds momentum: when the gust dies, so does the push.
+     */
+    wind = 0;
+    /** Whether the cat's box moved `dx` px sideways would end up in a wall (set by Game; walls stop the push). */
+    windBlocked: ((box: Box, dx: number) => boolean) | null = null;
 
     constructor (scene: Phaser.Scene, x: number, y: number)
     {
@@ -102,10 +109,24 @@ export class Player extends Phaser.GameObjects.Rectangle
     }
 
     /** WORLD_STEP comes after the colliders: whatever they reported is the state until the next step. */
-    private countStep (): void
+    private countStep (stepS: number): void
     {
         this.standingOn = this.contact;
         this.contact = null;
+        this.blow(stepS);
+    }
+
+    /**
+     * The wind's push for one physics step (after the colliders, so a wall stops it before the cat is inside it). The
+     * body is moved directly: Arcade hands the move to the hitbox at the frame's end, as it does its own.
+     */
+    private blow (stepS: number): void
+    {
+        if (this.wind === 0 || this.dying || this.climbingOn || !this.body.enable) return;
+        const dx = this.wind * stepS;
+        if (this.windBlocked?.(this.box, dx)) return;
+        this.body.x += dx;
+        this.body.updateCenter();
     }
 
     /**

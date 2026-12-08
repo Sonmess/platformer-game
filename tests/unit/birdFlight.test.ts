@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BirdFlight } from '../../src/core/birdFlight';
+import { BirdFlight, BirdWait, flightMs } from '../../src/core/birdFlight';
 
 const timing = { arriveMs: 1000, leaveMs: 800, arriveFrom: { dx: 200, dy: -100 }, leaveTo: { dx: 300, dy: -150 }, liftPx: 10 };
 const perch = { x: 500, y: 240 };
@@ -58,5 +58,41 @@ describe('BirdFlight', () => {
         never.leave();                                   // told to leave before it came: simply never shows
         expect(never.phase).toBe('gone');
         expect(never.visible).toBe(false);
+    });
+});
+
+describe('BirdWait (M15 step 9: the bird waiting for the cat on the way up)', () => {
+    const opts = { nearX: 96, nearY: 120, chirpMs: 500 };
+
+    it('sits while the cat is far, or there is no cat to wait for (a scene, dying)', () => {
+        const w = new BirdWait(perch, opts);
+        expect(w.update(16, null)).toBeNull();
+        expect(w.update(16, { x: perch.x - 97, y: perch.y })).toBeNull();          // too far across
+        expect(w.update(16, { x: perch.x, y: perch.y + 121 })).toBeNull();         // far below
+        expect(w.phase).toBe('waiting');
+    });
+
+    it('the cat comes near: a chirp, then CHIRP_MS later off (once)', () => {
+        const w = new BirdWait(perch, opts);
+        expect(w.update(16, { x: perch.x - 90, y: perch.y + 100 })).toBe('chirp');
+        expect(w.update(400, null)).toBeNull();                                    // it goes on even if the cat is gone now
+        expect(w.update(100, null)).toBe('off');
+        expect(w.phase).toBe('done');
+        expect(w.update(1000, { x: perch.x, y: perch.y })).toBeNull();
+    });
+
+    it('a long flight to the next perch takes longer, never less than the usual flight', () => {
+        expect(flightMs(320, 0, 320, 1400)).toBe(1400);
+        expect(flightMs(600, -800, 320, 1400)).toBe(3125);
+    });
+
+    it('flies off to where it is told (the next perch): ends there, facing that way', () => {
+        const b = new BirdFlight(perch, { ...timing, leaveTo: { dx: -400, dy: -200 } }, true);
+        b.leave();
+        expect(b.facing).toBe(-1);
+        b.update(timing.leaveMs - 1);
+        expect(b.x).toBeCloseTo(perch.x - 400, -1);
+        expect(b.y).toBeLessThan(perch.y - 150);
+        expect(b.update(1)).toBe('gone');
     });
 });

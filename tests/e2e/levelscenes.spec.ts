@@ -4,9 +4,11 @@ import { ANIM, AUDIO, PLAYER, PROGRESS, SPEAKERS, STORY, TILE, levelOf } from '.
 // The story seeds of the dusk forest and the dawn (M12 step 9; levels 4 and 6 since M13). The dusk forest opens out of the cave mouth: the cat walks out of the dark,
 // looks round, a feather glints far off, and the blue bird (sitting ahead, there only for this scene) chirps and flies
 // on; no line (the story scene before it says it). It ends on the shore: the bird lands on the boat's bow, chirps, says "chip chip chip", the
-// cat chatters back and jumps into the boat (the level is over). The dawn opens with the cat in the boat: it hops onto the
-// jetty, sniffs the air and smells home (no story scene before the dawn: this says it). The openings play on a new game
-// and on the way from the level before; Esc skips.
+// cat chatters back and jumps into the boat (the level is over). The dawn opens at the foot of the hill the cat has just
+// climbed (M15; on the jetty until then): it sniffs the air and smells home (no story scene before the dawn: this says it).
+// The hill (M15 step 3) opens with the cat in the boat at the jetty: it hops out, the firefly comes off the lantern, says
+// goodbye and flies home to its swarm, the bird chirps and flies up the hill, an owl hoots far off. The openings play on a
+// new game and on the way from the level before; Esc skips.
 
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
 const wait = (page: Page, ms: number) => page.evaluate(d => window.__game!.wait(d), ms);
@@ -37,7 +39,7 @@ async function newGameAt (page: Page, n: number, story = true)
 /** Plays the scene to its end, noting what it saw on the way. */
 async function watch (page: Page)
 {
-    const seen = { xs: [] as number[], lines: [] as { text: string; who: string; mood: string }[], anims: new Set<string>(), birds: new Set<string>(), flipInPose: new Set<boolean>() };
+    const seen = { xs: [] as number[], lines: [] as { text: string; who: string; mood: string }[], anims: new Set<string>(), birds: new Set<string>(), flipInPose: new Set<boolean>(), firefly: new Set<string>() };
     let s = await state(page);
     while (s.cutscene && s.scene === 'Game') {
         const p = s.player!;
@@ -45,6 +47,7 @@ async function watch (page: Page)
         seen.anims.add(p.anim);
         if (s.cutscene.pose) seen.flipInPose.add(p.flipX);
         for (const b of s.birds) seen.birds.add(`${b.id}:${b.phase}`);
+        if (s.firefly) seen.firefly.add(s.firefly.phase);
         const line = s.cutscene.line;
         if (line && seen.lines.at(-1)?.text !== line.text) seen.lines.push({ text: line.text, who: line.who, mood: line.mood });
         expect(s.deaths).toBe(0);
@@ -104,12 +107,13 @@ test('the dusk forest ends at the deep woods (M14): the bird lands, chirps and f
     await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
     await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [183.5 * TILE, 15 * TILE - PLAYER.HEIGHT / 2]);
     await wait(page, 200);
+    expect(birdOf(await state(page), 'bird-woods').phase).toBe('away');      // before the scene (it is away only for the short walk in it)
     await press(page, 'right', 300);
     await page.waitForFunction(() => window.__game!.getState().cutscene !== null);
     expect((await state(page)).cutscene).toMatchObject({ id: 'bird-woods' });
 
     const { seen, s } = await watch(page);
-    expect([...seen.birds]).toEqual(expect.arrayContaining(['bird-woods:away', 'bird-woods:arriving', 'bird-woods:perched', 'bird-woods:leaving']));
+    expect([...seen.birds]).toEqual(expect.arrayContaining(['bird-woods:arriving', 'bird-woods:perched', 'bird-woods:leaving']));
     expect(seen.lines).toEqual([{ text: 'birdChip', who: 'bird', mood: 'calm' }, { text: 'darkWoods', who: 'cat', mood: 'sad' }]);
     await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
     const after = await state(page);
@@ -130,20 +134,64 @@ test('the dusk forest: Esc before the deep woods skips into them — the level i
     expect((await state(page)).cutsceneLog.ended.at(-1)).toEqual({ id: 'bird-woods', skipped: true });
 });
 
-test('the dawn opens with the hop off the boat, a sniff of the air and the line (no story scene first); then it plays', async ({ page }) => {
+test('the dawn opens at the foot of the hill: a sniff of the air and the line (no story scene first, no boat); then it plays', async ({ page }) => {
     test.setTimeout(60_000);
     await newGameAt(page, levelOf('dawn'), false);
     let s = await state(page);
-    expect(s.cutscene).toMatchObject({ id: 'jetty-home' });
+    expect(s.cutscene).toMatchObject({ id: 'dawn-home' });
     const spawnX = s.checkpoint.x;
     const { seen, s: end } = await watch(page);
     s = end;
-    expect(seen.xs[0]).toBeLessThan(spawnX - 2 * TILE);              // in the boat at first…
-    expect(Math.abs(s.player!.x - spawnX)).toBeLessThan(10);         // … then on the jetty
+    expect(seen.xs.every(x => Math.abs(x - spawnX) < 4)).toBe(true);  // it stands where it came down (no hop off a boat)
     expect(seen.anims).toContain(ANIM.CAT_SNIFF);
     expect(seen.flipInPose).toEqual(new Set([false]));                 // it sniffs facing the forest (right)
     expect(seen.lines).toEqual([{ text: 'smellHome', who: 'cat', mood: 'happy' }]);
     expect(s.sfx).toContain(AUDIO.SFX.SNIFF.key);
     await press(page, 'right', 400);
     expect((await state(page)).player!.x).toBeGreaterThan(s.player!.x + TILE);
+});
+
+test('the hill opens at the jetty: out of the boat, the firefly\'s goodbye, the bird up the hill, a far owl; then it plays', async ({ page }) => {
+    test.setTimeout(60_000);
+    await newGameAt(page, levelOf('hill'));
+    let s = await state(page);
+    expect(s.cutscene).toMatchObject({ id: 'hill-landing' });
+    expect(s.firefly).toMatchObject({ phase: 'perched', fade: 1 });                 // on the boat's lantern
+    expect(birdOf(s, 'hill-start')).toMatchObject({ phase: 'perched', visible: true });
+    const spawnX = s.checkpoint.x;
+    const { seen, s: end } = await watch(page);
+    s = end;
+    expect(seen.xs[0]).toBeLessThan(spawnX - 2 * TILE);              // in the boat at first…
+    expect(Math.abs(s.player!.x - spawnX)).toBeLessThan(10);         // … then on the jetty
+    expect(seen.lines).toEqual([
+        { text: 'fireflyBye', who: 'firefly', mood: 'calm' },
+        { text: 'catThanksFirefly', who: 'cat', mood: 'happy' },
+        { text: 'birdChip', who: 'bird', mood: 'calm' },
+        { text: 'hillHigh', who: 'cat', mood: 'sad' }
+    ]);
+    expect([...seen.firefly]).toEqual(expect.arrayContaining(['perched', 'following', 'leaving']));
+    expect(s.firefly).toMatchObject({ phase: 'gone', fade: 0 });                    // home to its swarm
+    expect(birdOf(s, 'hill-start')).toMatchObject({ visible: false });              // up the hill
+    expect(s.sfx).toContain(AUDIO.SFX.CHIME.key);
+    expect(s.sfx).toContain(AUDIO.SFX.HOOT.key);
+    await press(page, 'right', 400);
+    expect((await state(page)).player!.x).toBeGreaterThan(s.player!.x + TILE);
+});
+
+test('skipping the hill\'s opening ends the same: the cat at the spawn, the firefly gone home, the bird gone; "?play" has neither', async ({ page }) => {
+    await newGameAt(page, levelOf('hill'));
+    await wait(page, 300);
+    await press(page, 'back');
+    await page.waitForFunction(() => window.__game!.getState().cutscene === null);
+    let s = await state(page);
+    expect(Math.abs(s.player!.x - s.checkpoint.x)).toBeLessThan(2);
+    expect(s.firefly).toMatchObject({ phase: 'gone', fade: 0 });
+    expect(birdOf(s, 'hill-start')).toMatchObject({ visible: false });
+    expect(s.cutsceneLog.ended.at(-1)).toEqual({ id: 'hill-landing', skipped: true });
+    await page.goto('/?play=hill');
+    await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
+    s = await state(page);
+    expect(s.cutscene).toBeNull();
+    expect(s.firefly).toMatchObject({ phase: 'gone', fade: 0 });
+    expect(birdOf(s, 'hill-start')).toMatchObject({ visible: false });
 });

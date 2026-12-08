@@ -278,9 +278,10 @@ const CRUMBLE_STYLES = {
     // Brittle reddish rock with a mossless, sandy top: stands out from the grass and the green forest.
     rock: {
         name: 'Drobivá červenkastá skala',
+        C: { r: '#b8523a', rl: '#e07a52', rd: '#7a2e22', top: '#f0a070', crack: '#3a1410', speck: '#d86a48' },
         tile (side)
         {
-            const C = { r: '#b8523a', rl: '#e07a52', rd: '#7a2e22', top: '#f0a070', crack: '#3a1410', speck: '#d86a48' };
+            const { C } = this;
             const g = blank();
             for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
                 const r = hash(x, y, 31);
@@ -380,6 +381,45 @@ CRUMBLE_STYLES.night = {
     ...CRUMBLE_STYLES.planks,
     name: 'Zhnité dosky v noci',
     C: { wood: '#4a3c3a', light: '#5e8a6c', dark: '#2c2224', gap: '#120d10', grain: '#3c302e', nail: '#8a8c96', rope: '#8c8678', ropeD: '#5a564c' }
+};
+
+// ── Up the hill at first light (level 7, M15): layered rock under a thick turf ──────────────────────────────────────
+// The hill's rock in cool pre-dawn colours: slate strata (the rock style's waves) with no crystals, pebbles and a root
+// instead; on top a grass mat with a ragged fringe (like the forest's grass), dew-pale tips, a pale flower here and there.
+STYLES.hill = {
+    name: 'Vrstvená skala s trávou (kopec)',
+    C: { s1: '#4c5270', s2: '#5a6182', s3: '#41465f', s4: '#6a7194', crack: '#262939', lt: '#8890b4',
+        t1: '#b4e6a4', t2: '#74b47c', t3: '#468466', t4: '#2c5a4c', flower: '#f4f0ff', flower2: '#ffc4cc',
+        pebble: '#8c8478', pebbleL: '#b8ae9e', pebbleD: '#5e584e', root: '#5a4644', moss: '#4a6a6a', mossD: '#3e5660', cave: '#181a28' },
+    tile (pos, v)
+    {
+        const { C } = this;
+        // The rock style's moss patch (variant 3) in a dim, mossy shade, so the rock does not look strewn with leaves.
+        const g = STYLES.rock.tile.call({ C: { ...C, t2: C.moss, t3: C.mossD } }, { ...pos, top: false }, v === 2 ? 0 : v);
+        if (v === 2) {                                                                          // pebbles and a root
+            blob(g, 5, 8, 2.2, 1.6, C.pebble, C.pebbleL, C.pebbleD);
+            blob(g, 11, 11, 1.6, 1.2, C.pebble, C.pebbleL, C.pebbleD);
+            for (const [x, y] of [[9, 4], [10, 5], [10, 6], [11, 7], [12, 7]]) g[y][x] = C.root;
+        }
+        if (pos.top) {
+            // The turf: 4-6 rows with a ragged fringe hanging over the rock, a dew-pale top row.
+            for (let x = 0; x < T; x++) {
+                const hang = 4 + Math.floor(hash(x, 23, v) * 3);
+                for (let y = 0; y < hang; y++) g[y][x] = y === 0 ? (hash(x, 29, v) < 0.7 ? C.t1 : C.t2) : y === 1 ? C.t2 : y < hang - 1 ? C.t3 : C.t4;
+            }
+            if (v === 1) { g[1][4] = C.flower; g[1][12] = C.flower2; }
+            if (v === 3) { g[1][9] = C.flower; g[2][2] = C.t1; }
+            if (pos.left || pos.right) { const x = pos.left ? 0 : T - 1; for (let y = 0; y < 4; y++) g[y][x] = C.t3; }
+        }
+        return g;
+    },
+    cave () { const g = blank(); for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) g[y][x] = hash(x, y, 8) < 0.08 ? '#22243a' : this.C.cave; return g; }
+};
+// Brittle reddish rock of the scree, in the cold light before the sunrise (the rock crumble, cooled).
+CRUMBLE_STYLES.hill = {
+    ...CRUMBLE_STYLES.rock,
+    name: 'Drobivá červenkastá skala (kopec)',
+    C: { r: '#9a4a40', rl: '#c46a5c', rd: '#642a2a', top: '#e09a88', crack: '#2a1018', speck: '#b45c50' }
 };
 
 // ── Layout ───────────────────────────────────────────────────────────────────────────────────

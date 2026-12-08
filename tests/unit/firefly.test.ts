@@ -195,6 +195,40 @@ describe('the firefly stunned by the scene\'s toad, and perched on the lantern (
         expect(f.radius).toBeGreaterThan(FIREFLY.LIGHT.RADIUS_PX * (1 - FIREFLY.LIGHT.PULSE) - 1e-9);
     });
 
+    it('the farewell (M15): off the lantern to the cat, then home to its swarm, fading, and gone for good', () => {
+        const f = new Firefly(cat(80), [], FIREFLY);
+        const lantern = { x: 10, y: 150 };
+        f.perchAt(lantern);
+        expect(f.unperch()).toBe(true);
+        expect(f.unperch()).toBe(false);
+        expect(f.phase).toBe('following');
+        run(f, 1500, cat(80, true));
+        expect(Math.abs(f.x - f.home(cat(80)).x)).toBeLessThan(FIREFLY.WEAVE.X_PX + 2);     // by the cat
+        const home = { x: -100, y: 0 };
+        f.leave(home);
+        expect(f.phase).toBe('leaving');
+        expect(f.fade).toBe(1);
+        expect(f.flash()).toBe(false);
+        run(f, FIREFLY.LEAVE.MS * 0.75, cat(80));
+        expect(f.x).toBeLessThan(40);                                                       // on its way back over the water
+        expect(f.fade).toBeGreaterThan(0);
+        expect(f.fade).toBeLessThan(1);
+        run(f, FIREFLY.LEAVE.MS * 0.3, cat(80));
+        expect(f.gone).toBe(true);
+        expect(f.fade).toBe(0);
+        expect(f.radius).toBe(0);
+        f.snapTo(cat(300));                                                                 // a respawn does not bring it back
+        expect(f.gone).toBe(true);
+        expect(run(f, 500, cat(300))).toEqual([]);
+    });
+
+    it('leave(…, skipped): gone at once (a skipped scene, a level started without it)', () => {
+        const f = new Firefly(cat(80), [], FIREFLY);
+        f.leave({ x: f.x, y: f.y }, true);
+        expect(f.gone).toBe(true);
+        expect(f.fade).toBe(0);
+    });
+
     it('perchAt(): it flies to the spot and stays there lit, whatever the cat does', () => {
         const f = new Firefly(cat(80), [], FIREFLY);
         f.stun();

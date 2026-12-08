@@ -1,7 +1,8 @@
 // Project-owned parallax backgrounds, drawn procedurally. Run: `node tools/parallax.mjs` → PNG layers in
 // public/assets/own/parallax/. Every layer repeats seamlessly sideways (shapes wrap around the width) and is as tall as a
 // level (272 px), pinned to the top of the screen. Cave, far to near: the cave wall, distant stalactites and
-// stalagmites, big columns, hanging roots. Dusk forest: the sky behind the tinted forest layers. Deep woods at night: trunk after trunk under the canopy. Deterministic: the same script always writes the same files.
+// stalagmites, big columns, hanging roots. Dusk forest: the sky behind the tinted forest layers. Deep woods at night: trunk after trunk under the canopy. Up the hill: the sky from night to first light over far
+// ridges, the valley with the river and mist, pines on the slopes, rocks and heather close by. Deterministic: the same script always writes the same files.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
@@ -416,6 +417,159 @@ function nightNear ()
     return c;
 }
 
+// ── Up the hill at first light (level 7, M15 step 8) ──────────────────────────────────────────
+// Two skies with the same far ridges: the night at the hill's foot and the first light at its top (faded in by height),
+// then the valley with the river and mist, pines on the slopes and rocks with heather close by. The layers below the skies
+// are drawn as lit by the first light; the level tints them darker at the foot (`tint` → `tintTo` as the cat climbs).
+
+/** The far mountain ridges (two ranges, the far one hazier) and the land under them, shared by both skies. */
+function ridges (c, { far, farRim, near, nearRim, land })
+{
+    for (let x = 0; x < c.w; x++) {
+        const top1 = 150 + Math.round(noise(x, 0, 60, 141, c.w) * 34 + noise(x, 0, 20, 142, c.w) * 8);
+        for (let y = top1; y < H; y++) c.put(x, y, y === top1 ? farRim : far);
+        const top2 = 178 + Math.round(noise(x, 0, 80, 143, c.w) * 30 + noise(x, 0, 16, 144, c.w) * 6);
+        for (let y = top2; y < H; y++) c.put(x, y, y === top2 ? nearRim : y > 236 ? land : near);
+    }
+}
+
+/** At the hill's foot: the night sky (its top is the level's sky colour), stars, the old moon low, the ridges dark. */
+function hillSkyNight ()
+{
+    const c = canvas(480);
+    bandedSky(c, [[0, '#10122e'], [0.3, '#181c42'], [0.5, '#262a56'], [0.62, '#363866'], [0.72, '#4a4774']]);
+    for (let i = 0; i < 80; i++) {
+        const x = Math.floor(hash(i, 151) * c.w), y = Math.floor(Math.pow(hash(i, 152), 1.5) * 160);
+        c.put(x, y, hash(i, 153) < 0.25 ? '#ffffff' : '#b9bfe8', hash(i, 154) < 0.5 ? 1 : 0.55);
+    }
+    const mx = 360, my = 96, r = 8;                     // the old moon, a thin sickle
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+        const d = Math.hypot(x, y);
+        if (d <= r && Math.hypot(x + r * 0.55, y) >= r * 0.88) c.put(mx + x, my + y, '#ece4c4');
+        else if (d > r && d <= r + 6 && (x + y) % 2 === 0) c.put(mx + x, my + y, '#cfd4ff', 0.18 * (1 - (d - r) / 6));
+    }
+    ridges(c, { far: '#2a2c52', farRim: '#3a3c66', near: '#1e2042', nearRim: '#2c2e54', land: '#181a36' });
+    return c;
+}
+
+/**
+ * At the hill's top: the first light. Night blue overhead (the dawn level's sky colour, so the levels join), paling to a
+ * cold lavender and a thin rose glow behind the ridges, a few last stars, the ridges with pale lit crests.
+ */
+function hillSkyDawn ()
+{
+    const c = canvas(480);
+    bandedSky(c, [[0, '#121a3a'], [0.24, '#1e2a52'], [0.42, '#36446e'], [0.56, '#5e6690'], [0.66, '#9a90b4'], [0.72, '#d0a8b4'], [0.78, '#e8bca8']]);
+    for (let i = 0; i < 30; i++) {
+        const x = Math.floor(hash(i, 161) * c.w), y = Math.floor(Math.pow(hash(i, 162), 2) * 90);
+        c.put(x, y, '#c8d0f4', hash(i, 163) < 0.4 ? 0.8 : 0.4);
+    }
+    for (let k = 0; k < 5; k++) {                       // thin clouds, lit from below
+        const cx = Math.floor(hash(k, 164) * c.w), cy = 70 + Math.floor(hash(k, 165) * 60), len = 30 + Math.floor(hash(k, 166) * 50);
+        for (let x = -len / 2; x < len / 2; x++) {
+            const thick = Math.max(1, Math.round(2 * Math.cos(x / len * Math.PI)));
+            for (let y = 0; y < thick; y++) c.put(cx + x, cy + y, y === thick - 1 ? '#c89cb0' : '#8a86b0', 0.8);
+        }
+    }
+    ridges(c, { far: '#4a4c78', farRim: '#b8a0b8', near: '#33365e', nearRim: '#6e6c96', land: '#262a4c' });
+    return c;
+}
+
+/** A pine: a narrow trunk and tiers of drooping branches, the left side lit; `h` tall, standing on (x, foot). */
+function pine (c, x, foot, h, { fill, light, trunk: bark })
+{
+    for (let y = 0; y < 3; y++) c.put(x, foot - y, bark);
+    const tiers = Math.max(3, Math.round(h / 7));
+    for (let y = 0; y < h; y++) {
+        const t = (y + 1) / h, tier = (t * tiers) % 1;          // y = 0 is the tip; each tier widens downwards
+        const half = Math.max(0, Math.round(t * h * 0.26 * (0.55 + tier * 0.45)));
+        const yy = foot - 3 - (h - 1 - y);
+        for (let dx = -half; dx <= half; dx++) c.put(x + dx, yy, dx < 0 && dx > -half - 1 && (dx + y) % 3 === 0 ? light : fill);
+    }
+}
+
+/** Mist: dithered, translucent bands along y, thicker in the middle. */
+function mist (c, y0, depth, hex, strength, seed)
+{
+    for (let y = 0; y < depth; y++) for (let x = 0; x < c.w; x++) {
+        const k = 1 - Math.abs(y - depth / 2) / (depth / 2);
+        const n = noise(x, y, 32, seed, c.w);
+        if ((x + y) % 2 === 0 && n > 0.35) c.put(x, y0 + y, hex, strength * k * (n - 0.35) * 1.6);
+    }
+}
+
+/** The valley far below: rolling hills with pines, the river winding through, mist lying over it. Transparent above. */
+function hillFar ()
+{
+    const c = canvas(512);
+    const crest = x => 168 + Math.round(noise(x, 0, 64, 171, c.w) * 26 + noise(x, 0, 16, 172, c.w) * 5);
+    for (let x = 0; x < c.w; x++) {
+        const top = crest(x);
+        for (let y = top; y < H; y++) c.put(x, y, y === top ? '#5e6a8c' : y < top + 3 ? '#4a5678' : '#3a4566');
+    }
+    for (let i = 0; i < 40; i++) {
+        const x = Math.floor(hash(i, 173) * c.w);
+        pine(c, x, crest(x) + 2, 6 + Math.floor(hash(i, 174) * 6), { fill: '#2e3858', light: '#4a5678', trunk: '#2a3048' });
+    }
+    // The river: a band winding across the valley floor, mirroring the pale sky, lighter streaks on the water.
+    for (let x = 0; x < c.w; x++) {
+        const mid = 238 + Math.round(Math.sin((x / c.w) * Math.PI * 4) * 6 + noise(x, 0, 32, 175, c.w) * 4), half = 3 + Math.round(noise(x, 0, 64, 176, c.w) * 2);
+        for (let y = mid - half; y <= mid + half; y++) c.put(x, y, y === mid - half ? '#2a3250' : hash(x, Math.floor(x / 5), y, 177) < 0.05 ? '#b4b8d8' : y < mid ? '#7a82aa' : '#6a7298');
+    }
+    mist(c, 214, 24, '#d8daf0', 0.5, 178);
+    mist(c, 246, 22, '#d8daf0', 0.4, 179);
+    return c;
+}
+
+/** The slopes nearer by: rock outcrops with pines on them and mist at their feet. Transparent above. */
+function hillMid ()
+{
+    const c = canvas(640);
+    const crest = x => 196 + Math.round(noise(x, 0, 80, 181, c.w) * 36 + noise(x, 0, 20, 182, c.w) * 6);
+    for (let x = 0; x < c.w; x++) {
+        const top = crest(x);
+        for (let y = top; y < H; y++) {
+            const strata = (y + Math.round(Math.sin(x / 19) * 2)) % 7 === 0;
+            c.put(x, y, y === top ? '#6c7896' : strata ? '#3e4a68' : '#46526e');
+        }
+    }
+    for (let i = 0; i < 22; i++) {
+        const x = Math.floor(hash(i, 183) * c.w);
+        pine(c, x, crest(x) + 2, 14 + Math.floor(hash(i, 184) * 16), { fill: '#24304a', light: '#3e4e6c', trunk: '#221e30' });
+    }
+    mist(c, 238, 30, '#e0e2f4', 0.35, 185);
+    return c;
+}
+
+/** Close by and dark: boulders, heather bushes and tufts of dry grass along the bottom. Transparent above. */
+function hillNear ()
+{
+    const c = canvas(704);
+    const rock = '#2a2e44', rockL = '#3e4460';
+    for (let i = 0; i < 6; i++) {                                                    // boulders
+        const cx = 50 + i * 118 + hash(i, 191) * 40, rx = 16 + hash(i, 192) * 22, ry = 10 + hash(i, 193) * 14;
+        for (let y = -ry; y <= 0; y++) for (let x = -rx; x <= rx; x++) {
+            const d = (x / rx) ** 2 + (y / ry) ** 2 + (hash(Math.round(cx + x), y, 194) - 0.5) * 0.12;
+            if (d <= 1) c.put(cx + x, H - 1 + y, d > 0.8 && x < 0 && y < -ry * 0.3 ? rockL : rock);
+        }
+    }
+    for (let i = 0; i < 10; i++) {                                                   // heather: round, dense bushes
+        const cx = 20 + i * 70 + hash(i, 195) * 30, r = 7 + hash(i, 196) * 6;
+        for (let y = -r; y <= 0; y++) for (let x = -r * 1.4; x <= r * 1.4; x++) {
+            if ((x / (r * 1.4)) ** 2 + (y / r) ** 2 + (hash(Math.round(cx + x), y, 197) - 0.5) * 0.3 > 1) continue;
+            c.put(cx + x, H - 1 + y, hash(Math.round(cx + x), y, 198) < 0.08 ? '#5a3a5c' : '#1e2434');
+        }
+    }
+    for (let i = 0; i < 24; i++) {                                                   // dry grass tufts
+        const fx = Math.floor(hash(i, 199) * c.w);
+        for (let f = -2; f <= 2; f++) {
+            const len = 6 + hash(i, f, 200) * 8;
+            for (let k = 0; k < len; k++) c.put(fx + f * k * 0.3, H - 1 - k, k > len - 3 ? '#4a4a5a' : '#262a38');
+        }
+    }
+    return c;
+}
+
 // ── PNG ──────────────────────────────────────────────────────────────────────────────────────
 function png ({ w, data, h = H })
 {
@@ -436,7 +590,7 @@ function png ({ w, data, h = H })
 
 const OUT = process.argv[2] ?? 'public/assets/own/parallax';
 mkdirSync(OUT, { recursive: true });
-for (const [name, draw] of [['cave-back', back], ['cave-far', far], ['cave-mid', mid], ['cave-near', near], ['dusk-sky', duskSky], ['dawn-sky-night', dawnSkyNight], ['dawn-sky-day', dawnSkyDay], ['dawn-sun', dawnSun], ['night-back', nightBack], ['night-far', nightFar], ['night-mid', nightMid], ['night-near', nightNear]]) {
+for (const [name, draw] of [['cave-back', back], ['cave-far', far], ['cave-mid', mid], ['cave-near', near], ['dusk-sky', duskSky], ['dawn-sky-night', dawnSkyNight], ['dawn-sky-day', dawnSkyDay], ['dawn-sun', dawnSun], ['night-back', nightBack], ['night-far', nightFar], ['night-mid', nightMid], ['night-near', nightNear], ['hill-sky', hillSkyNight], ['hill-sky-dawn', hillSkyDawn], ['hill-far', hillFar], ['hill-mid', hillMid], ['hill-near', hillNear]]) {
     const layer = draw();
     writeFileSync(`${OUT}/${name}.png`, png(layer));
     console.log(`${OUT}/${name}.png  ${layer.w}×${layer.h ?? H}`);

@@ -137,7 +137,13 @@ export const NIGHT_CUES = {
     WAKE: 'firefly-wake',           // … this
     SWARM: 'swarm',                 // the swarm comes, the night lifts
     LANTERN: 'firefly-lantern',     // the firefly flies to the Tiled `place` point LANTERN_PLACE (the boat's lantern)
-    LANTERN_PLACE: 'lantern'
+    LANTERN_PLACE: 'lantern',
+    // The hill's foot (M15 step 3, the opening `hill-landing`): the firefly off the lantern to the cat, then home to its
+    // swarm (toward the Tiled `place` HOME_PLACE, fading out); an owl hoots far up the hill.
+    FIREFLY_BYE: 'firefly-bye',
+    FIREFLY_HOME: 'firefly-home',
+    HOME_PLACE: 'firefly-home',
+    OWL_FAR: 'owl-far'
 } as const;
 
 /**
@@ -211,6 +217,8 @@ export const FIREFLY = {
     DOUSE: { DARK_MS: 2500, RELIGHT_MS: 500 },      // a toad's tongue caught it: dark, then the light eases back
     // Caught in the web at the night's start (M14 step 10): a little light that struggles until the claw tears the web.
     CAUGHT: { LIGHT_SHARE: 0.35, STRUGGLE_PX: 1, STRUGGLE_MS: 140 },
+    // Home to its swarm at the hill's foot (M15 step 3): a slow flight back over the river, fading out over its last part.
+    LEAVE: { MS: 2400, OMEGA: 2.2, FADE_FROM: 0.45 },
     LOOK: {                     // a little beetle with a glowing tail (tools/night.mjs) in a soft round glow, over the dark
         SPRITE: { key: 'night-firefly', url: 'assets/own/night/firefly.png', frameWidth: 7, frameHeight: 6, FLAP_MS: 60 },
         GLOW: { COLOR: 0xc8ff5a, ALPHA: 0.3, CORE_ALPHA: 0.35, RADIUS: 4 },     // two rings: the outer one, the inner half as big
@@ -315,6 +323,9 @@ export const AUDIO = {
         // The night in the deep woods (M14 step 9): the firefly's bell (scouting, its light back), its flash, doused by a
         // toad; the toad's croak and tongue; the spider's legs and its drop; moths coming; mushrooms kindling.
         CHIME: { key: 'sfx-chime', url: 'assets/own/sfx/chime', volume: 0.35, detune: 100 },
+        WHOOSH: { key: 'sfx-whoosh', url: 'assets/own/sfx/whoosh', volume: 0.42, detune: 90 },       // the hill's owl swoops (M15)
+        BREEZE: { key: 'sfx-breeze', url: 'assets/own/sfx/breeze', volume: 0.35, detune: 60 },       // a gust is coming (M15)
+        GUST: { key: 'sfx-gust', url: 'assets/own/sfx/gust', volume: 0.45, detune: 60 },             // … and blows
         FIREFLY_FLASH: { key: 'sfx-firefly-flash', url: 'assets/own/sfx/firefly-flash', volume: 0.35, detune: 60 },
         DOUSE: { key: 'sfx-douse', url: 'assets/own/sfx/douse', volume: 0.45, detune: 60 },
         CROAK: { key: 'sfx-croak', url: 'assets/own/sfx/croak', volume: 0.45, detune: 120 },
@@ -338,6 +349,8 @@ export const AUDIO = {
     // The deep woods at night (level 5, M14 step 9): quiet and slow, crickets and a far owl.
     NIGHT_MUSIC: { key: 'music-night', url: 'assets/own/music/night', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
     RIVER_MUSIC: { key: 'music-river', url: 'assets/own/music/river', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
+    // Up the hill at first light (level 7, M15 step 8): a steady climb in steps, wind swelling through it, a far owl.
+    HILL_MUSIC: { key: 'music-hill', url: 'assets/own/music/hill', volume: 0.55, pausedVolume: 0.12 } as MusicTrack,
     DAWN_MUSIC: { key: 'music-dawn', url: 'assets/own/music/dawn', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
     // The owl boss fight (level 5): a tense loop while the arena is closed; the level's track comes back after it.
     BOSS_MUSIC: { key: 'music-boss', url: 'assets/own/music/boss', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
@@ -466,6 +479,23 @@ export const DUSK_PARALLAX = {
     ] as readonly ParallaxLayerDef[]
 } as const;
 
+// Up the hill at first light (level 7, M15; its own layers since step 8, tools/parallax.mjs `hill-*`): the night sky over
+// far ridges at the foot, the first light (`hill-sky-dawn`, the same ridges, fading in) at the top, whose top colour is the
+// dawn level's sky, so the two levels join. Below the skies the valley with the river and mist, the pine slopes, rocks and
+// heather close by: drawn as lit by the first light, tinted darker at the foot (`tint` → `tintTo` with the height). The
+// layers sink as the cat climbs (`factorY`), the nearer ones more: the valley drops below.
+export const HILL_PARALLAX = {
+    SKY_COLOR: '#10122e',       // hill-sky's top
+    SKY_COLOR_TO: '#121a3a',    // hill-sky-dawn's top = the dawn level's sky colour
+    LAYERS: [
+        { key: 'hill-sky', url: 'assets/own/parallax/hill-sky.png', factor: 0.05, factorY: 0.02 },
+        { key: 'hill-sky-dawn', url: 'assets/own/parallax/hill-sky-dawn.png', factor: 0.05, factorY: 0.02, fadeIn: true },
+        { key: 'hill-far', url: 'assets/own/parallax/hill-far.png', factor: 0.25, factorY: 0.08, tint: 0x8a8cb8, tintTo: 0xffffff },
+        { key: 'hill-mid', url: 'assets/own/parallax/hill-mid.png', factor: 0.5, factorY: 0.15, tint: 0x6c6ea0, tintTo: 0xc8cce4 },
+        { key: 'hill-near', url: 'assets/own/parallax/hill-near.png', factor: 0.75, factorY: 0.25, tint: 0x6a6a98, tintTo: 0xb4b8d4 }
+    ] as readonly ParallaxLayerDef[]
+} as const;
+
 // The deep woods at night (level 5, M14 step 9): trunk after trunk under the canopy, far to near (tools/parallax.mjs). In
 // the level they lie under the dark (only lights show them); the title screen shows them as they are.
 export const NIGHT_PARALLAX = {
@@ -483,6 +513,8 @@ export interface ParallaxLayerDef
     key: string;
     url: string;
     factor: number;         // 0 = fixed to the screen, 1 = moves with the world
+    /** A tall level (M15): how much of the camera's climb the layer sinks by (0 = stays; the near ones sink more). */
+    factorY?: number;
     fillBelow?: number;
     gap?: number;
     flip?: boolean;
@@ -560,6 +592,112 @@ export const OWL_BOSS = {
 };
 
 /**
+ * The owl attacking from afar on the hill (M15 step 4, ADR 0021; src/core/owlStrike.ts, src/entities/OwlStrike.ts): while
+ * the cat is in a Tiled rectangle `owl-sky` (an open stretch), the owl circles in the background; after PAUSE_MS it hoots
+ * and aims WARN_MS at where the cat will be when it strikes (LOCK_MS + SWOOP_MS / 2 ahead), locks that spot for LOCK_MS
+ * and swoops through it (down from SWOOP.DX behind and SWOOP.DY above, out the same way ahead). A hit = like an enemy (a
+ * big cat shrinks). Running on gets the cat hit; stopping or turning after the lock gets it out (at full run speed the
+ * spot is ~100 px ahead, where the swoop is still ~45 px up when it passes over the cat). A meow while it warns or aims
+ * scares it off for SCARED_MS; the claw does nothing. Never during a scene, nor RESPAWN_MS after a death.
+ * Cover (step 5): terrain or a Tiled `cover` rectangle (a tree crown) across its line of attack at the lock (straight from
+ * the swoop's start, SWOOP.DX behind and SWOOP.DY above, to the target) and it gives up; an arrow at the view's edge shows
+ * where it will come from while that is out of view.
+ * Look and sound (step 6): the side owl of the boss (frames `far` and `swoop` added), the boss's mark, owl eyes on the edge
+ * arrow; a hoot as it warns, a whoosh of wings as it swoops (near the target), a screech as it gives up. Crowns are greybox
+ * until the map (step 10).
+ */
+export const OWL_STRIKE = {
+    PAUSE_MS: 2600,
+    WARN_MS: 1000,
+    LOCK_MS: 400,
+    SWOOP_MS: 700,
+    LEAVE_MS: 800,
+    REST_MS: 1400,
+    SCARED_MS: 7000,
+    RESPAWN_MS: 3000,
+    SWOOP: { DX: 220, DY: 230 },
+    LEAVE: { DX: 120, DY: 220 },
+    CIRCLE: { RADIUS_X: 90, RADIUS_Y: 16, TOP_PX: 44, PERIOD_MS: 5200 },
+    MAX_LEAD_PX: 120,
+    HIT: { WIDTH: 20, HEIGHT: 14 },
+    SWEEP_STEP_PX: 6,
+    COVER_STEP_PX: 4,           // the line of attack is checked for terrain and crowns every this many px
+    ARROW_INSET_PX: 16,         // the arrow showing where it will come from stands this far in from the view's edge
+    ARROW_INSET_TOP_PX: 36,     // from the top edge (M15 step 11): under the HUD's row (feathers, lives), not over the heads
+    // The look (step 6): the boss's side owl (ASSETS.OWL) — far off its dark silhouette (frame `far`) small behind the
+    // terrain, growing to the boss's size after the lock, `swoop` (talons out) tilted along its path, flapping off.
+    LOOK: {
+        FAR: { SCALE: 1, ALPHA: 0.92, DEPTH: -2 },          // circling and warning: behind the terrain
+        NEAR: { SCALE: 2 },                                 // the boss's size (OWL_BOSS.SCALE), in front of the cat (DEPTH.EFFECTS)
+        FLAP_MS: 110,
+        TILT_MAX: 0.6,                                      // rad: the swoop tilts along its path, at most this much
+        MARK: { COLOR: 0xff6a2a, AIM_ALPHA: 0.35, ALPHA: 0.85, WIDTH: 36, HEIGHT: 7, PULSE_MS: 160 },       // as the boss's
+        // The edge arrow: owl eyes (ASSETS.OWL_EYES) with a pointer POINTER_PX further toward the owl; the eyes pulse once locked.
+        ARROW: { COLOR: 0xff6a2a, ALPHA: 0.95, LENGTH: 7, WIDTH: 8, POINTER_PX: 10, DEPTH: 24, PULSE_MS: 160 }      // over the world, under the dark / dialogue
+    }
+} as const;
+
+/**
+ * Wind on the ridge (M15 step 7; src/core/wind.ts, src/entities/Wind.ts): Tiled rectangles `wind` (properties `dir`
+ * 'left' | 'right', `power` px/s on the ground, optional `offset` ms into the cycle) each run a gust cycle: calm → warning
+ * (grass and leaves stir, lines streak through the air, a rising breeze is heard) → gust (rises over RISE_MS) → fading.
+ * The gust pushes the cat along the wind each physics step, AIR_MULT × in the air, never while it climbs; walls stop it.
+ */
+export const WIND = {
+    CALM_MS: 2600,
+    WARN_MS: 1100,
+    RISE_MS: 250,
+    GUST_MS: 1700,          // the rise included
+    FADE_MS: 600,
+    AIR_MULT: 1.6,          // a jump against a gust falls short: time it in the calm
+    POWER: 50,              // px/s on the ground when the zone has no `power`; running against it still gets on (130 - 50)
+    /** The leading edge is checked for solid tiles every this many px down the cat's side (walls stop the push). */
+    BLOCK_STEP_PX: 6,
+    LOOK: {
+        DEPTH: 12,          // in front of the terrain and the cat (DEPTH.PLAYER), under the foreground
+        // Lines streaking through the air along the wind: a few per second while it warns (more toward the gust), many in it.
+        STREAK: { KEY: 'fx-wind-streak', WIDTH: 18, HEIGHT: 1, COLOR: 0xe8e8f8, ALPHA: [0, 0.6, 0], PER_S: { WARN: [3, 12], GUST: 45, FADE: 10 },
+            SPEED: { min: 260, max: 380 }, LIFESPAN: { min: 380, max: 620 } },
+        // Bits of dry grass, heather and turf blown up from the ground (the lower LOW part of the zone in view), the hill's colours.
+        LEAF: { KEY: 'fx-wind-leaf', WIDTH: 3, HEIGHT: 2, TINT: [0xc8b894, 0x9a8c74, 0xd8a0c8, 0x74b47c], PER_S: { WARN: [4, 14], GUST: 32, FADE: 8 },
+            SPEED: { min: 90, max: 190 }, SPEED_Y: { min: -60, max: -10 }, GRAVITY_Y: 40, LIFESPAN: { min: 700, max: 1200 }, LOW: 0.35 },
+        MARGIN_PX: 40       // particles start this far outside the view too (they blow in)
+    }
+} as const;
+
+/**
+ * The hill's props (M15 step 8, `node tools/hill.mjs` → public/assets/own/hill/): Tiled points `prop` (name = one of PROPS:
+ * the dry tree on the top, boulders, heather, dry grass; feet at the point; bool property `front` = in front of the cat) and
+ * the spruce over each Tiled `cover` (art for a 7 × 3-tile zone at its foot: in front of the cat, see-through while the cat
+ * is inside, so it still shows).
+ */
+export const HILL = {
+    URL: 'assets/own/hill/',
+    KEY_PREFIX: 'hill-',
+    PROPS: ['dead-tree', 'rock', 'rock-small', 'bush', 'grass'] as readonly string[],
+    FRONT_PROPERTY: 'front',
+    COVER: { ART: 'spruce', DROP_PX: 1, INSIDE_ALPHA: 0.55, FADE_RATE: 0.15 },     // rate per frame at 60 FPS
+    // The hilltop scene (step 9, script `hill-top`): the owl (the boss's side-owl sheet, ASSETS.OWL) flies in from behind the
+    // cat (left, high), lands on the dry tree's branch (Tiled `owl-perch`), faces the cat, hoots, says its line and flies off
+    // toward the woods beyond the hill (right). Cues `owl-land` / `owl-hoot` / `owl-off`; a skipped cue = where it would be.
+    OWL: {
+        ARRIVE_MS: 1800, LEAVE_MS: 2200, LIFT_PX: 26,
+        ARRIVE_FROM: { DX: -300, DY: -150 }, LEAVE_TO: { DX: 480, DY: -110 },
+        SCALE: 2, FLAP_MS: 110, HOOT_MS: 700,       // the hoot: the `spot` frame (eyes wide) this long
+        CUE: { LAND: 'owl-land', HOOT: 'owl-hoot', OFF: 'owl-off' }
+    },
+    // Smoke from a chimney in the valley beyond the hill (Tiled point `smoke`, below the ridge's top: the rock hides where it
+    // starts, the plume rises over the ridge line). It rises on the scene's `smoke` cue, behind the terrain among the far
+    // layers (depth just over LAYER), and slides by with that layer's factor: the Tiled point is where it shows with the camera
+    // at the level's right end. Particles of JUICE.SPARK, as the cottage's smoke (HOME.SMOKE), slower and longer.
+    SMOKE: {
+        CUE: 'smoke', LAYER: 'hill-far',
+        EVERY_MS: 220, LIFESPAN: 7000, SPEED_X: { min: -4, max: -1 }, SPEED_Y: { min: -22, max: -16 },     // drifting left with the ridge's wind
+        SCALE: { start: 1, end: 4 }, ALPHA: { start: 0.45, end: 0 }, TINT: [0xc8c4cc, 0xb0aab8, 0xdcd8e0]
+    }
+} as const;
+
+/**
  * The way home (M7 step 7): the cottage at the end of the last level (`PlatformLevelDef.home`, art from tools/dawn.mjs),
  * its door's centre on the goal's centre, its bottom on the goal's bottom, a fence on both sides and smoke from the
  * chimney. Touching the goal (src/core/homecoming.ts): the controls go off, the cat walks to the door, the door opens
@@ -609,22 +747,23 @@ export const ENDING = {
 } as const;
 
 /**
- * The levels by name, in the order they are played (M13; the night in the deep woods since M14): data that points at a level (the story, the sets, specs, "?play=")
+ * The levels by name, in the order they are played (M13; the night in the deep woods since M14, the hill since M15): data that points at a level (the story, the sets, specs, "?play=")
  * names it, so a level put in between never shifts what they mean. `LEVELS` lists the same ids in the same order (unit test).
  * The map / route keys stay what they were (`level3` = the dusk forest): saved treasure ids are "<map>:<n>".
  */
-export type LevelId = 'forest' | 'cave' | 'bear' | 'dusk' | 'night' | 'river' | 'dawn';
-export const LEVEL_ORDER: readonly LevelId[] = ['forest', 'cave', 'bear', 'dusk', 'night', 'river', 'dawn'];
+export type LevelId = 'forest' | 'cave' | 'bear' | 'dusk' | 'night' | 'river' | 'hill' | 'dawn';
+export const LEVEL_ORDER: readonly LevelId[] = ['forest', 'cave', 'bear', 'dusk', 'night', 'river', 'hill', 'dawn'];
 /** The number (1-based) of the level named `id`. */
 export const levelOf = (id: LevelId): number => LEVEL_ORDER.indexOf(id) + 1;
 
 /** A scene of the story between levels (M12): its texts are `texts().story[id]`. */
-export type StoryId = 'intro' | 'dusk' | 'night' | 'river' | 'epilogue';
+export type StoryId = 'intro' | 'dusk' | 'night' | 'river' | 'hill' | 'epilogue';
 export interface StorySceneDef
 {
     id: StoryId;
     backdrop: number;           // whose background it shows (a platform level)
     dawnProgress?: number;      // a level with a dawn: how far the sun has risen (0..1)
+    lift?: number;              // px the backdrop's layers are raised by (a tall level keeps its land low, under the band; M15)
     music?: MusicTrack;         // default: the coming level's music
 }
 export interface StoryDef extends StorySceneDef
@@ -636,12 +775,14 @@ export interface StoryDef extends StorySceneDef
 // bottom (no hint on screen); each page waits long enough to be read, then the next one comes. Enter (a tap) = the
 // whole sentence at once, or the next one; Esc = straight into the level. Only on the way in from the title or the results, never on a replay,
 // a retry after game over, or "?play".
+const STORY_HILL_LIFT = 64;     // the hill's valley, its river and the slopes above the band
 export const STORY = {
     SCENES: [
         { id: 'intro', before: levelOf('forest'), backdrop: levelOf('forest'), music: AUDIO.TITLE_MUSIC },     // the title's theme carries on
         { id: 'dusk', before: levelOf('dusk'), backdrop: levelOf('dusk') },
         { id: 'night', before: levelOf('night'), backdrop: levelOf('night') },    // the bird gone into the deep woods (M14)
-        { id: 'river', before: levelOf('river'), backdrop: levelOf('night') }     // the lake at the end of the deep woods (M14)
+        { id: 'river', before: levelOf('river'), backdrop: levelOf('night') },    // the lake at the end of the deep woods (M14)
+        { id: 'hill', before: levelOf('hill'), backdrop: levelOf('hill'), dawnProgress: 0.35, lift: STORY_HILL_LIFT }   // the calm water, the hill, a paling sky (M15)
         // None before the dawn: its opening scene (off the boat, "I can smell home") says it.
     ] as readonly StoryDef[],
     // After the cat has gone in through the cottage door (M12 step 10): home, then "Mačka je doma!" (the Ending scene).
@@ -937,6 +1078,9 @@ export const CAMERA = {
     deadzoneH: 64,
     lookAhead: 48,          // px the view leads in the facing direction
     lookAheadRate: 0.04,    // per-frame (at 60 FPS) approach rate of the look-ahead offset
+    // A level taller than the screen (M15, `PlatformLevelDef.tall`; src/core/tall.ts): the view leads vertically, px of
+    // the camera's centre above the cat (more above while climbing or rising, more below while falling).
+    TALL: { REST_UP_PX: 24, CLIMB_UP_PX: 64, FALL_DOWN_PX: 56, FALL_SPEED: 260, RISE_SPEED: 120, RATE: 0.03 },
     OFFSCREEN_MARGIN_PX: 32 // a snake's cycle further off screen than this is neither drawn nor heard
 } as const;
 
@@ -967,6 +1111,12 @@ export const LEVEL = {
     BOULDER_TYPE: 'boulder',        // rectangle = a boulder the claw breaks (3 hits), closing a hidden room
     ARENA_TYPE: 'arena',            // rectangle = the owl boss's arena (one screen wide; the camera locks to it)
     OWL_BOSS_TYPE: 'owlBoss',       // point = where the boss owl waits (its feet), inside the arena
+    OWL_SKY_TYPE: 'owl-sky',        // rectangle = an open stretch where the owl attacks from afar (M15, OWL_STRIKE)
+    COVER_TYPE: 'cover',            // rectangle = a tree crown: the owl cannot attack through it (M15 step 5)
+    WIND_TYPE: 'wind',              // rectangle = a stretch where gusts blow (M15 step 7, WIND; props dir, power, offset)
+    PROP_TYPE: 'prop',              // point = a prop's feet (name = HILL.PROPS; bool property front), M15 step 8
+    OWL_PERCH_TYPE: 'owl-perch',    // point = where the owl lands on the hilltop (its feet), M15 step 9 (HILL.OWL)
+    SMOKE_TYPE: 'smoke',            // point = where the chimney smoke rises from, seen from the level's end, M15 step 9 (HILL.SMOKE)
     VINE_TYPE: 'vine',              // rectangle = the climbable vine (drawn centred, hanging from its top)
     TRUNK_TYPE: 'trunk',            // rectangle = the climbable trunk, bottom edge on the ground; a crown on top
     STALACTITE_TYPE: 'stalactite',  // point = where it hangs (top centre), falls straight down
@@ -1017,7 +1167,14 @@ export interface PlatformLevelDef
     crumble: { key: string; url: string };
     parallax: readonly ParallaxLayerDef[];
     skyColor: string;
+    /** The sky colour the level's dawn blends toward (with `tintTo` / `fadeIn` layers; the hill, M15). */
+    skyColorTo?: string;
     music: MusicTrack;
+    /**
+     * Taller than the screen (M15, the hill): the camera leads up and down (CAMERA.TALL), the layers sink as it climbs
+     * (`factorY`), and a dawn follows the height instead of the way right.
+     */
+    tall?: boolean;
     /**
      * Art drawn around the goal, e.g. the cave's moonlit way out: its bottom-right corner on the goal's (`at: 'goal'`,
      * the default) or on the level's bottom-right corner (`'mapEnd'`, e.g. the lake with the boat). Fireflies drift by it.
@@ -1043,8 +1200,11 @@ export interface PlatformLevelDef
     slide?: { top: { x: number; y: number }; lip: { x: number; y: number } };
     /** Pitch dark under the canopy (NIGHT, src/systems/Darkness.ts): only lights and the moonlit rims show (M14). */
     darkness?: boolean;
-    /** The firefly flies with the cat and lights the way (FIREFLY, M14 step 4). */
-    firefly?: boolean;
+    /**
+     * The firefly flies with the cat and lights the way (FIREFLY, M14 step 4); 'farewell' (the hill, M15): it sits on the
+     * boat's lantern (Tiled `place` lantern) while the opening plays and flies home in it (else it is gone from the start).
+     */
+    firefly?: boolean | 'farewell';
     /** What a checkpoint looks like: the campfire (default) or a cluster of glowing mushrooms (GLOW, M14 step 5). */
     checkpoints?: 'campfire' | 'mushrooms';
 }
@@ -1170,8 +1330,29 @@ export const LEVELS: readonly LevelDef[] = [
         music: AUDIO.RIVER_MUSIC
     },
     {
-        // The last level (M7): the forest at dawn (dewy grass, honey planks), from the jetty where the boat landed to the
-        // cottage on the hill.
+        // Up the hill at first light (M15, ADR 0021): from where the boat lands to the top of the hill, the owl attacking
+        // from afar. A greybox map (tools/hill-map.mjs), tall since step 2; its own look and music since step 8: layered rock
+        // under turf, reddish scree crumbles, the valley sinking below, a steady climbing tune.
+        kind: 'platform',
+        id: 'hill',
+        get name () { return texts().levels.hill; },
+        map: 'hill',
+        tiles: { key: 'tiles-hill', url: 'assets/own/tiles/hill.png' },
+        crumble: { key: 'crumble-strip-hill', url: 'assets/own/tiles/crumble-hill.png' },
+        parallax: HILL_PARALLAX.LAYERS,
+        skyColor: HILL_PARALLAX.SKY_COLOR,
+        skyColorTo: HILL_PARALLAX.SKY_COLOR_TO,
+        tall: true,
+        music: AUDIO.HILL_MUSIC,
+        // M15 step 3: the boat lands at the jetty at the hill's foot (moved here from the dawn; tools/exit.mjs).
+        entrance: { key: 'entrance-jetty', url: 'assets/own/exit/exit-jetty.png', at: 'mapStart' },
+        firefly: 'farewell',
+        // Out of the boat, the firefly's goodbye, the bird flies up the hill, an owl hoots far off.
+        opening: { script: 'hill-landing', on: ['new', 'next'] }
+    },
+    {
+        // The last level (M7): the forest at dawn (dewy grass, honey planks), from the top of the hill (M15; the jetty where
+        // the boat landed until then) to the cottage on the next hill.
         kind: 'platform',
         id: 'dawn',
         get name () { return texts().levels.dawn; },
@@ -1182,10 +1363,11 @@ export const LEVELS: readonly LevelDef[] = [
         skyColor: DAWN_PARALLAX.SKY_COLOR,
         music: AUDIO.DAWN_MUSIC,
         sun: DAWN_PARALLAX.SUN,
-        entrance: { key: 'entrance-jetty', url: 'assets/own/exit/exit-jetty.png', at: 'mapStart' },
+        // M15 step 3: the way down from the hill the cat has just climbed (tools/exit.mjs).
+        entrance: { key: 'entrance-hilltop', url: 'assets/own/exit/exit-hilltop.png' },
         home: true,
-        // M12 step 9: off the boat onto the jetty, a sniff of the air (chimney smoke): home is near.
-        opening: { script: 'jetty-home', on: ['new', 'next'] }
+        // M12 step 9 (M15: down from the hill instead of off the boat): a sniff of the air (chimney smoke): home is near.
+        opening: { script: 'dawn-home', on: ['new', 'next'] }
     }
 ];
 
@@ -1703,8 +1885,8 @@ export const PROGRESS = {
     // The level list's version (M13): a level put in between shifts the numbers after it, so a saved unlocked level from
     // an older list is moved on once (`migrateUnlocked()` in src/core/progress.ts). Never cleared with the progress.
     ORDER_KEY: 'lost-cat:level-order',
-    // M13: the bear's run became level 3; M14: the night in the deep woods became level 5.
-    INSERTED: [{ version: 2, at: 3 }, { version: 3, at: 5 }] as readonly { version: number; at: number }[],
+    // M13: the bear's run became level 3; M14: the night in the deep woods became level 5; M15: the hill became level 7.
+    INSERTED: [{ version: 2, at: 3 }, { version: 3, at: 5 }, { version: 4, at: 7 }] as readonly { version: number; at: number }[],
     TREASURES_KEY: 'lost-cat:treasures'        // ids of the treasures (golden fish) ever found: "<map>:<n>"
 } as const;
 
@@ -1818,7 +2000,9 @@ export const ASSETS = {
     YARN: { key: 'yarn', url: 'assets/own/yarn.png' },
     STALACTITE: { key: 'stalactite', url: 'assets/own/stalactite.png' },
     OWL: { key: 'dawn-owl', url: 'assets/own/dawn/owl.png', frameWidth: 24, frameHeight: 24, feet: 23,      // the boss, from the side
-        frames: { sit: 0, turn: 1, spot: 2, fly: [3, 4], scared: 5, stuck: 6, hurt: 7, sleep: 8 } },
+        frames: { sit: 0, turn: 1, spot: 2, fly: [3, 4], scared: 5, stuck: 6, hurt: 7, sleep: 8, swoop: 9, far: 10 } },
+    // The hill's owl's edge arrow (M15 step 6): owl eyes in the dark (tools/dawn.mjs).
+    OWL_EYES: { key: 'dawn-owl-eyes', url: 'assets/own/dawn/owl-eyes.png' },
     // The old tree the owl of level 1's ending sleeps in (tools/exit.mjs); `branch` = where its feet grip, in the image.
     OWL_TREE: { key: 'owl-tree', url: 'assets/own/exit/owl-tree.png', branch: { x: 44, y: 128 } },
     BAT: {
@@ -2051,17 +2235,69 @@ export const CUTSCENES: Readonly<Record<string, readonly ScriptStep[]>> = {
         { do: 'wait', ms: 300 },
         { do: 'walk', x: 'goal' }
     ],
-    // Level 5's opening (step 9): from the boat (Tiled `place` boat) onto the jetty, a sniff of the air, the line.
-    'jetty-home': [
-        { do: 'place', x: 'boat' },
-        { do: 'wait', ms: 600 },
-        { do: 'jump', x: 'spawn' },
+    // The dawn's opening (M12 step 9; M15: down from the hill, no boat any more): a sniff of the air, the line.
+    'dawn-home': [
+        { do: 'wait', ms: 500 },
         { do: 'face', dir: 1 },
-        { do: 'wait', ms: 400 },
+        { do: 'wait', ms: 300 },
         { do: 'cue', cue: 'sniff' },
         { do: 'pose', anim: ANIM.CAT_SNIFF, ms: 1400 },
         { do: 'pose', anim: null, ms: 300 },
         { do: 'say', text: 'smellHome', mood: 'happy' }
+    ],
+    // The hill's opening (M15 step 3): out of the boat (Tiled `place` boat) onto the jetty; the firefly comes off the
+    // lantern, says goodbye and flies home to its swarm; the bird chirps and flies up the hill; an owl hoots far off.
+    // The hilltop (M15 step 9; Tiled `scene` over the ridge past the last gap, `landing`): the cat goes to the top (place
+    // summit), the owl lands on the dry tree, hoots, says it is not over (the dawn's fight), flies off toward the woods
+    // beyond the hill; smoke rises from a chimney in the valley; the bird (waiting by the edge since its last flight, or
+    // coming now) chirps and flies down; the cat follows it into the goal (the level is over).
+    'hill-top': [
+        { do: 'walk', x: 'summit' },
+        { do: 'face', dir: 1 },
+        { do: 'wait', ms: 300 },
+        { do: 'cue', cue: 'owl-land' },
+        { do: 'wait', ms: 700 },
+        { do: 'face', dir: -1 },
+        { do: 'wait', ms: 700 },
+        { do: 'face', dir: 1 },
+        { do: 'wait', ms: 600 },
+        { do: 'cue', cue: 'owl-hoot' },
+        { do: 'wait', ms: 800 },
+        { do: 'say', text: 'owlNotOver', who: 'owl', mood: 'sly' },
+        { do: 'cue', cue: 'owl-off' },
+        { do: 'wait', ms: 1600 },
+        { do: 'cue', cue: 'smoke' },
+        { do: 'cue', cue: 'hill-top:in' },
+        { do: 'wait', ms: 1600 },
+        { do: 'say', text: 'chimneySmoke', mood: 'happy' },
+        { do: 'cue', cue: 'hill-top:chirp' },
+        { do: 'wait', ms: 600 },
+        { do: 'cue', cue: 'hill-top:off' },
+        { do: 'wait', ms: 500 },
+        { do: 'walk', x: 'goal' }
+    ],
+    'hill-landing': [
+        { do: 'place', x: 'boat' },
+        { do: 'wait', ms: 600 },
+        { do: 'jump', x: 'spawn' },
+        { do: 'wait', ms: 300 },
+        { do: 'face', dir: -1 },
+        { do: 'cue', cue: 'firefly-bye' },
+        { do: 'wait', ms: 1100 },
+        { do: 'say', text: 'fireflyBye', who: 'firefly' },
+        { do: 'say', text: 'catThanksFirefly', mood: 'happy' },
+        { do: 'cue', cue: 'firefly-home' },
+        { do: 'wait', ms: 1800 },
+        { do: 'face', dir: 1 },
+        { do: 'wait', ms: 300 },
+        { do: 'cue', cue: 'hill-start:chirp' },
+        { do: 'wait', ms: 500 },
+        { do: 'say', text: 'birdChip', who: 'bird' },
+        { do: 'cue', cue: 'hill-start:off' },
+        { do: 'wait', ms: 1200 },
+        { do: 'cue', cue: 'owl-far' },
+        { do: 'wait', ms: 900 },
+        { do: 'say', text: 'hillHigh', mood: 'sad' }
     ],
     // The night's opening (M14 step 10): a few steps into the dark (Tiled `place` web-near), a look back the way it came,
     // then ahead at the little light in the web, the line. The cat frees the firefly itself (the claw).
@@ -2144,6 +2380,15 @@ export const BIRD_PROP = {
     LEAVE_TO: { DX: 360, DY: -190 },
     ARRIVES_PROPERTY: 'arrives',
     OPENING_PROPERTY: 'opening',
+    // M15 step 9: a bird that `waits` sits on its perch until the cat comes within NEAR_X / NEAR_Y px of it, chirps, and
+    // CHIRP_MS later flies off; to the bird its string property `next` names (and that one is there from then on: one bird
+    // waiting ahead all the way up), at FLY_PX_S (never quicker than LEAVE_MS). A bird with the bool property `down` flies off
+    // down and on (LEAVE_DOWN: into the valley beyond the hilltop).
+    WAITS_PROPERTY: 'waits',
+    NEXT_PROPERTY: 'next',
+    DOWN_PROPERTY: 'down',
+    WAIT: { NEAR_X: 96, NEAR_Y: 120, CHIRP_MS: 500, FLY_PX_S: 320 },
+    LEAVE_DOWN: { DX: 140, DY: 170 },
     CUE: { IN: 'in', CHIRP: 'chirp', OFF: 'off' }
 } as const;
 

@@ -45,13 +45,16 @@ export class FireflyEntity
         const swell = (f.radius / FIREFLY.LIGHT.RADIUS_PX - 1) / (FIREFLY.FLASH.SCALE - 1);     // 0..1 over a flash
         const glow = Math.round(GLOW.RADIUS + Math.max(0, swell) * (FLASH_GLOW - GLOW.RADIUS));
         this.gfx.clear();
+        const fade = f.fade;
+        this.sprite.setVisible(fade > 0);
+        if (fade <= 0) return;
         if (share > 0) {
-            this.gfx.fillStyle(GLOW.COLOR, GLOW.ALPHA * share).fillCircle(x, y, glow)
-                .fillStyle(GLOW.COLOR, GLOW.CORE_ALPHA * share).fillCircle(x, y, Math.ceil(glow / 2));
+            this.gfx.fillStyle(GLOW.COLOR, GLOW.ALPHA * share * fade).fillCircle(x, y, glow)
+                .fillStyle(GLOW.COLOR, GLOW.CORE_ALPHA * share * fade).fillCircle(x, y, Math.ceil(glow / 2));
         }
         // The beetle: facing the way it flies (its tail glows at the back), wings beating.
         if (!f.caught && Math.abs(f.x - this.lastX) > 0.05) this.sprite.setFlipX(f.x < this.lastX);
         this.lastX = f.x;
-        this.sprite.setPosition(x, y).setFrame(Math.floor(this.ms / SPRITE.FLAP_MS) % 2).setAlpha(DARK_ALPHA + (1 - DARK_ALPHA) * share);
+        this.sprite.setPosition(x, y).setFrame(Math.floor(this.ms / SPRITE.FLAP_MS) % 2).setAlpha((DARK_ALPHA + (1 - DARK_ALPHA) * share) * fade);
     }
 }

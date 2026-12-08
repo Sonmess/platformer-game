@@ -4,7 +4,7 @@ import { LEVELS, TILE, type PlatformLevelDef } from '../../src/config/constants'
 // Positions of level objects read straight from src/levels/<map>.json, so specs follow a level when it changes.
 // Arrays are in level order, which is also the order of the matching arrays in getState().
 
-interface TiledObject { type: string; name?: string; x: number; y: number; width: number; height: number; polyline?: { x: number; y: number }[] }
+interface TiledObject { type: string; name?: string; x: number; y: number; width: number; height: number; polyline?: { x: number; y: number }[]; properties?: { name: string; value: unknown }[] }
 
 const box = (o: TiledObject) => ({ x: o.x, y: o.y, width: o.width, height: o.height, col: o.x / TILE, row: o.y / TILE });
 
@@ -54,6 +54,21 @@ export function landmarks (n = 1)
         /** The owl boss's arena (one screen wide) and where the owl waits; null in levels without one. */
         ARENA: ofType('arena').map(box)[0] ?? null,
         OWL_BOSS: ofType('owlBoss').map(o => ({ x: o.x, y: o.y }))[0] ?? null,
+        /** Open stretches where the hill's owl attacks from afar (M15), in level order. */
+        OWL_SKY: ofType('owl-sky').map(box),
+        /** Tree crowns the owl cannot attack through (M15 step 5). */
+        COVERS: ofType('cover').map(box),
+        /** Stretches where gusts blow (M15 step 7), in level order: the zone, which way ('left' / 'right') and how hard (px/s). */
+        WINDS: ofType('wind').map(o => ({ ...box(o), dir: o.properties?.find(p => p.name === 'dir')?.value, power: o.properties?.find(p => p.name === 'power')?.value })),
+        /** The hill's props (M15 step 8), in level order: which art (the object's name), its feet, in front of the cat or not. */
+        PROPS: ofType('prop').map(o => ({ name: o.name ?? '', x: o.x, y: o.y, front: o.properties?.some(p => p.name === 'front' && p.value === true) ?? false })),
+        /** The blue bird's perches (its feet; name = id), in level order: `waits` for the cat, the `next` it flies to (M15 step 9). */
+        BIRDS: ofType('bird').map(o => ({ id: o.name ?? '', x: o.x, y: o.y,
+            waits: o.properties?.some(p => p.name === 'waits' && p.value === true) ?? false,
+            next: (o.properties?.find(p => p.name === 'next')?.value as string | undefined) ?? null })),
+        /** Where the owl lands on the hilltop, and where the chimney smoke rises (M15 step 9). */
+        OWL_PERCH: ofType('owl-perch').map(o => ({ x: o.x, y: o.y }))[0] ?? null,
+        SMOKE: ofType('smoke').map(o => ({ x: o.x, y: o.y }))[0] ?? null,
         // The night in the deep woods (M14).
         /** Glowing mushrooms (their foot), spiders (the thread's anchor), toads and moth swarms (their spot), in level order. */
         GLOWS: ofType('glow').map(o => ({ x: o.x, y: o.y, col: Math.floor(o.x / TILE) })),

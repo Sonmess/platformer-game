@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CHASE, CUTSCENES, GAME, NIGHT, PROGRESS, RIVER, levelDef } from './config/constants';
+import { CHASE, CUTSCENES, DEPTH, GAME, NIGHT, PROGRESS, RIVER, levelDef } from './config/constants';
 import { browserStore, loadFound } from './core/progress';
 import { state } from './core/state';
 import type { Game } from './scenes/Game';
@@ -49,11 +49,14 @@ export interface GameState {
         big: boolean; spriteScale: number;
         /** Holding on to a vine or trunk (gravity off), and which kind (null when not climbing). */
         climbing: boolean; climbKind: string | null;
+        /** A gust's push on the cat now (px/s, + = right; M15 step 7). */
+        wind: number;
         /** Sliding down a rock in a scene (level 2's opening, M12 step 7): gravity off, the sprite tilted. */
         sliding: boolean;
     } | null;
     level: { width: number; height: number } | null;
-    camera: { scrollX: number; scrollY: number; width: number; height: number } | null;
+    /** `leadY`: px the view centres above the cat (a tall level leads up and down, M15; 0 elsewhere). */
+    camera: { scrollX: number; scrollY: number; width: number; height: number; leadY: number } | null;
     deaths: number;
     /** Lives left (9 at the start of a run, game over at 0). */
     lives: number;
@@ -113,12 +116,42 @@ export interface GameState {
         harmful: boolean; vulnerable: boolean; frame: number; markVisible: boolean;
         arena: { x: number; y: number; width: number; height: number }; closed: boolean; cameraLocked: boolean;
     } | null;
+    /**
+     * The owl attacking from afar on the hill (M15 step 4; null elsewhere): its phase, centre, target (where it aims /
+     * strikes), swoop direction, whether its swoop hurts, its mark shows, a meow scared it; the open stretches (`owl-sky`).
+     */
+    owlStrike: {
+        phase: string; x: number; y: number; target: { x: number; y: number }; dir: number; elapsedMs: number;
+        harmful: boolean; shown: boolean; markVisible: boolean; scared: boolean; struck: boolean; gaveUp: boolean;
+        /** The arrow at the view's edge where it will come from (view px; null while that is in view or no attack is coming). */
+        arrow: { x: number; y: number; angle: number; side: string } | null;
+        zones: { x: number; y: number; width: number; height: number }[];
+        /** Tree crowns it cannot attack through (Tiled `cover`). */
+        covers: { x: number; y: number; width: number; height: number }[];
+        /** Its sprite (step 6): frame of ASSETS.OWL (null = hidden), scale, depth, flipped, tilt (rad), alpha; the edge arrow's eyes shown. */
+        art: { frame: number | null; scale: number; depth: number; flipX: boolean; rotation: number; alpha: number; eyes: boolean };
+    } | null;
+    /**
+     * Stretches where gusts blow (M15 step 7; Tiled `wind`, level order): the zone, which way and how hard, its phase, how far
+     * through it, the strength now (0..1), and how many lines and leaves are flying (what shows it coming).
+     */
+    winds: { x: number; y: number; width: number; height: number; dir: number; power: number; phase: string; elapsedMs: number;
+        strength: number; streaks: number; leaves: number }[];
+    /** The hill's props (M15 step 8; Tiled `prop`, level order): which art, its feet, in front of the cat or behind. */
+    props: { name: string; key: string; x: number; y: number; front: boolean }[];
+    /** The spruce over each cover (level order): its texture, its feet, how opaque (see-through while the cat is under it). */
+    coverArt: { key: string; x: number; y: number; alpha: number }[];
     /** Per checkpoint (level order): is its campfire burning? */
     campfiresLit: boolean[];
     timeMs: number;
-    /** Background layers, far to near: texture offset in px (= camera scrollX × factor, rounded). */
-    parallax: { key: string; factor: number; offsetX: number; tint: number; alpha: number }[];
-    /** The dawn of level 5: how far through the level (0..1) the sky and forest are, and the sun's screen y. */
+    /**
+     * Background layers, far to near: texture offset in px (= camera scrollX × factor, rounded); `y` = how far down the
+     * screen the layer sits (a tall level, M15: it sinks as the camera climbs), `fillY` = the top of its fill below.
+     */
+    parallax: { key: string; factor: number; offsetX: number; tint: number; alpha: number; y: number; fillY: number | null }[];
+    /** The sky colour behind the layers (#rrggbb): the camera's background (the hill's blends toward first light). */
+    skyColor: string | null;
+    /** A dawn: how far through the level (0..1) the sky and forest are, and the sun's screen y (null without a sun: the hill's first light by height, M15). */
     dawn: { progress: number; sunY: number | null } | null;
     /** Parallax FOLLOW_UPDATE listeners on the main camera; must stay 1 across restarts. */
     parallaxListeners: number;
@@ -169,9 +202,13 @@ export interface GameState {
     /** The owl asleep in its tree at the end of level 1 (M12 step 6): phase, feet, frame, facing, its zZz; null elsewhere. */
     perchOwl: { phase: string; x: number; y: number; frame: string; facing: number; visible: boolean; zzz: number } | null;
     /** The blue bird(s) of the level's little scenes (M12 step 9), in map order. */
-    birds: { id: string; phase: string; x: number; y: number; facing: number; visible: boolean }[];
+    birds: { id: string; phase: string; x: number; y: number; facing: number; visible: boolean; wait: string | null }[];
+    /** The owl on the hilltop (M15 step 9); null without one. */
+    hilltopOwl: { phase: string; x: number; y: number; frame: string; facing: number; visible: boolean } | null;
+    /** The chimney smoke in the valley beyond the hill (M15 step 9); null without it. */
+    smoke: { on: boolean; particles: number; depth: number; scrollFactorX: number } | null;
     /** The firefly of the deep woods (M14), null in other levels. `path` = the path it scouts (-1 = none). */
-    firefly: { x: number; y: number; phase: string; radius: number; flashing: boolean; path: number; dark: boolean; caught: boolean; stunned: boolean } | null;
+    firefly: { x: number; y: number; phase: string; radius: number; flashing: boolean; path: number; dark: boolean; caught: boolean; stunned: boolean; fade: number } | null;
     /** The spider web at the night's start (M14 step 10): torn or whole, where it stands and where the firefly hangs. */
     web: { torn: boolean; x: number; catchY: number; box: { left: number; right: number; top: number; bottom: number } } | null;
     /** M14 step 11: hollow trees (the opening, shown by a flash yet); the swarm at the night's end (null elsewhere); how dark the night is (1 … 0 lifted). */
@@ -284,6 +321,10 @@ export interface GameTestApi {
     stumble(): void;
     /** Puts these things in the run instead of the level's (Chase scene, until it restarts): specs stay apart from the level design. */
     setChaseThings(things: ChaseThing[]): void;
+    /** The hill's owl attacks in these open stretches instead of the map's (Game, until it restarts; M15 step 4). */
+    setOwlSky(zones: { x: number; y: number; width: number; height: number }[]): void;
+    /** Gusts blow in these zones instead of the map's (Game, until it restarts; M15 step 7). */
+    setWinds(zones: { x: number; y: number; width: number; height: number; dir: 1 | -1; power: number; offsetMs?: number }[]): void;
     /** Every text on screen now (visible, in a running scene, at least partly in view), with its box in game px (M10: do
      *  the texts fit?). */
     texts(): { scene: string; text: string; left: number; right: number; top: number; bottom: number }[];
@@ -364,11 +405,11 @@ export function installTestApi (game: Phaser.Game): void
                     spriteX: p.sprite.x, spriteY: p.sprite.y,
                     dying: p.dying, invulnerable: p.invulnerable, awaitingRelease: p.awaitingRelease,
                     big: p.big, spriteScale: p.sprite.scaleX,
-                    climbing: p.climbing, climbKind: p.climbingOn?.kind ?? null, sliding: p.slideAngle !== null,
+                    climbing: p.climbing, climbKind: p.climbingOn?.kind ?? null, wind: p.wind, sliding: p.slideAngle !== null,
                     spriteAlpha: p.sprite.alpha, spriteAngle: p.sprite.angle
                 } : null,
                 level: map ? { width: map.widthInPixels, height: map.heightInPixels } : null,
-                camera: cam ? { scrollX: cam.scrollX, scrollY: cam.scrollY, width: cam.width, height: cam.height } : null,
+                camera: cam ? { scrollX: cam.scrollX, scrollY: cam.scrollY, width: cam.width, height: cam.height, leadY: cam.followOffset.y } : null,
                 deaths: state.deaths,
                 lives: state.lives,
                 coins: state.coins,
@@ -400,9 +441,31 @@ export function installTestApi (game: Phaser.Game): void
                     harmful: g.boss.harmful, vulnerable: g.boss.logic.vulnerable, frame: Number(g.boss.sprite.frame.name), markVisible: g.boss.markVisible,
                     arena: { ...g.arena }, closed: g.arenaClosed, cameraLocked: g.cameraLocked
                 } : null,
+                owlStrike: g?.owlStrike ? (() => {
+                    const o = g.owlStrike.logic;
+                    return {
+                        phase: o.phase, x: o.x, y: o.y, target: { ...o.target }, dir: o.dir, elapsedMs: o.elapsedMs, harmful: o.harmful,
+                        shown: o.shown, markVisible: g.owlStrike.markVisible, scared: o.scared, struck: o.struck, gaveUp: o.gaveUp,
+                        arrow: g.owlStrike.arrow ? { ...g.owlStrike.arrow } : null,
+                        zones: g.owlSky.map(z => ({ x: z.x, y: z.y, width: z.width, height: z.height })),
+                        covers: g.covers.map(z => ({ x: z.x, y: z.y, width: z.width, height: z.height })),
+                        art: (() => {
+                            const sp = g.owlStrike.sprite;
+                            return { frame: sp.visible ? Number(sp.frame.name) : null, scale: sp.scaleX, depth: sp.depth, flipX: sp.flipX, rotation: sp.rotation, alpha: sp.alpha, eyes: g.owlStrike.eyes.visible };
+                        })()
+                    };
+                })() : null,
+                winds: g?.winds.map(w => ({
+                    x: w.rect.x, y: w.rect.y, width: w.rect.width, height: w.rect.height, dir: w.dir, power: w.power,
+                    phase: w.gust.phase, elapsedMs: w.gust.elapsedMs, strength: w.gust.strength,
+                    streaks: w.streaks.getAliveParticleCount(), leaves: w.leaves.getAliveParticleCount()
+                })) ?? [],
+                props: g?.props.map(({ name, image }) => ({ name, key: image.texture.key, x: image.x, y: image.y, front: image.depth === DEPTH.FOREGROUND })) ?? [],
+                coverArt: g?.coverArt.map(({ image }) => ({ key: image.texture.key, x: image.x, y: image.y, alpha: image.alpha })) ?? [],
                 timeMs: state.timeMs,
-                parallax: g?.parallax.layers.map(({ sprite, def }) => ({ key: def.key, factor: def.factor, offsetX: sprite.tilePositionX, tint: sprite.tintTopLeft, alpha: sprite.alpha })) ?? [],
-                dawn: g && (g.parallax.sunY !== null) ? { progress: g.parallax.progress, sunY: g.parallax.sunY } : null,
+                parallax: g?.parallax.layers.map(({ sprite, def, fill }) => ({ key: def.key, factor: def.factor, offsetX: sprite.tilePositionX, tint: sprite.tintTopLeft, alpha: sprite.alpha, y: sprite.y, fillY: fill?.y ?? null })) ?? [],
+                skyColor: cam ? '#' + cam.backgroundColor.color.toString(16).padStart(6, '0') : null,
+                dawn: g && (g.parallax.sunY !== null || g.parallax.followsProgress) ? { progress: g.parallax.progress, sunY: g.parallax.sunY } : null,
                 parallaxListeners: cam?.listenerCount(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE) ?? 0,
                 effects: g && p ? { particles: g.effects.particles, catScaleX: p.sprite.scaleX, catScaleY: p.sprite.scaleY, shaking: cam!.shakeEffect.isRunning } : null,
                 sfx: [...sfxLog],
@@ -435,12 +498,14 @@ export function installTestApi (game: Phaser.Game): void
                 toads: (g?.toads ?? []).map(t => ({ x: t.x, y: t.y, phase: t.phase, reach: t.tongue.reach, tip: t.tongue.tip(t.mouth), gone: t.gone, scared: t.scared })),
                 glows: (g?.glows ?? []).map(m => ({ x: m.x, y: m.y, phase: m.logic.phase, strength: m.logic.strength })),
                 checkpointGlow: g?.checkpoints.map(c => c.glowing) ?? [],
-                firefly: g?.firefly ? (f => ({ x: f.x, y: f.y, phase: f.phase, radius: f.radius, flashing: f.flashing, path: f.path, dark: f.dark, caught: f.caught, stunned: f.stunnedNow }))(g.firefly.logic) : null,
+                firefly: g?.firefly ? (f => ({ x: f.x, y: f.y, phase: f.phase, radius: f.radius, flashing: f.flashing, path: f.path, dark: f.dark, caught: f.caught, stunned: f.stunnedNow, fade: f.fade }))(g.firefly.logic) : null,
                 hollows: g?.hollows.map(h => ({ x: h.opening.x, y: h.opening.y, shown: h.logic.shown })) ?? [],
                 swarm: g?.swarm ? { arrived: g.swarm.logic.arrived, gathered: g.swarm.logic.gathered, lift: g.swarm.logic.lift, dots: g.swarm.logic.dots().length } : null,
                 nightStrength: g?.darkness ? g.darkness.strength : null,
                 web: g?.web ? { torn: g.web.torn, x: g.web.catchAt.x, catchY: g.web.catchAt.y, box: g.web.box } : null,
-                birds: (g?.perchBirds ?? []).map(b => ({ id: b.id, phase: b.logic.phase, x: b.logic.x, y: b.logic.y, facing: b.logic.facing, visible: b.sprite.visible })),
+                birds: (g?.perchBirds ?? []).map(b => ({ id: b.id, phase: b.logic.phase, x: b.logic.x, y: b.logic.y, facing: b.logic.facing, visible: b.sprite.visible, wait: b.wait?.phase ?? null })),
+                hilltopOwl: g?.hilltopOwl ? { phase: g.hilltopOwl.logic.phase, x: g.hilltopOwl.logic.x, y: g.hilltopOwl.logic.y, frame: g.hilltopOwl.frame, facing: g.hilltopOwl.facing, visible: g.hilltopOwl.sprite.visible } : null,
+                smoke: g?.smoke ? { on: g.smoke.on, particles: g.smoke.emitter.getAliveParticleCount(), depth: g.smoke.emitter.depth, scrollFactorX: g.smoke.emitter.scrollFactorX } : null,
                 ending: ending?.sys.isActive() ? { lines: [...ending.lines], credits: ending.creditsShown } : null,
                 story: story?.sys.isActive() ? story.info : null,
                 totalTimeMs: state.totalTimeMs,
@@ -503,6 +568,8 @@ export function installTestApi (game: Phaser.Game): void
         playCutscene: (id, steps) => gameScene().startCutscene(id, steps ?? CUTSCENES[id]),
         stumble: () => chaseScene().stumble(),
         setChaseThings: things => chaseScene().setThings(things),
+        setOwlSky: zones => gameScene().setOwlSky(zones),
+        setWinds: zones => gameScene().setWinds(zones),
         audio: () => {
             const cache = window.__game!.game.cache.audio;
             const lengths: Record<string, number> = {};

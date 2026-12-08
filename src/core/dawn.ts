@@ -8,6 +8,13 @@ export function levelProgress (scrollX: number, maxScroll: number): number
     return Math.min(1, Math.max(0, scrollX / maxScroll));
 }
 
+/** How high up the level the camera is, 0 at the bottom … 1 at the top (a tall level: the hill's first light, M15). */
+export function heightProgress (scrollY: number, maxScrollY: number): number
+{
+    if (maxScrollY <= 0) return 0;
+    return Math.min(1, Math.max(0, 1 - scrollY / maxScrollY));
+}
+
 /** Ease in and out (0..1 → 0..1). */
 export function smoothstep (t: number): number
 {

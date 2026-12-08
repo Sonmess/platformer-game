@@ -61,7 +61,8 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
   (`cat-climb`) — textový pixel art v `tools/sprites.mjs`, ako ostatné postavy.
 - **Obloha za súmraku** (`parallax/dusk-sky.png`) — vrstva kreslená procedurálne skriptom `tools/parallax.mjs`; v leveli 3
   ju dopĺňajú vrstvy lesa Tall Forest, len tónované. Bez cudzej licencie, patrí projektu.
-- **Rekvizity za svitania** (`dawn/`: sova z boku (boss, aj spiaca na konci levelu 1), balvan s puklinou, chalúpka, plôtik a mačacia miska s parou) — kreslené procedurálne pre tento projekt skriptom
+- **Rekvizity za svitania** (`dawn/`: sova z boku (boss, aj spiaca na konci levelu 1, od M15 aj v strmhlavom lete s pazúrmi a ako
+  tmavá silueta v diaľke), oči sovy na šípke pri okraji obrazovky (`owl-eyes.png`, M15), balvan s puklinou, chalúpka, plôtik a mačacia miska s parou) — kreslené procedurálne pre tento projekt skriptom
   `tools/dawn.mjs`; bez cudzej licencie, patria projektu. Zvuky strmhlavého letu sovy a dverí chalúpky (`sfx/screech`, `sfx/door`, `sfx/door-shut`) zo `tools/sfx.mjs`.
 - **Terén a dosky za svitania** (`tiles/dawn.png`, `tiles/crumble-dawn.png`) — prefarbené vlastné dlaždice, skript
   `tools/tiles.mjs`; bez cudzej licencie, patria projektu.
@@ -73,6 +74,11 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
   (dutina tmavá aj zlato presvietená) a
   portrét svetlušky do dialógov v `night/` zo
   `tools/night.mjs` — kreslené procedurálne pre tento projekt; bez cudzej licencie, patria projektu.
+- **Výstup do kopca** (M15): terén „vrstvená skala s trávou“ a červenkasté prepadávacie plošiny sute (`tiles/hill.png`,
+  `tiles/crumble-hill.png`) zo `tools/tiles.mjs`; vysoké pozadie (`parallax/hill-sky.png` nočná obloha nad hrebeňmi,
+  `hill-sky-dawn` prvé svetlo, `hill-far` dolina s riekou a hmlou, `hill-mid` svahy so smrekmi, `hill-near` balvany a vres)
+  zo `tools/parallax.mjs`; rekvizity v `hill/` (suchý strom na vrchu, balvany, vres, suchá tráva, smrek nad úkrytom) zo
+  `tools/hill.mjs` — kreslené procedurálne pre tento projekt; bez cudzej licencie, patria projektu.
 - **Pozadie jaskyne** (`parallax/cave-back.png`, `cave-far`, `cave-mid`, `cave-near`) — vrstvy kreslené procedurálne
   pre tento projekt skriptom `tools/parallax.mjs`; PNG generuje `node tools/parallax.mjs`. Bez cudzej licencie, patrí projektu.
 - **Plavba po rieke** (`river/`: lodička s mačkou, kameň, kmeň, bója, stromy, ker, trstina, mólo, bobor, stĺpik na priviazanie, bobor na brehu, srnka, sova) — kreslené
@@ -82,13 +88,13 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
 - **Východ z jaskyne** (`exit/exit-arch.png`, dnes nepoužitý), **tmavé ústie hlbšie do jaskyne so stopami pazúrov** na konci
   levelu 2 (`exit/exit-tunnel.png`), **ústie jaskyne** na začiatku lesa za súmraku (`exit/exit-caveMouth.png`),
   **okraj hustého lesa** na jeho konci (`exit/exit-woods.png`, M14), **jazero s lodičkou** (`exit/exit-lake.png`, do M14 na konci
-  lesa za súmraku, od M14 na konci noci) a **mólo s lodičkou** na začiatku svitania
-  (`exit/exit-jetty.png`), **skala s malým otvorom** na konci levelu 1 (`exit/exit-hole.png`), **starý strom sovy**
+  lesa za súmraku, od M14 na konci noci), **mólo s lodičkou** na začiatku výstupu do kopca (`exit/exit-jetty.png`, do M15
+  na začiatku svitania), **svah kopca s chodníkom** na začiatku svitania (`exit/exit-hilltop.png`, M15), **skala s malým otvorom** na konci levelu 1 (`exit/exit-hole.png`), **starý strom sovy**
   (`exit/owl-tree.png`) a **skalná šmykľavka z tunela** na začiatku levelu 2 (`exit/cave-slide.png`) — kreslené procedurálne pre tento projekt skriptom
   `tools/exit.mjs` (ďalšie dva návrhy oblúka sa dajú vyrobiť tým istým skriptom); bez cudzej licencie, patria projektu.
-- **Zvukové efekty** (`sfx/`: skok, dopad, pierko, život späť, klbko (nafúknutie / zmenšenie), ohnisko, smrť, cieľ, mňau, švihnutie pazúrikmi, útek nepriateľa, syčanie a striekanie jedu hadíka, chytenie a šplhanie, uvoľnenie a rozbitie stalaktitu, objavenie tajnej miestnosti, zlatá rybička, pišťanie netopiera, vystrašenie, praskanie a zrútenie plošiny, koniec hry, skok a šplechnutie lodičky, náraz, zvonček bóje, pád z vodopádu a dopad, štebot a ponor bobra, žblnkanie víru, prasknutie povrazu, oňuchávanie ježka, hryzenie bobra, pitie srnky, húkanie sovy, čvirikanie modrého vtáčika, hlas mačky, sovy, sojky a medveďa v dialógoch, chrápanie medveďa, kamienok, šuchot krídel kŕdľa netopierov, kvapka vody, cvakanie mačky na vtáčika, šmýkanie po skale a otriasanie srsti, dupot a revanie medveďa, zakopnutie mačky, náraz do balvana, šmýkanie v mokrom žľabe, zrútenie stropu, dopad kameňa, zvonček a zablikanie svetlušky, jej zhasnutie, kvákanie a jazyk ropuchy, cupkanie a spustenie pavúka, mory, rozžiarenie húb, roztrhnutie pavučiny, hlas svetlušky v dialógoch, prílet roja svetlušiek, kliknutia v menu) — 8-bitové zvuky syntetizované pre tento
+- **Zvukové efekty** (`sfx/`: skok, dopad, pierko, život späť, klbko (nafúknutie / zmenšenie), ohnisko, smrť, cieľ, mňau, švihnutie pazúrikmi, útek nepriateľa, syčanie a striekanie jedu hadíka, chytenie a šplhanie, uvoľnenie a rozbitie stalaktitu, objavenie tajnej miestnosti, zlatá rybička, pišťanie netopiera, vystrašenie, praskanie a zrútenie plošiny, koniec hry, skok a šplechnutie lodičky, náraz, zvonček bóje, pád z vodopádu a dopad, štebot a ponor bobra, žblnkanie víru, prasknutie povrazu, oňuchávanie ježka, hryzenie bobra, pitie srnky, húkanie sovy, čvirikanie modrého vtáčika, hlas mačky, sovy, sojky a medveďa v dialógoch, chrápanie medveďa, kamienok, šuchot krídel kŕdľa netopierov, kvapka vody, cvakanie mačky na vtáčika, šmýkanie po skale a otriasanie srsti, dupot a revanie medveďa, zakopnutie mačky, náraz do balvana, šmýkanie v mokrom žľabe, zrútenie stropu, dopad kameňa, zvonček a zablikanie svetlušky, jej zhasnutie, kvákanie a jazyk ropuchy, cupkanie a spustenie pavúka, mory, šum krídel sovy pri prelete, vánok a nápor vetra na hrebeni, rozžiarenie húb, roztrhnutie pavučiny, hlas svetlušky v dialógoch, prílet roja svetlušiek, kliknutia v menu) — 8-bitové zvuky syntetizované pre tento
   projekt skriptom `tools/sfx.mjs`; súbory .ogg + .mp3 generuje `node tools/sfx.mjs` (cez `tools/encode.mjs`). Bez cudzej licencie, patrí projektu.
-- **Hudba** (`music/forest`, `cave`, `dusk`, `night` (s cvrčkami), `river`, `dawn`, `boss`, `chase`, `title` a `ending`, každá ako .ogg aj .mp3) — pokojné 8-bitové slučky (~30 s) skomponované pre tento projekt v
+- **Hudba** (`music/forest`, `cave`, `dusk`, `night` (s cvrčkami), `river`, `hill` (s vetrom), `dawn`, `boss`, `chase`, `title` a `ending`, každá ako .ogg aj .mp3) — pokojné 8-bitové slučky (~30 s) skomponované pre tento projekt v
   `tools/music.mjs`; súbory .ogg + .mp3 generuje `node tools/music.mjs` (cez `tools/encode.mjs`, kódovač `wasm-media-encoders`, MIT,
   len ako nástroj pri vývoji). Bez cudzej licencie, patrí projektu.
 

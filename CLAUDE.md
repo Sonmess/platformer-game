@@ -20,7 +20,8 @@ levels and short scenes inside levels; ADR 0018) complete (2026-12-05; the playt
 cave and the dusk forest, the cat running toward the viewer with a bear behind, the slide into the depths and the cave-in;
 ADR 0019) complete (2026-12-06; the playtest of the whole game is still to come). Milestone 14 (the night in the deep woods: a new
 level 5 between the dusk forest and the river, pitch dark under the canopy, a firefly lights the way; ADR 0020) complete
-(2026-12-06; the playtest of the whole game is still to come). Other ideas are in `docs/backlog.md`. Checklists in
+(2026-12-06; the playtest of the whole game is still to come). Milestone 15 (up the hill at first light: a new, tall
+level 7 between the river and the dawn, the owl attacking from afar, wind on the ridge; ADR 0021) complete (2026-12-08; the playtest of the whole game is still to come). Other ideas are in `docs/backlog.md`. Checklists in
 `docs/gameplan.md`.
 
 ## Stack
@@ -136,7 +137,7 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
 - The game boots into the `Title` scene; level specs open `/?play` (dev-only, handled in `Preload`) to start
   straight in `Game` (level 1; `/?play=2` = level 2, `/?play=dusk` = the level of that id). Only `boot.spec.ts` and
   `title.spec.ts` open `/`.
-- Level ids (M13): every `LevelDef` has an `id` (`LEVEL_ORDER`: forest · cave · bear · dusk · night · river · dawn; a unit test keeps
+- Level ids (M13): every `LevelDef` has an `id` (`LEVEL_ORDER`: forest · cave · bear · dusk · night · river · hill · dawn; a unit test keeps
   `LEVELS` in that order); `levelOf(id)` = its number. Story data (`STORY.SCENES` `before` / `backdrop`, `STORY_SETS`) and
   specs name levels by id (`landmarks(levelOf('dusk'))`, `?play=river`), never by a bare number 3+, so a level put in
   between shifts nothing. Map / route keys did not move (`level3` = the dusk map, `level4` = the river route, `level5` = the
@@ -146,7 +147,7 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
 - The night in the deep woods (M14, ADR 0020): level 5 (`id` 'night', map key `night` = `src/levels/night.json`, treasure
   ids `night:<n>`), a platform level played in `Game`; `PROGRESS.INSERTED` version 3 (at 5) moves saves of the river / dawn on.
   Step 1 was a greybox map; the darkness, the firefly and the night's creatures came in later steps, its own look and
-  sound in step 9, the real map in step 11. `route.spec` groups: level 5 = the night, level 6 = the river, level 7 = the dawn.
+  sound in step 9, the real map in step 11. `route.spec` groups: level 5 = the night, level 6 = the river, level 8 = the dawn (M15).
   The level (step 11): `node tools/night-map.mjs` writes `src/levels/night.json` (the layout lives in the script; edit it
   there and run it again): 220 cols, checkpoints 38, 76, 116, 150, 186; A 0–37 web, pit 21–23, ledge 27–30 row 12, spider
   33.5 · B toads 46 / 71, pit 50–53, hedgehog 55–60, ledges 63–64 row 12 and 66–69 row 9 · C spiders 81.5 (over pit 80–83),
@@ -226,6 +227,85 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   undimmed); `respawnPlayer()` resets them. Events `moths:swarm|scatter`; test API `moths`; `tests/unit/moths.test.ts`,
   `tests/e2e/moths.spec.ts`. The night's swarm is at col 154.5 row 11 (night specs that measure the firefly's light
   keep more than `LEASH_PX` from it).
+- Up the hill (M15, ADR 0021): level 7 (`id` 'hill', map key `hill` = `src/levels/hill.json`, written by
+  `node tools/hill-map.mjs` (the layout lives in the script), treasure ids `hill:<n>`), a platform level played in `Game`
+  between the river and the dawn (8); `PROGRESS.INSERTED` version 4 (at 7) moves saves of the dawn on. The map (step 10,
+  150 × 63, checkpoints 45, 71, 78, 113, 126; nothing kills but the owl and the snake): A 0–44 jetty, foot (flat cols 8–29,
+  row 61), two steps under spruces · B 45–65 hedgehog 47–51, trunk col 53, the clearing (row 50, owl zone, spruce), vine
+  col 65 · C 66–78 the rock wall: vine col 67, ledges rows 39 / 33, the crack (secret, entrance left) to the fish, thick
+  overhang rows 27–30, lift cols 65–66 · D 79–113 crumbles over 87–90, zigzag ledges, yarn col 99, snake 105–109 · E
+  114–125 steps to the ridge (spruce, owl) · F 126–149 the ridge (owl, wind 128–144 over shallow gaps), scene, goal 145–147.
+  `route.spec` "level 7 (the hill)" (seven tests; bot `guard(on)` meows at every owl warning); `levels.spec` restarts it 10× from the results. Tall (step 2): `PlatformLevelDef.tall` → `CameraRig` leads vertically
+  (`verticalLead()` in `src/core/tall.ts`, `CAMERA.TALL`: a little up on the ground, more while climbing / rising, down
+  while falling fast; test API `camera.leadY`), `Parallax.setVerticalRange()` sinks each layer by `factorY` of the
+  camera's climb (`layerOffsetY()`; its fill below moves along; test API `parallax[].y` / `fillY`), and the dawn follows
+  the height (`setProgressRange(maxScrollY, 'y')`, `heightProgress()` in dawn.ts) with `skyColorTo` blending the camera's
+  background (test API `skyColor`, `dawn` also without a sun). `tests/unit/tall.test.ts`,
+  `tests/e2e/tall.spec.ts`.
+  The landing (step 3): the hill starts on the jetty (`entrance-jetty`, `at: 'mapStart'`; map 150 × 63, cols 0–7 one row
+  of planks, spawn x 72); opening `hill-landing` (`['new', 'next']`): `place` boat → jump to spawn → cue `firefly-bye`
+  (`Firefly.unperch()` off the Tiled `place` `lantern`) → lines `fireflyBye` / `catThanksFirefly` → cue `firefly-home`
+  (`leave()` toward `place` `firefly-home`; event `firefly:leave`, sfx chime) → bird `hill-start` chirps and flies off →
+  cue `owl-far` (`owl:hoot`) → line `hillHigh`. `PlatformLevelDef.firefly: 'farewell'`: the firefly is perched on the
+  lantern only while the opening plays, otherwise (`?play`, a skip) `leave(…, true)` = gone at once; phases `leaving`
+  (`FIREFLY.LEAVE`, fades) and `gone` (no light, no flash, `snapTo` ignored); test API `firefly.fade`. The dawn starts on
+  the ground (cols 0–8 of level5.json solid, no `boat` place): entrance `exit-hilltop.png` (tools/exit.mjs `hilltop`, on
+  the floor, no `at`), opening `dawn-home` (sniff + `smellHome`, no boat; `jetty-home` is gone). Tests in
+  `levelscenes.spec`, `levels.spec`, `cutscene.test`, `firefly.test`.
+  The owl's attack (step 4): Tiled rectangles `owl-sky` (`LEVEL.OWL_SKY_TYPE`; on the map: cols 55–65 the clearing, 66–72
+  the wall, 115–125 the steps, 127–137 the ridge) → `src/entities/OwlStrike.ts` (greybox; not in `enemies`, no claw) over `OwlStrike` in
+  `src/core/owlStrike.ts` (pure: away → circling → warning → locked → swooping → leaving → resting; `aimPoint()` leads the
+  cat by `leadS` = LOCK + SWOOP/2 on the surface there (climbing: along the vine); `swoopAt()` a parabola from behind,
+  lowest at the target halfway; `sweptHits()` samples the way since the last step), tuning `OWL_STRIKE`.
+  `Game.updateOwlStrike()`: active = cat in a zone, in control, not in a scene; a hit = `killPlayer('owl')`; any meow =
+  `scare()` (warning / locked only); `respawnPlayer()` → `reset()` (away `RESPAWN_MS`). Events `owl:warn` (sfx hoot) |
+  `lock` | `strike` | `miss` | `scare` (`owl:swoop` is level 1's owl). Test API `owlStrike`, `setOwlSky(zones)` (specs put
+  their own zone over the flat foot, cols 8–29 row 61); landmarks `OWL_SKY`. Hill specs that stand in a zone longer
+  than `PAUSE_MS` get attacked: keep test spots out of them. `tests/unit/owlStrike.test.ts`, `tests/e2e/owlstrike.spec.ts`.
+  Cover (step 5): at the lock `StrikeInput.clear(from, to)` (Game: `lineClear()` over colliding ground tiles + Tiled
+  `cover` rectangles = `Game.covers`, spruces at `DEPTH.FOREGROUND` since step 8) checks the straight line from the swoop's
+  start (behind and above) to the target; blocked = `leaving` with `gaveUp`, event `owl:give-up` (sfx screech). On the map
+  (step 10): four covers (two at the foot outside the owl's zones, cols 57–63 in the clearing, 119–125 on the steps), the
+  overhang over the wall's second ledge (`owlstrike.spec` stands at col 71.5 row 33). The edge arrow:
+  `comingFrom` (swoop start while warning / locked, the owl while swooping) → `edgeArrow()` (view px, `ARROW_INSET_PX`),
+  a screen-fixed triangle; on the top edge it stands `ARROW_INSET_TOP_PX` down, under the HUD row (step 11; `owlstrike.spec`
+  checks it stays clear of the touch buttons). Test API `owlStrike.gaveUp`, `arrow`, `covers`; landmarks `COVERS`. `owlstrike.spec` has a
+  `patrol()` bot over the foot (turns at every lock / meows at every warning).
+  Look and sound (step 6): the boss's side owl sheet (tools/dawn.mjs) has two more frames at its end, `swoop` (9) and `far`
+  (10); `strikeLook()` (pure) picks frame / scale (`LOOK.FAR` 1 behind the terrain → `LOOK.NEAR` 2 in front after the lock) /
+  alpha by phase; the swoop tilts along its path (`TILT_MAX`); the edge arrow = `ASSETS.OWL_EYES` + a pointer. Sounds: `owl:warn`
+  → hoot, `owl:give-up` → screech, `owl:strike` → `whoosh` via `playNear` at its `target`. Test API `owlStrike.art`.
+  Wind (step 7): Tiled rectangles `wind` (`LEVEL.WIND_TYPE`; props `dir` 'left' | 'right', `power` px/s, `offset` ms) →
+  `src/entities/Wind.ts` (`WindZone`: streak and leaf particles in the part in view, more as the warning grows) over `Gust`
+  in `src/core/wind.ts` (pure: calm → warning → gust → fading, time carried over; `windPush()`: × `AIR_MULT` in the air, 0
+  while climbing), tuning `WIND`. `Game.updateWinds()` sets `Player.wind` (px/s) from the zone the cat's centre is in (0 in
+  a scene, dying, completed, on the way home); `Player.blow()` moves the body directly once per physics step (WORLD_STEP,
+  after the colliders: no momentum) unless `Game.windWall()` finds a colliding tile or the level's edge there. Events
+  `wind:warn` (sfx breeze) | `wind:gust` (sfx gust), at the zone's point nearest the view's centre. Test API `winds`,
+  `player.wind`, `setWinds(zones)` (specs put their own zone over the foot, cols 8–29; a zone with `offsetMs` just under
+  `CALM_MS` warns at once); landmarks `WINDS`. The ridge has shallow gaps (floor row 16) at cols 131–133 and 138–139 under the zone
+  (cols 128–144, blowing left). `tests/unit/wind.test.ts`, `tests/e2e/wind.spec.ts`.
+  Look and sound (step 8): tiles `hill` / `crumble-hill` (tools/tiles.mjs: layered rock under turf, reddish scree),
+  `HILL_PARALLAX` (tools/parallax.mjs `hill-sky` night over ridges, `hill-sky-dawn` fading in by height, its top = the dawn's
+  sky colour; `hill-far` valley + river + mist, `hill-mid` pine slopes, `hill-near` rocks and heather; drawn in first light,
+  `tint` darker at the foot → `tintTo`; screen-tall, no fills), music `AUDIO.HILL_MUSIC`. Props from `node tools/hill.mjs`
+  (→ `public/assets/own/hill/`, `HILL`): Tiled points `prop` (`LEVEL.PROP_TYPE`, name = art in `HILL.PROPS`, bool `front`)
+  → `placeProp()` in `src/entities/Props.ts`; each `cover` gets a spruce (`Cover`, art for a 7 × 3-tile zone standing on
+  its bottom, see-through while the cat's centre is inside). The dry tree (`dead-tree`) on the ridge at col 143 is where the
+  owl lands in step 9. Test API `props`, `coverArt`; landmarks `PROPS`; `tests/e2e/hilllook.spec.ts`.
+  The story (step 9): story scene `hill` before it (`StorySceneDef.lift` raises the backdrop's layers, `Parallax.lift()`:
+  a tall level's land sits low). Waiting birds: Tiled `bird` with bool `waits` + string `next` (`BIRD_PROP.WAIT`, pure
+  `BirdWait` / `flightMs()` in birdFlight.ts): it chirps once the cat is near and flies to the `next` bird's perch, which is
+  there only from then on (`PerchBird.next`; a bird named as a `next` starts away); bool `down` = `LEAVE_DOWN`. The
+  hilltop scene `hill-top` (Tiled `scene` cols 140–141, `landing`; place `summit`): the owl (`src/entities/HilltopOwl.ts`,
+  `BirdFlight` with `HILL.OWL`, Tiled point `owl-perch` = `LEVEL.OWL_PERCH_TYPE` on the dry tree, now col 143; cues
+  `owl-land` / `owl-hoot` (`owl:hoot`) / `owl-off`; faces the cat while perched), line `owlNotOver`, cue `smoke`
+  (`src/entities/ChimneySmoke.ts`, Tiled point `smoke` = `LEVEL.SMOKE_TYPE`, `HILL.SMOKE`: particles with the scroll
+  factor of `hill-far`, depth just over it, the point is where it shows with the camera at the right end), line
+  `chimneySmoke`, the bird `hill-top` in / chirp / off (down), walk into the goal (the level ends). The ridge drops
+  to row 16 at cols 148–149. Test API `hilltopOwl`, `smoke`, `birds[].wait`; landmarks `BIRDS`, `OWL_PERCH`, `SMOKE`;
+  `tests/e2e/hilltop.spec.ts`. Hill specs that walk near a waiting bird see it fly off. Hill specs that teleport up and read
+  the owl's circling height wait for the camera first (the owl circles near the view's top).
 - The bear's run (M13, ADR 0019): `ChaseLevelDef` (`kind: 'chase'`, route in `CHASE_ROUTES`, `src/levels/bear.json`),
   played in `src/scenes/Chase.ts` (`levelScene()` → 'Chase'); positions `x` across / `z` along as on the river, it reuses
   `steer()`, `keepOnRiver()` and `Hop`; tuning `CHASE`; pure logic `src/core/chase.ts`; events `chase:jump` / `chase:land`;
@@ -345,8 +425,8 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   test API `player.sliding`; `tests/e2e/slide.spec.ts`. The level's spawn (col 10) is where the cat lands.
   Seeds for levels 3–5 (step 9; no story scene before level 5, and level 3's opening has no line: the scene before it speaks):
   openings `dusk-arrive` (level 3: a `place` step puts the cat in the cave mouth, cue
-  `emerge` fades it in, cue `glint` sparkles the Tiled `glint` points → `story:glint`) and `jetty-home` (level 5: from the
-  boat, `sniff` cue + `cat-sniff`), both `['new', 'next']`; the dusk forest's Tiled `scene` `bird-woods` (col 184; `boat-bird` until M14). Named places:
+  `emerge` fades it in, cue `glint` sparkles the Tiled `glint` points → `story:glint`) and `dawn-home` (the dawn: `sniff` cue +
+  `cat-sniff`; from the boat as `jetty-home` until M15 step 3), both `['new', 'next']`; the dusk forest's Tiled `scene` `bird-woods` (col 184; `boat-bird` until M14). Named places:
   `goal`, `spawn` (`CUTSCENE.PLACE`) and Tiled `place` points by name. The blue bird in a level: Tiled point `bird` (name =
   id; bools `arrives`, `opening`) → `src/entities/PerchBird.ts` over `BirdFlight` (`src/core/birdFlight.ts`), cues
   `<id>:in|chirp|off` (`BIRD_PROP`). A scene whose last step walks / jumps into the goal ends with the level
@@ -493,7 +573,7 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   (`QUALITY`; sounds get `TAIL_PAD` silence, or Vorbis drops their last samples; loops come out sample-exact in OGG, while
   MP3 adds 1105 samples of encoder delay at the start plus padding). Types for the tests: `tools/encode.d.mts`.
   In `AUDIO` every `url` is a path without extension; Preload loads `audioUrls(url)` ([.ogg, .mp3] by `AUDIO.FORMATS`) and
-  Phaser picks the first the browser plays. No WAV ships; `tests/prod/build.spec.ts` checks that and the download size (under 6 MB since M14: 4.26 MB with seven levels, room for one more).
+  Phaser picks the first the browser plays. No WAV ships; `tests/prod/build.spec.ts` checks that and the download size (under 6 MB since M14: 4.26 MB with seven levels, 4.60 MB with eight after M15).
   MP3 loops (step 3): encode.mjs wraps each loop in `MP3_WRAP` samples of itself and writes every sound's window to
   `src/config/audio-trim.json` (`rate`, `mp3Delay`, per url `samples`/`preroll`/`postroll`); after loading, Preload calls
   `trimMp3Buffers()` (`src/systems/audioTrim.ts`), which cuts the exact sound out of each decoded MP3 (`mp3Start()` in
@@ -571,9 +651,8 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   water, `shore:splash`), deer (`RIVER.SHORE.*`). Owls (route `owl`, `owlLook()`, `owl:hoot`) and fireflies
   (`drawFireflies()`, denser where `busyZ` has nothing near) — step 8e.
 - Level 5 `src/levels/level5.json` "Svitanie" (M7, ADR 0013), the last level, 230 cols, `dawn` tile style. Built by a
-  generator script kept outside the repo (the JSON is the source of truth). Starts on the jetty (`entrance.at:
-  'mapStart'`: `exit-jetty.png` from `tools/exit.mjs`, anchored at the map's bottom-left, covers the one-row tiles at
-  cols 0–7 the cat stands on over the water). 0–37 hedgehog 20–28, pit 34–35; 38–73 hedgehog 41–49, pit 51–53, a crow up
+  generator script kept outside the repo (the JSON is the source of truth). Starts on the ground at the foot of
+  the hill (M15 step 3: `exit-hilltop.png` from `tools/exit.mjs` on the floor at the left edge; the jetty moved to the hill). 0–37 hedgehog 20–28, pit 34–35; 38–73 hedgehog 41–49, pit 51–53, a crow up
   and down at col 58, lift cols 63–64 (rows 8–14) up the cliff 65–80 (row 9); 74–111 three crumbles down (82, 85, 88),
   hedgehog 93–97, the boulder (cols 100–101 rows 13–14) in the mound 100–108 (row 12) with its room 102–105; 112–148 snake
   115–118, yarn 121.5, raft over pit 128–134, crow 140–146; 149–176 snake 151–154, hedgehog 165–171 under a crow, pit

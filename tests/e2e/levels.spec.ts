@@ -159,6 +159,63 @@ test('restarting the night from its results 10× yields an identical initial sta
     }
 });
 
+test('restarting the hill from its results 10× yields an identical initial state: the fish hidden, the bird waiting, the owl away, the summit empty', async ({ page }) => {
+    test.setTimeout(420_000);
+    const L = landmarks(levelOf('hill'));
+    const feet = (row: number) => row * TILE - PLAYER.HEIGHT / 2;
+    const snapshot = async () => {
+        const s = await state(page);
+        const o = s.owlStrike!;
+        return { levelNumber: s.levelNumber, player: s.player, deaths: s.deaths, lives: s.lives, coins: s.coins, coinsTotal: s.coinsTotal,
+            points: s.points, totalPoints: s.totalPoints, coinsLeft: s.coinsLeft, yarnsLeft: s.yarnsLeft, hud: s.hud,
+            checkpoint: s.checkpoint, crumbles: s.crumbles, platforms: s.platforms.length,
+            enemies: s.enemies.map(e => ({ kind: e.kind, scared: e.scared, harmful: e.harmful, gone: e.gone })),
+            treasures: { found: s.treasures.found, left: s.treasures.left }, secrets: s.secrets,
+            owl: { phase: o.phase, shown: o.shown, struck: o.struck, gaveUp: o.gaveUp, arrow: o.arrow },
+            winds: s.winds.map(w => ({ phase: w.phase, x: w.x, width: w.width })), playerWind: s.player!.wind,
+            birds: s.birds.map(b => ({ id: b.id, phase: b.phase, visible: b.visible, wait: b.wait, x: b.x, y: b.y })),
+            hilltopOwl: s.hilltopOwl, smoke: s.smoke?.on, firefly: s.firefly?.phase ?? null, cutscene: s.cutscene,
+            props: s.props.length, coverArt: s.coverArt.map(c => c.alpha), camera: s.camera, skyColor: s.skyColor,
+            music: { track: s.music.track, instances: s.music.instances }, listeners: s.listeners, parallax: s.parallax };
+    };
+    await page.goto('/?play=hill');
+    await playing(page);
+    await page.evaluate(() => window.__game!.wait(1200));
+    const first = await snapshot();
+    expect(first.firefly).toBe('gone');
+    expect(first.owl.phase).toBe('away');
+    const fish = L.TREASURES[0], yarn = L.YARNS[0], feather = L.FEATHERS[0], crumble = L.CRUMBLES[0];
+    const summit = L.SCENES.find(c => c.script === 'hill-top')!, wait1 = L.BIRDS.find(b => b.id === 'wait-1')!;
+    for (let i = 0; i < 10; i++) {
+        // Dirty the run: a feather, the bird sent on, the fish in the crack, the yarn ball, a crumble shaken, the owl's
+        // strike in the clearing (the big cat shrinks), then the hilltop scene (skipped: the owl gone, the smoke risen) ends the level.
+        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [feather.x, feather.y]);
+        await page.waitForFunction(() => window.__game!.getState().coins === 1);
+        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [wait1.x, feet(59)]);
+        await page.waitForFunction(() => window.__game!.getState().birds.find(b => b.id === 'wait-1')!.wait !== 'waiting');
+        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [fish.x, fish.y]);
+        await page.waitForFunction(() => window.__game!.getState().treasures.found === 1);
+        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [yarn.x, yarn.y]);
+        await page.waitForFunction(() => window.__game!.getState().player!.big);
+        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [crumble.x + crumble.width / 2, crumble.y - PLAYER.HEIGHT]);
+        await page.waitForFunction(() => window.__game!.getState().crumbles[0].phase !== 'solid');
+        await page.evaluate(() => window.__game!.release(['left', 'right', 'up', 'jump', 'meow']));
+        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [55.6 * TILE, feet(50)]);         // the clearing, not under its spruce (cols 57–63)
+        await page.waitForFunction(() => window.__game!.getState().owlStrike!.struck, null, { timeout: 30_000 });
+        await page.waitForFunction(() => !window.__game!.getState().player!.dying && window.__game!.getState().player!.onGround);
+        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [summit.x + TILE, summit.y - TILE]);
+        await page.waitForFunction(() => window.__game!.getState().cutscene !== null);
+        await page.evaluate(() => window.__game!.wait(600));
+        await page.evaluate(() => window.__game!.press(['back'], 50));       // skip it: it ends in the goal
+        await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
+        await page.evaluate(() => window.__game!.wait(700));                 // the results ignore keys for a moment
+        await page.evaluate(() => window.__game!.press(['replay'], 100));     // R: the same level again
+        await playing(page);
+        await page.evaluate(() => window.__game!.wait(1200));
+        expect(await snapshot(), `after restart ${i + 1}`).toEqual(first);
+    }
+});
+
 test('restarting the boat ride from its results 10× yields an identical start: moored, everything back in place', async ({ page }) => {
     test.setTimeout(300_000);
     const snapshot = async () => {
@@ -418,6 +475,32 @@ test('M14: Enter on the dusk forest\'s results starts the night in the deep wood
     await page.waitForFunction(n => window.__game!.getState().scene === 'River' && window.__game!.getState().levelNumber === n, RIVER);
 });
 
+test('M15: Enter on the river\'s results starts the hill (level 7) with the same lives; its goal leads on to the dawn (level 8)', async ({ page }) => {
+    const HILL = levelOf('hill'), DAWN = levelOf('dawn');
+    expect([levelOf('river') + 1, HILL + 1, DAWN]).toEqual([HILL, DAWN, LEVELS.length]);
+    await page.goto('/?play=river');
+    await page.waitForFunction(() => window.__game?.getState().river != null);
+    await page.evaluate(() => window.__game!.teleport(0, window.__game!.getState().river!.length - 10));
+    await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
+    await page.evaluate(ms => window.__game!.wait(ms), RESULTS.INPUT_DELAY_MS);
+    await page.keyboard.press('Enter');
+    await skipStory(page);
+    await playing(page);
+    let s = await state(page);
+    expect(s).toMatchObject({ levelNumber: HILL, levelName: levelDef(HILL).name, lives: 3, deaths: 0 });
+    expect(s.level).toMatchObject({ width: landmarks(HILL).LEVEL.width, height: landmarks(HILL).LEVEL.height });   // its own map
+    const goal = landmarks(HILL).GOAL;
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [goal.x, goal.y]);
+    await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
+    s = await state(page);
+    expect(s.levelNumber).toBe(HILL);
+    expect(s.finalScreen).toBe(false);
+    await page.evaluate(ms => window.__game!.wait(ms), RESULTS.INPUT_DELAY_MS);
+    await page.keyboard.press('Enter');
+    await skipStory(page);
+    await page.waitForFunction(n => window.__game!.getState().scene === 'Game' && window.__game!.getState().levelNumber === n, DAWN);
+});
+
 test('restarting the last level (the dawn) 10× (game over, then Enter) yields an identical start: the boulder whole, the fish back, the owl waiting', async ({ page }) => {
     test.setTimeout(480_000);
     const n = LEVELS.length;
@@ -492,11 +575,39 @@ test('restarting the last level (the dawn) 10× (game over, then Enter) yields a
     }
 });
 
-test('the dawn starts on the jetty where the boat is moored: its art fills the bottom-left corner, the cat stands on its planks', async ({ page }) => {
-    const n = LEVELS.findIndex(l => l.kind === 'platform' && l.sun) + 1;
+/** The entrance image of the level now playing: where it stands and how wide it is. */
+const entranceOf = (page: Page, key: string) => page.evaluate(k => {
+    const g = window.__game!.game.scene.getScene('Game') as unknown as { children: { list: { texture?: { key: string }; x: number; y: number; displayWidth: number }[] } };
+    const img = g.children.list.find(o => o.texture?.key === k);
+    return img ? { x: img.x, y: img.y, width: img.displayWidth } : null;
+}, key);
+
+test('the dawn starts on the ground at the foot of the hill the cat has just climbed (M15): the slope behind it, no water', async ({ page }) => {
+    const n = levelOf('dawn');
+    const def = LEVELS[n - 1] as PlatformLevelDef;
+    expect(def.entrance).toMatchObject({ key: 'entrance-hilltop' });
+    expect(def.entrance!.at).toBeUndefined();
+    await page.goto('/?play=dawn');
+    await playing(page);
+    const L = landmarks(n);
+    expect(await entranceOf(page, def.entrance!.key)).toMatchObject({ x: 0, y: L.SPAWN!.y });          // on the floor at the left edge
+    const s = await state(page);
+    expect(s.player!.y).toBeCloseTo(15 * TILE - PLAYER.HEIGHT / 2, 0);
+    // Solid ground under the start, two rows deep (the jetty over the water is gone): the cat walks left to the edge and stands.
+    await page.evaluate(() => window.__game!.hold(['left']));
+    await page.evaluate(() => window.__game!.wait(1200));
+    await page.evaluate(() => window.__game!.release(['left']));
+    const t = await state(page);
+    expect(t.player!.onGround).toBe(true);
+    expect(t.player!.x).toBeLessThan(2 * TILE);
+    expect(t.deaths).toBe(0);
+});
+
+test('the hill starts on the jetty where the boat is moored (M15; where the dawn used to start): its art fills the bottom-left corner, the cat stands on its planks', async ({ page }) => {
+    const n = levelOf('hill');
     const def = LEVELS[n - 1] as PlatformLevelDef;
     expect(def.entrance).toMatchObject({ at: 'mapStart' });
-    await page.goto(`/?play=${n}`);
+    await page.goto('/?play=hill');
     await playing(page);
     const L = landmarks(n);
     const entrance = await page.evaluate(key => {
@@ -507,7 +618,8 @@ test('the dawn starts on the jetty where the boat is moored: its art fills the b
     expect(entrance).toMatchObject({ x: 0, y: L.LEVEL.height });
     const s = await state(page);
     expect(s.player!.x).toBeLessThan(entrance!.width);                          // on the jetty, not yet on the bank
-    expect(s.player!.y).toBeCloseTo(15 * TILE - PLAYER.HEIGHT / 2, 0);
+    expect(s.player!.y).toBeCloseTo(L.SPAWN!.y - PLAYER.HEIGHT / 2, 0);
+    expect(L.SPAWN!.y).toBe(L.LEVEL.height - 2 * TILE);                         // one row of planks over the water, as the art wants
 });
 
 test('the dawn: the sky brightens, the forest warms and the sun rises as the cat gets through level 5', async ({ page }) => {

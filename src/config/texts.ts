@@ -19,7 +19,7 @@ export interface ControlRow
 }
 
 const sk = {
-    levels: { forest: 'Les', cave: 'Jaskyňa', bear: 'Útek pred medveďom', dusk: 'Les za súmraku', night: 'Noc v hustom lese', river: 'Plavba po rieke', dawn: 'Svitanie' },
+    levels: { forest: 'Les', cave: 'Jaskyňa', bear: 'Útek pred medveďom', dusk: 'Les za súmraku', night: 'Noc v hustom lese', river: 'Plavba po rieke', hill: 'Výstup do kopca', dawn: 'Svitanie' },
     hud: {
         MEOW_LABEL: 'X mňau',
         MEOW_LABEL_TOUCH: 'mňau'        // on a touch screen there is no X key: the meow has its button
@@ -47,7 +47,13 @@ const sk = {
         fireflyTogether: 'Tak si posvietime spolu!',
         fireflySwarm: 'Pozri, môj roj! Našla som ich!',
         catBoat: 'A dole pri jazere čaká lodička!',
-        fireflyLantern: 'Posvietim vám na cestu po rieke.'
+        fireflyLantern: 'Posvietim vám na cestu po rieke.',
+        // The hill's foot (M15 step 3): the firefly's goodbye, the hill and a far owl.
+        fireflyBye: 'Tu sa rozlúčime. Musím letieť späť k svojmu roju.',
+        catThanksFirefly: 'Ďakujem, že si mi svietila na cestu!',
+        hillHigh: 'Taký vysoký kopec… a niekde tam húka sova.',
+        owlNotOver: 'Húhú… dnes si mi ušla. Ale v lese za kopcom sa ešte stretneme!',
+        chimneySmoke: 'Dym z komína! Tam dole niekto býva…'
     } as Record<string, string>,
     story: {
         intro: [
@@ -64,6 +70,10 @@ const sk = {
         ] as readonly string[],
         river: [
             'Pri jazere čakala lodička. Vtáčik si na ňu sadol, akoby ju volal.'
+        ] as readonly string[],
+        hill: [
+            'Rieka sa upokojila a lodička tíško narazila na breh.',
+            'Nad ňou sa týčil vysoký kopec. Obloha za ním začínala blednúť.'
         ] as readonly string[],
         epilogue: [
             'Doma bola teplá miska a svetlo v okne.',
@@ -186,7 +196,7 @@ export type Texts = typeof sk;
 
 // Checked on every screen, computer and phone (M10 step 3).
 const en: Texts = {
-    levels: { forest: 'Forest', cave: 'Cave', bear: 'Bear Chase', dusk: 'Forest at Dusk', night: 'Deep Woods at Night', river: 'River Ride', dawn: 'Dawn' },
+    levels: { forest: 'Forest', cave: 'Cave', bear: 'Bear Chase', dusk: 'Forest at Dusk', night: 'Deep Woods at Night', river: 'River Ride', hill: 'Up the Hill', dawn: 'Dawn' },
     hud: {
         MEOW_LABEL: 'X meow',
         MEOW_LABEL_TOUCH: 'meow'
@@ -210,7 +220,12 @@ const en: Texts = {
         fireflyTogether: "Then let's light the way together!",
         fireflySwarm: 'Look, my swarm! I found them!',
         catBoat: "And there's a boat down by the lake!",
-        fireflyLantern: "I'll light your way down the river."
+        fireflyLantern: "I'll light your way down the river.",
+        fireflyBye: 'This is where we part. I must fly back to my swarm.',
+        catThanksFirefly: 'Thank you for lighting my way!',
+        hillHigh: 'Such a high hill… and an owl is hooting up there.',
+        owlNotOver: 'Hoo-hoo… you got away today. We will meet again in the woods!',
+        chimneySmoke: 'Smoke from a chimney! Someone lives down there…'
     },
     story: {
         intro: [
@@ -227,6 +242,10 @@ const en: Texts = {
         ],
         river: [
             'A little boat waited by the lake. The blue bird sat on it, as if calling.'
+        ],
+        hill: [
+            'The river grew calm. The little boat bumped softly into the shore.',
+            'Above it rose a tall hill. The sky behind it was beginning to pale.'
         ],
         epilogue: [
             'At home there was a warm bowl and a light in the window.',

@@ -58,12 +58,15 @@ const ellipse = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry)
 
 // ── The owl (the boss), from the side (24×24 frames, facing right, its feet on row 22): sitting, turning its head (a
 // blink), hooting (wings up, beak open), flying (2), scared (ruffled), stuck (talons dug into the ground after a dive,
-// wings up, dazed), hurt (eyes squeezed shut, feathers flying), asleep (level 1, M12) ────────────────────────────────────────────────
+// wings up, dazed), hurt (eyes squeezed shut, feathers flying), asleep (level 1, M12); M15 step 6 (the hill's owl): swooping
+// (wings swept back, talons thrust forward, eyes wide) and far (a dark silhouette gliding, wings spread, for circling high
+// in the background) ────────────────────────────────────────────────
 const OWL = { body: '#7a6a58', light: '#b8a488', dark: '#4a3e34', face: '#d8c8a8', eye: '#ffcf3a', pupil: '#120f18', beak: '#e0a040', wing: '#5e5044' };
 function sideOwl (kind)
 {
+    if (kind === 'far') return farOwl();
     const c = canvas(24, 24), O = OWL;
-    const flying = kind === 'fly0' || kind === 'fly1', cy = flying ? 12 : 13;
+    const swoop = kind === 'swoop', flying = kind === 'fly0' || kind === 'fly1' || swoop, cy = flying ? 12 : 13;
     // Body: an upright egg (lying forward in flight), barred breast on the front.
     for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
         const inBody = flying ? ellipse(x, y, 11, cy + 1, 8, 5) : ellipse(x, y, 11, cy + 2, 6, 8);
@@ -77,7 +80,7 @@ function sideOwl (kind)
     c.put(hx - 3, hy - 5, O.dark); c.put(hx - 3, hy - 4, O.body);
     const fx = turn ? hx : hx + 2;
     for (let y = hy - 3; y <= hy + 3; y++) for (let x = fx - 3; x <= fx + 3; x++) if (ellipse(x, y, fx, hy, 3.4, 3)) c.put(x, y, O.face);
-    const wide = kind === 'spot' || kind === 'scared';
+    const wide = kind === 'spot' || kind === 'scared' || swoop;
     if (turn) { c.put(fx - 1, hy - 1, O.dark); c.put(fx + 1, hy - 1, O.dark); }                 // a blink, looking at us
     else if (kind === 'hurt') { c.put(fx, hy - 1, O.dark); c.put(fx + 1, hy, O.dark); c.put(fx + 2, hy - 1, O.dark); }   // squeezed shut
     else if (kind === 'sleep') { c.put(fx, hy, O.dark); c.put(fx + 1, hy, O.dark); c.put(fx + 2, hy - 1, O.dark); }   // eyes shut, asleep (M12)
@@ -86,8 +89,10 @@ function sideOwl (kind)
         c.put(fx + 1, hy - 1, O.eye); c.put(fx + 1, hy, wide ? O.eye : O.pupil); if (wide) c.put(fx + 2, hy - 1, O.pupil);
     }
     c.put(fx + 3, hy + 1, O.beak); if (kind === 'spot') c.put(fx + 3, hy + 2, O.beak);
-    // Wings.
-    if (flying || kind === 'spot' || kind === 'stuck' || kind === 'hurt') {
+    // Wings (swept back and up in the swoop).
+    if (swoop) {
+        for (let k = 0; k < 9; k++) for (let j = 0; j < 3; j++) c.put(Math.round(11 - k * 0.9) + j, cy - 2 - k, j === 0 ? O.dark : O.wing);
+    } else if (flying || kind === 'spot' || kind === 'stuck' || kind === 'hurt') {
         const up = kind === 'fly0' || kind === 'spot' || kind === 'stuck' || kind === 'hurt';
         for (let k = 0; k < 9; k++) for (let j = 0; j < 3; j++) c.put(4 + k, up ? cy - 3 - k + j : cy + 1 + Math.floor(k / 2) + j, j === 0 ? O.dark : O.wing);
     } else {
@@ -97,8 +102,44 @@ function sideOwl (kind)
     if (kind === 'hurt') for (const [x, y] of [[2, 6], [21, 3], [1, 13], [22, 10], [4, 2], [19, 17]]) { c.put(x, y, O.light); c.put(x + 1, y, O.face); }
     if (kind === 'stuck') for (const [x, y] of [[7, 22], [8, 21], [16, 22], [17, 21], [6, 23], [18, 23], [10, 23], [14, 23]]) c.put(x, y, '#6a4a32');   // clods kicked up
     if (kind === 'stuck') for (const [x, y] of [[6, 1], [12, 0], [19, 1]]) { c.put(x, y, '#fff0a0'); c.put(x - 1, y + 1, '#ffd24a'); c.put(x + 1, y + 1, '#ffd24a'); c.put(x, y + 2, '#fff0a0'); }   // dazed: stars
-    // Feet gripping (sitting) or tucked (flying).
+    // Feet gripping (sitting) or tucked (flying); in the swoop thrust forward and down, talons open.
     if (!flying) for (const dx of [-1, 1]) { c.put(11 + dx * 2, 22, O.beak); c.put(12 + dx * 2, 22, O.beak); }
+    if (swoop) {
+        for (const [x, y] of [[13, 17], [14, 18], [15, 19], [16, 19]]) { c.put(x, y, O.light); c.put(x - 1, y, O.face); }
+        for (const [x, y] of [[17, 20], [18, 19], [17, 21], [16, 21], [19, 20]]) c.put(x, y, O.beak);
+    }
+    return outline(c);
+}
+
+/** The owl far off (M15 step 6): a dark silhouette gliding, wings spread wide, two eye glints (24×24, facing right). */
+function farOwl ()
+{
+    const c = canvas(24, 24), D = '#2a2230', E = '#ffcf3a';
+    for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) if (ellipse(x, y, 12, 13, 5, 3)) c.put(x, y, D);       // body
+    for (let y = 8; y < 16; y++) for (let x = 14; x < 22; x++) if (ellipse(x, y, 17, 11, 3.5, 3)) c.put(x, y, D);   // head
+    c.put(16, 8, D); c.put(15, 7, D);                                                                                // tuft
+    for (let k = 0; k < 10; k++) {                                                                                   // wings, spread and bent
+        const y = 11 - Math.round(Math.sin(k / 9 * Math.PI) * 3);
+        for (const x of [10 - k, 13 + Math.round(k * 0.3)]) if (x !== 13 + Math.round(k * 0.3) || k < 3) { c.put(x, y, D); c.put(x, y + 1, D); }
+    }
+    for (let k = 0; k < 8; k++) c.put(2 + k, 13 + (k % 2), D);                                                       // trailing feathers
+    for (let x = 4; x < 8; x++) c.put(x, 14, D);                                                                     // tail
+    c.put(18, 10, E); c.put(19, 11, E);
+    return outline(c);
+}
+
+/** The edge arrow's face (M15 step 6): owl eyes in the dark, a round head with tufts (14×12). */
+function owlEyes ()
+{
+    const c = canvas(14, 12), D = '#1e1826', R = '#4a3c4a', E = '#ffcf3a', P = '#120f18';
+    for (let y = 0; y < 12; y++) for (let x = 0; x < 14; x++) if (ellipse(x, y, 6.5, 6.5, 6.4, 5.2)) c.put(x, y, D);   // a round head
+    for (const [x, y] of [[1, 1], [2, 2], [12, 1], [11, 2]]) c.put(x, y, D);                                         // small tufts, slanted out
+    for (const cx of [3.5, 9.5]) for (let y = 3; y <= 9; y++) for (let x = 0; x < 14; x++) {                       // facial discs (rings)
+        const d = Math.hypot(x - cx, y - 6);
+        if (d > 2.2 && d <= 3.1) c.put(x, y, R);
+    }
+    for (const cx of [3, 9]) { c.put(cx, 5, E); c.put(cx + 1, 5, E); c.put(cx, 6, E); c.put(cx + 1, 6, P); }     // big golden eyes
+    c.put(6, 7, '#e0a040'); c.put(7, 7, '#e0a040'); c.put(6, 8, '#e0a040');                                       // the hooked beak
     return outline(c);
 }
 
@@ -230,7 +271,8 @@ function png ({ data, w: W, h: H })
 const OUT = process.argv[2] ?? 'public/assets/own/dawn';
 mkdirSync(OUT, { recursive: true });
 const ART = {
-    owl: sheet(['sit', 'turn', 'spot', 'fly0', 'fly1', 'scared', 'stuck', 'hurt', 'sleep'].map(sideOwl)),
+    owl: sheet(['sit', 'turn', 'spot', 'fly0', 'fly1', 'scared', 'stuck', 'hurt', 'sleep', 'swoop', 'far'].map(sideOwl)),
+    'owl-eyes': owlEyes(),
     boulder: sheet([boulder(0), boulder(1), boulder(2)]),
     cottage: sheet([cottage(false), cottage(true)]),
     fence: fence(),

@@ -181,11 +181,28 @@ test('going on from the night in the deep woods to the boat ride crossfades to t
     expect(await isPlaying(page, NIGHT_MUSIC.key)).toBe(false);
 });
 
-test('going on from the boat ride to the dawn crossfades to the morning loop, and the boat song stops', async ({ page }) => {
-    const { RIVER_MUSIC, DAWN_MUSIC } = AUDIO;
+test('going on from the boat ride to the hill crossfades to the hill\'s loop, and the boat song stops', async ({ page }) => {
+    const { RIVER_MUSIC } = AUDIO, HILL_MUSIC = levelDef(levelOf('hill')).music;
     await page.goto('/?play=river');
     await page.waitForFunction(() => window.__game?.getState().river != null);
     await page.evaluate(() => window.__game!.teleport(0, window.__game!.getState().river!.length - 10));
+    await waitForScene(page, 'LevelComplete');
+    await wait(page, RESULTS.INPUT_DELAY_MS);
+    await page.keyboard.press('Enter');
+    await skipStory(page);
+    await page.waitForFunction(n => window.__game!.getState().levelNumber === n && window.__game!.getState().scene === 'Game', levelOf('hill'));
+    expect(await music(page)).toMatchObject({ track: HILL_MUSIC.key, playing: true, instances: 1 });
+    await wait(page, AUDIO.MUSIC_FADE_MS + 300);
+    expect(await music(page)).toMatchObject({ track: HILL_MUSIC.key, fading: false, volume: HILL_MUSIC.volume, instances: 1 });
+    expect(await isPlaying(page, RIVER_MUSIC.key)).toBe(false);
+});
+
+test('going on from the hill to the dawn crossfades to the morning loop, and the hill\'s loop stops', async ({ page }) => {
+    const { DAWN_MUSIC } = AUDIO, HILL_MUSIC = levelDef(levelOf('hill')).music;
+    const top = landmarks(levelOf('hill')).GOAL;
+    await page.goto('/?play=hill');
+    await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [top.x, top.y]);
     await waitForScene(page, 'LevelComplete');
     await wait(page, RESULTS.INPUT_DELAY_MS);
     await page.keyboard.press('Enter');
@@ -194,7 +211,7 @@ test('going on from the boat ride to the dawn crossfades to the morning loop, an
     expect(await music(page)).toMatchObject({ track: DAWN_MUSIC.key, playing: true, instances: 1 });
     await wait(page, AUDIO.MUSIC_FADE_MS + 300);
     expect(await music(page)).toMatchObject({ track: DAWN_MUSIC.key, fading: false, volume: DAWN_MUSIC.volume, instances: 1 });
-    expect(await isPlaying(page, RIVER_MUSIC.key)).toBe(false);
+    expect(await isPlaying(page, HILL_MUSIC.key)).toBe(false);
 });
 
 // M11 step 4: only the title's theme loads before the title; the levels' music follows in the background.

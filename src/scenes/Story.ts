@@ -110,6 +110,7 @@ export class Story extends Scene
             const back = levelDef(this.def.backdrop) as PlatformLevelDef;
             this.backdrop = new Parallax(this, back.parallax, back.skyColor, back.sun);
             if (this.def.dawnProgress !== undefined) this.backdrop.applyProgress(this.def.dawnProgress);
+            if (this.def.lift) this.backdrop.lift(this.def.lift);
         }
 
         const { BAND } = STORY;

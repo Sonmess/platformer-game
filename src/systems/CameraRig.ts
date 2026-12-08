@@ -1,20 +1,32 @@
 import Phaser from 'phaser';
 import { CAMERA } from '../config/constants';
 import { approach } from '../core/math';
+import { verticalLead } from '../core/tall';
 import type { Player } from '../entities/Player';
 
-/** Follows the player with a deadzone, level bounds and a smoothed look-ahead; can lock onto an arena (the boss fight). */
+/**
+ * Follows the player with a deadzone, level bounds and a smoothed look-ahead; can lock onto an arena (the boss fight). In a
+ * tall level (M15) it also leads vertically: more above the cat while it climbs, more below while it falls (CAMERA.TALL).
+ */
 export class CameraRig
 {
     /** Locked onto an arena (the view stays on it while the cat moves inside). */
     locked = false;
 
-    constructor (private readonly camera: Phaser.Cameras.Scene2D.Camera, private readonly player: Player, private readonly bounds: { width: number; height: number })
+    constructor (private readonly camera: Phaser.Cameras.Scene2D.Camera, private readonly player: Player, private readonly bounds: { width: number; height: number }, private readonly tall = false)
     {
         camera.setBounds(0, 0, bounds.width, bounds.height);
         camera.startFollow(player, true, CAMERA.lerpX, CAMERA.lerpY);
         camera.setDeadzone(CAMERA.deadzoneW, CAMERA.deadzoneH);
-        camera.setFollowOffset(-player.facing * CAMERA.lookAhead, 0);
+        camera.setFollowOffset(-player.facing * CAMERA.lookAhead, this.leadY());
+    }
+
+    /** How far above the cat the view wants to centre (0 unless the level is tall). */
+    private leadY (): number
+    {
+        if (!this.tall) return 0;
+        const body = this.player.body as Phaser.Physics.Arcade.Body;
+        return verticalLead({ climbing: this.player.climbing, onGround: this.player.onGround, vy: body.velocity.y }, CAMERA.TALL);
     }
 
     /** Stay where it is (the death animation plays in place; the cat may be falling off the screen). */
@@ -36,6 +48,7 @@ export class CameraRig
     {
         const offset = this.camera.followOffset;
         offset.x = -this.player.facing * CAMERA.lookAhead;
+        offset.y = this.leadY();
         this.camera.centerOn(this.player.x - offset.x, this.player.y - offset.y);
     }
 
@@ -81,5 +94,6 @@ export class CameraRig
         const target = -this.player.facing * CAMERA.lookAhead;
         const offset = this.camera.followOffset;
         offset.x = approach(offset.x, target, CAMERA.lookAheadRate, deltaMs);
+        if (this.tall) offset.y = approach(offset.y, this.leadY(), CAMERA.TALL.RATE, deltaMs);
     }
 }

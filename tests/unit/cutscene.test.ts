@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { ASSETS, BIRD_PROP, CHASE, CUTSCENE, CUTSCENES, LEVEL, LEVELS, ANIM, SPEAKERS, levelDef, levelOf, WEB } from '../../src/config/constants';
+import { ASSETS, BIRD_PROP, CHASE, CUTSCENE, CUTSCENES, HILL, LEVEL, LEVELS, ANIM, SPEAKERS, levelDef, levelOf, WEB } from '../../src/config/constants';
 import { LEVEL_MAPS } from '../../src/levels';
 import { TEXTS } from '../../src/config/texts';
 import { Cutscene, endOf, moveEnd, openingPlays, resolvePlaces, type CutStep } from '../../src/core/cutscene';
@@ -265,7 +265,7 @@ describe('the scripts in constants', () => {
     });
 
     // Where each script plays: a level's opening, and the Tiled `scene` rectangles of its map.
-    type TiledObject = { name: string; type: string; x: number; properties?: { name: string; value: unknown }[] };
+    type TiledObject = { name: string; type: string; x: number; y: number; width: number; properties?: { name: string; value: unknown }[] };
     const objectsOf = (map: string) => ((LEVEL_MAPS[map] as { layers: { name: string; objects?: TiledObject[] }[] }).layers
         .find(l => l.name === LEVEL.OBJECT_LAYER)?.objects ?? []);
     const uses = LEVELS.flatMap(l => l.kind !== 'platform' ? [] : [
@@ -323,14 +323,69 @@ describe('the scripts in constants', () => {
         expect(l3.kind === 'platform' && l3.exit).toMatchObject({ key: 'exit-woods', at: 'mapEnd', front: true });
     });
 
-    it('the dawn opens with the hop off the boat, the sniff and the line (step 9)', () => {
+    it('the dawn opens with the sniff and the line, down from the hill with no boat any more (step 9, M15)', () => {
         const l5 = levelDef(levelOf('dawn'));
-        expect(l5.kind === 'platform' && l5.opening).toEqual({ script: 'jetty-home', on: ['new', 'next'] });
-        const steps = CUTSCENES['jetty-home'];
-        expect(steps[0]).toEqual({ do: 'place', x: 'boat' });
+        expect(l5.kind === 'platform' && l5.opening).toEqual({ script: 'dawn-home', on: ['new', 'next'] });
+        expect(l5.kind === 'platform' && l5.entrance).toMatchObject({ key: 'entrance-hilltop' });
+        expect(l5.kind === 'platform' && l5.entrance!.at).toBeUndefined();          // on the floor, not over water
+        const steps = CUTSCENES['dawn-home'];
+        expect(steps).not.toContainEqual(expect.objectContaining({ do: 'place' }));
+        expect(steps).not.toContainEqual(expect.objectContaining({ do: 'jump' }));
         expect(steps).toContainEqual({ do: 'cue', cue: 'sniff' });
         expect(steps).toContainEqual(expect.objectContaining({ do: 'pose', anim: ANIM.CAT_SNIFF }));
         expect(steps.at(-1)).toEqual({ do: 'say', text: 'smellHome', mood: 'happy' });
+        expect(CUTSCENES['jetty-home']).toBeUndefined();
+    });
+
+    it('the hill opens off the boat at the jetty: the firefly\'s goodbye, the bird up the hill, a far owl (M15 step 3)', () => {
+        const hill = levelDef(levelOf('hill'));
+        if (hill.kind !== 'platform') throw new Error('platform');
+        expect(hill.opening).toEqual({ script: 'hill-landing', on: ['new', 'next'] });
+        expect(hill.entrance).toMatchObject({ key: 'entrance-jetty', at: 'mapStart' });
+        expect(hill.firefly).toBe('farewell');
+        const steps = CUTSCENES['hill-landing'];
+        expect(steps[0]).toEqual({ do: 'place', x: 'boat' });
+        expect(steps).toContainEqual(expect.objectContaining({ do: 'jump', x: 'spawn' }));
+        const cues = steps.flatMap(st => st.do === 'cue' ? [st.cue] : []);
+        expect(cues).toEqual(['firefly-bye', 'firefly-home', 'hill-start:chirp', 'hill-start:off', 'owl-far']);
+        expect(steps).toContainEqual({ do: 'say', text: 'fireflyBye', who: 'firefly' });
+        expect(steps.at(-1)).toEqual({ do: 'say', text: 'hillHigh', mood: 'sad' });
+        // The places and the bird it needs are on the map.
+        const objs = objectsOf('hill');
+        for (const name of ['boat', 'lantern', 'firefly-home']) expect(objs.some(o => o.type === 'place' && o.name === name)).toBe(true);
+        expect(objs.find(o => o.type === 'bird')).toMatchObject({ name: 'hill-start' });
+        expect(objectsOf('level5').some(o => o.type === 'place' && o.name === 'boat')).toBe(false);
+    });
+
+    it('the hilltop (M15 step 9): the owl lands, hoots, speaks and flies off; the smoke; the bird down; into the goal', () => {
+        const steps = CUTSCENES['hill-top'];
+        const cues = steps.flatMap(st => st.do === 'cue' ? [st.cue] : []);
+        expect(cues).toEqual([HILL.OWL.CUE.LAND, HILL.OWL.CUE.HOOT, HILL.OWL.CUE.OFF, HILL.SMOKE.CUE, 'hill-top:in', 'hill-top:chirp', 'hill-top:off']);
+        expect(steps[0]).toEqual({ do: 'walk', x: 'summit' });
+        expect(steps).toContainEqual({ do: 'say', text: 'owlNotOver', who: 'owl', mood: 'sly' });
+        expect(steps).toContainEqual({ do: 'say', text: 'chimneySmoke', mood: 'happy' });
+        expect(steps.at(-1)).toEqual({ do: 'walk', x: 'goal' });          // the level is over with it
+        for (const lang of ['sk', 'en'] as const) for (const k of ['owlNotOver', 'chimneySmoke']) expect(TEXTS[lang].dialogue[k], `${lang} ${k}`).toBeTruthy();
+        // On the map: the scene past the last gap (landing), the summit, the owl's perch on the dry tree, the smoke, the birds.
+        const objs = objectsOf('hill');
+        const scene = objs.find(o => o.type === LEVEL.SCENE_TYPE && o.properties?.some(p => p.name === CUTSCENE.PROPERTY && p.value === 'hill-top'))!;
+        expect(scene.properties).toContainEqual(expect.objectContaining({ name: CUTSCENE.LANDING_PROPERTY, value: true }));
+        const summit = objs.find(o => o.type === LEVEL.PLACE_TYPE && o.name === 'summit')!;
+        expect(summit.x).toBeGreaterThanOrEqual(scene.x);
+        expect(summit.x).toBeLessThanOrEqual(scene.x + scene.width);
+        const tree = objs.find(o => o.type === LEVEL.PROP_TYPE && o.name === 'dead-tree')!, perch = objs.find(o => o.type === LEVEL.OWL_PERCH_TYPE)!;
+        expect(Math.abs(perch.x - tree.x)).toBeLessThan(32);              // on its branch
+        expect(perch.y).toBeLessThan(tree.y);
+        expect(objs.filter(o => o.type === LEVEL.SMOKE_TYPE)).toHaveLength(1);
+        const birds = objs.filter(o => o.type === LEVEL.BIRD_TYPE);
+        const prop = (o: TiledObject, name: string) => o.properties?.find(p => p.name === name)?.value;
+        // The waiting birds hand on to one another, up to the one on the hilltop, which flies down.
+        let bird = birds.find(o => prop(o, BIRD_PROP.WAITS_PROPERTY) === true && !birds.some(b => prop(b, BIRD_PROP.NEXT_PROPERTY) === o.name))!;
+        const chain = [bird.name];
+        while (prop(bird, BIRD_PROP.NEXT_PROPERTY)) { bird = birds.find(o => o.name === prop(bird, BIRD_PROP.NEXT_PROPERTY))!; chain.push(bird.name); }
+        expect(chain).toEqual(['wait-1', 'wait-2', 'wait-3', 'hill-top']);
+        expect(prop(bird, BIRD_PROP.DOWN_PROPERTY)).toBe(true);
+        for (let i = 1; i < chain.length; i++) expect(birds.find(o => o.name === chain[i])!.y).toBeLessThan(birds.find(o => o.name === chain[i - 1])!.y);   // up the hill
     });
 
     it('level 1 ends with the owl chase: the owl woken, then diving, the cat dashing into the goal (step 6)', () => {

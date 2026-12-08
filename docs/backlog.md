@@ -79,18 +79,28 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 
 - [x] *(hotové v M12, ADR 0018, 2026-12-05)* **Príbehová linka** — scény medzi levelmi a scénky v leveloch: mačka naháňa modrého vtáčika, sova ju v leveli 1 vyženie do jaskyne, epilóg doma; ostáva playtest (čítanie textov, tempo) (2026-12-05)
 - [x] *(hotové v M12 kroku 9, 2026-12-05)* Príbehové semienka pre levely 3–5 — východ z jaskyne s vtáčikom (level 3), vtáčik na lodičke (koniec levelu 3), „Cítim vôňu domova“ na móle (level 5)
-- [ ] *(M13, ADR 0019, prebieha)* **Útek pred medveďom** — nový level 3 medzi jaskyňou a lesom za
+- [x] *(hotové v M13, ADR 0019, 2026-12-06)* **Útek pred medveďom** — nový level 3 medzi jaskyňou a lesom za
   súmraku: medveď sa v jaskyni zobudí a mačka pred ním uteká k hráčovi (pseudo-3D), na konci preskočí priepasť
 - [x] ~~Hrateľná naháňačka so sovou namiesto skriptovanej scénky na konci levelu 1~~ — zrušené 2026-12-05: sovy do
   jaskyne nepatria, útek bude pred medveďom (M13); scénka so sovou ostáva skriptovaná
 - [ ] Vtáčik z príbehu sa mihne aj v leveloch (napr. odletí z cieľa levelu) — po M12
-- [ ] *(M14, ADR 0020, navrhnuté 2026-12-06)* **Nočný level so svetluškami** — tma, svetlušky ako svetlo a cesta (nadväzuje na „svetlušky a tma“) (2026-12-04) — ako „Noc v hustom lese“, level 5 medzi súmrakom a plavbou
+- [x] *(hotové v M14, ADR 0020, 2026-12-06)* **Nočný level so svetluškami** — tma, svetlušky ako svetlo a cesta (nadväzuje na „svetlušky a tma“) (2026-12-04) — ako „Noc v hustom lese“, level 5 medzi súmrakom a plavbou
+- [ ] *(schválené ako M15, ADR 0021, 2026-12-06: level 7 `hill`, svitanie bude ôsme)* **Výstup do kopca** — nový predposledný level medzi plavbou a svitaním, viac vertikálny: mačka
+  stúpa hore do kopca. Začína tým, že mačka vyskočí z lodičky a ide ďalej za modrým vtáčikom. Denná doba: **úsvit** —
+  noc ešte neskončila, len prvé svetlo (svitanie s vychádzajúcim slnkom ostáva poslednému levelu). Počas levelu na
+  mačku **útočí z diaľky sova**: nebojuje sa s ňou, je to prekážka, ktorá level oživí; vysporiadame sa s ňou až
+  v poslednom leveli v súboji (boss). Pozor z M7: sovy strážkyne boli po playteste zrušené, lebo mačku, ktorá stále
+  beží, nikdy netrafili — útok sovy musí byť pre bežiacu aj šplhajúcu mačku skutočná hrozba (mieri, kam mačka dobehne,
+  varovanie pred útokom, úkryty pod rímsami). Na rozhodnutie pri návrhu míľnika: svitanie dnes začína na móle, kde
+  lodička pristane (`exit-jetty.png`, scénka `jetty-home`), takže jeho začiatok sa posunie na vrch kopca; nadväzuje na
+  „vietor“ a „gejzír“ nižšie a na pripravené štýly terénu. Limit sťahovania (6 MB) s ním počíta (2026-12-06)
 - [x] **Útek pred zverou** — level z inej perspektívy: mačka uteká smerom „do obrazovky“ / k hráčovi, za ňou vlk
   alebo medveď; uhýbanie doľava a doprava, preskakovanie prekážok (2026-12-04) — ako M13 (medveď, ADR 0019)
 - Rozhodnutie: boss iba jeden, na konci hry (sova) — viac bossov by ho znehodnotilo (2026-12-04)
 - [ ] Ďalšie levely; terén môže použiť pripravené štýly „kamenné murivo“ a „vrstvená skala“ z `tools/tiles.mjs`
   a prepadávacie plošiny „popraskaná tráva“ / „červenkastá skala“ (2026-11-05, upravené 2026-11-20)
-- [ ] Prvky „vietor“ a „gejzír“ pre ďalšie levely („svetlušky a tma“ → nočný level vyššie) (2026-11-20)
+- [ ] Prvky „vietor“ a „gejzír“ pre ďalšie levely („svetlušky a tma“ → nočný level vyššie) (2026-11-20) — vietor je
+  navrhnutý v M15 (hrebeň kopca), gejzír ostáva
 - [ ] Zlaté rybičky aj v leveli 1 a 2 (2026-11-20)
 
 ## Neskôr
@@ -108,7 +118,7 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - [ ] Gamepad (dotykové ovládanie je v M9)
 - [ ] Obtiažnosť v nastaveniach (napríklad viac životov na začiatku) — menu z M8 ju ľahko pojme (2026-12-04)
 - [ ] Adaptívna hudba
-- [ ] Nastavenia: hlasitosť, reduce motion, ich ukladanie
+- [ ] Nastavenia: reduce motion (hlasitosť a ukladanie nastavení sú hotové v M8)
 - [x] Verejné nasadenie — Vercel, https://lost-cat-game.vercel.app/ (M9); itch.io neskôr podľa návodu v README
 - [ ] Playtest M9 na skutočnom telefóne (veľkosť a poloha tlačidiel, celá obrazovka, iPhone „Pridať na plochu“)
 - [ ] Playtest M11: zvuk a hudba po prekódovaní (kvalita, švy slučiek, hlavne na iPhone, kde sa hrá MP3)

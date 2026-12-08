@@ -101,3 +101,45 @@ export class BirdFlight
         return phase;
     }
 }
+
+/**
+ * A bird waiting for the cat on the way (M15 step 9): it sits until the cat comes near (within `nearX` across and `nearY`
+ * up or down of its perch), then chirps, and `chirpMs` later says it is time to fly off. Pure; PerchBird asks it each
+ * frame while the bird sits on its perch.
+ */
+export class BirdWait
+{
+    phase: 'waiting' | 'chirped' | 'done' = 'waiting';
+    private ms = 0;
+
+    constructor (private readonly perch: { x: number; y: number }, private readonly opts: { nearX: number; nearY: number; chirpMs: number }) {}
+
+    /** The cat's feet (null = none to wait for: dying, in a scene); returns what to do this frame, if anything. */
+    update (deltaMs: number, cat: { x: number; y: number } | null): 'chirp' | 'off' | null
+    {
+        if (this.phase === 'waiting') {
+            if (!cat || !this.near(cat)) return null;
+            this.phase = 'chirped';
+            this.ms = 0;
+            return 'chirp';
+        }
+        if (this.phase === 'chirped') {
+            this.ms += deltaMs;
+            if (this.ms < this.opts.chirpMs) return null;
+            this.phase = 'done';
+            return 'off';
+        }
+        return null;
+    }
+
+    near (cat: { x: number; y: number }): boolean
+    {
+        return Math.abs(cat.x - this.perch.x) <= this.opts.nearX && Math.abs(cat.y - this.perch.y) <= this.opts.nearY;
+    }
+}
+
+/** How long a flight of (dx, dy) takes at `pxPerS`, never less than `minMs`. */
+export function flightMs (dx: number, dy: number, pxPerS: number, minMs: number): number
+{
+    return Math.max(minMs, Math.round(Math.hypot(dx, dy) / pxPerS * 1000));
+}
