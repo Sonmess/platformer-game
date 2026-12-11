@@ -64,7 +64,7 @@ test('a new game at level 2 opens with the slide: down the rock, off the lip, th
     expect(seen.highest).toBeLessThan(spawn.y - 5 * 16);                          // it came from high up the wall
     expect(wentBack).toBe(false);
     expect([...seen.anims]).toEqual(expect.arrayContaining([ANIM.CAT_SLIDE, ANIM.CAT_SHAKE]));
-    expect(seen.lines).toEqual(['slideClose', 'slideLucky']);
+    expect(seen.lines).toEqual(['slideClose', 'slideBird']);
     expect(Math.abs(landedX - spawn.x)).toBeLessThan(16);                         // it lands at the level's start
     expect(s.cutsceneLog.ended).toEqual([{ id: SCRIPT, skipped: false }]);
     expect(s.sfx).toEqual(expect.arrayContaining([AUDIO.SFX.SLIDE.key, AUDIO.SFX.LAND.key, AUDIO.SFX.SHAKE.key]));

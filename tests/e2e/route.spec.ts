@@ -509,9 +509,69 @@ test.describe('level 2 (the cave)', () => {
         expect(s.checkpoint.x).toBe(at(98));
     });
 
-    test('roots: up the root onto the cliff (gold), down, a jump onto the root over the wide pit', async ({ page }) => {
-        const first = vine2At(105), second = vine2At(125);
+    test('the bats (2026-12-11): one alone over the floor, then the low corridor: a bat, a pit, a pair', async ({ page }) => {
         await startAt(page, 98, 15);
+        const before = (await state(page)).points;
+        await runRight(page, at(139), { meow: true, careful: true, jumps: [119.6 * TILE], jumpMs: 400 });
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.enemies.filter(e => e.kind === 'bat' && e.phase !== 'hanging').length).toBeGreaterThan(0);   // they did wake
+        expect(s.points - before).toBeGreaterThanOrEqual(5);                     // at least the silver over the pit
+        expect(s.checkpoint.x).toBe(at(138));
+    });
+
+    test('the stalactite hall (2026-12-11): an uneven run over the floor, then the platform over the pit under more, dodging on it', async ({ page }) => {
+        const hall = L2.PLATFORMS[1];
+        await startAt(page, 138, 15);
+        await runRight(page, 149.4 * TILE);                                      // a step back from the edge (clear of the stalactites)
+        await until(page, `s.platforms[1].x <= ${hall.x + 4}`);
+        await jumpRight(page, hall.x + 1.5 * TILE);
+        expect((await state(page)).player!.y).toBeCloseTo(feet(13), 0);
+        // On the platform: whenever a stalactite near the cat starts to shake, run to the end of the platform that will be
+        // farthest from it when it lands (the platform keeps carrying the cat on meanwhile; often that is past it, ahead).
+        await page.evaluate(async ([endX]) => {
+            const g = window.__game!;
+            const start = g.getState().deaths;
+            let held: 'left' | 'right' | null = null;
+            const hold = (k: 'left' | 'right' | null) => { if (held === k) return; if (held) g.release([held]); if (k) g.hold([k]); held = k; };
+            try {
+                for (let t = 0; ; t += 16) {
+                    const s = g.getState(), p = s.platforms[1], cat = s.player!.x;
+                    if (s.deaths > start || t > 20000) throw new Error('bot: lost in the stalactite hall at ' + (cat / 16).toFixed(1));
+                    if (p.x + p.width >= endX - 2 && s.player!.onGround) break;     // at the far end
+                    const threat = s.stalactites.find(st => (st.phase === 'shaking' || st.phase === 'falling') && Math.abs(st.x - cat) < 34);
+                    if (threat) {
+                        const r = threat.x - (p.x + p.vx * 0.75);                  // where it lands, along the platform
+                        const ends = [10, p.width - 10];
+                        const goal = p.x + (Math.abs(ends[0] - r) > Math.abs(ends[1] - r) ? ends[0] : ends[1]);
+                        hold(Math.abs(goal - cat) < 3 ? null : goal < cat ? 'left' : 'right');
+                    } else hold(null);
+                    await g.wait(16);
+                }
+            } finally { hold(null); }
+        }, [hall.x + hall.width] as const);
+        expect((await state(page)).deaths).toBe(0);
+        await runRight(page, at(175));
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.stalactites.filter(t => t.x > 150 * TILE && t.x < 170 * TILE && t.phase === 'shattered').length).toBeGreaterThanOrEqual(2);   // dodged, not missed
+        expect(s.checkpoint.x).toBe(at(174));
+    });
+
+    test('the cave-in and the roots: claw through the boulder, up the root onto the cliff (gold), down, a jump onto the root over the wide pit', async ({ page }) => {
+        const first = vine2At(193), second = vine2At(213);
+        await startAt(page, 174, 15);
+        // The cave-in (2026-12-11): a boulder plugs the only way on; three claws break it.
+        await runRight(page, 178 * TILE);
+        await hold(page, ['right']);
+        await until(page, `s.player.x > ${178.3 * TILE}`);
+        for (let i = 0; i < 3; i++) {
+            await until(page, 's.claw.cooldownMs === 0');
+            await page.evaluate(() => window.__game!.press(['claw'], 50));
+            await until(page, `s.boulders[0].hits >= ${i + 1} || s.boulders[0].broken`);
+        }
+        await release(page, ['right']);
+        expect((await state(page)).boulders[0].broken).toBe(true);
         await runRight(page, centre(first) - 4);
         await hold(page, ['up']);
         await until(page, 's.player.climbing');
@@ -522,14 +582,14 @@ test.describe('level 2 (the cave)', () => {
         await until(page, `s.player.onGround && s.player.y < ${feet(8)}`);     // on the cliff
         await release(page, ['right']);
         const before = (await state(page)).points;
-        await runRight(page, at(121));                                           // over the cliff top, down again
+        await runRight(page, at(209));                                           // over the cliff top, down again
         expect((await state(page)).points).toBeGreaterThanOrEqual(before + 10);
         await until(page, 's.player.onGround');
         // The secret room: back left through the crack in the cliff for the golden fish, and out again.
         await hold(page, ['left']);
         await until(page, 's.treasures.found === 1');
         await release(page, ['left']);
-        await runRight(page, at(121));
+        await runRight(page, at(209));
         await until(page, 's.player.onGround');
 
         // The second root ends too high to reach from the floor: up jumps and catches it.
@@ -542,27 +602,40 @@ test.describe('level 2 (the cave)', () => {
         await page.evaluate(() => window.__game!.press(['jump'], 300));
         await until(page, 's.player.onGround');
         await release(page, ['right']);
-        await runRight(page, at(134));
+        await runRight(page, at(222));
         const s = await state(page);
         expect(s.deaths).toBe(0);
-        expect(s.checkpoint.x).toBe(at(133));
+        expect(s.checkpoint.x).toBe(at(221));
     });
 
-    test('snake and corridor: claw the snake, over the pit, run through the stalactite corridor', async ({ page }) => {
-        await startAt(page, 133, 15);
-        await clawSnake(page, snake2At(139));
-        await runRight(page, at(172), { jumps: [147 * TILE], jumpMs: 400 });
+    test('snake and corridor: claw the snake, over the pit, the stalactite corridor: let the one by the boulder fall, then claw through', async ({ page }) => {
+        await startAt(page, 221, 15);
+        await clawSnake(page, snake2At(227));
+        // 2026-12-11: a boulder under a pillar plugs the corridor at col 217, right past a stalactite (216.5). Stop at the
+        // edge of its reach to set it off, wait until it has shattered, then claw the boulder open.
+        await runRight(page, 251.1 * TILE, { jumps: [235 * TILE], jumpMs: 400 });
+        await until(page, 's.stalactites[13].phase === "shattered"');
+        await hold(page, ['right']);
+        await until(page, `s.player.x > ${252.3 * TILE}`);
+        for (let i = 0; i < 3; i++) {
+            await until(page, 's.claw.cooldownMs === 0');
+            await page.evaluate(() => window.__game!.press(['claw'], 50));
+            await until(page, `s.boulders[1].hits >= ${i + 1} || s.boulders[1].broken`);
+        }
+        await release(page, ['right']);
+        expect((await state(page)).boulders[1].broken).toBe(true);
+        await runRight(page, at(260));
         const s = await state(page);
         expect(s.deaths).toBe(0);
-        expect(s.stalactites.filter(t => t.phase === 'shattered').length).toBeGreaterThanOrEqual(4);   // all fell behind the cat
-        expect(s.checkpoint.x).toBe(at(171));
+        expect(s.stalactites.filter(t => t.x > 240 * TILE && t.phase === 'shattered').length).toBeGreaterThanOrEqual(4);   // all fell behind the cat
+        expect(s.checkpoint.x).toBe(at(259));
     });
 
     test('the exit: past the two hedgehogs (meow, claw, wait for the meow), over the crumbles, into the dark mouth deeper in', async ({ page }) => {
-        await startAt(page, 171, 15);
-        await runRight(page, 182.5 * TILE, { meow: true, careful: true });      // two hedgehogs side by side
-        await jumpRight(page, 185 * TILE, 300);                                  // onto the first crumble
-        await jumpRight(page, 189 * TILE, 250);                                  // the second
+        await startAt(page, 259, 15);
+        await runRight(page, 270.5 * TILE, { meow: true, careful: true });      // two hedgehogs side by side
+        await jumpRight(page, 273 * TILE, 300);                                  // onto the first crumble
+        await jumpRight(page, 277 * TILE, 250);                                  // the second
         await page.evaluate(() => window.__game!.hold(['right']));
         await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
         await page.evaluate(() => window.__game!.release(['right']));

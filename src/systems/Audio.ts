@@ -72,7 +72,7 @@ export class SoundEffects
             [EV.WIND_WARN, (p: { x: number; y: number }) => this.playNear(AUDIO.SFX.BREEZE, p)],
             [EV.WIND_GUST, (p: { x: number; y: number }) => this.playNear(AUDIO.SFX.GUST, p)],
             [EV.SLIDE_START, () => this.play(AUDIO.SFX.SLIDE)],
-            [EV.BEAR_SNORE, () => this.play(AUDIO.SFX.SNORE)],
+            [EV.BEAR_SNORE, (p?: { loudness?: number }) => this.play(AUDIO.SFX.SNORE, p?.loudness ?? 1)],
             [EV.CAVE_BATS, ({ count }: { count: number }) => this.play(count > 1 ? AUDIO.SFX.FLUTTER : AUDIO.SFX.BAT)],
             [EV.CAVE_DRIP, () => this.play(AUDIO.SFX.DRIP)],
             [EV.CUTSCENE_CUE, ({ cue, skipped }: { cue: string; skipped: boolean }) => {

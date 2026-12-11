@@ -616,14 +616,36 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   swap plain centre tiles for variants by position (`tileVariant()` in `src/core/tiles.ts`, `GROUND_TILES` in constants;
   a unit test checks the gids against the generator's JSON). Swap `tile.index` after the collision setup: the tile keeps
   its collision flags.
-- Level 2 `src/levels/level2.json` "Jaskyňa" (ADR 0010): 200 cols, `cave` tile style; 0–29 entrance (the slide rock at cols 0–10, spawn col 10, first stalactite), 30–61 hedgehog + stalactites + pit 52–55, 62–99 chasm 66–84 (platform row 13, limestone crumbles,
-  ledge 85–88, snake 92–95), 100–134 roots (cliff 107–118 only via the root at col 105, a secret room inside it at cols 113–118 rows 12–14 entered
-  from the floor on its right, root over pit 123–128),
-  135–171 snake, pit 148–151, stalactite corridor 156–168, 172–199 two hedgehogs side by side (174–177, 179–183), crumbles over pit 184–191, goal at 198–199
+- Level 2 `src/levels/level2.json` "Jaskyňa" (ADR 0010): 288 cols, `cave` tile style (sections A–G); 0–29 entrance (the slide rock at cols 0–10, spawn col 10, first stalactite), 30–61 hedgehog + stalactites + pit 52–55, 62–97 chasm 66–84 (platform row 13, limestone crumbles,
+  ledge 85–88, snake 92–95). Tuned 2026-12-11 (`route.spec` "level 2", seven tests, one per section):
+  C 98–137 the bats (40 columns put in at col 98): a block hanging from the ceiling to row 8 over cols 103–108 with one bat
+  (roost col 105.5 row 9) over flat floor, then a low corridor (the ceiling down to row 8, cols 115–134) with a bat at 118.5,
+  pit 121–122 (silver over it) and a pair at 126.5 / 129.5; a bat wakes only within `BAT.TRIGGER_BELOW` of its roost, so
+  cave bats need a low ceiling.
+  D 138–173 the stalactite hall (36 columns put in at col 138): stalactites at uneven gaps over the floor (141.5, 143.5,
+  144.5, 147.5; ceiling down to row 9), then pit 151–166 crossed on a moving platform (`platforms[1]`, 4 tiles, row 13)
+  under stalactites at 155.5 / 157.5 (a pair) / 162.5 (ceiling down to row 8): the platform carries the cat under them, so
+  it dodges along the platform (the route bot runs to the end farthest from where one will land).
+  E 174–220 the cave-in (a rock wall from the ceiling down to row 12 over cols 179–184 leaves a passage two tiles high,
+  plugged at its mouth by a `boulder` (cols 179–180, Tiled string property `look` 'cave' = `BOULDER.CAVE_ART`,
+  `tools/dawn.mjs` `boulder-cave`): three claws or no way on; three blue feathers behind it) and the roots (cliff 195–206
+  only via the root at col 193, a secret room inside it at cols 201–206 rows 12–14 entered from the floor on its right, root
+  over pit 211–216).
+  F 221–258 snake, yarn 233.5, pit 236–239, stalactite corridor 244–256 (a pillar from its ceiling down to row 12 over cols
+  253–254 with a second cave `boulder` under it, right past the stalactite at 252.5: let it fall first, then claw through).
+  G 259–287 two hedgehogs side by side (262–265, 267–271), crumbles over pit 272–279, goal at 286–287
   inside the dark mouth deeper into the cave (M13 step 7, `exit-tunnel`: claw marks, a tuft of fur; `LevelDef.exit` →
   `src/entities/CaveExit.ts`: art from `tools/exit.mjs`, anchored at the goal's bottom-right, `fireflies: false`, so no
-  particles; the moonlit `exit-arch` is no longer used; test API `exit`).
-  Checkpoints at 61, 98, 133, 171 (none in the entrance; the only yarn ball is at col 145). `route.spec.ts` has a "level 2" describe playing the level checkpoint to checkpoint (five tests). In cave maps, floors use the block's top + middle rows and ceilings/overhangs the middle + bottom rows:
+  particles; the moonlit `exit-arch` is no longer used; test API `exit`). The way out: the bird `cave-end` waits on the
+  floor by the tunnel (col 284.5; int properties `leaveDx` / `leaveDy` = its own way off, `BIRD_PROP.LEAVE_DX_PROPERTY`),
+  the Tiled `scene` `cave-bird` (col 281) walks the cat to the `place` `cave-bird`, the bird chirps and flies in, line
+  `caveBird`, the cat walks into the goal. The opening's lines are `slideClose` / `slideBird`.
+  Signs of the bear (world building, no line): Tiled points `prop` named in `CAVE_SIGNS.PROPS` (bones, claw marks on the
+  wall, fur on a rock, branches; art `node tools/exit.mjs … bear-*`, loaded under `propKey()`, placed by `placeProp()` like
+  the hill's) in section G, and a point `snore` (`LEVEL.SNORE_TYPE`, col 287.5 in the tunnel): `Game.updateSnore()` emits
+  `bear:snore` { loudness } every `CAVE_SIGNS.SNORE.EVERY_MS` while the cat is within `FAR_PX`, louder nearer
+  (`bearLoudness()`). Test API `caveSnore`; `levelscenes.spec`.
+  Checkpoints at 61, 98, 138, 174, 221, 259 (none in the entrance; the only yarn ball is at col 233.5). In cave maps, floors use the block's top + middle rows and ceilings/overhangs the middle + bottom rows:
   the bottom row hangs stalactites (transparent below), so never put it at the bottom of a floor.
 - Boat ride (M6, ADR 0012): `LevelDef = PlatformLevelDef | RiverLevelDef` (`kind`); `PLATFORM_LEVELS` are the Tiled
   ones, `levelScene(n)` ('Game' | 'River' | 'Chase') is what every level start uses (Title, results, game over, `?play`). Pause

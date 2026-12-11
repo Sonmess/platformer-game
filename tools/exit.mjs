@@ -279,7 +279,70 @@ function caveSlide ()
     return c;
 }
 
-const PROPS = { 'owl-tree': owlTree, 'cave-slide': caveSlide };
+// ── Signs of the bear before level 2's tunnel (2026-12-11): world building, no line, no gameplay ──────────────
+// Small props for Tiled points `prop` (CAVE.PROPS): gnawed bones on the floor, claw marks gouged in the cave wall behind,
+// a tuft of brown fur snagged on a rock, a heap of branches dragged in for bedding. Feet on the bottom row.
+const BONE = { light: '#d8d0bc', mid: '#b0a690', dark: '#6e6858', edge: '#2a2632' };
+function bearBones ()
+{
+    const c = canvas(26, 10);
+    const bone = (x0, y0, x1, y1) => {                                            // a long bone: a shaft with knobbly ends
+        const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+        for (let i = 0; i <= n; i++) {
+            const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n;
+            c.put(x, y - 1, BONE.light); c.put(x, y, BONE.mid); c.put(x, y + 1, BONE.edge, 0.8);
+        }
+        for (const [x, y] of [[x0, y0], [x1, y1]]) for (const [dx, dy] of [[-1, -1], [-1, 1], [0, -2], [0, 2], [-1, 0]]) c.put(x + dx * Math.sign(x1 - x0 || 1), y + dy * 0.5, dy < 0 ? BONE.light : BONE.mid);
+    };
+    bone(2, 7, 15, 5);
+    bone(9, 8, 21, 8);
+    for (let k = 0; k < 4; k++) for (let i = 0; i < 5; i++) {                       // a few ribs, curved, half sunk in the dust
+        const x = 17 + k * 2 + Math.round(i * 0.3), y = 4 + i;
+        c.put(x, y, i < 2 ? BONE.light : BONE.mid); c.put(x + 1, y, BONE.dark, 0.6);
+    }
+    for (let x = 0; x < 26; x++) if (hash(x, 61) < 0.5) c.put(x, 9, ROCK.r1, 0.7); // dust round them
+    return c;
+}
+function bearClaws ()
+{
+    const c = canvas(26, 30);
+    for (let k = 0; k < 4; k++) for (let i = 0; i < 24; i++) {                      // four gouges, a paw's width apart
+        const x = 3 + k * 5 + i * 0.3 + Math.round(Math.sin(i / 4) * 0.6), y = 2 + i + k * 1.2;
+        const end = i < 2 || i > 21, wide = i > 6 && i < 16;
+        c.put(x + (wide ? 2 : 1), y, TUNNEL.scratchD, end ? 0.4 : 0.85);
+        if (wide) c.put(x + 1, y, TUNNEL.scratch, 0.7);
+        c.put(x, y, TUNNEL.scratch, end ? 0.35 : 0.85);
+    }
+    return c;
+}
+function bearFur ()
+{
+    const c = canvas(16, 12);
+    for (let y = 5; y < 12; y++) for (let x = 0; x < 16; x++) {                     // a rock with a rounded top
+        if (Math.hypot((x - 8) / 8, (y - 12) / 7) > 1) continue;
+        const v = (x - 8) * 0.08 - (y - 8) * 0.1 + hash(x >> 1, y >> 1, 62) * 0.3;
+        c.put(x, y, v > 0.25 ? ROCK.rim : v > 0 ? ROCK.r2 : v > -0.3 ? ROCK.r1 : ROCK.r3);
+    }
+    const tuft = ['..0.1..', '.01210.', '0120101', '.10120.', '..0.10.'];
+    tuft.forEach((row, dy) => [...row].forEach((k, dx) => { if (k !== '.') c.put(5 + dx, 2 + dy, TUNNEL.fur[+k]); }));
+    return c;
+}
+function bearBranches ()
+{
+    const c = canvas(34, 11);
+    const twig = (x0, y0, x1, y1, col) => {
+        const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+        for (let i = 0; i <= n; i++) c.put(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, col);
+    };
+    const bark = ['#5a3e2a', '#7a5638', '#3e2a1c'];
+    twig(1, 10, 30, 6, bark[0]); twig(2, 9, 30, 5, bark[1]);
+    twig(5, 10, 26, 9, bark[2]); twig(8, 7, 33, 9, bark[0]);
+    twig(14, 8, 11, 3, bark[1]); twig(22, 7, 25, 2, bark[0]); twig(19, 9, 16, 5, bark[2]);
+    for (const [x, y] of [[11, 2], [12, 3], [25, 1], [26, 2], [16, 4]]) c.put(x, y, '#4a5a32');     // a few dry leaves left
+    return c;
+}
+
+const PROPS = { 'owl-tree': owlTree, 'cave-slide': caveSlide, 'bear-bones': bearBones, 'bear-claws': bearClaws, 'bear-fur': bearFur, 'bear-branches': bearBranches };
 
 // ── Variants ─────────────────────────────────────────────────────────────────────────────────
 const VARIANTS = {
@@ -679,7 +742,7 @@ function png ({ data, w: W = 96, h: H = 208 })
 const OUT = process.argv[2] ?? 'public/assets/own/exit';
 mkdirSync(OUT, { recursive: true });
 // Level 2 used 'arch' (chosen 2026-11-20) until M13 put the bear's run after it ('tunnel'); name others to render them too: node tools/exit.mjs <outDir> fullMoon crack
-const names = process.argv.slice(3).length ? process.argv.slice(3) : ['arch', 'tunnel', 'caveMouth', 'lake', 'woods', 'jetty', 'hilltop', 'hole', 'owl-tree', 'cave-slide'];
+const names = process.argv.slice(3).length ? process.argv.slice(3) : ['arch', 'tunnel', 'caveMouth', 'lake', 'woods', 'jetty', 'hilltop', 'hole', 'owl-tree', 'cave-slide', 'bear-bones', 'bear-claws', 'bear-fur', 'bear-branches'];
 for (const [name, draw] of Object.entries(VARIANTS).filter(([n]) => names.includes(n))) {
     const c = draw();
     writeFileSync(`${OUT}/exit-${name}.png`, png(c));

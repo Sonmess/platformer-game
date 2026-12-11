@@ -1,6 +1,7 @@
 import Phaser, { Scene } from 'phaser';
-import { ANIM, ASSETS, AUDIO, BIRD_PROP, COIN, CUTSCENE, CUTSCENES, DEATH, DIALOGUE, OWL_CHASE, STORY, DEPTH, GLOW, GROUND_TILES, HAZARD, HOME, LEVEL, LEVELS, NIGHT, OWL_BOSS, PLATFORM, PLAYER, PROGRESS, SECRET, SPIDER, STALACTITE, TILE, TITLE, levelDef, levelNumber, type PlatformLevelDef, WEB, NIGHT_CUES, TOAD, OWL_STRIKE, WIND } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, BIRD_PROP, BOULDER, CAVE_SIGNS, COIN, CUTSCENE, CUTSCENES, DEATH, DIALOGUE, OWL_CHASE, STORY, DEPTH, GLOW, GROUND_TILES, HAZARD, HOME, LEVEL, LEVELS, NIGHT, OWL_BOSS, PLATFORM, PLAYER, PROGRESS, SECRET, SPIDER, STALACTITE, TILE, TITLE, levelDef, levelNumber, type PlatformLevelDef, WEB, NIGHT_CUES, TOAD, OWL_STRIKE, WIND } from '../config/constants';
 import { EV, events, type DeathCause } from '../core/events';
+import { bearLoudness } from '../core/bear';
 import { sectionStart } from '../core/sections';
 import { clawHits, clawOutcome, type ClawSwipe } from '../core/claw';
 import { inMeowRange, type MeowWave } from '../core/meow';
@@ -107,6 +108,8 @@ export class Game extends Scene
     perchBirds: PerchBird[] = [];
     hilltopOwl: HilltopOwl | null = null;
     smoke: ChimneySmoke | null = null;
+    /** Level 2's sleeping bear deep in the tunnel (a Tiled point `snore`, 2026-12-11): heard, never seen. */
+    tunnelSnore: { x: number; y: number; timerMs: number; count: number; last: number | null } | null = null;
     /** Where the scenes' `glint` cue sparkles (Tiled `glint` points). */
     private glints: { x: number; y: number }[] = [];
     /** The goal's box (a skipped scene that ends in it ends the level). */
@@ -237,7 +240,8 @@ export class Game extends Scene
         const start = startAt ?? { x: spawn.x!, y: spawn.y! };
         this.player = new Player(this, start.x, start.y - PLAYER.HEIGHT / 2);
         this.player.climbables = this.climbables;
-        this.boulders = this.objectsOfType(LEVEL.BOULDER_TYPE).map(o => new Boulder(this, rect(o)));
+        this.boulders = this.objectsOfType(LEVEL.BOULDER_TYPE).map(o => new Boulder(this, rect(o),
+            ((o.properties ?? []) as { name: string; value: unknown }[]).find(p => p.name === BOULDER.LOOK_PROPERTY)?.value as string | undefined));
         this.physics.add.collider(this.player, ground);
         this.physics.add.collider(this.player, this.boulders.map(b => b.zone));
         this.platforms = this.objectsOfType(LEVEL.PLATFORM_TYPE).map(o => new MovingPlatform(this, { x: o.x!, y: o.y!, width: o.width!, height: o.height! },
@@ -277,12 +281,17 @@ export class Game extends Scene
             const handedOn = birdObjects.some(b => nextOf(b) === o);
             const present = !handedOn && !flag(BIRD_PROP.ARRIVES_PROPERTY) && (!flag(BIRD_PROP.OPENING_PROPERTY) || openingNow);
             const next = nextOf(o), D = BIRD_PROP.LEAVE_DOWN;
-            const leaveTo = next ? { dx: next.x! - o.x!, dy: next.y! - o.y! } : flag(BIRD_PROP.DOWN_PROPERTY) ? { dx: D.DX, dy: D.DY } : undefined;
+            // 2026-12-11: int properties leaveDx / leaveDy = its own way off (level 2's bird flies into the tunnel).
+            const own = typeof propOf(o, BIRD_PROP.LEAVE_DX_PROPERTY) === 'number'
+                ? { dx: propOf(o, BIRD_PROP.LEAVE_DX_PROPERTY) as number, dy: (propOf(o, BIRD_PROP.LEAVE_DY_PROPERTY) as number | undefined) ?? 0 } : undefined;
+            const leaveTo = next ? { dx: next.x! - o.x!, dy: next.y! - o.y! } : own ?? (flag(BIRD_PROP.DOWN_PROPERTY) ? { dx: D.DX, dy: D.DY } : undefined);
             return new PerchBird(this, o.name, { x: o.x!, y: o.y! }, { present, waits: flag(BIRD_PROP.WAITS_PROPERTY), leaveTo });
         });
         for (const bird of this.perchBirds) bird.next = this.perchBirds.find(b => b.id === propOf(birdObjects.find(o => o.name === bird.id)!, BIRD_PROP.NEXT_PROPERTY)) ?? null;
         const owlPerch = this.objectsOfType(LEVEL.OWL_PERCH_TYPE)[0];
         this.hilltopOwl = owlPerch ? new HilltopOwl(this, { x: owlPerch.x!, y: owlPerch.y! }) : null;
+        const snore = this.objectsOfType(LEVEL.SNORE_TYPE)[0];
+        this.tunnelSnore = snore ? { x: snore.x!, y: snore.y!, timerMs: 0, count: 0, last: null } : null;
         const smoke = this.objectsOfType(LEVEL.SMOKE_TYPE)[0];
         this.smoke = smoke ? new ChimneySmoke(this, { x: smoke.x!, y: smoke.y! }, this.def.parallax, w - this.cameras.main.width) : null;
         const perch = this.objectsOfType(LEVEL.OWL_TYPE)[0];
@@ -517,8 +526,24 @@ export class Game extends Scene
         this.updateBoss(delta);
         this.updateOwlStrike(delta);
         this.updateWinds(delta);
+        this.updateSnore(delta);
         const centre = this.player.body.center;
         for (const c of this.coverArt) c.update(delta, c.rect.contains(centre.x, centre.y));
+    }
+
+    /** The bear snoring in level 2's tunnel: every CAVE_SIGNS.SNORE.EVERY_MS while the cat is near, louder the nearer. */
+    private updateSnore (delta: number): void
+    {
+        const s = this.tunnelSnore, S = CAVE_SIGNS.SNORE;
+        if (!s) return;
+        const d = Math.abs(this.player.body.center.x - s.x);
+        if (d > S.FAR_PX || this.player.dying) { s.timerMs = 0; return; }
+        s.timerMs -= delta;
+        if (s.timerMs > 0) return;
+        s.timerMs = S.EVERY_MS;
+        s.count++;
+        s.last = bearLoudness(d, S.NEAR_PX, S.FAR_PX, S.MIN);
+        events.emit(EV.BEAR_SNORE, { x: s.x, y: s.y, loudness: s.last });
     }
 
     /** The test API's own wind zones (specs stay apart from the map's): replaces the level's. */

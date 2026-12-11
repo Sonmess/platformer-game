@@ -29,6 +29,20 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - Doladenie jaskyne: východ s mesačným svetlom, tajná miestnosť so zlatou rybičkou, dvaja ježkovia pred východom,
   víťazná znelka ako mňaukanie; prvý checkpoint a prvé klbko odstránené (2026-11-20)
 - [ ] Korene v jaskyni s vlastným vzhľadom (zatiaľ vyzerajú ako zelené liany) (2026-11-20)
+- [x] L2-C netopiere (2026-12-11): nový úsek za hadom (40 stĺpcov na st. 98, nový checkpoint): jeden netopier pod
+  previsom na zoznámenie, potom nízka chodba s netopierom, jamou a dvojicou netopierov. Netopiere v lese za súmraku ešte
+  treba premyslieť (už nie sú prvé).
+- [x] L2-D zával (2026-12-11): za táborákom na st. 138 skalná stena od stropu s nízkym priechodom, ktorý upcháva balvan
+  (jaskynná podoba, `look` 'cave'); tri údery pazúrmi, inak sa ďalej nedá. Za ním tri modré pierka.
+- [x] L2-E druhý balvan (2026-12-11): v kvapľovej chodbe na st. 217 (namiesto pierka) pod skalným pilierom; tesne pred ním
+  visí kvapeľ, takže treba najprv nechať kvapeľ spadnúť a až potom balvan rozbiť.
+- [x] L2-F medvedie stopy (2026-12-11): pred tunelom škrabance od pazúrov na stene, ohryzené kosti, chumáč srsti na
+  kameni a dovlečené konáre; z tunela sa ozýva tiché chrápanie, bližšie hlasnejšie. Mačka to nekomentuje (len world building).
+- [x] L2-D kvapľová sieň (2026-12-11): nový úsek za netopiermi (36 stĺpcov na st. 138, nový checkpoint): kvaple v
+  nerovnakých rozostupoch nad zemou, potom pohyblivá plošina cez jamu pod ďalšími kvapľmi (aj dvojica tesne za sebou);
+  plošina nesie mačku pod ne, treba uhýbať na plošine. Ďalšie úseky sa posunuli (zával E, had F, východ G).
+- [x] L2 a vtáčik (2026-12-11): po zjazde mačka povie „Uf, to bolo o mačací chlp.“ a „Kde je ten nezbedný vták?“; na
+  konci levelu čaká vtáčik pri tmavom tuneli, začviriká a vletí doň, mačka zavolá „Počkaj! Kam letíš?“ a vbehne za ním.
 - [x] Hrozivejšia sova (2026-12-11): z troch návrhov (výr, tieň, plamienka) vybraný **výr** — tmavé pruhované perie,
   rožky ako rohy, zamračené obočie nad oranžovými očami, tmavý hák zobáka, čierne pazúry; väčšie snímky (32×32 namiesto
   24×24) pre všetky sovy z `tools/dawn.mjs` (strom v leveli 1, boss, kopec), nový portrét v rozhovoroch a oči pri šípke na

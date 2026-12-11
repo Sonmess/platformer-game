@@ -209,17 +209,24 @@ function owlEyes ()
 
 // ── A boulder with a crack (32×32 frames): it closes a hidden room; each claw hit cracks it more (3 stages) ─────────
 // A rounded block of warm grey stone with moss on top, lit from the right; the first frame already shows a thin crack
-// (the hint), the next ones split it wider with chips missing.
-function boulder (stage)
+// (the hint), the next ones split it wider with chips missing. `cave` (2026-12-11, level 2's cave-in): cool violet-grey
+// cave rock with crystal flecks instead of moss.
+const BOULDER_ROCK = {
+    dawn: ['#c8b8a8', '#a89888', '#887868', '#6a5a4e'],
+    cave: ['#a49cb4', '#7c7690', '#5a5670', '#3e3b50']
+};
+function boulder (stage, look = 'dawn')
 {
+    const rock = BOULDER_ROCK[look];
     const c = canvas(32, 32);
     for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
         const inside = ellipse(x, y, 15.5, 17, 15.5, 15) && y >= 2;
         if (!inside) continue;
         const light = ((x - 16) * 0.7 + (12 - y) * 0.5) / 16, n = hash(x >> 1, y >> 1, 21) * 0.3;
         const v = light + n;
-        let col = v > 0.5 ? '#c8b8a8' : v > 0.1 ? '#a89888' : v > -0.3 ? '#887868' : '#6a5a4e';
-        if (y < 9 && hash(x, y, 22) < 0.45 && ellipse(x, y, 14, 4, 13, 6)) col = y < 6 ? '#8ac860' : '#5a9a48';   // moss
+        let col = v > 0.5 ? rock[0] : v > 0.1 ? rock[1] : v > -0.3 ? rock[2] : rock[3];
+        if (look === 'dawn' && y < 9 && hash(x, y, 22) < 0.45 && ellipse(x, y, 14, 4, 13, 6)) col = y < 6 ? '#8ac860' : '#5a9a48';   // moss
+        if (look === 'cave' && hash(x, y, 23) < 0.035) col = hash(x, y, 24) < 0.5 ? '#7ae0e8' : '#b48ae8';            // crystal flecks
         c.put(x, y, col);
     }
     // The crack: a zigzag down the middle, wider and branching with each hit; chips missing at stage 2.
@@ -338,6 +345,7 @@ const ART = {
     owl: sheet(['sit', 'turn', 'spot', 'fly0', 'fly1', 'scared', 'stuck', 'hurt', 'sleep', 'swoop', 'far'].map(sideOwl)),
     'owl-eyes': owlEyes(),
     boulder: sheet([boulder(0), boulder(1), boulder(2)]),
+    'boulder-cave': sheet([boulder(0, 'cave'), boulder(1, 'cave'), boulder(2, 'cave')]),
     cottage: sheet([cottage(false), cottage(true)]),
     fence: fence(),
     bowl: sheet([bowl(0), bowl(1)])

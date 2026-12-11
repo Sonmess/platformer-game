@@ -548,11 +548,26 @@ export const DAWN_PARALLAX = {
  * `boulder`. HITS claw hits break it (frames from `node tools/dawn.mjs`: a thin crack, wider, split); the last bursts
  * it into chunks. It stays broken until the level restarts.
  */
+/**
+ * Signs of the bear before level 2's tunnel (2026-12-11, world building only: no line, no gameplay). Tiled points `prop`
+ * named in PROPS (art from tools/exit.mjs: gnawed bones, claw marks on the wall, fur on a rock, dragged branches) and a
+ * point `snore` (LEVEL.SNORE_TYPE) inside the tunnel: while the cat is within SNORE.FAR_PX of it, the bear snores every
+ * SNORE.EVERY_MS, from SNORE.MIN loud at FAR_PX to full at NEAR_PX (bearLoudness in src/core/bear.ts).
+ */
+export const CAVE_SIGNS = {
+    URL: 'assets/own/exit/',
+    PROPS: ['bear-bones', 'bear-claws', 'bear-fur', 'bear-branches'] as readonly string[],
+    SNORE: { EVERY_MS: 3400, FAR_PX: 288, NEAR_PX: 48, MIN: 0.12 }
+} as const;
+
 export const BOULDER = {
     ART: { key: 'dawn-boulder', url: 'assets/own/dawn/boulder.png', frameWidth: 32, frameHeight: 32 },
+    // Tiled string property `look` 'cave' (2026-12-11, level 2's cave-in): violet-grey cave rock with crystal flecks.
+    LOOK_PROPERTY: 'look',
+    CAVE_ART: { key: 'cave-boulder', url: 'assets/own/dawn/boulder-cave.png', frameWidth: 32, frameHeight: 32 },
     HITS: 3,
     SHAKE: { MS: 160, PX: 2 },
-    BURST: { CHUNKS: 10, SPREAD_PX: 26, FALL_PX: 14, MS: 650, COLORS: [0xa89888, 0x887868, 0xc8b8a8, 0x6a5a4e] }
+    BURST: { CHUNKS: 10, SPREAD_PX: 26, FALL_PX: 14, MS: 650, COLORS: [0xa89888, 0x887868, 0xc8b8a8, 0x6a5a4e], CAVE_COLORS: [0x7c7690, 0x5a5670, 0xa49cb4, 0x3e3b50] }
 } as const;
 
 /**
@@ -1117,6 +1132,7 @@ export const LEVEL = {
     WIND_TYPE: 'wind',              // rectangle = a stretch where gusts blow (M15 step 7, WIND; props dir, power, offset)
     PROP_TYPE: 'prop',              // point = a prop's feet (name = HILL.PROPS; bool property front), M15 step 8
     OWL_PERCH_TYPE: 'owl-perch',    // point = where the owl lands on the hilltop (its feet), M15 step 9 (HILL.OWL)
+    SNORE_TYPE: 'snore',            // point = the sleeping bear deep in level 2's tunnel (CAVE_SIGNS.SNORE), 2026-12-11
     SMOKE_TYPE: 'smoke',            // point = where the chimney smoke rises from, seen from the level's end, M15 step 9 (HILL.SMOKE)
     VINE_TYPE: 'vine',              // rectangle = the climbable vine (drawn centred, hanging from its top)
     TRUNK_TYPE: 'trunk',            // rectangle = the climbable trunk, bottom edge on the ground; a crown on top
@@ -2209,7 +2225,7 @@ export const CUTSCENES: Readonly<Record<string, readonly ScriptStep[]>> = {
         { do: 'pose', anim: ANIM.CAT_SHAKE, ms: 700 },
         { do: 'pose', anim: null, ms: 350 },
         { do: 'say', text: 'slideClose' },
-        { do: 'say', text: 'slideLucky' }
+        { do: 'say', text: 'slideBird' }
     ],
     // Level 1's way out (step 6; the Tiled `scene` past the last pit, `landing`: the cat's thud wakes the owl): the owl wakes
     // and hoots, the cat looks back, the owl speaks, it dives, the cat dashes into the hole (`run`) a step ahead of it, the
@@ -2261,6 +2277,20 @@ export const CUTSCENES: Readonly<Record<string, readonly ScriptStep[]>> = {
         { do: 'wait', ms: 1100 },
         { do: 'say', text: 'darkWoods', mood: 'sad' },
         { do: 'wait', ms: 300 },
+        { do: 'walk', x: 'goal' }
+    ],
+    // Level 2's way out (2026-12-11, level tuning): the blue bird waits on the floor by the dark tunnel, chirps and flies
+    // into it; the cat calls after it and runs in (the goal: the level is over; the bear's den lies in there).
+    'cave-bird': [
+        { do: 'walk', x: 'cave-bird' },
+        { do: 'face', dir: 1 },
+        { do: 'wait', ms: 300 },
+        { do: 'cue', cue: 'cave-end:chirp' },
+        { do: 'wait', ms: 400 },
+        { do: 'say', text: 'birdChip', who: 'bird' },
+        { do: 'cue', cue: 'cave-end:off' },
+        { do: 'wait', ms: 900 },
+        { do: 'say', text: 'caveBird' },
         { do: 'walk', x: 'goal' }
     ],
     // The dawn's opening (M12 step 9; M15: down from the hill, no boat any more): a sniff of the air, the line.
@@ -2415,6 +2445,9 @@ export const BIRD_PROP = {
     WAITS_PROPERTY: 'waits',
     NEXT_PROPERTY: 'next',
     DOWN_PROPERTY: 'down',
+    // Int properties: its own way off, px from the perch (2026-12-11, level 2's bird: into the tunnel, not up through rock).
+    LEAVE_DX_PROPERTY: 'leaveDx',
+    LEAVE_DY_PROPERTY: 'leaveDy',
     WAIT: { NEAR_X: 96, NEAR_Y: 120, CHIRP_MS: 500, FLY_PX_S: 320 },
     LEAVE_DOWN: { DX: 140, DY: 170 },
     CUE: { IN: 'in', CHIRP: 'chirp', OFF: 'off' }

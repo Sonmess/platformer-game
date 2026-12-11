@@ -47,7 +47,7 @@ export const EV = {
     CHASE_COLLAPSE: 'chase:collapse',   // { x, z } (the ceiling caves in behind the cat; then bear:roar; faster from here)
     CHASE_ROCKFALL: 'chase:rockfall',   // { x, z, size } (a rock of the cave-in hits the floor near the cat; looks only)
     BEAR_ROAR: 'bear:roar',             // { x, z, gap } (the bear lunges with a roar; looks only; also its roar in the den)
-    BEAR_SNORE: 'bear:snore',           // { x, z } (the bear asleep in its den, M13 step 8)
+    BEAR_SNORE: 'bear:snore',           // { x, z } (the bear asleep in its den, M13 step 8); { x, y, loudness } from level 2's tunnel
     CAVE_BATS: 'cave:bats',             // { x, z, count } (bats take off or a flock goes by in the run's tunnel, M13 step 9)
     CAVE_DRIP: 'cave:drip',             // { x, z } (a drop of water lands near the running cat)
     BEAR_STEP: 'bear:step',             // { x, z, gap } (a heavy paw hits the ground: every CHASE.SOUND.STEP_EVERY_PX the bear runs)

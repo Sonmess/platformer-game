@@ -213,6 +213,8 @@ export interface GameState {
     /** The owl on the hilltop (M15 step 9); null without one. */
     hilltopOwl: { phase: string; x: number; y: number; frame: string; facing: number; visible: boolean } | null;
     /** The chimney smoke in the valley beyond the hill (M15 step 9); null without it. */
+    /** Level 2's bear snoring in the tunnel (2026-12-11): snores so far and the last one's loudness. */
+    caveSnore: { count: number; last: number | null } | null;
     smoke: { on: boolean; particles: number; depth: number; scrollFactorX: number } | null;
     /** The firefly of the deep woods (M14), null in other levels. `path` = the path it scouts (-1 = none). */
     firefly: { x: number; y: number; phase: string; radius: number; flashing: boolean; path: number; dark: boolean; caught: boolean; stunned: boolean; fade: number } | null;
@@ -513,6 +515,7 @@ export function installTestApi (game: Phaser.Game): void
                 web: g?.web ? { torn: g.web.torn, x: g.web.catchAt.x, catchY: g.web.catchAt.y, box: g.web.box } : null,
                 birds: (g?.perchBirds ?? []).map(b => ({ id: b.id, phase: b.logic.phase, x: b.logic.x, y: b.logic.y, facing: b.logic.facing, visible: b.sprite.visible, wait: b.wait?.phase ?? null })),
                 hilltopOwl: g?.hilltopOwl ? { phase: g.hilltopOwl.logic.phase, x: g.hilltopOwl.logic.x, y: g.hilltopOwl.logic.y, frame: g.hilltopOwl.frame, facing: g.hilltopOwl.facing, visible: g.hilltopOwl.sprite.visible } : null,
+                caveSnore: g?.tunnelSnore ? { count: g.tunnelSnore.count, last: g.tunnelSnore.last } : null,
                 smoke: g?.smoke ? { on: g.smoke.on, particles: g.smoke.emitter.getAliveParticleCount(), depth: g.smoke.emitter.depth, scrollFactorX: g.smoke.emitter.scrollFactorX } : null,
                 ending: ending?.sys.isActive() ? { lines: [...ending.lines], credits: ending.creditsShown } : null,
                 story: story?.sys.isActive() ? story.info : null,

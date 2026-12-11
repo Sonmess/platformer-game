@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { ANIM, AUDIO, PLAYER, PROGRESS, SPEAKERS, STORY, TILE, levelOf } from '../../src/config/constants';
+import { ANIM, AUDIO, CAVE_SIGNS, PLAYER, PROGRESS, SPEAKERS, STORY, TILE, levelOf } from '../../src/config/constants';
 
 // The story seeds of the dusk forest and the dawn (M12 step 9; levels 4 and 6 since M13). The dusk forest opens out of the cave mouth: the cat walks out of the dark,
 // looks round, a feather glints far off, and the blue bird (sitting ahead, there only for this scene) chirps and flies
@@ -132,6 +132,46 @@ test('the dusk forest: Esc before the deep woods skips into them — the level i
     await press(page, 'back');
     await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
     expect((await state(page)).cutsceneLog.ended.at(-1)).toEqual({ id: 'bird-woods', skipped: true });
+});
+
+test('the cave ends at the dark tunnel (2026-12-11): the bird waits by it, chirps and flies in; the cat calls after it and runs in', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto('/?play=cave');
+    await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
+    expect(birdOf(await state(page), 'cave-end')).toMatchObject({ phase: 'perched', visible: true });     // there all level
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [280 * TILE, 15 * TILE - PLAYER.HEIGHT / 2]);
+    await wait(page, 200);
+    await press(page, 'right', 300);
+    await page.waitForFunction(() => window.__game!.getState().cutscene !== null);
+    expect((await state(page)).cutscene).toMatchObject({ id: 'cave-bird' });
+
+    const { seen, s } = await watch(page);
+    expect([...seen.birds]).toEqual(expect.arrayContaining(['cave-end:leaving']));
+    expect(seen.lines).toEqual([{ text: 'birdChip', who: 'bird', mood: 'calm' }, { text: 'caveBird', who: 'cat', mood: 'calm' }]);
+    await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
+    expect((await state(page)).sfx).toContain(AUDIO.SFX.CHIRP.key);
+    expect(s.cutsceneLog.ended.at(-1)).toEqual({ id: 'cave-bird', skipped: false });
+});
+
+test('before the cave\'s tunnel, signs of the bear (2026-12-11): bones, claw marks, fur, branches; it snores in there, louder nearer, and nobody says a word', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto('/?play=cave');
+    await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
+    let s = await state(page);
+    expect(s.props.map(p => p.name).sort()).toEqual(['bear-bones', 'bear-branches', 'bear-claws', 'bear-claws', 'bear-fur']);
+    expect(s.caveSnore).toEqual({ count: 0, last: null });
+    const at = (col: number) => page.evaluate(([x, y]) => window.__game!.teleport(x, y), [col * TILE, 15 * TILE - PLAYER.HEIGHT / 2]);
+    await at(260.5);                                                             // by the last campfire: too far to hear
+    await wait(page, CAVE_SIGNS.SNORE.EVERY_MS + 300);
+    expect((await state(page)).caveSnore!.count).toBe(0);
+    await at(279.6);                                                             // past the crumbles, just before the scene
+    await page.waitForFunction(() => window.__game!.getState().caveSnore!.count >= 1);
+    s = await state(page);
+    expect(s.caveSnore!.last).toBeGreaterThan(0.6);
+    expect(s.caveSnore!.last).toBeLessThanOrEqual(1);
+    expect(s.sfx).toContain(AUDIO.SFX.SNORE.key);
+    expect(s.cutscene).toBeNull();                                               // world building only: no line
+    expect(s.deaths).toBe(0);
 });
 
 test('the dawn opens at the foot of the hill: a sniff of the air and the line (no story scene first, no boat); then it plays', async ({ page }) => {

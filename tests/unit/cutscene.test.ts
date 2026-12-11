@@ -253,7 +253,7 @@ describe('the scripts in constants', () => {
         expect(steps[0]).toMatchObject({ do: 'slide' });
         expect(steps).toContainEqual({ do: 'cue', cue: 'shake' });
         expect(steps).toContainEqual(expect.objectContaining({ do: 'pose', anim: ANIM.CAT_SHAKE }));
-        expect(steps.filter(s => s.do === 'say').map(s => s.do === 'say' && s.text)).toEqual(['slideClose', 'slideLucky']);
+        expect(steps.filter(s => s.do === 'say').map(s => s.do === 'say' && s.text)).toEqual(['slideClose', 'slideBird']);
         for (const entry of ['replay', 'retry'] as const) expect(openingPlays(l2.kind === 'platform' ? l2.opening : undefined, entry)).toBe(false);
     });
 
@@ -321,6 +321,14 @@ describe('the scripts in constants', () => {
         expect(woods.flatMap(s => s.do === 'cue' ? [s.cue] : [])).toEqual(['bird-woods:in', 'bird-woods:chirp', 'bird-woods:off']);
         expect(woods.at(-1)).toEqual({ do: 'walk', x: 'goal' });      // walking into the dark ends the level
         expect(l3.kind === 'platform' && l3.exit).toMatchObject({ key: 'exit-woods', at: 'mapEnd', front: true });
+    });
+
+    it('the cave ends with the bird flying into the tunnel and the cat running after it (2026-12-11)', () => {
+        const end = CUTSCENES['cave-bird'];
+        expect(end[0]).toEqual({ do: 'walk', x: 'cave-bird' });
+        expect(end.filter(s => s.do === 'say')).toEqual([{ do: 'say', text: 'birdChip', who: 'bird' }, { do: 'say', text: 'caveBird' }]);
+        expect(end.flatMap(s => s.do === 'cue' ? [s.cue] : [])).toEqual(['cave-end:chirp', 'cave-end:off']);
+        expect(end.at(-1)).toEqual({ do: 'walk', x: 'goal' });      // into the tunnel: the level is over
     });
 
     it('the dawn opens with the sniff and the line, down from the hill with no boat any more (step 9, M15)', () => {

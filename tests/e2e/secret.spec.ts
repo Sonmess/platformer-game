@@ -8,7 +8,7 @@ const L = landmarks(2);
 const ROOM = L.SECRETS[0];
 const GROUND_Y = 15 * TILE - PLAYER.HEIGHT / 2;
 const OUTSIDE_X = ROOM.x + ROOM.width + 2.5 * TILE;                 // on the floor right of the crack
-const YARN = { x: 145.5 * TILE, y: 14.5 * TILE };                  // the cave's second yarn ball
+const YARN = { x: 233.5 * TILE, y: 14.5 * TILE };                  // the cave's second yarn ball
 
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
 const wait = (page: Page, ms: number) => page.evaluate(m => window.__game!.wait(m), ms);

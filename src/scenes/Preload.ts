@@ -1,5 +1,5 @@
 import { Scene } from 'phaser';
-import { ANIM, ASSETS, AUDIO, BOULDER, audioUrls, BIRD_ANIMS, FEATHER_SHEET, FEATHERS, HOME, LEVEL_ORDER, PLATFORM_LEVELS, PROGRESS, RIVER, SETTINGS, TREASURE, levelOf, levelScene, type LevelId, CHASE, FIREFLY, WEB, HOLLOW, MOTHS, GLOW, TOAD, SPIDER, HILL, DEV_TOOLS } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, BOULDER, CAVE_SIGNS, audioUrls, BIRD_ANIMS, FEATHER_SHEET, FEATHERS, HOME, LEVEL_ORDER, PLATFORM_LEVELS, PROGRESS, RIVER, SETTINGS, TREASURE, levelOf, levelScene, type LevelId, CHASE, FIREFLY, WEB, HOLLOW, MOTHS, GLOW, TOAD, SPIDER, HILL, DEV_TOOLS } from '../config/constants';
 import { parseSection } from '../core/sections';
 import { propKey } from '../entities/Props';
 import { audioFormats, chooseFormat, trimMp3Buffers } from '../systems/audioTrim';
@@ -95,7 +95,7 @@ export class Preload extends Scene
         this.load.spritesheet(HOME.COTTAGE.key, HOME.COTTAGE.url, { frameWidth: HOME.COTTAGE.frameWidth, frameHeight: HOME.COTTAGE.frameHeight });
         this.load.image(HOME.FENCE.key, HOME.FENCE.url);
         this.load.spritesheet(HOME.BOWL.key, HOME.BOWL.url, { frameWidth: HOME.BOWL.frameWidth, frameHeight: HOME.BOWL.frameHeight });
-        this.load.spritesheet(BOULDER.ART.key, BOULDER.ART.url, { frameWidth: BOULDER.ART.frameWidth, frameHeight: BOULDER.ART.frameHeight });
+        for (const art of [BOULDER.ART, BOULDER.CAVE_ART]) this.load.spritesheet(art.key, art.url, { frameWidth: art.frameWidth, frameHeight: art.frameHeight });
         this.load.spritesheet(ASSETS.OWL.key, ASSETS.OWL.url, { frameWidth: ASSETS.OWL.frameWidth, frameHeight: ASSETS.OWL.frameHeight });
         this.load.image(ASSETS.OWL_EYES.key, ASSETS.OWL_EYES.url);
         // The boat ride (tools/river.mjs).
@@ -115,6 +115,7 @@ export class Preload extends Scene
         for (const key of [...Object.values(SPIDER.LOOK.KEYS)]) this.load.image(key, SPIDER.LOOK.URL + key + '.png');
         // Up the hill (tools/hill.mjs, M15 step 8): its props and the spruce over a cover.
         for (const name of [...HILL.PROPS, HILL.COVER.ART]) this.load.image(propKey(name), HILL.URL + name + '.png');
+        for (const name of CAVE_SIGNS.PROPS) this.load.image(propKey(name), CAVE_SIGNS.URL + name + '.png');
         const formats = audioFormats();
         chooseFormat(this.game, formats);
         for (const sound of firstSounds()) this.load.audio(sound.key, audioUrls(sound.url, formats));
