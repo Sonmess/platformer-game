@@ -588,7 +588,8 @@ export const OWL_BOSS = {
     MARK: { COLOR: 0xff6a2a, ALPHA: 0.85, WIDTH: 36, HEIGHT: 7, PULSE_MS: 160 },
     HURT_BLINK_MS: 70,
     FLAP_MS: 120,
-    HUD_GAP: 2
+    HUD_GAP: 2,
+    HUD_SCALE: 0.75             // its lives in the HUD: the sitting owl a little smaller (24 px, as the old sheet's frames)
 };
 
 /**
@@ -1751,7 +1752,7 @@ export const HAZARD = {
 export const COIN = {
     HITBOX: 10,             // px, square, centred on the Tiled point
     VALUE_PROPERTY: 'value',
-    LIFE_EVERY: 50,         // the level holds 84 points, so a careful run earns one extra life
+    LIFE_EVERY: 50,         // level 1 holds 126 points, so a careful run earns two extra lives
     BOB_PX: 2,              // the feather floats up and down a little (look only; the body stays put)
     BOB_MS: 900
 } as const;
@@ -1785,6 +1786,33 @@ export const HUD = {
     // Lives in the top-right corner: one cat head per life. A lost head pops and fades out, a gained one pops in.
     LIVES_GAP: 2,
     LIVES_POP: { SCALE: 1.6, MS: 260 }
+} as const;
+
+/**
+ * Dev-only tools for tuning the levels (2026-12-09; never in the production build): a level is talked about in sections
+ * (src/core/sections.ts: A = start → first checkpoint, B = → second, …) and tile columns, e.g. "L1-C st. 152".
+ * `?play=<id>&at=C` starts at section C's checkpoint; G (or `?grid`) shows the overlay (src/scenes/DevOverlay.ts): the
+ * section and the cat's column / row, a column ruler, the section borders and the tile under the mouse. The labels are
+ * for the developer, in Slovak shorthand (st. = stĺpec, r. = riadok), not player texts.
+ */
+export const DEV_TOOLS = {
+    AT_PARAM: 'at',
+    GRID_PARAM: 'grid',
+    TOGGLE_KEY: 'G',
+    // Not the game's font: in Pixelify a capital C reads as 0, and the section letters must not be mistaken.
+    FONT_FAMILY: 'Consolas, "DejaVu Sans Mono", monospace',
+    FONT_SIZE: '9px',
+    LABEL_FONT_SIZE: '12px',
+    TEXT: { COL: 'st.', ROW: 'r.', ALONG: 'z' },
+    COLOR: '#ffffff',
+    STROKE: '#000000',
+    STROKE_WIDTH: 2,
+    MARGIN: 4,
+    RULER: { HEIGHT: 12, BACK: 0x000000, BACK_ALPHA: 0.55, TICK: 0xffffff, TICK_ALPHA: 0.5, TICK_PX: 3, MAJOR_PX: 6, NUMBER_EVERY: 5 },
+    GRID: { COLOR: 0xffffff, ALPHA: 0.08 },
+    BORDER: { COLOR: 0xffd040, ALPHA: 0.9, DASH_PX: 4, GAP_PX: 3, LETTER_COLOR: '#ffd040', LETTER_Y: 32, LETTER_DX: 3 },     // the letter under the HUD
+    CURSOR: { COLOR: 0xffd040, ALPHA: 0.9 },
+    LABEL: { BACK: 0x000000, BACK_ALPHA: 0.6, PAD_X: 4, PAD_Y: 1 }
 } as const;
 
 // "Level complete" screen. UI text is Slovak, like the rest of the project.
@@ -1999,7 +2027,7 @@ export const ASSETS = {
     },
     YARN: { key: 'yarn', url: 'assets/own/yarn.png' },
     STALACTITE: { key: 'stalactite', url: 'assets/own/stalactite.png' },
-    OWL: { key: 'dawn-owl', url: 'assets/own/dawn/owl.png', frameWidth: 24, frameHeight: 24, feet: 23,      // the boss, from the side
+    OWL: { key: 'dawn-owl', url: 'assets/own/dawn/owl.png', frameWidth: 32, frameHeight: 32, feet: 31,      // the boss (an eagle-owl since 2026-12-11), from the side
         frames: { sit: 0, turn: 1, spot: 2, fly: [3, 4], scared: 5, stuck: 6, hurt: 7, sleep: 8, swoop: 9, far: 10 } },
     // The hill's owl's edge arrow (M15 step 6): owl eyes in the dark (tools/dawn.mjs).
     OWL_EYES: { key: 'dawn-owl-eyes', url: 'assets/own/dawn/owl-eyes.png' },

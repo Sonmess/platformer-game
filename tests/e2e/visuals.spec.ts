@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { ANIM, GROUND_TILES, PLAYER, TILE } from '../../src/config/constants';
+import { landmarks } from './landmarks';
 
 const GROUND_Y = 15 * TILE - PLAYER.HEIGHT / 2;
 const OPEN_GROUND_X = 5 * TILE;
@@ -46,12 +47,15 @@ test('cat faces the way it last moved', async ({ page }) => {
 
 test('the ground mixes tile variants (stones, roots, flowers) and the cat still stands on every kind', async ({ page }) => {
     const variants = Object.values(GROUND_TILES.VARIANTS).flat();
-    const counts = await page.evaluate(v => {
-        const scene = window.__game!.game.scene.getScene('Game') as unknown as { map: { getLayer (name: string): { data: { index: number; collides: boolean }[][] } | null } };
+    // The fake rock of a secret room (level 1's plateau since 2026-12-11) keeps its look but has no collision: left out.
+    const secrets = landmarks(1).SECRETS.map(r => ({ x0: r.x / TILE, y0: r.y / TILE, x1: (r.x + r.width) / TILE, y1: (r.y + r.height) / TILE }));
+    const counts = await page.evaluate(([v, rooms]) => {
+        const scene = window.__game!.game.scene.getScene('Game') as unknown as { map: { getLayer (name: string): { data: { index: number; collides: boolean; x: number; y: number }[][] } | null } };
         const tiles = scene.map.getLayer('ground')!.data.flat();
         const variant = tiles.filter(t => v.includes(t.index));
-        return { variant: variant.length, solid: tiles.filter(t => t.index > 0).length, variantCollides: variant.every(t => t.collides) };
-    }, variants);
+        const solidVariant = variant.filter(t => !rooms.some(r => t.x >= r.x0 && t.x < r.x1 && t.y >= r.y0 && t.y < r.y1));
+        return { variant: variant.length, solid: tiles.filter(t => t.index > 0).length, variantCollides: solidVariant.every(t => t.collides) };
+    }, [variants, secrets] as const);
     expect(counts.variant).toBeGreaterThan(counts.solid * 0.2);
     expect(counts.variant).toBeLessThan(counts.solid * 0.6);
     expect(counts.variantCollides).toBe(true);

@@ -56,90 +56,154 @@ function copyInto (dst, src, ox)
 
 const ellipse = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
 
-// ── The owl (the boss), from the side (24×24 frames, facing right, its feet on row 22): sitting, turning its head (a
-// blink), hooting (wings up, beak open), flying (2), scared (ruffled), stuck (talons dug into the ground after a dive,
-// wings up, dazed), hurt (eyes squeezed shut, feathers flying), asleep (level 1, M12); M15 step 6 (the hill's owl): swooping
-// (wings swept back, talons thrust forward, eyes wide) and far (a dark silhouette gliding, wings spread, for circling high
-// in the background) ────────────────────────────────────────────────
-const OWL = { body: '#7a6a58', light: '#b8a488', dark: '#4a3e34', face: '#d8c8a8', eye: '#ffcf3a', pupil: '#120f18', beak: '#e0a040', wing: '#5e5044' };
+// ── The owl (the boss): an eagle-owl ("výr", 2026-12-11: the old tawny owl did not look dangerous), from the side
+// (32×32 frames, facing right, its feet on row 30): dark streaked plumage, horn-like ear tufts, a heavy brow over
+// burning orange eyes, a dark hooked beak, black talons. Frames: sitting; turning its head to us (a glare); the threat
+// (puffed up, wings raised, beak open: hooting / spotting the cat); flying (2); scared (ruffled, tufts flat, eyes wide);
+// stuck (talons dug into the ground after a dive, wings up, dazed); hurt (eyes squeezed shut, feathers flying); asleep
+// (level 1, M12); swooping (wings swept back, talons thrust forward, M15) and far (a dark silhouette gliding, M15) ─────
+const OWL = { body: '#5a4430', dark: '#2a1f15', light: '#9a7448', streak: '#1c140c', face: '#7a5634', eye: '#ff7a10',
+    eyeHi: '#ffc040', pupil: '#0c0808', beak: '#2c2c34', beakHi: '#5a5a66', mouth: '#8a1a1a', wing: '#46341f', leg: '#b89a6a',
+    claw: '#141018', clod: '#6a4a32' };
+const OWL_SIZE = 32;
+const line = (c, x0, y0, x1, y1, col, w = 1) => {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1;
+    for (let i = 0; i <= n; i++) { const t = i / n; for (let k = 0; k < w; k++) c.put(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + k, col); }
+};
+const dots = (c, pts, col) => { for (const [x, y] of pts) c.put(x, y, col); };
+const fillEllipse = (c, cx, cy, rx, ry, col) => {
+    for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+        if (ellipse(x, y, cx, cy, rx, ry)) c.put(x, y, typeof col === 'function' ? col(x, y) : col);
+    }
+};
+/** A whole wing from the side: leading edge shoulder → wrist, feathers fanned from the wrist to a ragged trailing edge. */
+function owlWing (c, shoulder, wrist, edge, rag = 1)
+{
+    const O = OWL, pts = [];
+    for (let i = 0; i < edge.length - 1; i++) for (let t = 0; t < 1; t += 0.08) pts.push([edge[i][0] + (edge[i + 1][0] - edge[i][0]) * t, edge[i][1] + (edge[i + 1][1] - edge[i][1]) * t]);
+    pts.push(edge.at(-1));
+    pts.forEach(([x, y], i) => {
+        const j = rag * (hash(Math.floor(i / 3), wrist[0], wrist[1]) - 0.3) * 2.2;
+        const dx = x - wrist[0], dy = y - wrist[1], L = Math.hypot(dx, dy) || 1;
+        line(c, wrist[0], wrist[1], x + dx / L * j, y + dy / L * j, i % 3 === 0 ? O.dark : O.wing);
+        line(c, shoulder[0], shoulder[1], x * 0.6 + wrist[0] * 0.4, y * 0.6 + wrist[1] * 0.4, O.wing);
+    });
+    line(c, shoulder[0], shoulder[1], wrist[0], wrist[1], O.light, 2);
+}
+/** A horn-like ear tuft: a filled triangle from a base on the head to its tip. */
+function owlTuft (c, b0, b1, tip, hi)
+{
+    for (let t = 0; t <= 1; t += 0.1) line(c, b0[0] + (b1[0] - b0[0]) * t, b0[1] + (b1[1] - b0[1]) * t, tip[0], tip[1], OWL.dark);
+    line(c, b1[0], b1[1], tip[0], tip[1], hi);
+}
+/** A foot: feathered toes and long black claws, gripping (closed) or thrust out (open). */
+function owlTalons (c, x, y, open)
+{
+    dots(c, [[x, y - 1], [x + 1, y - 1]], OWL.leg);
+    dots(c, open ? [[x + 2, y - 1], [x + 3, y], [x + 4, y + 1], [x - 1, y], [x - 2, y + 1], [x + 2, y + 1], [x + 2, y + 2]]
+        : [[x - 1, y], [x, y], [x + 1, y], [x + 2, y], [x + 3, y], [x + 4, y + 1], [x - 2, y + 1]], OWL.claw);
+}
 function sideOwl (kind)
 {
     if (kind === 'far') return farOwl();
-    const c = canvas(24, 24), O = OWL;
-    const swoop = kind === 'swoop', flying = kind === 'fly0' || kind === 'fly1' || swoop, cy = flying ? 12 : 13;
-    // Body: an upright egg (lying forward in flight), barred breast on the front.
-    for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
-        const inBody = flying ? ellipse(x, y, 11, cy + 1, 8, 5) : ellipse(x, y, 11, cy + 2, 6, 8);
-        if (!inBody) continue;
-        const breast = x > 12 && (flying ? y > cy : true);
-        c.put(x, y, breast ? (y % 3 === 0 ? O.light : O.face) : (x + y) % 4 === 0 ? O.dark : O.body);
+    const c = canvas(OWL_SIZE, OWL_SIZE), O = OWL;
+    const fly = kind === 'fly0' || kind === 'fly1' || kind === 'swoop', threat = kind === 'spot';
+    const wingsUp = threat || kind === 'stuck' || kind === 'hurt';
+    const puffed = threat || kind === 'scared';
+    // Wings behind the body.
+    if (wingsUp) {
+        owlWing(c, [16, 13], [21, 1], [[27, 2], [29, 8]]);                                        // the far one, over the head
+        owlWing(c, [13, 14], [6, 2], [[0, 7], [0, 17], [4, 26], [11, 25]]);
     }
-    // Head with a tuft; the face looks forward (right), or at us while it turns its head.
-    const hx = flying ? 18 : 13, hy = flying ? 9 : 6, turn = kind === 'turn';
-    for (let y = hy - 5; y <= hy + 5; y++) for (let x = hx - 6; x <= hx + 6; x++) if (ellipse(x, y, hx, hy, 5.5, 4.8)) c.put(x, y, O.body);
-    c.put(hx - 3, hy - 5, O.dark); c.put(hx - 3, hy - 4, O.body);
-    const fx = turn ? hx : hx + 2;
-    for (let y = hy - 3; y <= hy + 3; y++) for (let x = fx - 3; x <= fx + 3; x++) if (ellipse(x, y, fx, hy, 3.4, 3)) c.put(x, y, O.face);
-    const wide = kind === 'spot' || kind === 'scared' || swoop;
-    if (turn) { c.put(fx - 1, hy - 1, O.dark); c.put(fx + 1, hy - 1, O.dark); }                 // a blink, looking at us
-    else if (kind === 'hurt') { c.put(fx, hy - 1, O.dark); c.put(fx + 1, hy, O.dark); c.put(fx + 2, hy - 1, O.dark); }   // squeezed shut
-    else if (kind === 'sleep') { c.put(fx, hy, O.dark); c.put(fx + 1, hy, O.dark); c.put(fx + 2, hy - 1, O.dark); }   // eyes shut, asleep (M12)
-    else if (kind === 'stuck') { c.put(fx + 1, hy - 1, O.eye); c.put(fx + 1, hy, O.eye); c.put(fx + 2, hy, O.pupil); }  // dazed, looking down
-    else {
-        c.put(fx + 1, hy - 1, O.eye); c.put(fx + 1, hy, wide ? O.eye : O.pupil); if (wide) c.put(fx + 2, hy - 1, O.pupil);
+    if (kind === 'swoop') owlWing(c, [14, 13], [8, 4], [[0, 6], [0, 13], [6, 18], [12, 17]]);
+    if (kind === 'fly0') owlWing(c, [14, 13], [9, 1], [[2, 0], [0, 7], [5, 13], [12, 15]]);
+    if (kind === 'fly1') owlWing(c, [14, 15], [9, 22], [[2, 29], [0, 24], [4, 19], [12, 17]]);
+    // Body: an upright egg (lying forward in flight; lower when stuck), puffed up in the threat or when scared.
+    const by = fly ? 16 : kind === 'stuck' ? 21 : 20, bx = fly ? 14 : 15;
+    const rx = fly ? 10 : puffed ? 9.5 : 8, ry = fly ? 6 : puffed ? 10.5 : kind === 'stuck' ? 9 : 10;
+    fillEllipse(c, bx, by, rx, ry, (x, y) => {
+        if (fly ? y > by : x > bx + 1) return (x + Math.floor(y / 2)) % 3 === 0 ? O.streak : y % 4 === 0 ? O.light : O.body;   // streaked breast
+        return (x * 3 + y) % 5 === 0 ? O.light : (x + y) % 4 === 0 ? O.dark : O.body;
+    });
+    if (!fly && !wingsUp) {                                                                     // the folded wing
+        fillEllipse(c, 12, 20, 5.5, 8, (x, y) => y > 21 ? (x % 2 === 0 ? O.dark : O.wing) : (y + Math.abs((x % 4) - 2)) % 3 === 0 ? O.dark : O.wing);
+        line(c, 9, 26, 6, 30, O.dark); line(c, 10, 27, 8, 30, O.wing);
     }
-    c.put(fx + 3, hy + 1, O.beak); if (kind === 'spot') c.put(fx + 3, hy + 2, O.beak);
-    // Wings (swept back and up in the swoop).
-    if (swoop) {
-        for (let k = 0; k < 9; k++) for (let j = 0; j < 3; j++) c.put(Math.round(11 - k * 0.9) + j, cy - 2 - k, j === 0 ? O.dark : O.wing);
-    } else if (flying || kind === 'spot' || kind === 'stuck' || kind === 'hurt') {
-        const up = kind === 'fly0' || kind === 'spot' || kind === 'stuck' || kind === 'hurt';
-        for (let k = 0; k < 9; k++) for (let j = 0; j < 3; j++) c.put(4 + k, up ? cy - 3 - k + j : cy + 1 + Math.floor(k / 2) + j, j === 0 ? O.dark : O.wing);
+    if (!fly) line(c, 7, 27, 4, 30, O.dark, 2); else line(c, 4, 16, 0, 18, O.dark, 2);          // tail
+    // Head: big and flat-topped; horn-like tufts (flattened back when scared, drooping asleep).
+    const hx = fly ? 23 : 18, hy = fly ? 12 : kind === 'sleep' ? 10 : kind === 'stuck' ? 11 : 9;
+    fillEllipse(c, hx, hy, 6.5, 5.5, (x, y) => ((x + y) % 4 === 0 ? O.dark : O.body));
+    const flat = kind === 'scared' || kind === 'hurt', droop = kind === 'sleep';
+    owlTuft(c, [hx - 5, hy - 3], [hx - 2, hy - 4], flat ? [hx - 11, hy - 5] : droop ? [hx - 9, hy - 6] : [hx - 9, hy - 8], O.body);
+    owlTuft(c, [hx - 1, hy - 5], [hx + 2, hy - 4], flat ? [hx - 6, hy - 8] : droop ? [hx - 2, hy - 8] : [hx + 1, hy - 9], O.light);   // tips stay inside the frame
+    if (kind === 'turn') {
+        // Looking at us: the facial disc round, both eyes glaring under a V of brows, the beak in the middle.
+        const fx = hx + 1;
+        fillEllipse(c, fx, hy + 1, 4.6, 4, O.face);
+        dots(c, [[fx - 4, hy - 2], [fx - 3, hy - 1], [fx - 2, hy - 1], [fx - 1, hy], [fx + 4, hy - 2], [fx + 3, hy - 1], [fx + 2, hy - 1], [fx + 1, hy]], O.streak);
+        for (const ex of [fx - 3, fx + 2]) { dots(c, [[ex, hy], [ex + 1, hy], [ex, hy + 1]], O.eye); c.put(ex + 1, hy + 1, O.pupil); }
+        dots(c, [[fx, hy + 2], [fx, hy + 3]], O.beak);
     } else {
-        for (let y = cy - 2; y < cy + 7; y++) c.put(6, y, O.dark), c.put(7, y, O.wing);
+        // Facial disc, the eye under a heavy brow slanting down to the beak.
+        fillEllipse(c, hx + 3, hy + 1, 3.6, 4, O.face);
+        dots(c, [[hx + 1, hy - 3], [hx + 2, hy - 2], [hx + 3, hy - 2], [hx + 4, hy - 1], [hx + 5, hy - 1], [hx + 6, hy],
+            [hx + 1, hy - 2], [hx + 2, hy - 1], [hx + 3, hy - 1], [hx + 5, hy]], O.streak);
+        const ex = hx + 2, ey = hy;
+        if (kind === 'sleep') dots(c, [[ex, ey + 1], [ex + 1, ey + 1], [ex + 2, ey + 1]], O.streak);                 // shut
+        else if (kind === 'hurt') dots(c, [[ex, ey], [ex + 1, ey + 1], [ex + 2, ey]], O.streak);                   // squeezed shut
+        else if (kind === 'stuck') { dots(c, [[ex, ey + 1], [ex + 1, ey + 1]], O.eye); c.put(ex + 2, ey + 1, O.pupil); }   // dazed, looking down
+        else if (kind === 'sit') { dots(c, [[ex, ey], [ex + 1, ey], [ex, ey + 1]], O.eye); dots(c, [[ex + 2, ey], [ex + 1, ey + 1], [ex + 2, ey + 1]], O.pupil); c.put(ex, ey, O.eyeHi); }
+        else { dots(c, [[ex, ey], [ex + 1, ey], [ex + 2, ey], [ex, ey + 1], [ex + 2, ey + 1], [ex + 1, ey + 2]], O.eye); c.put(ex + 1, ey + 1, O.pupil); c.put(ex, ey, O.eyeHi); }   // wide
+        // The hooked beak (open in the threat).
+        dots(c, [[hx + 6, hy + 1], [hx + 7, hy + 1], [hx + 7, hy + 2], [hx + 7, hy + 3]], O.beak); c.put(hx + 6, hy + 1, O.beakHi);
+        if (threat) { dots(c, [[hx + 6, hy + 4], [hx + 7, hy + 5]], O.beak); c.put(hx + 6, hy + 3, O.mouth); }
+        else c.put(hx + 6, hy + 2, O.beak);
     }
-    if (kind === 'scared') for (const [x, y] of [[3, 8], [20, 4], [2, 15], [21, 12]]) c.put(x, y, O.light);   // ruffled feathers flying off
-    if (kind === 'hurt') for (const [x, y] of [[2, 6], [21, 3], [1, 13], [22, 10], [4, 2], [19, 17]]) { c.put(x, y, O.light); c.put(x + 1, y, O.face); }
-    if (kind === 'stuck') for (const [x, y] of [[7, 22], [8, 21], [16, 22], [17, 21], [6, 23], [18, 23], [10, 23], [14, 23]]) c.put(x, y, '#6a4a32');   // clods kicked up
-    if (kind === 'stuck') for (const [x, y] of [[6, 1], [12, 0], [19, 1]]) { c.put(x, y, '#fff0a0'); c.put(x - 1, y + 1, '#ffd24a'); c.put(x + 1, y + 1, '#ffd24a'); c.put(x, y + 2, '#fff0a0'); }   // dazed: stars
-    // Feet gripping (sitting) or tucked (flying); in the swoop thrust forward and down, talons open.
-    if (!flying) for (const dx of [-1, 1]) { c.put(11 + dx * 2, 22, O.beak); c.put(12 + dx * 2, 22, O.beak); }
-    if (swoop) {
-        for (const [x, y] of [[13, 17], [14, 18], [15, 19], [16, 19]]) { c.put(x, y, O.light); c.put(x - 1, y, O.face); }
-        for (const [x, y] of [[17, 20], [18, 19], [17, 21], [16, 21], [19, 20]]) c.put(x, y, O.beak);
+    // Feathers flying off (scared, hurt).
+    if (kind === 'scared') for (const [x, y] of [[3, 8], [28, 2], [2, 20], [29, 16]]) { c.put(x, y, O.light); c.put(x + 1, y, O.body); }
+    if (kind === 'hurt') for (const [x, y] of [[1, 4], [29, 1], [0, 14], [30, 12], [26, 24], [2, 28]]) { c.put(x, y, O.light); c.put(x + 1, y, O.body); }
+    if (kind === 'stuck') {
+        for (const [x, y] of [[8, 30], [9, 29], [22, 30], [23, 29], [7, 31], [24, 31], [11, 31], [20, 31]]) c.put(x, y, O.clod);   // clods kicked up
+        for (const [x, y] of [[8, 1], [15, 0], [27, 2]]) { c.put(x, y, '#fff0a0'); c.put(x - 1, y + 1, '#ffd24a'); c.put(x + 1, y + 1, '#ffd24a'); c.put(x, y + 2, '#fff0a0'); }   // dazed: stars
     }
+    // Feet: gripping (sitting), tucked under in flight, thrust forward with the talons open in the swoop.
+    if (kind === 'swoop') { line(c, 18, 20, 22, 25, O.leg, 2); owlTalons(c, 22, 26, true); line(c, 15, 21, 18, 26, O.leg, 2); owlTalons(c, 18, 27, true); }
+    else if (fly) { dots(c, [[15, 22], [16, 22], [18, 22], [19, 22]], O.claw); }
+    else { owlTalons(c, 13, 30, false); owlTalons(c, 18, 30, false); }
     return outline(c);
 }
 
-/** The owl far off (M15 step 6): a dark silhouette gliding, wings spread wide, two eye glints (24×24, facing right). */
+/** The owl far off (M15 step 6): a dark silhouette gliding, wings spread wide, horn tufts, two orange eye glints. */
 function farOwl ()
 {
-    const c = canvas(24, 24), D = '#2a2230', E = '#ffcf3a';
-    for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) if (ellipse(x, y, 12, 13, 5, 3)) c.put(x, y, D);       // body
-    for (let y = 8; y < 16; y++) for (let x = 14; x < 22; x++) if (ellipse(x, y, 17, 11, 3.5, 3)) c.put(x, y, D);   // head
-    c.put(16, 8, D); c.put(15, 7, D);                                                                                // tuft
-    for (let k = 0; k < 10; k++) {                                                                                   // wings, spread and bent
-        const y = 11 - Math.round(Math.sin(k / 9 * Math.PI) * 3);
-        for (const x of [10 - k, 13 + Math.round(k * 0.3)]) if (x !== 13 + Math.round(k * 0.3) || k < 3) { c.put(x, y, D); c.put(x, y + 1, D); }
-    }
-    for (let k = 0; k < 8; k++) c.put(2 + k, 13 + (k % 2), D);                                                       // trailing feathers
-    for (let x = 4; x < 8; x++) c.put(x, 14, D);                                                                     // tail
-    c.put(18, 10, E); c.put(19, 11, E);
+    const c = canvas(OWL_SIZE, OWL_SIZE), D = '#241a20', E = '#ff7a10';
+    // A wide bent wing (an M from the side): up from the shoulder to the wrist, then out and down to the fingered tip;
+    // a hint of the far wing over the back.
+    line(c, 14, 16, 8, 11, D, 3); line(c, 8, 11, 1, 13, D, 2);
+    for (const [x, y] of [[1, 15], [3, 15], [5, 15], [7, 15], [9, 15]]) line(c, x, y, x + 1, y - 2, D);   // trailing feathers
+    for (let x = 9; x < 14; x++) line(c, x, 14, x, 16, D);
+    line(c, 15, 15, 18, 10, D, 2); line(c, 18, 10, 20, 12, D);
+    fillEllipse(c, 16, 17, 5, 2.8, D);                                                              // body
+    fillEllipse(c, 22, 16, 3.6, 3.2, D);                                                            // head
+    line(c, 20, 13, 19, 10, D); line(c, 23, 13, 23, 10, D);                                         // horn tufts
+    line(c, 11, 18, 7, 19, D, 2);                                                                   // the tail
+    c.put(24, 15, E); c.put(25, 16, E); c.put(24, 16, '#ffc040');
     return outline(c);
 }
 
-/** The edge arrow's face (M15 step 6): owl eyes in the dark, a round head with tufts (14×12). */
+/** The edge arrow's face (M15 step 6): an eagle-owl's face in the dark, horn tufts, burning orange eyes under a frown (16×14). */
 function owlEyes ()
 {
-    const c = canvas(14, 12), D = '#1e1826', R = '#4a3c4a', E = '#ffcf3a', P = '#120f18';
-    for (let y = 0; y < 12; y++) for (let x = 0; x < 14; x++) if (ellipse(x, y, 6.5, 6.5, 6.4, 5.2)) c.put(x, y, D);   // a round head
-    for (const [x, y] of [[1, 1], [2, 2], [12, 1], [11, 2]]) c.put(x, y, D);                                         // small tufts, slanted out
-    for (const cx of [3.5, 9.5]) for (let y = 3; y <= 9; y++) for (let x = 0; x < 14; x++) {                       // facial discs (rings)
-        const d = Math.hypot(x - cx, y - 6);
-        if (d > 2.2 && d <= 3.1) c.put(x, y, R);
+    const c = canvas(16, 14), D = '#1e1620', R = '#4a3428', E = '#ff7a10', H = '#ffc040', P = '#0c0808';
+    for (let y = 0; y < 14; y++) for (let x = 0; x < 16; x++) if (ellipse(x, y, 7.5, 8, 7, 5.6)) c.put(x, y, D);   // a broad head
+    line(c, 3, 4, 0, 0, D, 1); line(c, 4, 4, 1, 0, D, 1); line(c, 12, 4, 15, 0, D, 1); line(c, 11, 4, 14, 0, D, 1);   // horn tufts
+    for (const cx of [4.5, 10.5]) for (let y = 5; y <= 12; y++) for (let x = 0; x < 16; x++) {                       // facial discs (rings)
+        const d = Math.hypot(x - cx, y - 8.5);
+        if (d > 2.3 && d <= 3.2) c.put(x, y, R);
     }
-    for (const cx of [3, 9]) { c.put(cx, 5, E); c.put(cx + 1, 5, E); c.put(cx, 6, E); c.put(cx + 1, 6, P); }     // big golden eyes
-    c.put(6, 7, '#e0a040'); c.put(7, 7, '#e0a040'); c.put(6, 8, '#e0a040');                                       // the hooked beak
+    for (const cx of [4, 10]) { c.put(cx, 8, E); c.put(cx + 1, 8, E); c.put(cx, 9, E); c.put(cx + 1, 9, P); c.put(cx, 8, H); }   // burning eyes
+    dots(c, [[2, 6], [3, 6], [4, 7], [5, 7], [13, 6], [12, 6], [11, 7], [10, 7]], '#0c0808');                       // the frown
+    dots(c, [[7, 10], [8, 10], [8, 11], [7, 11]], '#2c2c34');                                                       // the hooked beak
     return outline(c);
 }
 

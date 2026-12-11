@@ -77,7 +77,7 @@ test('the results show the treasure; after a reload the fish is there again, alr
     expect(s.treasures).toMatchObject({ found: 0, total: 1, left: 1, saved: ['level2:0'] });
 });
 
-test('without the fish the results say 0/1; the forest has no treasure line', async ({ page }) => {
+test('without the fish the results say 0/1, in the cave and in the forest', async ({ page }) => {
     await teleport(page, L.GOAL.x, L.GOAL.y);
     await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
     expect((await state(page)).results).toContain(`${RESULTS.TEXT.TREASURE}: 0/1`);
@@ -87,7 +87,28 @@ test('without the fish the results say 0/1; the forest has no treasure line', as
     const L1 = landmarks(1);
     await teleport(page, L1.GOAL.x, L1.GOAL.y);
     await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
-    expect((await state(page)).results!.some(l => l.startsWith(RESULTS.TEXT.TREASURE))).toBe(false);
+    expect((await state(page)).results).toContain(`${RESULTS.TEXT.TREASURE}: 0/1`);     // its room in the plateau (2026-12-11)
+});
+
+// Level 1's room (2026-12-11): the plateau of section A (cols 41-44, rows 13-14), entered from the ground on its right
+// (where the cat lands after the jump over the spikes), so the first secret is a safe one.
+test('level 1: the plateau hides a room on its right, the fish inside', async ({ page }) => {
+    await page.goto('/?play');
+    await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
+    const L1 = landmarks(1), room = L1.SECRETS[0];
+    expect(L1.SECRETS).toHaveLength(1);
+    expect(room.x + room.width).toBe(45 * TILE);
+    let s = await state(page);
+    expect(s.treasures).toMatchObject({ found: 0, total: 1 });
+    await teleport(page, room.x + room.width + 2.5 * TILE);
+    await page.waitForFunction(() => window.__game!.getState().secrets[0].dust > 0);   // the hint
+    await page.evaluate(() => window.__game!.hold(['left']));
+    await page.waitForFunction(() => window.__game!.getState().treasures.found === 1);
+    await page.evaluate(() => window.__game!.release(['left']));
+    s = await state(page);
+    expect(s.secrets[0].inside).toBe(true);
+    expect(s.treasures.saved).toEqual(['level1:0']);
+    expect(s.deaths).toBe(0);
 });
 
 test('level 3: its room by the vine is not tight, a big cat gets in too', async ({ page }) => {

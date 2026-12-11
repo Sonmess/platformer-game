@@ -1,5 +1,6 @@
 import { Scene } from 'phaser';
-import { ANIM, ASSETS, AUDIO, BOULDER, audioUrls, BIRD_ANIMS, FEATHER_SHEET, FEATHERS, HOME, LEVEL_ORDER, PLATFORM_LEVELS, PROGRESS, RIVER, SETTINGS, TREASURE, levelOf, levelScene, type LevelId, CHASE, FIREFLY, WEB, HOLLOW, MOTHS, GLOW, TOAD, SPIDER, HILL } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, BOULDER, audioUrls, BIRD_ANIMS, FEATHER_SHEET, FEATHERS, HOME, LEVEL_ORDER, PLATFORM_LEVELS, PROGRESS, RIVER, SETTINGS, TREASURE, levelOf, levelScene, type LevelId, CHASE, FIREFLY, WEB, HOLLOW, MOTHS, GLOW, TOAD, SPIDER, HILL, DEV_TOOLS } from '../config/constants';
+import { parseSection } from '../core/sections';
 import { propKey } from '../entities/Props';
 import { audioFormats, chooseFormat, trimMp3Buffers } from '../systems/audioTrim';
 import { browserStore, migrateUnlocked } from '../core/progress';
@@ -133,10 +134,13 @@ export class Preload extends Scene
         this.scene.launch('MusicLoad');     // the levels' music, while the title shows
         this.scene.launch('Touch');         // the touch buttons, over every scene from now on (they show only when needed)
         // Dev only: "?play" skips the title screen (e2e tests start in the level); "?play=2" starts level 2 (in its scene),
-        // "?play=dusk" the level of that id (LEVEL_ORDER).
-        const play = import.meta.env.DEV ? new URLSearchParams(location.search).get('play') : null;
+        // "?play=dusk" the level of that id (LEVEL_ORDER); "&at=C" starts at section C's checkpoint (src/core/sections.ts).
+        const params = import.meta.env.DEV ? new URLSearchParams(location.search) : null;
+        const play = params?.get('play') ?? null;
         const level = LEVEL_ORDER.includes(play as LevelId) ? levelOf(play as LevelId) : Number(play) || 1;
-        if (play !== null) this.scene.start(levelScene(level), { level, entry: 'new', skipOpening: true });
+        const section = parseSection(params?.get(DEV_TOOLS.AT_PARAM)) ?? 0;
+        if (import.meta.env.DEV) this.scene.launch('DevOverlay');
+        if (play !== null) this.scene.start(levelScene(level), { level, entry: 'new', skipOpening: true, section });
         else this.scene.start('Title');
     }
 

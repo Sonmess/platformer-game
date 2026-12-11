@@ -14,6 +14,7 @@ import { Chase } from '../scenes/Chase';
 import { Title } from '../scenes/Title';
 import { Touch } from '../scenes/Touch';
 import { MusicLoad } from '../scenes/MusicLoad';
+import { DevOverlay } from '../scenes/DevOverlay';
 
 export const gameConfig: Phaser.Types.Core.GameConfig = {
     type: Phaser.AUTO,
@@ -30,6 +31,7 @@ export const gameConfig: Phaser.Types.Core.GameConfig = {
         default: 'arcade',
         arcade: { gravity: { x: 0, y: PHYSICS.gravity }, debug: false }
     },
-    // Touch last: its buttons draw over every other scene.
-    scene: [Boot, Preload, Title, Game, River, Chase, Hud, Pause, LevelComplete, GameOver, Story, Ending, MusicLoad, Touch]
+    // Touch last: its buttons draw over every other scene (in dev the level-tuning overlay comes after it).
+    scene: [Boot, Preload, Title, Game, River, Chase, Hud, Pause, LevelComplete, GameOver, Story, Ending, MusicLoad, Touch,
+        ...(import.meta.env.DEV ? [DevOverlay] : [])]
 };

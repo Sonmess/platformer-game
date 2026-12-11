@@ -7,8 +7,9 @@ import { landmarks } from './landmarks';
 // asleep on its branch (zZz), a pit, then the rock with the small hole. The cat's landing on the far side of the pit wakes the
 // owl: it hoots, the cat looks back, the owl speaks ("Húhú, vidím ľahkú korisť…"), dives, the cat dashes into the hole a
 // step ahead of it, the owl brakes before the rock and flies off; then the results. Esc skips it. The owl never hurts.
-// Landmarks in src/levels/level1.json: checkpoint col 230, the owl's perch col 234, the pit cols 238-240, the scene's
-// rectangle cols 241-243 (rows 13-14, `landing`), the hole at col 251.
+// Landmarks in src/levels/level1.json: checkpoint col 322, the owl's perch col 326, the pit cols 330-332, the scene's
+// rectangle cols 333-335 (rows 13-14, `landing`), the hole at col 343 (all 92 cols on since the vines and the grove came,
+// 2026-12-11).
 
 const L = landmarks(1);
 const at = (col: number) => col * TILE + TILE / 2;
@@ -17,7 +18,7 @@ const OWL_VOICES = SPEAKERS.owl.voice.map(v => v.key);
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
 const wait = (page: Page, ms: number) => page.evaluate(d => window.__game!.wait(d), ms);
 
-/** Runs right from where the cat stands and jumps the pit (at col 236.6), keeping right held until a scene takes over. */
+/** Runs right from where the cat stands and jumps the pit (at col 328.6), keeping right held until a scene takes over. */
 async function jumpThePit (page: Page)
 {
     await page.evaluate(async x => {
@@ -27,13 +28,13 @@ async function jumpThePit (page: Page)
         g.press(['jump'], 250);
         while (!g.getState().cutscene && g.getState().scene === 'Game' && !g.getState().player!.dying) await g.wait(16);
         g.release(['right']);
-    }, 236.6 * TILE);
+    }, 328.6 * TILE);
 }
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/?play');
     await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
-    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [at(234), FEET_Y]);
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [at(326), FEET_Y]);
     await page.waitForFunction(() => window.__game!.getState().player?.onGround === true);
 });
 
@@ -51,7 +52,7 @@ test('the owl sleeps over the cat walking under it; the landing past the pit wak
     s = await state(page);
     expect(s.cutscene!.id).toBe('owl-chase');
     expect(s.player!.onGround).toBe(true);                                      // it was the landing
-    expect(s.player!.x).toBeGreaterThan(241 * TILE);
+    expect(s.player!.x).toBeGreaterThan(333 * TILE);
 
     // Follow it through: the phases in order, the look back, the owl's line, the dash, where the owl brakes.
     const phases: string[] = [];
@@ -105,14 +106,14 @@ test('Esc skips the chase: the cat is in the hole, the owl gone, the results com
 });
 
 test('falling into the pit does not wake the owl; the cat is back at the clearing\'s campfire', async ({ page }) => {
-    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [at(228), FEET_Y]);
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [at(320), FEET_Y]);
     await page.waitForFunction(() => window.__game!.getState().player?.onGround === true);
     await page.evaluate(() => window.__game!.hold(['right']));
     await page.waitForFunction(() => window.__game!.getState().deaths === 1);
     await page.evaluate(() => window.__game!.release(['right']));
     await page.waitForFunction(() => !window.__game!.getState().player?.dying);
     const s = await state(page);
-    expect(s.checkpoint.x).toBe(at(230));
+    expect(s.checkpoint.x).toBe(at(322));
     expect(s.cutscene).toBeNull();
     expect(s.perchOwl!.phase).toBe('asleep');
 });

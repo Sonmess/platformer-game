@@ -162,6 +162,24 @@ npm run test:e2e                  # len Playwright scenáre
 npm run test:prod                 # produkčný build na emulovanom telefóne (z podpriečinka, ako na GitHub Pages)
 ```
 
+### Ladenie levelov (len vo vývojovom serveri)
+
+Miesto v leveli sa označuje **úsekom** a **stĺpcom**, napríklad „L1-C st. 152 r. 9“:
+
+- **Úsek** = od checkpointu po checkpoint: A je od štartu po prvý checkpoint, B od prvého po druhý a tak ďalej.
+  Na rieke sa delí podľa bójí, pri úteku pred medveďom podľa checkpointov.
+- **st.** = stĺpec dlaždice zľava (od 0), **r.** = riadok zhora (od 0), rovnako ako v Tiled.
+
+Pomôcky:
+
+- `http://localhost:8080/?play=forest&at=C` — level začne pri checkpointe, ktorým začína úsek C (rovnako `?play=river&at=B`,
+  `?play=bear&at=D`). Názvy levelov: forest, cave, bear, dusk, night, river, hill, dawn.
+- **G** v hre (alebo `&grid` v adrese) — prekrytie: kde je mačka („L1-C · st. 152 · r. 14“), pravítko stĺpcov, hranice
+  úsekov a dlaždica pod myšou. Na rieke a v úteku ukazuje vzdialenosť `z`.
+- `node tools/level-maps.mjs` (pri bežiacom `npm run dev`) — prehľadové mapy všetkých levelov do `tools/out/maps/`
+  (`L1-forest.png` …): každý úsek ako jeden pás so stĺpcami, riadkami a vyznačenými nepriateľmi, pierkami, plošinami a scénami.
+  `node tools/level-maps.mjs hill` nakreslí len jeden level.
+
 ## Nasadenie (hosting zadarmo)
 
 Hra je po builde len statická stránka (HTML, JS, obrázky, zvuky) — netreba žiadny server, stačí ju niekam nahrať.

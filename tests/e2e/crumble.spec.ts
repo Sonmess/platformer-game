@@ -1,9 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AUDIO, CRUMBLE, TILE } from '../../src/config/constants';
 
-// Landmark in src/levels/level1.json: a 3-tile crumbling platform on row 6, cols 110-112, high above the
-// last pit (cols 108-111) and the ground.
-const CRUMBLE_AT = { x: 110 * TILE, y: 6 * TILE, width: 3 * TILE };
+// Landmark in src/levels/level1.json: the first crumbling platform, 4 tiles on row 6, cols 103-106 (section B, since
+// 2026-12-11), high above flat ground with nothing on it (the hedgehog under the platforms turns at col 102).
+const CRUMBLE_AT = { x: 103 * TILE, y: 6 * TILE, width: 4 * TILE };
 const FIRST_PIT = { x: 51 * TILE, y: 12 * TILE };
 
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());

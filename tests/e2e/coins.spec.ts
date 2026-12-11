@@ -12,6 +12,7 @@ const POINTS_TOTAL = FEATHERS.reduce((sum, f) => sum + f.value, 0);
 // A blue feather floating above the plateau (col 38, row 11) and the first pit (cols 50-53).
 const PLATEAU_FEATHER = { x: 38 * TILE + TILE / 2, y: 11 * TILE + TILE / 2 };
 const FIRST_PIT_COL = 51;
+const SAFE_SPOT = { x: 12 * TILE, y: 14.5 * TILE };      // flat ground near the start, nothing around
 
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
 
@@ -21,6 +22,9 @@ async function collectAt (page: Page, feather: { x: number; y: number })
     await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [feather.x, feather.y]);
     await page.waitForFunction(n => window.__game!.getState().coins > n, before);
 }
+
+/** Back on the flat ground near the start: a teleport to a feather can leave the cat falling onto a hedgehog. */
+const park = (page: Page) => page.evaluate(([x, y]) => window.__game!.teleport(x, y), [SAFE_SPOT.x, SAFE_SPOT.y]);
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/?play');      // straight into the level
@@ -65,6 +69,7 @@ test(`every ${COIN.LIFE_EVERY} points give a lost life back`, async ({ page }) =
         if ((await state(page)).points >= COIN.LIFE_EVERY) break;
         await collectAt(page, f);
     }
+    await park(page);
     await page.evaluate(() => window.__game!.wait(100));
     const s = await state(page);
     expect(s.points).toBeGreaterThanOrEqual(COIN.LIFE_EVERY);
@@ -79,6 +84,7 @@ test(`with all lives left, ${COIN.LIFE_EVERY} points give an extra life (a fourt
         if ((await state(page)).points >= COIN.LIFE_EVERY) break;
         await collectAt(page, f);
     }
+    await park(page);
     await page.evaluate(() => window.__game!.wait(100));
     const s = await state(page);
     expect(s.deaths).toBe(0);

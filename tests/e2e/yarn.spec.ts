@@ -2,8 +2,8 @@ import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { AUDIO, LIVES, POWER, TILE } from '../../src/config/constants';
 
-// Yarn balls from src/levels/level1.json (points of type "yarn"); the first sits on the plateau (cols 36-44, top
-// row 12) just before its spikes (cols 40-41, row 11). Spikes on row 14 at cols 87-88; the first pit at cols 50-53.
+// Yarn balls from src/levels/level1.json (points of type "yarn"); the first sits on the ground at col 136 (the plateau's
+// one became a silver feather in the L1-A tuning, 2026-12-11). Spikes on row 14 at cols 87-88; the first pit at cols 50-53.
 interface TiledObject { type: string; x: number; y: number }
 const level1 = JSON.parse(readFileSync('src/levels/level1.json', 'utf8')) as { layers: Array<{ objects?: TiledObject[] }> };
 const YARNS = level1.layers.flatMap(l => l.objects ?? []).filter(o => o.type === 'yarn');

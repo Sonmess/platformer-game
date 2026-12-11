@@ -1,15 +1,24 @@
 import { test, expect, type Page } from '@playwright/test';
-import { ANIM, AUDIO, CLIMB, PLAYER, TILE } from '../../src/config/constants';
-import { TRUNKS, VINES } from './landmarks';
+import { ANIM, AUDIO, CLIMB, PLAYER, TILE, levelOf } from '../../src/config/constants';
+import { TRUNKS, VINES, landmarks } from './landmarks';
 
-// Climbables from src/levels/level1.json: the first trunk stands on the ground (row 15) left of the spawn, with a
-// ledge (a floating platform) beside its top; the first vine hangs from the level top down to just above the ground,
-// right of the spawn, a little apart from that ledge. Flat ground with nothing to climb: cols 90-107.
+// Climbables: level 1's first trunk (col 59, src/levels/level1.json) stands on the ground (row 15, cols 54–61) at the wide
+// pit, with a ledge (a floating platform) two columns right of its top; the second (col 192, the grove, 2026-12-11) stands
+// by a wall. Level 1's vines come only near its end (cols 279, 289: up to a ledge, down to the ground), so the vine tests
+// use the dusk forest's vine at col 116: it hangs from the level top down to just above the ground (row 15), left of the
+// mound (cols 118+). Flat ground with nothing to climb or meet: level 1 col 105, under the first crumbling platform.
 const T = TRUNKS[0];
-const V = VINES[0];
+const V = landmarks(levelOf('dusk')).VINES.find(v => v.col === 116)!;
+
+/** The vine tests: straight into the dusk forest. */
+async function inDusk (page: Page)
+{
+    await page.goto('/?play=dusk');
+    await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
+}
 const centre = (z: { x: number; width: number }) => z.x + z.width / 2;
 const GROUND_Y = 15 * TILE - PLAYER.HEIGHT / 2;
-const FLAT_X = 98 * TILE;
+const FLAT_X = 105 * TILE;           // under the crumbling platform: the snake (cols 76-79) out of view, the hedgehog (cols 96-102) out of reach
 
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
 const player = async (page: Page) => (await state(page)).player!;
@@ -32,6 +41,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('the level has its trunks and vines', async ({ page }) => {
+    expect(TRUNKS.map(t => t.col)).toEqual([59, 192]);                        // the wide pit, the grove (2026-12-11)
+    expect(VINES.map(v => v.col)).toEqual([279, 289]);                       // the vines section (2026-12-11)
     const s = await state(page);
     expect(s.climbables.map(c => c.kind)).toEqual([...TRUNKS.map(() => 'trunk'), ...VINES.map(() => 'vine')]);
     expect(s.climbables[0]).toMatchObject({ x: T.x, y: T.y, height: T.height });
@@ -89,6 +100,7 @@ test('climbing on past the top of the trunk pulls the cat up onto the ledge besi
 });
 
 test('the jump button jumps off a vine to the side held; with no side it just lets go', async ({ page }) => {
+    await inDusk(page);
     await teleport(page, centre(V), 9 * TILE);
     await hold(page, ['up']);
     await until(page, 's.player.climbing');
@@ -102,39 +114,41 @@ test('the jump button jumps off a vine to the side held; with no side it just le
     await wait(page, 150);
     expect((await player(page)).vy).toBeGreaterThan(0);
 
-    // Grab again, then jump off to the right: up and away, and no grab back onto the vine.
+    // Grab again, then jump off to the left (the mound is on the right): up and away, and no grab back onto the vine.
     await teleport(page, centre(V), 9 * TILE);
     await hold(page, ['up']);
     await until(page, 's.player.climbing');
     await release(page, ['up']);
-    await hold(page, ['right']);
+    await hold(page, ['left']);
     await page.evaluate(() => window.__game!.press(['jump'], 300));
-    await release(page, ['right']);
+    await release(page, ['left']);
     const s = await state(page);
     expect(s.climb.lastLetGo).toBe('jump');
     expect(s.player!.climbing).toBe(false);
-    expect(s.player!.x - centre(V)).toBeGreaterThan(TILE);
+    expect(centre(V) - s.player!.x).toBeGreaterThan(TILE);
     expect(s.sfx).toContain(AUDIO.SFX.JUMP.key);
 });
 
 test('a jump against a trunk catches it; walking past it does not', async ({ page }) => {
-    await standAt(page, centre(T) + 3 * TILE);
-    await hold(page, ['left']);
-    await wait(page, 700);                                           // walks to the level's left edge, past the trunk
+    // From the left: the pit starts two columns right of the trunk.
+    await standAt(page, centre(T) - 3 * TILE);
+    await hold(page, ['right']);
+    await until(page, `s.player.x > ${centre(T) + TILE}`);           // walks past the trunk
+    await release(page, ['right']);
     expect((await player(page)).climbing).toBe(false);
-    await release(page, ['left']);
 
-    await standAt(page, centre(T) + 3 * TILE);
-    await hold(page, ['left']);
+    await standAt(page, centre(T) - 3 * TILE);
+    await hold(page, ['right']);
     await page.evaluate(() => window.__game!.press(['jump'], 200));
     await until(page, 's.player.climbing');
-    await release(page, ['left']);
+    await release(page, ['right']);
     const p = await player(page);
     expect(p.climbKind).toBe('trunk');
     expect(p.onGround).toBe(false);
 });
 
 test('a vine needs up: the jump button jumps through it, up at it climbs instead of jumping', async ({ page }) => {
+    await inDusk(page);
     await standAt(page, centre(V));
     await page.evaluate(() => window.__game!.press(['jump'], 200));
     let p = await player(page);

@@ -6,9 +6,9 @@ const PLATEAU_TOP = 12 * TILE;
 const PLATEAU_EDGE_X = 45 * TILE;                       // first column past the plateau
 const GROUND_Y = 15 * TILE - PLAYER.HEIGHT / 2;
 const OPEN_GROUND_X = 5 * TILE;                         // flat start area
-// Highest climbing platform: cols 103-106, top at row 6, ground (row 15) below its right edge.
-const HIGH_TOP = 6 * TILE;
-const HIGH_EDGE_X = 107 * TILE;
+// A high ledge: the one of the vines (cols 241-245, top at row 5), ground (row 15) below its left edge.
+const HIGH_TOP = 5 * TILE;
+const HIGH_EDGE_X = 241 * TILE;                         // its first column; the cat walks off it to the left
 
 
 async function settleAt (page: Page, x: number, y: number)
@@ -100,10 +100,10 @@ test('coyote time: jumping just after running off a ledge still works', async ({
 
 test('no jump once coyote time has run out', async ({ page }) => {
     // A high ledge, so the late press is also too early for the jump buffer to fire on landing.
-    await settleAt(page, HIGH_EDGE_X - 2 * TILE, HIGH_TOP - PLAYER.HEIGHT / 2);
+    await settleAt(page, HIGH_EDGE_X + 2 * TILE, HIGH_TOP - PLAYER.HEIGHT / 2);
     const minYAfterPress = await page.evaluate(async coyoteMs => {
         const g = window.__game!;
-        void g.press(['right'], 1500);
+        void g.press(['left'], 1500);
         await new Promise<void>(resolve => {
             const check = () => { if (!g.getState().player!.onGround) { g.game.events.off('step', check); resolve(); } };
             g.game.events.on('step', check);

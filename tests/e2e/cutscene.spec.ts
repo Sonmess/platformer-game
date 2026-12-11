@@ -7,10 +7,10 @@ import type { CutStep } from '../../src/core/cutscene';
 // box at the top of the screen, with its portrait and its babbling voice), nothing can hurt it, the level's clock stands
 // still and the HUD steps aside; Enter hurries a line, Esc skips to where the scene would leave the cat; then the controls
 // are back. These specs play scripts of their own through the test API (the real ones come with the levels, steps 5–7).
-// Landmarks in src/levels/level1.json: columns 90-107 are flat ground (row 15); the first hedgehog patrols cols 18-31.
+// Landmarks in src/levels/level1.json: columns 89-107 are flat ground (row 15; a hedgehog patrols cols 96-102 since 2026-12-11, the quiet spot is col 105); the first hedgehog patrols cols 18-31.
 const GROUND_Y = 15 * TILE - PLAYER.HEIGHT / 2;
-const FLAT_X = 94 * TILE;
-const WALK_TO = FLAT_X + 3 * TILE;
+const FLAT_X = 90 * TILE;            // clear of the spikes (cols 87-88)
+const WALK_TO = FLAT_X + 2 * TILE;   // its jump stays clear of the platform at cols 93-95 (row 12)
 const B = DIALOGUE.BOX;
 const VOICES = SPEAKERS.cat.voice.map(v => v.key);
 

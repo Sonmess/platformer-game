@@ -13,7 +13,7 @@ const feet = (row: number) => row * TILE - PLAYER.HEIGHT / 2;     // centre y of
 const at = (col: number) => col * TILE + TILE / 2;
 const H1 = PLATFORMS.findIndex(p => !p.vertical);                   // sideways over the wide pit
 const V1 = PLATFORMS.findIndex(p => p.vertical);                    // up to the ledge
-const BRIDGE_CROW = CROWS.findIndex(c => !c.vertical && c.width > 8 * TILE);
+const BRIDGE_CROW = CROWS.findIndex(c => !c.vertical && c.x >= 210 * TILE && c.x < 230 * TILE);   // over the two planks (cols 218-225)
 const FINALE_CROW = CROWS.findIndex(c => c.vertical);
 
 declare global {
@@ -287,9 +287,8 @@ const state = (page: Page) => page.evaluate(() => window.__game!.getState());
 const centre = (z: { x: number; width: number }) => z.x + z.width / 2;
 /** The snake (its index in getState().enemies) patrolling a column. */
 const snakeAt = (col: number) => snakeIndex(SNAKES.findIndex(sn => sn.col <= col && col < sn.col + sn.width / TILE));
-/** The trunk / vine standing in a column. */
+/** The trunk standing in a column. */
 const trunkAt = (col: number) => TRUNKS.find(t => t.col === col)!;
-const vineAt = (col: number) => VINES.find(v => v.col === col)!;
 
 test.beforeEach(async ({ page }) => {
     await page.addInitScript(installBot);
@@ -297,25 +296,14 @@ test.beforeEach(async ({ page }) => {
     await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
 });
 
-test('start: up the tree and down the vine for the feathers, past the hedgehog, over the plateau and the first pit', async ({ page }) => {
-    const vine = vineAt(7);
-    await startAt(page, 1, 15);
-    await hold(page, ['up']);                                                   // up the trunk, pulled up at the top
-    await until(page, "s.climb.lastLetGo === 'top'");
-    await release(page, ['up']);
-    await hold(page, ['right']);                                                // onto the ledge (silver feather), off its end
-    await until(page, `s.player.x >= ${vine.x - 4}`);
-    await hold(page, ['up']);                                                   // catch the vine while falling
-    await until(page, 's.player.climbing');
-    await release(page, ['right']);
-    await until(page, 's.points >= 6');                                         // the feather above
-    await release(page, ['up']);
-    await hold(page, ['down']);                                                 // and the two below, down to the ground
-    await until(page, '!s.player.climbing && s.player.onGround');
-    await release(page, ['down']);
-    expect((await state(page)).points).toBe(8);
-
-    await runRight(page, at(56), { meow: true, jumps: [12.5, 30.5, 34.8, 38.6, 49].map(c => c * TILE), jumpMs: 400 });
+test('start: the feathers on the ground, past the hedgehog, over the plateau and the first pit', async ({ page }) => {
+    // Nothing to climb at the start (2026-12-11, level tuning L1-A): the first trunk comes at col 59.
+    expect(TRUNKS.every(t => t.col > 56) && VINES.every(v => v.col > 56)).toBe(true);
+    // No yarn ball on the plateau since the L1-A tuning: a full jump off the last step would land on its spikes, so the
+    // cat hops up onto the plateau first, then jumps the spikes.
+    await runRight(page, at(34), { meow: true, jumps: [12.5, 30.5].map(c => c * TILE), jumpMs: 400 });
+    await runRight(page, at(38), { jumps: [35 * TILE], jumpMs: 150 });
+    await runRight(page, at(56), { jumps: [38.6, 49].map(c => c * TILE), jumpMs: 400 });
     const s = await state(page);
     expect(s.deaths).toBe(0);
     expect(s.checkpoint.x).toBe(at(56));
@@ -335,30 +323,33 @@ test('wide pit: up the trunk to the gold feather, down onto the floating platfor
     expect((await state(page)).player!.y).toBeCloseTo(feet(12), 0);
     expect((await state(page)).points).toBe(11);                                // the gold one and the blue over the platform
     await runRight(page, 67 * TILE);
-    await jumpRight(page, at(70));                                              // lands short of the checkpoint (not over it)
+    await jumpRight(page, at(70));
     await runRight(page, at(74));
     const s = await state(page);
     expect(s.deaths).toBe(0);
-    expect(s.checkpoint.x).toBe(at(73));
+    expect(s.checkpoint.x).toBe(at(56));                                        // no checkpoint after the pit since the L1-C tuning
 });
 
-test('climb section: claw the snake, over the wall and the spikes, under the platforms, over the last pit', async ({ page }) => {
-    await startAt(page, 73, 15);
+// Section B goes on (no checkpoint at col 73 since 2026-12-11): from where the test above ends.
+test('climb section: claw the snake, over the wall and the spikes, meow past the hedgehog, over the last pit', async ({ page }) => {
+    await startAt(page, 74, 15);
     await clawSnake(page, snakeAt(77));
-    await runRight(page, at(113), { jumps: [78, 85.5, 107].map(c => c * TILE), jumpMs: 400 });
+    await runRight(page, at(113), { meow: true, jumps: [78, 85.5, 107].map(c => c * TILE), jumpMs: 400 });
     const s = await state(page);
     expect(s.deaths).toBe(0);
     expect(s.checkpoint.x).toBe(at(113));
 });
 
-test('hedgehogs section: meow past the hedgehog, under the ledge, over the spikes', async ({ page }) => {
+test('hedgehogs section: meow past the hedgehog, under the ledge, over the spikes, the yarn ball', async ({ page }) => {
     await startAt(page, 113, 15);
     await runRight(page, at(136), { meow: true, jumps: [131.7 * TILE] });
     const s = await page.evaluate(() => window.__game!.getState());
     expect(s.deaths).toBe(0);
-    expect(s.checkpoint.x).toBe(at(136));
+    expect(s.player!.big).toBe(true);                                           // the yarn ball at col 136
+    expect(s.checkpoint.x).toBe(at(113));                                       // no checkpoint at col 136 since 2026-12-11
 });
 
+// Section C goes on (no checkpoint at col 136 since 2026-12-11): from where the test above ends.
 test('moving platforms section: across the wide pit and up to the cliff', async ({ page }) => {
     await startAt(page, 136, 15);
     await runRight(page, 137.2 * TILE);
@@ -382,34 +373,96 @@ test('moving platforms section: across the wide pit and up to the cliff', async 
     expect(s.checkpoint.x).toBe(at(157));
 });
 
-test('crumbling bridge: freeze the crow with a meow and run across before the planks fall', async ({ page }) => {
+// The grove (2026-12-11, level tuning: new moves met safely): off the cliff top down two steps, the snake on open
+// ground (seen spraying from the steps), the hedgehog, then a jump into the trunk by the wall and up onto the cliff again.
+test('grove: down the steps, claw the snake, past the hedgehog, jump into the trunk, up onto the cliff', async ({ page }) => {
+    const tree = trunkAt(192);
     await startAt(page, 157, 9);
-    await runRight(page, 165.5 * TILE);
-    await until(page, `s.enemies.filter(e => e.kind === 'crow')[${BRIDGE_CROW}].x < ${172 * TILE} && s.meow.cooldownMs === 0`);
-    await page.evaluate(() => window.__game!.press(['meow'], 50));
-    await until(page, `s.enemies.filter(e => e.kind === 'crow')[${BRIDGE_CROW}].scared`, 2000);
-    await runRight(page, at(190), { jumps: [166.6, 170.6, 175.6, 180.6, 185.6].map(c => c * TILE), jumpMs: 200 });
-    const s = await page.evaluate(() => window.__game!.getState());
-    expect(s.deaths).toBe(0);
-    expect(s.checkpoint.x).toBe(at(190));
-});
-
-test('finale: the snake on the cliff, down past the hedgehog, the crow, the second hedgehog, over the pit to the clearing', async ({ page }) => {
-    await startAt(page, 190, 9);
-    await clawSnake(page, snakeAt(194));
-    await runRight(page, 207.5 * TILE, { meow: true, careful: true });         // off the cliff, past the first hedgehog
-    const top = CROWS[FINALE_CROW].y;
-    await until(page, `s.enemies.filter(e => e.kind === 'crow')[${FINALE_CROW}].y < ${top + 20}`);
-    await runRight(page, at(230), { meow: true, careful: true, jumps: [222.6 * TILE] });
+    await runRight(page, 168 * TILE);                                           // down the steps (two feathers)
+    await clawSnake(page, snakeAt(177));
+    await runRight(page, 180 * TILE, { meow: true, careful: true });
+    await runRight(page, 189 * TILE, { meow: true, careful: true });           // past the hedgehog
+    await hold(page, ['right']);
+    await page.evaluate(() => window.__game!.press(['jump'], 250));             // into the trunk: a jump against it catches it
+    await until(page, 's.player.climbing');
+    expect((await state(page)).player!.climbKind).toBe('trunk');
+    await hold(page, ['up']);
+    await until(page, "s.climb.lastLetGo === 'top'");                           // pulled up at its top
+    await release(page, ['up']);
+    await until(page, `s.player.onGround && s.player.y < ${feet(10)}`);         // on the cliff top (the gold feather)
+    await runRight(page, at(198));
+    await release(page, ['right']);
     const s = await state(page);
     expect(s.deaths).toBe(0);
-    expect(s.checkpoint.x).toBe(at(230));
+    expect(s.checkpoint.x).toBe(at(197));
+    expect(s.points).toBeGreaterThanOrEqual(12);                                // the steps, the trunk's arc, the gold
+    expect(tree.y + tree.height).toBe(15 * TILE);
+});
+
+test('crumbling bridge: freeze the crow with a meow and run across before the planks fall', async ({ page }) => {
+    await startAt(page, 197, 9);                                                // section E since the grove went in (2026-12-11)
+    await runRight(page, 215.5 * TILE);                                         // the cliff's edge (cols 194-216)
+    await until(page, `s.enemies.filter(e => e.kind === 'crow')[${BRIDGE_CROW}].x < ${219.5 * TILE} && s.meow.cooldownMs === 0`);
+    await page.evaluate(() => window.__game!.press(['meow'], 50));
+    await until(page, `s.enemies.filter(e => e.kind === 'crow')[${BRIDGE_CROW}].scared`, 2000);
+    await runRight(page, at(230), { jumps: [216.6, 220.6, 225.6].map(c => c * TILE), jumpMs: 200 });
+    const s = await page.evaluate(() => window.__game!.getState());
+    expect(s.deaths).toBe(0);
+    expect(s.player!.big).toBe(false);                                          // a silver feather on the cliff, no yarn ball
+    expect(s.checkpoint.x).toBe(at(197));                                       // none past the bridge (the one at col 190, now 230, went)
+});
+
+// Section E goes on (no checkpoint past the bridge since 2026-12-11): from where the test above ends.
+test('finale: the snake on the cliff, down past the hedgehog, the crow, the second hedgehog, over the pit to the clearing', async ({ page }) => {
+    await startAt(page, 230, 9);
+    await clawSnake(page, snakeAt(234));
+    await runRight(page, 247.5 * TILE, { meow: true, careful: true });         // off the cliff, past the first hedgehog
+    const top = CROWS[FINALE_CROW].y;
+    await until(page, `s.enemies.filter(e => e.kind === 'crow')[${FINALE_CROW}].y < ${top + 20}`);
+    await runRight(page, at(270), { meow: true, careful: true, jumps: [262.6 * TILE] });
+    const s = await state(page);
+    expect(s.deaths).toBe(0);
+    expect(s.checkpoint.x).toBe(at(270));
     expect(s.points).toBeGreaterThanOrEqual(5);                                 // the silver one over the pit (the blue ones need a jump)
 });
 
+// The vines (2026-12-11, reworked the same day): up the first vine onto the ledge, a jump over the short pit onto the
+// second vine, down it to the ground, then past a hedgehog, an up-and-down crow and a snake to the clearing's campfire.
+test('vines: up onto the ledge, across onto the second vine, down it, past the hedgehog, the crow and the snake', async ({ page }) => {
+    const vine = (col: number) => VINES.find(v => v.col === col)!;
+    const [v1, v2] = [vine(279), vine(289)];
+    const crow = CROWS.findIndex(c => c.vertical && c.col === 303);
+    await startAt(page, 270, 15);
+    await runRight(page, centre(v1) - 4);
+    await hold(page, ['up']);                                                   // up the first vine (its three feathers)
+    await until(page, "s.climb.lastLetGo === 'top'");                           // pulled up at its top
+    await release(page, ['up']);
+    await hold(page, ['right']);
+    await until(page, `s.player.onGround && s.player.y < ${feet(6)}`);          // on the ledge (row 5)
+    await runRight(page, 285.3 * TILE);                                         // its edge (and its feather)
+    await hold(page, ['right', 'up']);
+    await page.evaluate(() => window.__game!.press(['jump'], 250));             // over the pit (the silver), catch the vine
+    await until(page, `s.player.climbing && Math.abs(s.player.x - ${centre(v2)}) < 2`);
+    await release(page, ['right', 'up']);
+    await hold(page, ['down']);                                                 // down to the ground (two feathers)
+    await until(page, '!s.player.climbing && s.player.onGround');
+    await release(page, ['down']);
+    expect((await state(page)).points).toBe(11);
+    await runRight(page, 300.5 * TILE, { meow: true, careful: true });          // past the hedgehog
+    const top = CROWS[crow].y;
+    await until(page, `s.enemies.filter(e => e.kind === 'crow')[${crow}].y < ${top + 20}`);
+    await runRight(page, 306 * TILE, { meow: true, careful: true });            // under the crow while it is up
+    await clawSnake(page, snakeAt(310));
+    await runRight(page, at(322), { meow: true, careful: true });
+    const s = await state(page);
+    expect(s.deaths).toBe(0);
+    expect(s.checkpoint.x).toBe(at(322));
+    expect(v2.y + v2.height).toBe(14 * TILE);                                   // the second vine reaches down to the ground
+});
+
 test('the clearing: past the sleeping owl, over the pit; the landing wakes it and the cat dashes into the hole', async ({ page }) => {
-    await startAt(page, 230, 15);
-    await runRight(page, 236.6 * TILE);
+    await startAt(page, 322, 15);
+    await runRight(page, 328.6 * TILE);
     await hold(page, ['right']);
     await page.evaluate(() => window.__game!.press(['jump'], 250));
     await until(page, "s.cutscene?.id === 'owl-chase'");

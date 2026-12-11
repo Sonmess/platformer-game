@@ -1,10 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
 import { PLAYER, TILE } from '../../src/config/constants';
 
-// Landmarks in src/levels/level1.json: columns 90-107 are flat ground (platforms high above);
+// Landmarks in src/levels/level1.json: columns 89-107 are flat ground (platforms high above; a hedgehog patrols cols 96-102 since 2026-12-11, the quiet spot is col 105);
 // columns 6-20 are open ground with nothing overhead; first pit at 50-53; first coin row at col 38.
 const GROUND_Y = 15 * TILE - PLAYER.HEIGHT / 2;
-const FLAT_X = 98 * TILE;
+const FLAT_X = 105 * TILE;           // under the crumbling platform: the snake (cols 76-79) out of view, the hedgehog (cols 96-102) out of reach
 const OPEN_X = 12 * TILE;
 const PLATEAU_COIN = { x: 38 * TILE + TILE / 2, y: 11 * TILE + TILE / 2 };
 

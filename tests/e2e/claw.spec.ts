@@ -1,12 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AUDIO, CLAW, FLEE, LIVES, PLAYER, RESULTS, TILE } from '../../src/config/constants';
-import { CROWS, GOAL, HEDGEHOGS } from './landmarks';
+import { CROWS, GOAL, HEDGEHOGS, landmarks } from './landmarks';
 
-// Landmarks in src/levels/level1.json: columns 90-107 are flat ground (row 15); the first hedgehog patrols cols
+// Landmarks in src/levels/level1.json: columns 89-107 are flat ground (row 15; a hedgehog patrols cols 96-102 since 2026-12-11, the quiet spot is col 105); the first hedgehog patrols cols
 // 18-31 on flat ground. The up-and-down crow of the finale has spikes two tiles to its left, so the cat claws it
 // from the right. The first pit is at cols 50-53.
 const GROUND_Y = 15 * TILE - PLAYER.HEIGHT / 2;
-const FLAT_X = 98 * TILE;
+const FLAT_X = 105 * TILE;           // under the crumbling platform: the snake (cols 76-79) out of view, the hedgehog (cols 96-102) out of reach
 const FIRST_PIT = { x: 51 * TILE, y: 12 * TILE };
 const VERTICAL = CROWS.findIndex(c => c.vertical);
 const CROW_BOTTOM = CROWS[VERTICAL].y + CROWS[VERTICAL].height;
@@ -134,7 +134,8 @@ test('meow first, then claw: the curled-up hedgehog runs away and the cat walks 
 
 test('a big cat (yarn ball) claws further: a scared hedgehog out of the small cat\'s reach still runs away', async ({ page }) => {
     const gap = CLAW_GAP + CLAW.BIG_EXTRA_REACH_PX - 2;                  // beyond the normal reach, inside the big one
-    await teleport(page, 36.5 * TILE, 11.5 * TILE);                       // the first yarn ball, on the plateau
+    const yarn = landmarks(1).YARNS[0];
+    await teleport(page, yarn.x, yarn.y);                                 // the first yarn ball (col 136)
     await page.waitForFunction(() => window.__game!.getState().player!.big);
     await page.evaluate(() => window.__game!.press(['right'], 30));
     await teleport(page, (await hedgehog(page)).x - 2 * TILE);

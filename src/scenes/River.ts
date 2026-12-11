@@ -7,6 +7,7 @@ import { ShoreVisit } from '../core/shore';
 import { browserStore, unlockLevel } from '../core/progress';
 import { Hop, Plunge, bankDecor, forestTree, owlLook, castOffFactor, crashes, driftSpeed, inWhirlEye, reaches, waterLevel, waterPush, depthAtRow, hash01, keepOnRiver, lastBuoy, obstacleBox, pixelScale, project, steer, type RiverRoute, type RiverThing, type RiverView } from '../core/river';
 import { state, type LevelEntry } from '../core/state';
+import { sectionStart } from '../core/sections';
 import { RIVER_ROUTES } from '../levels';
 import { SoundEffects } from '../systems/Audio';
 import { Input } from '../systems/Input';
@@ -28,6 +29,8 @@ export class River extends Scene
     /** The level being played (1-based) and its definition. */
     level = 4;
     private def: RiverLevelDef;
+    /** Dev only (`?at=C`): the section to start in, at the buoy before it (0 = the jetty). */
+    private startSection = 0;
     route: RiverRoute;
     private controls: Input;
     private gfx: Phaser.GameObjects.Graphics;
@@ -93,9 +96,10 @@ export class River extends Scene
         super('River');
     }
 
-    init (data?: { level?: number; entry?: LevelEntry })
+    init (data?: { level?: number; entry?: LevelEntry; section?: number })
     {
         this.level = levelNumber(data?.level ?? 1);
+        this.startSection = data?.section ?? 0;
         state.enter(data?.entry ?? 'new');
         const def = levelDef(this.level);
         if (def.kind !== 'river') throw new Error(`level ${this.level} is not a river level: start it with levelScene()`);
@@ -174,7 +178,19 @@ export class River extends Scene
         const onResume = () => this.controls.reset();
         this.events.on(Phaser.Scenes.Events.RESUME, onResume);
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.RESUME, onResume));
+        // Dev only (`?at=C`): the boat starts at the buoy before that section, as if it had just passed it.
+        const startZ = sectionStart(this.sectionStarts, this.startSection, z => z);
+        if (startZ !== null) {
+            this.teleport(0, startZ);
+            state.checkpoint = { x: 0, y: startZ };
+        }
         this.draw();
+    }
+
+    /** Dev tools: where the ride's sections start (the buoys' z). */
+    get sectionStarts (): number[]
+    {
+        return this.route.things.filter(t => t.type === 'buoy').map(t => t.z);
     }
 
     update (_time: number, delta: number)

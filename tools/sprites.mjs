@@ -60,11 +60,13 @@ const PALETTE = {
     3: '#ffd85a',   //   eyes
     4: '#d18cab',   //   inside the ears, the mouth
     5: '#24569c',   // blue bird (story, M12): wings and tail; its body is the blue feathers' own blue (F, f)
-    6: '#7a6a58',   // owl (its portrait, M12; the same browns as the side owl of tools/dawn.mjs): feathers
-    7: '#b8a488',   //   breast
-    8: '#4a3e34',   //   dark bars, brows, tuft edges
-    9: '#d8c8a8',   //   facial disc
-    0: '#e0a040',   //   beak (eyes: the golden fish's gold V)
+    6: '#5a4430',   // owl (its portrait, M12; an eagle-owl since 2026-12-11, the browns of the side owl of tools/dawn.mjs): feathers
+    7: '#9a7448',   //   breast
+    8: '#2a1f15',   //   dark bars, brows, tufts
+    9: '#7a5634',   //   facial disc
+    0: '#2c2c34',   //   the hooked beak
+    x: '#ff7a10',   //   eyes (burning orange)
+    z: '#ffc040',   //   their glint
     '!': '#5a3a26', // bear (its portrait, M13 step 8; the browns of tools/chase.mjs): fur
     '+': '#3e281a', //   dark fur, brows
     '%': '#a8845e', //   muzzle, inside the ears
@@ -985,39 +987,44 @@ function catPortrait ({ sad, open, chatter = false, happy = false })
     }
     return g.map(r => r.join(''));
 }
-// The owl from the front: ear tufts, round head, pale facial discs, big golden eyes, a hooked beak, a barred breast.
-// Moods: calm, sly (the lids half down, brows slanting in: it has seen its prey).
+// The owl from the front, an eagle-owl (2026-12-11): horn-like ear tufts, a broad head, tawny facial discs ringed dark,
+// burning orange eyes under a heavy frown, a dark hooked beak, a streaked breast. Moods: calm (a stern stare), sly (the
+// lids down to slits, the frown deeper: it has seen its prey). Open = the beak gapes, red inside.
 function owlPortrait ({ sly, open })
 {
     const g = pcanvas();
-    ptri(g, [6, 15], [8, 2], [16, 10], '6');
-    ptri(g, ...[[6, 15], [8, 2], [16, 10]].map(mirrorPt), '6');
-    for (const [x, y] of [[8, 3], [8, 4], [9, 5], [9, 6]]) pboth(g, x, y, '8');
-    pellipse(g, 20, 40, 15, 8, '7');
-    for (let y = 33; y < PH; y += 2) for (let x = 8; x <= 19; x++) if ((x + y) % 4 === 0) pboth(g, x, y, '8');
-    pellipse(g, 20, 21, 16.5, 14, '6');
-    pellipse(g, 13.5, 21.5, 7, 6.8, '9');
-    pellipse(g, 26.5, 21.5, 7, 6.8, '9');
-    for (const [x, y] of [[5, 26], [6, 28], [7, 30], [10, 31]]) pboth(g, x, y, '8');                      // speckles on the head
-    // Eyes: big and round, gold with a dark pupil and a glint (top left on both).
-    pellipse(g, 13.5, 21.5, 4.5, 4.5, 'V');
-    pellipse(g, 26.5, 21.5, 4.5, 4.5, 'V');
-    pellipse(g, 13.5, 22, 2.2, 2.4, 'K');
-    pellipse(g, 26.5, 22, 2.2, 2.4, 'K');
-    pput(g, 12, 20, 'w'); pput(g, 25, 20, 'w');
-    if (sly) {
-        // Lids half down over the eyes, brows slanting down towards the beak.
-        for (let y = 17; y <= 20; y++) for (let x = 9; x <= 18; x++) if (((x + 0.5 - 13.5) / 4.6) ** 2 + ((y + 0.5 - 21.5) / 4.6) ** 2 <= 1) pboth(g, x, y, '6');
-        for (let x = 9; x <= 18; x++) if (((x + 0.5 - 13.5) / 4.6) ** 2 + ((21 + 0.5 - 21.5) / 4.6) ** 2 <= 1) pboth(g, x, 20, '8');
-        for (const [x, y] of [[9, 14], [10, 14], [11, 15], [12, 15], [13, 16], [14, 16], [15, 17], [16, 17], [17, 18]]) pboth(g, x, y, '8');
-    } else {
-        for (const [x, y] of [[10, 15], [11, 15], [12, 14], [13, 14], [14, 14], [15, 15], [16, 15]]) pboth(g, x, y, '8');
+    ptri(g, [5, 17], [2, 0], [15, 10], '8');                                                          // horn tufts
+    ptri(g, ...[[5, 17], [2, 0], [15, 10]].map(mirrorPt), '8');
+    ptri(g, [7, 14], [4, 3], [13, 10], '6');
+    ptri(g, ...[[7, 14], [4, 3], [13, 10]].map(mirrorPt), '6');
+    pellipse(g, 20, 41, 15, 8, '7');                                                                  // breast, streaked
+    for (let y = 34; y < PH; y++) for (const x of [9, 13, 17]) if ((y + x) % 3 !== 0) pboth(g, x, y, '8');
+    pellipse(g, 20, 22, 17, 14, '6');                                                                 // the head
+    for (const [x, y] of [[5, 27], [6, 29], [8, 31], [4, 24], [11, 33]]) pboth(g, x, y, '8');          // streaks on it
+    pellipse(g, 13, 22.5, 6.6, 6.2, '9');                                                             // facial discs
+    pellipse(g, 27, 22.5, 6.6, 6.2, '9');
+    // Eyes: burning orange, a dark pupil, a glint.
+    pellipse(g, 13.5, 22, 4.2, 4.2, 'x');
+    pellipse(g, 26.5, 22, 4.2, 4.2, 'x');
+    pellipse(g, 14, 22.5, 2, 2.2, 'K');
+    pellipse(g, 26, 22.5, 2, 2.2, 'K');
+    pput(g, 12, 20, 'z'); pput(g, 25, 20, 'z');
+    // The frown: a heavy brow over each eye slanting down to the beak (lower and thicker when sly, the lids down to slits).
+    // Calm still glares: the lids cut the eyes' tops along the brow; sly narrows them to slits.
+    const drop = sly ? 2 : 0;
+    const brow = [[7, 16], [8, 16], [9, 17], [10, 17], [11, 18], [12, 18], [13, 19], [14, 19], [15, 20], [16, 20], [17, 21], [18, 22]].map(([x, y]) => [x, y + drop]);
+    for (const [x, y] of brow) for (let k = y - 3; k < y; k++) if (k >= 16) pboth(g, x, k, k < 18 ? '6' : '9');
+    for (let y = 17; y <= 26; y++) for (let x = 9; x <= 18; x++) {
+        const lid = brow.find(([bx]) => bx === x);
+        if (lid && y < lid[1] && ((x + 0.5 - 13.5) / 4.4) ** 2 + ((y + 0.5 - 22) / 4.4) ** 2 <= 1) pboth(g, x, y, '6');
     }
-    // The beak: a hook between the eyes; open = the lower half drops and the mouth shows.
-    ptri(g, [17.5, 24], [22.5, 24], [20, open ? 28 : 31], '0');
+    for (const [x, y] of brow) { pboth(g, x, y, '8'); pboth(g, x, y - 1, '8'); }
+    if (sly) for (let x = 10; x <= 17; x++) pboth(g, x, 25, '6');
+    // The beak: a dark hook between the eyes; open = the lower half drops, red inside.
+    ptri(g, [17.5, 23], [22.5, 23], [20, open ? 28 : 31], '0');
     if (open) {
-        for (let x = 19; x <= 20; x++) for (let y = 28; y <= 29; y++) pput(g, x, y, 'K');
-        pput(g, 19, 30, '0'); pput(g, 20, 30, '0');
+        for (let x = 18; x <= 21; x++) for (let y = 28; y <= 30; y++) pput(g, x, y, (x === 18 || x === 21) && y === 30 ? '.' : 'r');
+        for (let x = 18; x <= 21; x++) pput(g, x, 31, '0');
     }
     return g.map(r => r.join(''));
 }

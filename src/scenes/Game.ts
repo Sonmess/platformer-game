@@ -1,6 +1,7 @@
 import Phaser, { Scene } from 'phaser';
 import { ANIM, ASSETS, AUDIO, BIRD_PROP, COIN, CUTSCENE, CUTSCENES, DEATH, DIALOGUE, OWL_CHASE, STORY, DEPTH, GLOW, GROUND_TILES, HAZARD, HOME, LEVEL, LEVELS, NIGHT, OWL_BOSS, PLATFORM, PLAYER, PROGRESS, SECRET, SPIDER, STALACTITE, TILE, TITLE, levelDef, levelNumber, type PlatformLevelDef, WEB, NIGHT_CUES, TOAD, OWL_STRIKE, WIND } from '../config/constants';
 import { EV, events, type DeathCause } from '../core/events';
+import { sectionStart } from '../core/sections';
 import { clawHits, clawOutcome, type ClawSwipe } from '../core/claw';
 import { inMeowRange, type MeowWave } from '../core/meow';
 import { state, type LevelEntry } from '../core/state';
@@ -146,6 +147,8 @@ export class Game extends Scene
     snore!: Snore;
     private entry: LevelEntry = 'new';
     private skipOpening = false;
+    /** Dev only (`?at=C`): the section to start in, at the checkpoint before it (0 = the level's own start). */
+    private startSection = 0;
     coins: Phaser.Physics.Arcade.StaticGroup;
     yarns: Phaser.Physics.Arcade.StaticGroup;
     /** The level being played (1-based) and its definition. */
@@ -160,11 +163,12 @@ export class Game extends Scene
         super('Game');
     }
 
-    init (data?: { level?: number; entry?: LevelEntry; skipOpening?: boolean })
+    init (data?: { level?: number; entry?: LevelEntry; skipOpening?: boolean; section?: number })
     {
         this.level = levelNumber(data?.level ?? 1);
         this.entry = data?.entry ?? 'new';
         this.skipOpening = data?.skipOpening ?? false;      // "?play": straight into the game
+        this.startSection = data?.section ?? 0;
         state.enter(this.entry);
         const def = levelDef(this.level);
         if (def.kind !== 'platform') throw new Error(`level ${this.level} is not a platformer level: start it with levelScene()`);
@@ -227,7 +231,11 @@ export class Game extends Scene
             ...this.objectsOfType(LEVEL.VINE_TYPE).map(o => new Climbable(this, 'vine', rect(o)))
         ];
 
-        this.player = new Player(this, spawn.x!, spawn.y! - PLAYER.HEIGHT / 2);
+        // Dev only (`?at=C`): the cat starts at the checkpoint before that section, as if it had just reached it.
+        const startAt = sectionStart(this.checkpointSpots(), this.startSection, s => s.x);
+        if (startAt) state.checkpoint = { ...startAt };
+        const start = startAt ?? { x: spawn.x!, y: spawn.y! };
+        this.player = new Player(this, start.x, start.y - PLAYER.HEIGHT / 2);
         this.player.climbables = this.climbables;
         this.boulders = this.objectsOfType(LEVEL.BOULDER_TYPE).map(o => new Boulder(this, rect(o)));
         this.physics.add.collider(this.player, ground);
@@ -241,6 +249,7 @@ export class Game extends Scene
             (_p, c) => (c as CrumblePlatform).solid);     // a fallen one lets the cat through
         this.physics.add.overlap(this.player, this.createSpikes(), () => this.killPlayer('spikes'));
         this.physics.add.overlap(this.player, this.createCheckpoints(), (_p, cp) => this.reachCheckpoint(cp as Checkpoint));
+        if (startAt) this.checkpoints.forEach(c => c.setCurrent(c.respawn.x === startAt.x && c.respawn.y === startAt.y));
 
         this.coins = this.physics.add.staticGroup(coinObjects.map(o => new Coin(this, o.x!, o.y!, valueOf(o))));
         this.physics.add.overlap(this.player, this.coins, (_p, coin) => this.collectCoin(coin as Coin));
@@ -796,6 +805,18 @@ export class Game extends Scene
         this.checkpoints = this.objectsOfType(LEVEL.CHECKPOINT_TYPE)
             .map(o => new Checkpoint(this, o.x!, o.y!, o.width!, o.height!, this.def.checkpoints));
         return this.checkpoints;
+    }
+
+    /** Every checkpoint's respawn point (the feet, as `Checkpoint.respawn`), straight from the map, in map order. */
+    private checkpointSpots (): { x: number; y: number }[]
+    {
+        return this.objectsOfType(LEVEL.CHECKPOINT_TYPE).map(o => ({ x: o.x! + o.width! / 2, y: o.y! + o.height! }));
+    }
+
+    /** Dev tools: where the level's sections start (the checkpoints' x, level px). */
+    get sectionStarts (): number[]
+    {
+        return this.checkpoints.map(c => c.respawn.x);
     }
 
     private reachCheckpoint (cp: Checkpoint): void

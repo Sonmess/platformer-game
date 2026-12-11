@@ -12,6 +12,7 @@ import { StalactiteLife } from '../core/stalactite';
 import { browserStore, unlockLevel } from '../core/progress';
 import { Hop, hash01, keepOnRiver, pixelScale, steer } from '../core/river';
 import { state, type LevelEntry } from '../core/state';
+import { sectionStart } from '../core/sections';
 import { CHASE_ROUTES } from '../levels';
 import { SoundEffects } from '../systems/Audio';
 import { DialogueBox } from '../systems/DialogueBox';
@@ -57,6 +58,8 @@ export class Chase extends Scene
     /** The level being played (1-based) and its definition. */
     level = 3;
     private def: ChaseLevelDef;
+    /** Dev only (`?at=C`): the section to start in, at the checkpoint before it (0 = the den). */
+    private startSection = 0;
     route: ChaseRoute;
     private controls: Input;
     private gfx: Phaser.GameObjects.Graphics;
@@ -147,9 +150,10 @@ export class Chase extends Scene
         super('Chase');
     }
 
-    init (data?: { level?: number; entry?: LevelEntry; skipOpening?: boolean })
+    init (data?: { level?: number; entry?: LevelEntry; skipOpening?: boolean; section?: number })
     {
         this.level = levelNumber(data?.level ?? 1);
+        this.startSection = data?.section ?? 0;
         this.entry = data?.entry ?? 'new';
         this.skipOpening = data?.skipOpening ?? false;      // "?play": straight into the run
         state.enter(this.entry);
@@ -297,7 +301,19 @@ export class Chase extends Scene
         const onResume = () => this.controls.reset();
         this.events.on(Phaser.Scenes.Events.RESUME, onResume);
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.RESUME, onResume));
+        // Dev only (`?at=C`): the cat starts at the checkpoint before that section, as if it had just passed it.
+        const startZ = sectionStart(this.sectionStarts, this.startSection, z => z);
+        if (startZ !== null) {
+            this.teleport(0, startZ);
+            state.checkpoint = { x: 0, y: startZ };
+        }
         this.draw();
+    }
+
+    /** Dev tools: where the run's sections start (the checkpoints' z). */
+    get sectionStarts (): number[]
+    {
+        return this.route.things.filter(t => t.type === 'checkpoint').map(t => t.z);
     }
 
     update (_time: number, delta: number)

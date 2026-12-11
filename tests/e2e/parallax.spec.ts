@@ -1,9 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
 import { PARALLAX, PLAYER, TILE } from '../../src/config/constants';
 
-// Landmark in src/levels/level1.json: columns 90-107 are flat ground.
+// Landmark in src/levels/level1.json: columns 89-107 are flat ground (a hedgehog patrols cols 96-102 since 2026-12-11, the quiet spot is col 105).
 const GROUND_Y = 15 * TILE - PLAYER.HEIGHT / 2;
-const FLAT_X = 98 * TILE;
+const FLAT_X = 105 * TILE;           // under the crumbling platform: the snake (cols 76-79) out of view, the hedgehog (cols 96-102) out of reach
 
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
 

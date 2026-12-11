@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { PLAYER, TILE } from '../../src/config/constants';
 import { skipStory } from './flow';
 
-// Landmark in src/levels/level1.json: columns 90-107 are flat ground.
+// Landmark in src/levels/level1.json: columns 89-95 are flat ground (a hedgehog patrols cols 96-102 since 2026-12-11).
 const GROUND_Y = 15 * TILE - PLAYER.HEIGHT / 2;
 const FLAT_X = 92 * TILE;
 

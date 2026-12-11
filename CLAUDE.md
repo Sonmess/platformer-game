@@ -67,7 +67,8 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   observable state to `GameState` (additively) and, once input exists, `press()` / `teleport()`.
   Physics assertions use tolerances and game time, not wall-clock time: wait with
   `window.__game.wait(ms)` (game-loop time, survives scene switches), never `setTimeout`/`waitForTimeout`,
-  or tests flake when the machine is loaded. Pick test spots from known level landmarks (e.g. flat cols 90–107).
+  or tests flake when the machine is loaded. Pick test spots from known level landmarks (e.g. level 1 col 105, under the first crumbling platform: the snake at
+  cols 76–79 out of view, the hedgehog at cols 96–102 out of reach, the pit at col 108; col 92 still hears the snake).
   Objects of the level's second half (goal, crows, platforms, crumbles, hedgehogs) come from
   `tests/e2e/landmarks.ts`, which reads `level1.json`, so specs follow the level when it changes; the arrays are
   in level order, as in `getState()`. `route.spec.ts` plays the whole level section by section (checkpoint to
@@ -137,6 +138,17 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
 - The game boots into the `Title` scene; level specs open `/?play` (dev-only, handled in `Preload`) to start
   straight in `Game` (level 1; `/?play=2` = level 2, `/?play=dusk` = the level of that id). Only `boot.spec.ts` and
   `title.spec.ts` open `/`.
+- Level tuning (dev tools, 2026-12-09; README "Ladenie levelov"): the user names places as `L<level>-<section> st. <col>
+  r. <row>`. Sections (`src/core/sections.ts`, pure): A = start → first checkpoint, B = → second, …; on a platform level a
+  section starts with the column its checkpoint stands in (`tileAt(respawn.x)`), on the river at a buoy's z, in the bear's
+  run at a checkpoint's z; each level scene has `sectionStarts`. `&at=C` (with `?play`) → scene data `section` →
+  `sectionStart()`: Game puts the cat at that checkpoint (current, `state.checkpoint`), River / Chase `teleport()` there.
+  `src/scenes/DevOverlay.ts` (only in the dev scene list, after Touch; launched by Preload): G or `?grid` shows the
+  label, column ruler, grid, section borders and the tile under the mouse (`DEV_TOOLS`; monospace font, Pixelify's C
+  reads as 0). Test API `devOverlay` (filled in a level even while hidden). `node tools/level-maps.mjs [id|n]` (dev server
+  running) draws `tools/out/maps/L<n>-<id>.png`: one band per section with real tiles + object markers (platform levels)
+  or a schematic from above (river, bear). When the user sends notes per section, edit that section, then run the
+  `route.spec` test for it and look at its map / an `?at=` screenshot. `tests/e2e/devtools.spec.ts`, `tests/unit/sections.test.ts`.
 - Level ids (M13): every `LevelDef` has an `id` (`LEVEL_ORDER`: forest · cave · bear · dusk · night · river · hill · dawn; a unit test keeps
   `LEVELS` in that order); `levelOf(id)` = its number. Story data (`STORY.SCENES` `before` / `backdrop`, `STORY_SETS`) and
   specs name levels by id (`landmarks(levelOf('dusk'))`, `?play=river`), never by a bare number 3+, so a level put in
@@ -409,7 +421,7 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   (`PlatformLevelDef.thicket`, drawn on every start), zZz from `Snore` while `player.pose` is `ANIM.CAT_SLEEP` (test API
   `zzz`), wake (`cat-wake`), look round, stretch (`cat-stretch`), the `wake` line. `skipStory()` in flow.ts also
   skips a level opening (`skipOpening()`); `tests/e2e/opening.spec.ts` plays it. Level 1's ending (step 6) `owl-chase`:
-  a Tiled `scene` just past the clearing's pit (cols 241–243, rows 13–14) with the bool property `landing`
+  a Tiled `scene` just past the clearing's pit (cols 333–335, rows 13–14) with the bool property `landing`
   (`CUTSCENE.LANDING_PROPERTY`: starts only once the cat stands in it, so the thud of the jump wakes the owl), the owl's line
   `owlPrey` (speaker `owl` in `SPEAKERS`: `portrait-owl` from `owlPortrait()`, voice `voice-owl-1..3`), and a Tiled point `owl`
   → `src/entities/PerchOwl.ts` (its tree `ASSETS.OWL_TREE`, the boss sprite's `sleep` frame, its own `Snore`) over
@@ -665,7 +677,7 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   static zone collider; `Game.onClaw` hits it, `BOULDER.HITS` breaks it; stays broken through deaths), usually in front of
   a `secret` with `hint` false (no crack, no dust).
   Owl boss (step 8b): Tiled rectangle `arena` (one screen wide) + point `owlBoss` (feet; its circling height) →
-  `src/entities/OwlBoss.ts` (`OwlBossEntity`: invisible body, side-owl sprite × `OWL_BOSS.SCALE`, pulsing ground mark) over
+  `src/entities/OwlBoss.ts` (`OwlBossEntity`: invisible body, side-owl sprite × `OWL_BOSS.SCALE` (an eagle-owl since 2026-12-11: 32×32 frames, feet on row 30; HUD lives × `HUD_SCALE`), pulsing ground mark) over
   `OwlBoss` in `src/core/owlBoss.ts` (pure, unit-tested: waiting → circling → aiming → locked → diving → stuck/rising;
   hurt; fleeing → defeated). Not in `enemies` (no meow, its own overlap). `Game.updateBoss()` starts it when the cat is
   `START_INSET_PX` inside the arena: walls (zones + a collider toggled with `active`) and `CameraRig.lock()` (pan, then
@@ -692,12 +704,34 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   108, 144, 172. `route.spec.ts` has a "level 3" describe (six tests).
 - Level `src/levels/level1.json` uses that tileset (autotiled 3×3 block); it opens in Tiled because the
   tileset image path is relative to the map. The JSON is the source of truth (edit it in Tiled or with a script).
-  260 columns: cols 0–113 are the M1 course (run, pits, wall, climb); 113–136 hedgehogs (ground + ledge),
-  136–157 moving platforms over a wide pit up to a cliff, 157–190 a crumbling bridge under a crow, 190–229 the
-  finale (M12 step 6 rework: off the snake's cliff, hedgehog 200–206, an up-and-down crow at col 210, hedgehog 214–220, pit
-  224–226 with a silver feather), 230–259 the owl's clearing (campfire 230, the owl's tree at col 234, pit 238–240, the scene
-  241–243, the rock with the small hole, `exit-hole`, cols 251–259, goal 253–254). Checkpoints at 56, 73, 113, 136, 157, 190, 230; a checkpoint's trigger reaches `CHECKPOINT.TRIGGER_TILES` above its campfire
-  (a jump over it counts).
-  M3 additions: at the start a trunk (col 1, ledge row 7 cols 3–5, silver feather) and a vine (col 7, three blue
-  feathers); a trunk at col 59 up to a ledge (row 7, cols 61–63, gold feather) over the wide pit; snakes at 76–79 and on
-  the finale cliff 193–195. 84 feather points in all.
+  352 columns: cols 0–113 are the M1 course (run, pits, wall, climb); 113–136 hedgehogs (ground + ledge),
+  136–157 moving platforms over a wide pit up to a cliff, 157–196 the grove (added 2026-12-11, 40 columns put in at col
+  160: the cliff top to col 162, two steps down (rows 11, 13), the floor at row 15 with a snake 176–178 seen spraying from
+  the steps, a hedgehog 182–187, a trunk at col 192 (rows 9–14) by the wall (cols 194+, row 9): a jump into it catches it,
+  the pull-up lands by a gold feather, col 194), 197–229 the cliff (to col 216) and a crumbling bridge under a crow (two
+  planks, cols 218–220 and 223–225, the crow flying cols 218–225 over them), 230–269 the finale (M12 step 6 rework: off
+  the snake's cliff 233–235, hedgehog 240–246, an up-and-down crow at col 250, hedgehog 254–260, pit 264–266 with a silver
+  feather), 270–321 the vines (added 2026-12-11: campfire 270, vine col 279 rows 5–13 with three blue feathers up to the
+  ledge cols 281–285 row 5, a short pit 282–287 (silver over it on a full jump), the vine at col 289 rows 0–13 caught in
+  that jump and climbed down to the ground, hedgehog 293–297 (gold over it), an up-and-down crow at col 303, snake
+  309–311), 322–351 the owl's clearing (campfire 322, the owl's tree at col 326, pit 330–332, the scene 333–335, the rock
+  with the small hole, `exit-hole`, cols 343–351, goal 345–346). Checkpoints at 56, 113, 157, 197, 270, 322 (sections
+  A–G; the ones at cols 73, 136 and 190 (now 230) were removed 2026-12-11); a checkpoint's trigger reaches
+  `CHECKPOINT.TRIGGER_TILES` above its campfire (a jump over it counts).
+  M3 additions: a trunk at col 59 up to a ledge (row 7, cols 61–63, gold feather) over the wide pit; snakes at 76–79 and
+  on the finale cliff (now 233–235). The start (L1-A) has nothing to climb since the tuning of 2026-12-11 (the trunk at
+  col 1, its ledge and the vine at col 7 with their four feathers were removed: new moves come one by one); the second
+  trunk is the grove's (section D), the vines come only in section F (climb.spec tests vines in the dusk forest, col 116).
+  The plateau (cols 36–44) has a silver feather at col 36 (the yarn ball there until 2026-12-11; the first yarn is at col
+  136, where the checkpoint was) and a gold one over its spikes at col 42. The silver feather on the cliff at col 228 was
+  a yarn ball until 2026-12-11 (level 1 has one yarn ball). 126 feather points in all.
+  Section B (cols 56–112) runs from the wide pit past the snake to the last pit since the checkpoint at col 73 went
+  (2026-12-11); a hedgehog patrols cols 96–102 under the platforms (the second in `HEDGEHOGS`, `enemies[1]`); the highest of
+  them (cols 103–106, row 6, a silver feather on it) crumbles since 2026-12-11, the first crumble the player meets, with
+  flat empty ground under it (the crumble with the gold feather at col 110 is gone).
+  Section C (cols 113–156) runs on past the yarn ball (col 136) over the moving platforms since the checkpoint at col
+  136 went too. Section D is the grove (`route.spec` "grove"), E (cols 197–269) the bridge and the finale, F the vines
+  (`route.spec` "vines"), G the clearing. First meetings made safe (2026-12-11): a secret room in the plateau (cols 41–44,
+  rows 13–14, entrance right, a golden fish, `level1:0`; secret.spec "level 1"), a floor under the first moving platform
+  (cols 138–146: a fall there is a step down; the vertical one at col 150 is still over a pit), the first crumble in
+  section B over flat ground (cols 103–106, `crumbles[0]`, see above) and the grove's snake on open ground.

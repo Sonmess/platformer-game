@@ -29,6 +29,7 @@ import { driftSpeed } from './core/river';
 import type { MeowWave } from './core/meow';
 import { virtualKeys, type VirtualKey } from './systems/Input';
 import { audioLoad } from './systems/audioTrim';
+import { devOverlay, type DevOverlayState } from './scenes/DevOverlay';
 
 // Dev-only contract between the game and automated checks (see references/qa.md).
 // Every new mechanic adds its observable state here, additively; never remove fields.
@@ -181,6 +182,12 @@ export interface GameState {
     orientation: { portrait: boolean; fullscreenRequests: number };
     /** The player's settings (M8): music and sound volume in steps (0..SETTINGS.STEPS), touch controls (M9), language (M10). */
     settings: { music: number; sfx: number; touch: string; language: string };
+    /**
+     * The level-tuning overlay (dev tools, 2026-12-09; G or `?grid`): shown or not; where the cat is (`label` "L1-C · st.
+     * 152 · r. 12", the section letter, column and row of its feet; on the river / in the tunnel `along` = z, no column);
+     * `cursor` = the tile under the mouse. Filled in a level even while hidden.
+     */
+    devOverlay: DevOverlayState;
     /** Result lines while the LevelComplete screen is shown; `finalScreen` = after the last level. */
     results: string[] | null;
     finalScreen: boolean;
@@ -474,6 +481,7 @@ export function installTestApi (game: Phaser.Game): void
                 title: title?.sys.isActive() ? { scrollX: title.scrollX, promptVisible: title.promptVisible, unlocked: title.unlocked, selected: title.selected, menu: { screen: title.menu.screen, item: title.menu.item }, screenLines: title.screenLines,
                     settings: { row: title.menu.settings.item, asking: title.menu.settings.asking, yes: title.menu.settings.yes }, backdrop: { ...title.backdrop } } : null,
                 settings: { ...playerSettings },
+                devOverlay: { ...devOverlay, cursor: devOverlay.cursor && { ...devOverlay.cursor } },
                 touch: { visible: touch?.visible ?? false, held: touch?.held ?? [], mode: touch?.mode ?? 'level' },
                 taps: shownTapTargets(),
                 orientation: { portrait: isPortrait(), fullscreenRequests: fullscreenRequests() },

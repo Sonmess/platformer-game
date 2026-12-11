@@ -29,9 +29,13 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - Doladenie jaskyne: východ s mesačným svetlom, tajná miestnosť so zlatou rybičkou, dvaja ježkovia pred východom,
   víťazná znelka ako mňaukanie; prvý checkpoint a prvé klbko odstránené (2026-11-20)
 - [ ] Korene v jaskyni s vlastným vzhľadom (zatiaľ vyzerajú ako zelené liany) (2026-11-20)
+- [x] Hrozivejšia sova (2026-12-11): z troch návrhov (výr, tieň, plamienka) vybraný **výr** — tmavé pruhované perie,
+  rožky ako rohy, zamračené obočie nad oranžovými očami, tmavý hák zobáka, čierne pazúry; väčšie snímky (32×32 namiesto
+  24×24) pre všetky sovy z `tools/dawn.mjs` (strom v leveli 1, boss, kopec), nový portrét v rozhovoroch a oči pri šípke na
+  okraji. Sovy na rieke (pozadie, `tools/river.mjs`) ostali pôvodné. Ostáva playtest.
 - [x] Úvodná obrazovka: riadok „cieľ“ spomína len jaskyňu na konci lesa (2026-11-20) — v M7 kroku 7: „priveď mačku domov“
 
-## Naplánované v M5 (pozri `docs/gameplan.md`)
+## Hotové v M5 (pozri `docs/gameplan.md`)
 
 - Level 3 „Les za súmraku“: prefarbený les s vlastnou oblohou (mesiac, hviezdy), tmavší terén, večerná hudba, netopier,
   zlatá rybička v tajnej miestnosti (ADR 0011, 2026-11-20)
@@ -59,9 +63,15 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   pozadie prelínajúce sa cez plošinové levely (ADR 0014, 2026-12-04)
 - Čitateľné číslice: vlastné 0–9 k písmu Pixelify Sans (5 nevyzerá ako S, 0 ako O, 2 ako Z) (2026-12-04)
 
-## Naplánované v M9 (pozri `docs/gameplan.md`)
+## Hotové v M9 (pozri `docs/gameplan.md`)
 
 - Hra na mobile (dotykové tlačidlá, menu ťukaním, len na šírku) a príprava na verejný hosting (ADR 0015, 2026-12-04)
+
+## Hotové po M15
+
+- Pomôcky na ladenie levelov (2026-12-09): úseky od checkpointu po checkpoint (L1-A, L1-B …) a stĺpce, štart pri
+  checkpointe `?play=<id>&at=C`, prekrytie v hre na klávese G (úsek, stĺpec, riadok, pravítko, hranice úsekov, dlaždica pod
+  myšou) a prehľadové mapy `node tools/level-maps.mjs` → `tools/out/maps/` (README „Ladenie levelov“)
 
 ## Chyby
 
@@ -83,9 +93,10 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   súmraku: medveď sa v jaskyni zobudí a mačka pred ním uteká k hráčovi (pseudo-3D), na konci preskočí priepasť
 - [x] ~~Hrateľná naháňačka so sovou namiesto skriptovanej scénky na konci levelu 1~~ — zrušené 2026-12-05: sovy do
   jaskyne nepatria, útek bude pred medveďom (M13); scénka so sovou ostáva skriptovaná
-- [ ] Vtáčik z príbehu sa mihne aj v leveloch (napr. odletí z cieľa levelu) — po M12
+- [x] Vtáčik z príbehu sa mihne aj v leveloch (napr. odletí z cieľa levelu) — po M12 — hotové v M12 kroku 9, M14 a M15
+  (vtáčik na bidielkach v leveli za súmraku, v noci a na kopci, odlieta pred mačkou)
 - [x] *(hotové v M14, ADR 0020, 2026-12-06)* **Nočný level so svetluškami** — tma, svetlušky ako svetlo a cesta (nadväzuje na „svetlušky a tma“) (2026-12-04) — ako „Noc v hustom lese“, level 5 medzi súmrakom a plavbou
-- [ ] *(schválené ako M15, ADR 0021, 2026-12-06: level 7 `hill`, svitanie bude ôsme)* **Výstup do kopca** — nový predposledný level medzi plavbou a svitaním, viac vertikálny: mačka
+- [x] *(hotové v M15, ADR 0021, 2026-12-08: level 7 `hill`, svitanie je ôsme)* **Výstup do kopca** — nový predposledný level medzi plavbou a svitaním, viac vertikálny: mačka
   stúpa hore do kopca. Začína tým, že mačka vyskočí z lodičky a ide ďalej za modrým vtáčikom. Denná doba: **úsvit** —
   noc ešte neskončila, len prvé svetlo (svitanie s vychádzajúcim slnkom ostáva poslednému levelu). Počas levelu na
   mačku **útočí z diaľky sova**: nebojuje sa s ňou, je to prekážka, ktorá level oživí; vysporiadame sa s ňou až
@@ -97,17 +108,70 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - [x] **Útek pred zverou** — level z inej perspektívy: mačka uteká smerom „do obrazovky“ / k hráčovi, za ňou vlk
   alebo medveď; uhýbanie doľava a doprava, preskakovanie prekážok (2026-12-04) — ako M13 (medveď, ADR 0019)
 - Rozhodnutie: boss iba jeden, na konci hry (sova) — viac bossov by ho znehodnotilo (2026-12-04)
-- [ ] Ďalšie levely; terén môže použiť pripravené štýly „kamenné murivo“ a „vrstvená skala“ z `tools/tiles.mjs`
-  a prepadávacie plošiny „popraskaná tráva“ / „červenkastá skala“ (2026-11-05, upravené 2026-11-20)
+- [ ] Ďalšie levely; terén môže použiť pripravený štýl „kamenné murivo“ z `tools/tiles.mjs` a prepadávacie plošiny
+  „popraskaná tráva“ (2026-11-05, upravené 2026-11-20; „vrstvenú skalu“ a „červenkastú skalu“ použil kopec v M15)
 - [ ] Prvky „vietor“ a „gejzír“ pre ďalšie levely („svetlušky a tma“ → nočný level vyššie) (2026-11-20) — vietor je
-  navrhnutý v M15 (hrebeň kopca), gejzír ostáva
+  hotový v M15 (hrebeň kopca), gejzír ostáva
 - [ ] Zlaté rybičky aj v leveli 1 a 2 (2026-11-20)
 
 ## Neskôr
 
-- [ ] **Doladenie detailov úrovní** po dokončení celej hry: prejsť levely 1–5 (aj súboj so sovou) jeden po druhom a vyladiť obtiažnosť,
-  rozmiestnenie a drobnosti (playtest 2026-11-25) (2026-11-25)
+- [ ] **Doladenie detailov úrovní** po dokončení celej hry: prejsť všetkých 8 levelov (aj súboj so sovou) jeden po druhom
+  a vyladiť obtiažnosť, rozmiestnenie prekážok, plošín, nepriateľov a pierok (playtest 2026-11-25) (2026-11-25; playtest
+  celej hry po M15 vykonaný, ďalej sa ide level po leveli, 2026-12-09)
+  - [x] L1-A (2026-12-11): odstránený strom (st. 1), plošina (st. 3–5, r. 7) a liana (st. 7) aj so štyrmi pierkami;
+    hráč sa nové pohyby učí postupne, prvý strom na šplhanie je až na st. 59 (úsek B). Na vyvýšenine (st. 36) je namiesto klbka
+    strieborné pierko (prvé klbko je až na st. 136) a nad bodcami (st. 42) zlaté namiesto strieborného. Level 1 mal vtedy 86 bodov za
+    pierka.
+  - [x] L1-B/C (2026-12-11): odstránený checkpoint na st. 73 (bol pár krokov za checkpointom na st. 56), úsek B teraz
+    vedie od širokej jamy po poslednú jamu pred st. 113; nový ježko patroluje st. 99–104 (r. 14) pod plošinami.
+  - [x] L1-C/D (2026-12-11): odstránený aj checkpoint na st. 136 (blízko checkpointu na st. 113), na jeho miesto (st. 136,
+    r. 14) presunuté klbko zo st. 135; úsek C vedie od ježkov cez pohyblivé plošiny až po útes (st. 157).
+  - [x] L1-D (2026-12-11): klbko na útese (st. 188, r. 8) nahradené strieborným pierkom, odstránený checkpoint na st. 190;
+    úsek D vedie od útesu cez rozpadajúci sa most a finále s hadom, ježkami a vranou až na čistinku (st. 230). Level 1 má
+    jediné klbko (st. 136) a 91 bodov za pierka.
+  - [x] L1-D most (2026-12-11): zo štyroch rozpadajúcich sa dosiek (st. 168, 173, 178, 183) ostali dve (178, 183); ľavý
+    útes je predĺžený po st. 176, vrana lieta len nad doskami (st. 178–185), strieborné pierko presunuté nad prvú dosku
+    (st. 179).
+  - [x] L1-E liany (2026-12-11): level bol prikrátky (~30 s bez zbierania, ~50 s so všetkými pierkami), pred čistinku pribudol
+    nový úsek (40 stĺpcov vložených na st. 229, čistinka sa posunula na st. 270–299): checkpoint st. 230, prvá liana
+    (st. 239) nad zemou s tromi modrými pierkami a výťahom na rímsu (st. 241–245, r. 5), priepasť st. 242–257 s dvoma
+    lianami (st. 249 a 254) — zlaté pierko hore medzi nimi (skok z vrchu liany), strieborné dole (skok zo spodku), dve modré
+    na druhom brehu. Level 1 má 112 bodov za pierka.
+    Prerobené v ten istý deň (skákanie medzi dvoma lianami bolo na prvý level priťažké): úsek má 52 stĺpcov (čistinka je
+    na st. 282–311), z rímsy sa cez krátku jamu (st. 242–247, strieborné pierko nad ňou) skáče na lianu na st. 249 a po nej
+    sa zlezie na zem (dve modré pierka); potom ježko (st. 253–257, zlaté pierko nad ním), vrana lietajúca hore-dole (st. 263)
+    a had (st. 269–271), za nimi checkpoint úseku F (st. 282). Level 1 má 114 bodov za pierka.
+  - [x] L1 bezpečné prvé stretnutia (2026-12-11): tajná miestnosť so zlatou rybkou vo vyvýšenine úseku A (st. 41–44,
+    r. 13–14, vchod sprava, kam mačka dopadne po skoku cez bodce); podlaha pod prvou pohyblivou plošinou v úseku C
+    (st. 138–146, pád = zoskok, skúškou ostáva zvislá plošina nad jamou); najvyššia plošina úseku B (st. 103–106, r. 6, strieborné pierko na nej) je
+    rozpadajúca sa, pod ňou prázdna rovná zem; ježko pod plošinami patroluje st. 96–102; rozpadajúca sa plošina so zlatým
+    pierkom na st. 110 je preč (jarok s doskou pred mostom v úseku D sme nakoniec nerobili). Level 1 má 104 bodov za pierka.
+  - [x] L1-D háj (2026-12-11): 40 nových stĺpcov za checkpointom na útese (vložené na st. 160, všetko ďalej o 40 vpravo).
+    Z útesu dva schodíky dole na rovnú zem; had (st. 176–178) na voľnom priestranstve, hráč ho zo schodíkov vidí striekať
+    jed; ježko (st. 182–187, strieborné nad ním); kmeň pri stene (st. 192), do ktorého sa dá skočiť (chytí sa ho) a vyliezť
+    späť na útes, kde je zlaté pierko a nový checkpoint (st. 197). Úseky sú teraz A–G: D háj, E most a finále, F liany,
+    G čistinka. Klbko ostalo na st. 136 (veľká mačka z úseku C zažije zmenšenie pri ježkovi v háji). Level 1 má 126 bodov.
+  - [ ] Ďalšie nápady na level 1 (návrh 2026-12-11): vtáčik ako sprievodca k novým veciam, voliteľné horné cesty pre
+    skúsenejších, nápovedy s klávesmi v hre (tabuľky; texty sk/en, dotyk).
 
+- [ ] **Herná analytika (návrh, odložené, 2026-12-11)** — anonymne merať, ako hru hrajú iní: lievik (koľko ľudí spustilo
+  hru a prešlo L1, L2, … a kde najviac odchádzajú), mapa smrtí po úsekoch a stĺpcoch (kreslená do prehľadových máp z
+  `tools/level-maps.mjs`), čas a smrti na level, otvorenie Ovládania a Nastavení, jazyk a dotyk. Odložené, kým hra nemá
+  hráčov okrem autora (zatiaľ nie je jasné, ako ju propagovať). Ak sa k tomu vrátime, ako samostatný míľnik s ADR:
+  - Udalosti: hra spustená (jazyk, dotyk) · otvorené Ovládanie / Nastavenia · level začal (level, vstup) · smrť (level,
+    úsek, stĺpec, príčina) · level dokončený (level, čas, smrti, pierka) · koniec hry (level, úsek) · hra dohraná (celkový čas).
+  - Architektúra: nový systém, ktorý len počúva existujúce udalosti (ako `Audio` / `Effects`); herný kód sa nemení.
+    Udalosti dávkovať a posielať cez `navigator.sendBeacon` pri zatvorení stránky.
+  - Súkromie (GDPR, hrať môžu aj deti): bez trvalého identifikátora hráča (žiadne cookies ani ID v `localStorage`),
+    nanajvýš náhodné ID relácie len v pamäti, takže netreba lištu so súhlasom (overiť); prepínač v Nastaveniach
+    „posielať anonymné štatistiky“. Návratnosť hráčov sa tak merať nedá, lievik a mapy smrtí áno.
+  - Len produkčný build: vývojový server ani Playwright testy (aj `npm run test:prod`) nič neposielajú.
+  - Služba vymeniteľná bez zásahu do hry: Umami alebo PostHog v režime bez cookies (obe majú bezplatnú úroveň), prípadne
+    Plausible / Vercel Web Analytics; GameAnalytics je herne zameraná, ale ukladá ID hráča (súhlas).
+  - Počítať s blokovačmi reklám (časť hráčov chýba, pomôže posielanie cez vlastnú adresu na Verceli) a pri malom počte
+    hráčov čítať čísla len ako náznaky.
+  - Pozor: `log.js` zo šablóny (telemetria pre autorov Phasera) bol odstránený zámerne; toto je iné, vlastné rozhodnutie.
 - [ ] Obchodník (v niektorom leveli): mačka vymení nájdené poklady (zlaté rybičky) za kozmetiku (2026-11-20)
 - [ ] Ďalšie spôsoby skrytia tajných miestností: vchod nad stropom cez koreň (2026-11-20)
 

@@ -4,7 +4,7 @@ import { GOAL } from './landmarks';
 
 // Landmarks in src/levels/level1.json (tile coordinates).
 const GROUND_Y = 15 * TILE - PLAYER.HEIGHT / 2;
-const FLAT_X = 98 * TILE;                                   // flat ground, cols 90-107
+const FLAT_X = 105 * TILE;                                  // flat ground right of the snake's view and of the hedgehog (cols 96-102), left of the pit
 const PLATEAU_COIN = { x: 38 * TILE + TILE / 2, y: 11 * TILE + TILE / 2 };
 const CHECKPOINT_1 = { x: 56 * TILE + TILE / 2, y: 13 * TILE };
 const FIRST_PIT = { x: 51 * TILE, y: 12 * TILE };

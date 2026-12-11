@@ -2,11 +2,13 @@ import { test, expect, type Page } from '@playwright/test';
 import { CAMERA, PLAYER, TILE } from '../../src/config/constants';
 import { LEVEL } from './landmarks';
 
-// Landmarks in src/levels/level1.json: columns 90-107 are flat ground with platforms high above;
-// the cave hill at the level's right end has its top on row 9.
+// Landmarks in src/levels/level1.json: the cliff top before the bridge (section E, past the grove) is flat from col 194
+// to 216 on row 9, nothing on it but a feather and the campfire at col 197 (the crow flies over the planks past col 218);
+// the cave hill at the level's right end has its top on row 9 too.
 const GROUND_Y = 15 * TILE - PLAYER.HEIGHT / 2;
-const FLAT_START_X = 91 * TILE;
-const FLAT_MID_X = 98 * TILE;
+const CLIFF_Y = 9 * TILE - PLAYER.HEIGHT / 2;
+const FLAT_START_X = 200 * TILE;
+const FLAT_MID_X = 204 * TILE;
 const CAVE_HILL_TOP_Y = 9 * TILE - PLAYER.HEIGHT / 2;
 
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
@@ -41,9 +43,9 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('camera scrolls right as the player runs right', async ({ page }) => {
-    await teleportAndSettle(page, FLAT_START_X, GROUND_Y);
+    await teleportAndSettle(page, FLAT_START_X, CLIFF_Y);
     const before = await state(page);
-    await page.evaluate(() => window.__game!.press(['right'], 1000));
+    await page.evaluate(() => window.__game!.press(['right'], 650));      // ~5 tiles: stops well short of the cliff's edge (col 216)
     await page.evaluate(() => window.__game!.wait(1000));
     const after = await state(page);
 
@@ -77,7 +79,7 @@ test('view leads in the facing direction (look-ahead)', async ({ page }) => {
     const { camera } = await state(page);
     const centre = camera!.width / 2;
 
-    await teleportAndSettle(page, FLAT_MID_X, GROUND_Y);
+    await teleportAndSettle(page, FLAT_MID_X, CLIFF_Y);
     await page.evaluate(() => window.__game!.press(['right'], 600));
     await page.evaluate(() => window.__game!.wait(1500));
     expect(await screenX()).toBeLessThan(centre - CAMERA.lookAhead / 2);

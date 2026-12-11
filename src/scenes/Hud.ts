@@ -62,10 +62,10 @@ export class Hud extends Scene
 
         // The owl boss's lives: one owl per life, top centre, shown only during the fight.
         this.bossLives = 0;
-        const owlW = ASSETS.OWL.frameWidth;
+        const owlW = ASSETS.OWL.frameWidth * OWL_BOSS.HUD_SCALE;
         this.bossIcons = Array.from({ length: OWL_BOSS.HP }, (_, i) => this.add
             .image(GAME.WIDTH / 2 + (i - (OWL_BOSS.HP - 1) / 2) * (owlW + OWL_BOSS.HUD_GAP), icon.y + 2, ASSETS.OWL.key, ASSETS.OWL.frames.sit)
-            .setVisible(false));
+            .setScale(OWL_BOSS.HUD_SCALE).setVisible(false));
 
         this.renderCoins();
         events.on(EV.COIN_COLLECT, this.onCoin, this);

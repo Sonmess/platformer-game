@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { ASSETS, AUDIO, PLAYER, SNAKE, TILE } from '../../src/config/constants';
 import { SNAKES, snakeIndex } from './landmarks';
 
-// The first snake patrols flat ground (row 15) after the second checkpoint; the cat is put next to it on that ground,
+// The first snake patrols flat ground (row 15) past the wide pit (cols 76-79); the cat is put next to it on that ground,
 // always to its left, at a distance measured between hitbox centres.
 const GROUND_Y = 15 * TILE - PLAYER.HEIGHT / 2;
 const S = snakeIndex(0);

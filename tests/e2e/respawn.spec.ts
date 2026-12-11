@@ -72,7 +72,7 @@ test('reaching a checkpoint lights its campfire and puts out the previous one', 
     await page.waitForFunction(() => window.__game!.getState().campfiresLit[0]);
     expect((await state(page)).campfiresLit).toEqual(only(0));
 
-    await game(page).teleport(73 * TILE + TILE / 2, 13 * TILE);           // second checkpoint
+    await game(page).teleport(113 * TILE + TILE / 2, 13 * TILE);          // second checkpoint (the one at col 73 is gone)
     await page.waitForFunction(() => window.__game!.getState().campfiresLit[1]);
     expect((await state(page)).campfiresLit).toEqual(only(1));
 });
