@@ -1,7 +1,7 @@
 /**
  * A bat's swoop, without Phaser (unit-tested in tests/unit/bat.test.ts):
  * hanging → (the cat comes below it, close sideways) waking (wings open, a squeak: the warning) → swooping (down in an arc
- * to where the cat was, and back up) → resting (hangs, can't swoop again for a moment) → hanging.
+ * to where the cat will be (it leads a moving cat, 2026-12-12), and back up) → resting (hangs, can't swoop again for a moment) → hanging.
  * Positions are offsets from the roost (the bat's hitbox centre while it hangs); y points down.
  */
 export type BatPhase = 'hanging' | 'waking' | 'swooping' | 'resting';
@@ -15,6 +15,12 @@ export interface BatTuning
     REST_MS: number;
     MAX_REACH_X: number;        // the swoop's target is clamped to this far sideways…
     MAX_DROP: number;           // …and this far down
+    /**
+     * How far it leads a moving cat (2026-12-12): the swoop aims at where the cat would be at the strike (halfway through
+     * the swoop) if it kept its speed, × LEAD (0 = where it was, as before). A cat that keeps running is hit; one that
+     * brakes or turns at the squeak, or meows, is not.
+     */
+    LEAD?: number;
 }
 
 export class BatFlight
@@ -23,6 +29,9 @@ export class BatFlight
     elapsedMs = 0;
     /** Where the swoop aims (offset from the roost), fixed when the bat wakes. */
     target = { x: 0, y: 0 };
+    /** The cat's sideways speed (px/ms) from the last two updates. */
+    private catVx = 0;
+    private lastCatX: number | null = null;
 
     constructor (private readonly tuning: BatTuning) {}
 
@@ -30,9 +39,12 @@ export class BatFlight
     update (deltaMs: number, cat: { x: number; y: number } | null): BatPhase | null
     {
         const T = this.tuning;
+        if (cat && this.lastCatX !== null && deltaMs > 0) this.catVx = (cat.x - this.lastCatX) / deltaMs;   // every update, so never stale
+        this.lastCatX = cat ? cat.x : null;
         if (this.phase === 'hanging') {
             if (!cat || Math.abs(cat.x) > T.TRIGGER_X || cat.y <= 0 || cat.y > T.TRIGGER_BELOW) return null;
-            this.target = { x: Math.max(-T.MAX_REACH_X, Math.min(T.MAX_REACH_X, cat.x)), y: Math.min(T.MAX_DROP, cat.y) };
+            const lead = this.catVx * (T.WAKE_MS + T.SWOOP_MS / 2) * (T.LEAD ?? 0);
+            this.target = { x: Math.max(-T.MAX_REACH_X, Math.min(T.MAX_REACH_X, cat.x + lead)), y: Math.min(T.MAX_DROP, cat.y) };
             return this.enter('waking');
         }
         this.elapsedMs += deltaMs;
@@ -60,6 +72,8 @@ export class BatFlight
         this.phase = 'hanging';
         this.elapsedMs = 0;
         this.target = { x: 0, y: 0 };
+        this.catVx = 0;
+        this.lastCatX = null;
     }
 
     private enter (phase: BatPhase): BatPhase

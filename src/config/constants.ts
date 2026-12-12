@@ -1028,7 +1028,8 @@ export const BAT = {
     REST_MS: 1200,
     MAX_REACH_X: 64,
     MAX_DROP: 120,
-    RETURN_SPEED: 80            // px/s back to the branch when scared
+    RETURN_SPEED: 80,           // px/s back to the branch when scared
+    LEAD: 1                     // aims where a running cat will be at the strike (2026-12-12; 0 = where it was)
 } as const;
 
 // Moving platforms: a Tiled rectangle of type "platform" is the path (wider than tall = left-right, otherwise

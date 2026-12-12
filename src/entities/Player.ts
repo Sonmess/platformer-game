@@ -290,12 +290,15 @@ export class Player extends Phaser.GameObjects.Rectangle
         if (dir !== 0) this.facing = dir > 0 ? 1 : -1;
 
         if (input.jumpButtonPressed) {
-            if (dir === 0) {
-                this.letGo('drop');                          // no side held: just let go
+            if (input.down && dir === 0) {
+                this.letGo('drop');                          // down + jump: just let go
                 return;
             }
+            // No side held: off the way the cat faces (2026-12-12 playtest: a jump pressed a moment before the arrow
+            // let the cat drop instead of jumping).
+            const side = dir !== 0 ? dir : this.facing;
             this.letGo('jump');
-            body.setVelocity(dir * CLIMB.KICK_SPEED, launchVelocity(CLIMB.JUMP_TILES * TILE, PHYSICS.gravity));
+            body.setVelocity(side * CLIMB.KICK_SPEED, launchVelocity(CLIMB.JUMP_TILES * TILE, PHYSICS.gravity));
             this.cut = false;                                // variable height, like any jump
             events.emit(EV.PLAYER_JUMP, { fromClimb: true });
             return;

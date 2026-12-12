@@ -46,4 +46,22 @@ describe('BatFlight', () => {
         b.reset();
         expect(b).toMatchObject({ phase: 'hanging', elapsedMs: 0, target: { x: 0, y: 0 } });
     });
+
+    it('leads a moving cat (LEAD): aims where it will be at the strike, still within reach; a cat standing still is aimed at', () => {
+        const L = { ...T, LEAD: 1 };
+        const run = new BatFlight(L);
+        expect(run.update(16, { x: -60, y: 60 })).toBeNull();                 // out of reach: only its speed is read
+        expect(run.update(100, { x: -39, y: 60 })).toBe('waking');           // 0.21 px/ms toward it
+        expect(run.target.x).toBeCloseTo(Math.min(56, -39 + 0.21 * (300 + 500)), 5);
+        const still = new BatFlight(L);
+        still.update(16, { x: 20, y: 60 });
+        still.update(16, { x: 20, y: 60 });
+        expect(still.phase).toBe('waking');
+        const first = new BatFlight(L);                                       // no speed known yet: where it is
+        first.update(16, { x: 20, y: 60 });
+        expect(first.target).toEqual({ x: 20, y: 60 });
+        first.reset();
+        first.update(16, { x: 30, y: 60 });
+        expect(first.target.x).toBe(30);                                      // the reset forgot the old speed
+    });
 });

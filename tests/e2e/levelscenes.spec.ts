@@ -105,7 +105,7 @@ test('the dusk forest ends at the deep woods (M14): the bird lands, chirps and f
     test.setTimeout(60_000);
     await page.goto('/?play=dusk');
     await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
-    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [183.5 * TILE, 15 * TILE - PLAYER.HEIGHT / 2]);
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [309.5 * TILE, 15 * TILE - PLAYER.HEIGHT / 2]);
     await wait(page, 200);
     expect(birdOf(await state(page), 'bird-woods').phase).toBe('away');      // before the scene (it is away only for the short walk in it)
     await press(page, 'right', 300);
@@ -125,7 +125,7 @@ test('the dusk forest ends at the deep woods (M14): the bird lands, chirps and f
 test('the dusk forest: Esc before the deep woods skips into them — the level is over', async ({ page }) => {
     await page.goto('/?play=dusk');
     await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
-    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [183.5 * TILE, 15 * TILE - PLAYER.HEIGHT / 2]);
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [309.5 * TILE, 15 * TILE - PLAYER.HEIGHT / 2]);
     await wait(page, 200);
     await press(page, 'right', 300);
     await page.waitForFunction(() => window.__game!.getState().cutscene?.line?.text === 'birdChip');

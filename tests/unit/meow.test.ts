@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Cooldown, Scare, inMeowRange, type MeowWave } from '../../src/core/meow';
+import { Cooldown, Scare, inMeowCircle, inMeowRange, type MeowWave } from '../../src/core/meow';
 
 describe('Cooldown', () => {
     it('is ready at first and locks for its duration after a use', () => {
@@ -76,5 +76,14 @@ describe('Scare', () => {
         s.scare();
         expect(s.update(900, true)).toBe(false);
         expect(s.scared).toBe(true);
+    });
+});
+
+describe('inMeowCircle (the bats, 2026-12-12)', () => {
+    it('hears the meow all around the head, as far as its range: above, behind, in front', () => {
+        const wave = { x: 100, y: 50, dir: 1 as const, range: 64, halfHeight: 24, behind: 8 };
+        for (const p of [{ x: 100, y: 0 }, { x: 60, y: 30 }, { x: 150, y: 60 }]) expect(inMeowCircle(wave, p)).toBe(true);
+        for (const p of [{ x: 100, y: -20 }, { x: 30, y: 50 }]) expect(inMeowCircle(wave, p)).toBe(false);
+        expect(inMeowRange(wave, { x: 100, y: 0 })).toBe(false);          // straight above: the wave in front misses it
     });
 });

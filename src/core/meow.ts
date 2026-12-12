@@ -92,6 +92,15 @@ export interface MeowWave
     behind: number;
 }
 
+/**
+ * A meow heard all around (2026-12-12, the bats: they swoop at the cat from straight above, often a little behind its
+ * head): anything within the wave's range of the head, in any direction.
+ */
+export function inMeowCircle (wave: MeowWave, point: { x: number; y: number }): boolean
+{
+    return Math.hypot(point.x - wave.x, point.y - wave.y) <= wave.range;
+}
+
 export function inMeowRange (wave: MeowWave, point: { x: number; y: number }): boolean
 {
     const ahead = (point.x - wave.x) * wave.dir;

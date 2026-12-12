@@ -29,6 +29,32 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - Doladenie jaskyne: východ s mesačným svetlom, tajná miestnosť so zlatou rybičkou, dvaja ježkovia pred východom,
   víťazná znelka ako mňaukanie; prvý checkpoint a prvé klbko odstránené (2026-11-20)
 - [ ] Korene v jaskyni s vlastným vzhľadom (zatiaľ vyzerajú ako zelené liany) (2026-11-20)
+- [x] L4-D netopiere pod nízkym stropom (2026-12-12): pred vtáčikom 34 nových stĺpcov (od st. 276): táborák na st. 277,
+  nízky zelený strop (st. 281–305, r. 8–9) s tromi netopiermi (284,5 / 291,5 / 298,5) a dvaja ježkovia medzi nimi
+  (286–290, 293–298). Mňauknutie sa nabíja príliš pomaly na všetkých: mňauknúť, zabrzdiť pri pískaní, ustúpiť pred ježkom.
+- [x] L4-B výťah za súmraku (2026-12-12): za hadom 32 nových stĺpcov (od st. 123): jama 126–150, výťah (st. 127–129) z
+  podlahy hore na r. 6, cez jeho dráhu lieta vrana (st. 124–132, r. 10; mňauknúť otočený k nej alebo načasovať jazdu),
+  hore rímsa 131–140 s ježkom (strieborné pierko nad ním), dve padajúce plošiny dolu (143–144 r. 9, 147–148 r. 12).
+  Zvyšok levelu sa posunul o 32 stĺpcov.
+- [x] L4-C koniec (2026-12-12): dve modré pierka pri vtáčikovi (st. 246–247, r. 13) odstránené, scéna bird-woods sa
+  niekedy spustila skôr, než ich mačka zobrala.
+- [x] Skok z liany / kmeňa (2026-12-12, playtest): medzerník bez šípky už mačku nepustí, ale odrazí ju tým smerom, kam
+  sa pozerá; pustiť sa = šípka dole + medzerník.
+- [x] L4-C horná cesta nad veľkou jamou (2026-12-12): klbko zo st. 166 presunuté na st. 192 namiesto táboráka; za ním
+  40 nových stĺpcov: vysoký strom (st. 197) s vranou, ktorá lieta cez neho (st. 194–200, r. 9), veľká jama 199–227, liana
+  na st. 202, dve padajúce plošiny (206–207, 211–212, r. 7), plošina 216–222 (r. 8, strieborné pierko) pod netopierom
+  (st. 220,5), zoskok na druhý breh (228+). Zvyšok levelu sa posunul o 40 stĺpcov.
+- [x] L4-A / L4-B (2026-12-12): pod blokom s netopierom a ježkom už nie sú pierka (st. 41 a 45, r. 14), hráč sa sústredí
+  len na prekážku; táborák na st. 128 zrušený (L4-B = močiar a kopec, st. 88–163).
+- [x] L4-A pierka na bloku (2026-12-12): dve strieborné pierka na bloku (st. 42, 44), k nim zo stromu (st. 70) tri
+  plošiny vo vzduchu (63–65 r. 7, 56–58 r. 8, 49–51 r. 9) s modrým pierkom na každej; táborák na st. 54 zrušený (L4-A
+  siaha po st. 87).
+- [x] L4-A netopier nad ježkom (2026-12-12): pred prvým táborákom 20 nových stĺpcov (st. 33–52): hrubý blok nad st.
+  40–46 (riadky 10–12, nedá sa naň vyskočiť ani pod ním preskočiť ježka), pod ním netopier (st. 43,5) a pod netopierom
+  hliadkuje ježko; jedno mňauknutie vyľaká oboch. Všetko ďalej v leveli sa posunulo o 20 stĺpcov.
+- [x] L4-A netopiere (2026-12-12): netopier mieri tam, kam mačka beží (`BAT.LEAD`), takže kto len uteká vpred, dostane
+  zásah; prejde ten, kto pri pískaní zabrzdí alebo mňaukne (netopier počuje mňauknutie dookola). Rímsa nad prvým
+  netopierom v L4 je o dlaždicu vyššie (nedá sa na ňu vyskočiť ani ju preskočiť), strieborné pierko je pod netopierom.
 - [x] L2-C netopiere (2026-12-11): nový úsek za hadom (40 stĺpcov na st. 98, nový checkpoint): jeden netopier pod
   previsom na zoznámenie, potom nízka chodba s netopierom, jamou a dvojicou netopierov. Netopiere v lese za súmraku ešte
   treba premyslieť (už nie sú prvé).

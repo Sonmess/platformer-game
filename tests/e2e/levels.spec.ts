@@ -83,12 +83,12 @@ test('restarting the dusk forest from its results 10× yields an identical initi
     await playing(page);
     await page.evaluate(() => window.__game!.wait(300));
     const first = await snapshot();
-    const bat = L.BATS[0], yarn = { x: 146.5 * TILE, y: 14.5 * TILE }, feather = L.FEATHERS[0];
+    const bat = L.BATS[0], yarn = { x: 224.5 * TILE, y: 14.5 * TILE }, feather = L.FEATHERS[0];
     for (let i = 0; i < 10; i++) {
         // Dirty the run: wake the first bat and die in the first pit, take the yarn ball and a feather, then finish.
         await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [bat.x - 2 * TILE, 15 * TILE - PLAYER.HEIGHT / 2]);
         await page.evaluate(() => window.__game!.wait(200));
-        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [61.5 * TILE, 14 * TILE]);
+        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [81.5 * TILE, 14 * TILE]);
         await page.waitForFunction(() => window.__game!.getState().deaths >= 1 && !window.__game!.getState().player!.dying);
         await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [yarn.x, yarn.y]);
         await page.waitForFunction(() => window.__game!.getState().player!.big);
@@ -289,7 +289,7 @@ const toGoal = async (page: Page, level: number) => {
     await page.evaluate(d => window.__game!.wait(d), RESULTS.INPUT_DELAY_MS);
 };
 /** The first pit of each level: level 1 cols 50-53, level 2 cols 52-55 (below its feathers), level 3 cols 60-63. */
-const PIT: Record<number, [number, number]> = { 1: [51 * TILE, 12 * TILE], 2: [53.5 * TILE, 14 * TILE], 3: [61.5 * TILE, 14 * TILE] };
+const PIT: Record<number, [number, number]> = { 1: [51 * TILE, 12 * TILE], 2: [53.5 * TILE, 14 * TILE], 3: [81.5 * TILE, 14 * TILE] };
 /** Into the level's first pit, and back after the death animation. */
 const dieInPit = async (page: Page, level: number) => {
     const deaths = (await state(page)).deaths;
@@ -438,9 +438,9 @@ test('the dusk forest starts at the cave mouth and ends at the edge of the deep 
     expect(s.exit).not.toBeNull();
     expect(s.exit!.right).toBe(L.LEVEL.width);                                // the woods fill the level's bottom-right corner
     expect(s.exit!.bottom).toBe(L.LEVEL.height);
-    expect(L.GOAL.x).toBeGreaterThan(195 * TILE);                             // the goal is in the dark gap
+    expect(L.GOAL.x).toBeGreaterThan(321 * TILE);                             // the goal is in the dark gap
     // The ground runs on to the level's end (no lake any more): past the scene's trigger, the cat walks in.
-    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [192 * TILE, 15 * TILE - PLAYER.HEIGHT / 2]);
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [318 * TILE, 15 * TILE - PLAYER.HEIGHT / 2]);
     await page.evaluate(() => window.__game!.wait(300));
     expect((await state(page)).player!.onGround).toBe(true);
     await page.evaluate(() => window.__game!.hold(['right']));

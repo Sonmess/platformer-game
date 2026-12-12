@@ -4,7 +4,7 @@ import { landmarks } from './landmarks';
 
 // Bats (M5 step 4), in level 3: the first of the bat grove hangs high (under a ledge in row 9) over flat floor (row 15).
 const L = landmarks(levelOf('dusk'));
-const GROVE = L.BATS.findIndex(b => b.x > 145 * TILE);
+const GROVE = L.BATS.findIndex(b => b.x > 197 * TILE);
 const B = L.BATS[GROVE];
 const I = L.batIndex(GROVE);
 const ROOST_Y = B.y + BAT.SPRITE_HEIGHT - BAT.HEIGHT / 2;     // the hitbox centre while it hangs
@@ -61,11 +61,32 @@ test('standing below it: it wakes with a squeak, swoops down onto the cat and hu
     expect(b.y).toBeCloseTo(ROOST_Y, 0);                                   // back on its branch
 });
 
-test('a cat that keeps running gets past before the bat arrives', async ({ page }) => {
+test('the bat leads a running cat (2026-12-12): one that keeps running is hit; one that brakes at the squeak is not', async ({ page }) => {
     await teleport(page, B.x + 3 * TILE);                                   // the pit is to the right: run back left under it
     await page.waitForFunction(() => window.__game!.getState().player!.onGround);
-    await page.evaluate(() => window.__game!.press(['left'], 1000));
+    await page.evaluate(() => window.__game!.hold(['left']));
+    await page.waitForFunction(() => window.__game!.getState().deaths === 1);
+    await page.evaluate(() => window.__game!.release(['left']));
+    await page.waitForFunction(() => !window.__game!.getState().player!.dying);
+
+    await teleport(page, B.x + 3 * TILE);
+    await page.waitForFunction(i => window.__game!.getState().player!.onGround && window.__game!.getState().enemies[i].phase === 'hanging', I);
+    await page.evaluate(() => window.__game!.hold(['left']));
+    await page.waitForFunction(i => window.__game!.getState().enemies[i].phase === 'waking', I);
+    await page.evaluate(() => window.__game!.release(['left']));           // the squeak: stop (the pit is just behind)
     await page.waitForFunction(i => window.__game!.getState().enemies[i].phase === 'resting', I);
+    expect((await state(page)).deaths).toBe(1);                            // only the first run
+});
+
+test('a meow reaches the bat all around (2026-12-12): straight above the running cat it still scares it', async ({ page }) => {
+    await teleport(page, B.x + 3 * TILE);
+    await page.waitForFunction(() => window.__game!.getState().player!.onGround);
+    await page.evaluate(() => window.__game!.hold(['left']));
+    await page.waitForFunction(i => window.__game!.getState().enemies[i].phase === 'swooping', I);
+    await page.waitForFunction(i => { const s = window.__game!.getState(); return s.player!.y - s.enemies[i].y < 30; }, I);
+    await page.evaluate(() => window.__game!.press(['meow'], 50));
+    await page.waitForFunction(i => window.__game!.getState().enemies[i].scared, I);
+    await page.evaluate(() => window.__game!.release(['left']));
     expect((await state(page)).deaths).toBe(0);
 });
 

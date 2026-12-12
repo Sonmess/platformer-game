@@ -12,6 +12,7 @@ import { Enemy } from './Enemy';
 export class Bat extends Enemy
 {
     readonly spiky = false;
+    override readonly hearsAround = true;
     private readonly flight = new BatFlight(BAT);
     private readonly roost: Phaser.Math.Vector2;
     readonly branch: Phaser.GameObjects.Image;

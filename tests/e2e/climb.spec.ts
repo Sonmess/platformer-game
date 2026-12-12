@@ -5,10 +5,10 @@ import { TRUNKS, VINES, landmarks } from './landmarks';
 // Climbables: level 1's first trunk (col 59, src/levels/level1.json) stands on the ground (row 15, cols 54–61) at the wide
 // pit, with a ledge (a floating platform) two columns right of its top; the second (col 192, the grove, 2026-12-11) stands
 // by a wall. Level 1's vines come only near its end (cols 279, 289: up to a ledge, down to the ground), so the vine tests
-// use the dusk forest's vine at col 116: it hangs from the level top down to just above the ground (row 15), left of the
-// mound (cols 118+). Flat ground with nothing to climb or meet: level 1 col 105, under the first crumbling platform.
+// use the dusk forest's vine at col 168: it hangs from the level top down to just above the ground (row 15), left of the
+// mound (cols 170+). Flat ground with nothing to climb or meet: level 1 col 105, under the first crumbling platform.
 const T = TRUNKS[0];
-const V = landmarks(levelOf('dusk')).VINES.find(v => v.col === 116)!;
+const V = landmarks(levelOf('dusk')).VINES.find(v => v.col === 168)!;
 
 /** The vine tests: straight into the dusk forest. */
 async function inDusk (page: Page)
@@ -99,7 +99,7 @@ test('climbing on past the top of the trunk pulls the cat up onto the ledge besi
     expect(p.climbing).toBe(false);
 });
 
-test('the jump button jumps off a vine to the side held; with no side it just lets go', async ({ page }) => {
+test('the jump button jumps off a vine to the side held; with no side the way the cat faces (2026-12-12); down + jump lets go', async ({ page }) => {
     await inDusk(page);
     await teleport(page, centre(V), 9 * TILE);
     await hold(page, ['up']);
@@ -107,12 +107,22 @@ test('the jump button jumps off a vine to the side held; with no side it just le
     expect((await player(page)).climbKind).toBe('vine');
     await release(page, ['up']);
 
-    // No side: let go and fall.
-    await page.evaluate(() => window.__game!.press(['jump'], 50));
+    // Down + jump: let go and fall.
+    await page.evaluate(() => window.__game!.press(['down', 'jump'], 50));
     await until(page, '!s.player.climbing');
     expect((await state(page)).climb.lastLetGo).toBe('drop');
     await wait(page, 150);
     expect((await player(page)).vy).toBeGreaterThan(0);
+
+    // No side: off the way the cat faces (it last looked left), up and away.
+    await teleport(page, centre(V), 9 * TILE);
+    await page.evaluate(() => window.__game!.press(['left'], 30));
+    await hold(page, ['up']);
+    await until(page, 's.player.climbing');
+    await release(page, ['up']);
+    await page.evaluate(() => window.__game!.press(['jump'], 300));
+    expect((await state(page)).climb.lastLetGo).toBe('jump');
+    expect(centre(V) - (await player(page)).x).toBeGreaterThan(TILE / 2);       // the kick, then air drag with no arrow held
 
     // Grab again, then jump off to the left (the mound is on the right): up and away, and no grab back onto the vine.
     await teleport(page, centre(V), 9 * TILE);

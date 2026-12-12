@@ -27,6 +27,8 @@ export abstract class Enemy extends Phaser.GameObjects.Rectangle
     abstract readonly spiky: boolean;
     /** A meow does nothing to it (the snake). */
     readonly fearless: boolean = false;
+    /** It hears a meow all around, not only in front of the cat (the bat, 2026-12-12: it comes from above). */
+    readonly hearsAround: boolean = false;
 
     /** `spriteOriginY`: the sprite row (0..1) that sits on the hitbox bottom (a crow's feet dangle below it). */
     constructor (scene: Phaser.Scene, readonly kind: EnemyKind, x: number, y: number, width: number, height: number, texture: string, spriteOriginY = 1)

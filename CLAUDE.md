@@ -438,7 +438,7 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   Seeds for levels 3–5 (step 9; no story scene before level 5, and level 3's opening has no line: the scene before it speaks):
   openings `dusk-arrive` (level 3: a `place` step puts the cat in the cave mouth, cue
   `emerge` fades it in, cue `glint` sparkles the Tiled `glint` points → `story:glint`) and `dawn-home` (the dawn: `sniff` cue +
-  `cat-sniff`; from the boat as `jetty-home` until M15 step 3), both `['new', 'next']`; the dusk forest's Tiled `scene` `bird-woods` (col 184; `boat-bird` until M14). Named places:
+  `cat-sniff`; from the boat as `jetty-home` until M15 step 3), both `['new', 'next']`; the dusk forest's Tiled `scene` `bird-woods` (col 310; `boat-bird` until M14). Named places:
   `goal`, `spawn` (`CUTSCENE.PLACE`) and Tiled `place` points by name. The blue bird in a level: Tiled point `bird` (name =
   id; bools `arrives`, `opening`) → `src/entities/PerchBird.ts` over `BirdFlight` (`src/core/birdFlight.ts`), cues
   `<id>:in|chirp|off` (`BIRD_PROP`). A scene whose last step walks / jumps into the goal ends with the level
@@ -510,6 +510,11 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   `src/core/bat.ts` (pure: hanging → waking → swooping → resting, `offset` = arc from the roost), positioned directly like
   the crow. `Enemy.whileScared()` (a hook, frozen by default) flutters it back to the roost. Bats come after the snakes in
   `enemies` (`batIndex()` in landmarks); the test API's `phase` covers bats too. Event `bat:swoop` (Audio near the camera).
+  Since 2026-12-12 a bat leads a moving cat (`BAT.LEAD`: it reads the cat's speed every update and aims where the cat
+  would be at the strike, within `MAX_REACH_X`), so a cat that keeps running is hit; braking or turning at the squeak, or a
+  meow, gets it past. It hears a meow all around (`Enemy.hearsAround` → `inMeowCircle()` in meow.ts: it comes from straight
+  above, often a little behind the head). The route bot (`runRight` with `meow`) meows at a bat swooping close, waits short
+  of a sleeping bat while the meow recharges and stops for a waking one, backing away from a hedgehog walking up meanwhile.
 - Moving platforms (`src/entities/MovingPlatform.ts`): Tiled rectangle of type `platform` = path (wider than tall =
   sideways), int property `tiles` = width; textures are baked from the tileset in Preload. An invisible immovable
   body moved by velocity (steered along `pingPong()`), so Arcade carries a rider sideways via `friction.x`, plus a
@@ -527,7 +532,8 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   `Player` grabs with `zoneAt()` + `wantsGrab()` (up, or for a trunk a jump against it), then `climbingOn` is set and the
   body's gravity is off (`setAllowGravity(false)`, back on in `letGo()`, `die()`, `respawn()`, `teleport()`).
   Input: the `up` action (↑/W) is separate from `jump` (space/Z) but still counts in `jumpPressed`; next to a climbable
-  only `jumpButtonPressed` jumps. Events `player:grab`, `player:climb-step`, `player:let-go` (`how`: jump/top/drop/
+  only `jumpButtonPressed` jumps; off a climbable it kicks to the side held, with no side the way the cat faces
+  (2026-12-12 playtest; down + jump just lets go). Events `player:grab`, `player:climb-step`, `player:let-go` (`how`: jump/top/drop/
   ground/end); the test API has `player.climbing`, `climbables` and a `climb` log. Tuning: `CLIMB`, `JUICE.CLIMB`.
 - Stalactites (`src/entities/Stalactite.ts`, Tiled point `stalactite` = where it hangs, top centre): phases in
   `StalactiteLife` (`src/core/stalactite.ts`, pure: hanging → shaking → falling → shattered), set off by `catUnder()`.
@@ -713,17 +719,37 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   events `home:door-open` / `home:door-shut`, then the `Ending` scene ("Mačka je doma!": run totals via
   `src/core/journey.ts` + `state.totalTimeMs`, credits after `ENDING.SUMMARY_MS`, Enter/Esc = title). No results screen
   after the last level any more. Test API `home`, `ending`; `tests/e2e/home.spec.ts`.
-- Level 3 `src/levels/level3.json` "Les za súmraku" (ADR 0011): 200 cols, `dusk` tile style; starts at the cave mouth
-  (`LevelDef.entrance`: an image on the floor at the left edge), 0–33 first bat (under a low ledge, row 12, cols 14–18), 34–67
-  hedgehog + trunk (col 50) to a high ledge (yarn ball, a bat under it) + pit 60–63, 68–107 marsh (platform over pit
-  74–90, crumbles 84–85 row 12 and 87–88 row 11 with no bat — one there was unfair, ledge 91–94, snake 98–101), 108–143 mound 118–128 reached only by the vine
-  at col 116 (secret room 118–121 rows 8–10, entrance left, its fish), a crow 132–140, 144–171 bat grove (three canopy
-  ledges 149–153, 157–162, 166–169 with bats under them, pits 154–156 and 163–165, yarn at 146; a vine at col 171 leads
-  up so the canopy feathers can be collected on the way back; `bat.spec.ts` uses its first bat), 172–199 hedgehog, then (M14 step 2) the ground runs on to the
-  map's end, into the deep woods: `exit-woods.png` (`exit.at: 'mapEnd'`, `front`: the cat fades into the dark gap), goal
-  196–198 in the dark, scene `bird-woods` (the bird flies off into the woods, the cat's line `darkWoods`, it walks in). The
-  lake with the boat (`exit-lake.png`, script `boat-bird`) is at the night's end since M14 step 11. Checkpoints 34, 68,
-  108, 144, 172. `route.spec.ts` has a "level 3" describe (six tests).
+- Level 3 `src/levels/level3.json` "Les za súmraku" (ADR 0011; level 4 since M13): 326 cols, `dusk` tile style; starts at the cave
+  mouth (`LevelDef.entrance`: an image on the floor at the left edge), 0–87 (A) the first bat (under a ledge too high to jump
+  onto, row 11, cols 14–18, since 2026-12-12; its silver feather on the floor under it), then (20 columns put in at col 33,
+  2026-12-12) a thick block over cols 40–46 (rows 10–12: too high to jump onto, too low under it to hop the hedgehog) with a bat
+  under it (col 43.5) and a hedgehog patrolling under the bat (cols 40–46): one meow scares both (no feathers under the
+  block: the obstacle alone); two silver feathers on the block (cols 42, 44), reached from the trunk (col 70) over floating
+  steps (63–65 row 7, 56–58 row 8, 49–51 row 9, a blue feather on each); the hedgehog 58–66, the trunk to a high ledge (yarn
+  ball, a bat under it) + pit 80–83. 88–195 (B) the marsh (platform over pit 94–110, crumbles 104–105 row 12 and 107–108
+  row 11 with no bat — one there was unfair, ledge 111–114, snake 118–121), then the lift (32 columns put in at col 123,
+  2026-12-12): pit 126–150, a lift (`platforms[1]`, 3 tiles, cols 127–129) from the floor (row 15) up to row 6 with a crow
+  flying across its way (cols 124–132, row 10: meow at it, turned toward it, or time the ride), a ledge 131–140 (row 6) with a
+  hedgehog (132–139; a silver feather over it), crumbles 143–144 (row 9) and 147–148 (row 12) down to the floor (151+); the
+  mound 170–180 reached only by the vine at col 168 (secret room 170–173 rows 8–10, entrance left, its fish), a crow
+  184–192. 196–291 (C) the bat grove (three canopy ledges 201–205, 209–214, 218–221 with bats under them, pits 206–208 and
+  215–217; a vine at col 223 leads up so the canopy feathers can be collected on the way back; `bat.spec.ts` uses its first
+  bat), the yarn ball at col 224.5 (where a campfire stood until 2026-12-12), then the high road over the big pit (40 columns
+  put in, 2026-12-12): a tall trunk at col 229 (rows 5–14) with a crow flying across it (cols 226–232, row 9: climb between
+  its passes), pit 231–259 (no way across below), a vine at col 234 (rows 0–9) caught in the jump off the trunk's top, two
+  crumbles (238–239 and 243–244, row 7), a ledge 248–254 (row 8, a silver feather) under a bat (col 252.5, under a branch
+  251–253 row 1: high enough not to bonk the jump onto the ledge) that hits a cat running on (meow or brake), a jump off its
+  end down to the far bank (260+), a hedgehog 268–274. 277–325 (D, 34 columns put in at col 276, 2026-12-12): a campfire
+  at col 277, a low canopy (cols 281–305, rows 8–9: no way over it, little room to jump under it) with three bats under it
+  (284.5, 291.5, 298.5) and two hedgehogs between them (286–290, 293–298): the meow recharges too slowly for every one —
+  meow, brake for a waking bat, back away from a hedgehog, meow again. Then (M14 step 2) the ground runs on to the map's
+  end, into the deep woods: `exit-woods.png` (`exit.at: 'mapEnd'`, `front`: the cat fades into the dark gap), goal
+  322–324 in the dark, scene `bird-woods` (col 310; the bird flies off into the woods, the cat's line `darkWoods`, it walks
+  in; the two blue feathers by it went 2026-12-12: the scene could start first). The lake with the boat (`exit-lake.png`,
+  script `boat-bird`) is at the night's end since M14 step 11. Checkpoints 88, 196, 277 (the ones at old cols 54, 128 and
+  192 went 2026-12-12). `route.spec.ts` has a "level 4 (the dusk forest)" describe (four tests, one per section; inline bots for the lift —
+  waits for its next arrival, turns to the crow and meows — and for the high road — waits at the trunk until the crow is at
+  cols 227.5–231.5).
 - Level `src/levels/level1.json` uses that tileset (autotiled 3×3 block); it opens in Tiled because the
   tileset image path is relative to the map. The JSON is the source of truth (edit it in Tiled or with a script).
   352 columns: cols 0–113 are the M1 course (run, pits, wall, climb); 113–136 hedgehogs (ground + ledge),
@@ -743,7 +769,7 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   M3 additions: a trunk at col 59 up to a ledge (row 7, cols 61–63, gold feather) over the wide pit; snakes at 76–79 and
   on the finale cliff (now 233–235). The start (L1-A) has nothing to climb since the tuning of 2026-12-11 (the trunk at
   col 1, its ledge and the vine at col 7 with their four feathers were removed: new moves come one by one); the second
-  trunk is the grove's (section D), the vines come only in section F (climb.spec tests vines in the dusk forest, col 116).
+  trunk is the grove's (section D), the vines come only in section F (climb.spec tests vines in the dusk forest, col 168).
   The plateau (cols 36–44) has a silver feather at col 36 (the yarn ball there until 2026-12-11; the first yarn is at col
   136, where the checkpoint was) and a gold one over its spikes at col 42. The silver feather on the cliff at col 228 was
   a yarn ball until 2026-12-11 (level 1 has one yarn ball). 126 feather points in all.

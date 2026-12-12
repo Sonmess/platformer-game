@@ -4,7 +4,7 @@ import { EV, events, type DeathCause } from '../core/events';
 import { bearLoudness } from '../core/bear';
 import { sectionStart } from '../core/sections';
 import { clawHits, clawOutcome, type ClawSwipe } from '../core/claw';
-import { inMeowRange, type MeowWave } from '../core/meow';
+import { inMeowCircle, inMeowRange, type MeowWave } from '../core/meow';
 import { state, type LevelEntry } from '../core/state';
 import { browserStore, loadFound, saveFound, unlockLevel } from '../core/progress';
 import { tileVariant } from '../core/tiles';
@@ -391,7 +391,7 @@ export class Game extends Scene
         // A meow scares every enemy within its reach (enemies never read the player directly).
         // The firefly (M14) flashes on every meow.
         const onMeow = (wave: MeowWave) => {
-            this.enemies.forEach(e => { if (!e.gone && inMeowRange(wave, e.body.center)) e.scare(); });
+            this.enemies.forEach(e => { if (!e.gone && (e.hearsAround ? inMeowCircle : inMeowRange)(wave, e.body.center)) e.scare(); });
             this.owlStrike?.scare();        // the hill's owl hears it from anywhere (only while it warns or aims)
             if (this.firefly?.logic.flash()) {
                 const at = { x: this.firefly.logic.x, y: this.firefly.logic.y };

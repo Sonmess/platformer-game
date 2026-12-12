@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { CHASE, CLAW, LEVELS, PLAYER, RESULTS, TILE, levelOf } from '../../src/config/constants';
+import { AUDIO, CHASE, CLAW, LEVELS, PLAYER, RESULTS, TILE, levelOf } from '../../src/config/constants';
 import { travelS } from '../../src/core/descent';
 import { skipEpilogue, skipStory } from './flow';
 import { CROWS, PLATFORMS, SNAKES, TRUNKS, VINES, landmarks, snakeIndex } from './landmarks';
@@ -78,7 +78,40 @@ function installBot ()
                     const ahead = (e: { x: number; y: number }, from: number, to: number) =>
                         e.x - s.player!.x > from && e.x - s.player!.x < to && Math.abs(e.y - s.player!.y) < 24;
                     const threat = s.enemies.some(e => e.harmful && ahead(e, -8, 3.5 * 16));
-                    if (meow && threat && s.meow.cooldownMs === 0) g().press(['meow'], 50);
+                    // Bats lead a running cat (2026-12-12) and come from above: meow at one swooping close (heard all around).
+                    const bat = s.enemies.some(e => e.kind === 'bat' && e.harmful && e.phase === 'swooping' && Math.hypot(e.x - s.player!.x, e.y - s.player!.y) < 56);
+                    if (meow && (threat || bat) && s.meow.cooldownMs === 0) g().press(['meow'], 50);
+                    // A bat waking or swooping near while the meow recharges: stop (it aims where a running cat would be) until it
+                    // has flown back.
+                    // Meanwhile a hedgehog walking up is backed away from (standing still, it would walk into the cat).
+                    const dodge = () => {
+                        const st = g().getState(), x = st.player!.x;
+                        const near = st.enemies.some(e => e.kind !== 'bat' && e.harmful && !e.scared && !e.gone && e.x - x > -8 && e.x - x < 44);
+                        if (near) g().hold(['left']); else g().release(['left']);
+                    };
+                    const awake = (e: typeof s.enemies[number]) => e.kind === 'bat' && !e.gone && !e.scared && (e.phase === 'waking' || e.phase === 'swooping') && Math.abs(e.x - g().getState().player!.x) < 80;
+                    if (meow && s.meow.cooldownMs > 0 && s.enemies.some(awake) && s.player!.onGround) {
+                        g().release(['right']);
+                        while (g().getState().enemies.some(awake) && g().getState().meow.cooldownMs > 0) {
+                            if (died(start)) throw new Error(`bot: died braking for a bat near x=${Math.round(g().getState().player!.x / 16)} tiles`);
+                            dodge();
+                            await g().wait(16);
+                        }
+                        g().release(['left']);
+                        g().hold(['right']);
+                        continue;
+                    }
+                    // …and with the meow still recharging, wait short of a sleeping bat ahead (out of its reach) until it is ready.
+                    if (meow && s.meow.cooldownMs > 0 && s.enemies.some(e => e.kind === 'bat' && !e.gone && e.phase === 'hanging' && e.x - s.player!.x > 40 && e.x - s.player!.x < 60)) {
+                        g().release(['right']);
+                        while (g().getState().meow.cooldownMs > 0) {
+                            if (died(start)) throw new Error(`bot: died waiting for the meow near x=${Math.round(g().getState().player!.x / 16)} tiles`);
+                            dodge();
+                            await g().wait(16);
+                        }
+                        g().release(['left']);
+                        g().hold(['right']);
+                    }
                     if (careful) {
                         // Like a careful player with several enemies in a row: claw away the scared ones in reach, and when an
                         // unscared one is close while the meow is still recharging, back off until it is ready again.
@@ -512,10 +545,10 @@ test.describe('level 2 (the cave)', () => {
     test('the bats (2026-12-11): one alone over the floor, then the low corridor: a bat, a pit, a pair', async ({ page }) => {
         await startAt(page, 98, 15);
         const before = (await state(page)).points;
-        await runRight(page, at(139), { meow: true, careful: true, jumps: [119.6 * TILE], jumpMs: 400 });
+        await runRight(page, at(139), { meow: true, jumps: [119.6 * TILE], jumpMs: 400 });
         const s = await state(page);
         expect(s.deaths).toBe(0);
-        expect(s.enemies.filter(e => e.kind === 'bat' && e.phase !== 'hanging').length).toBeGreaterThan(0);   // they did wake
+        expect(s.sfx.filter(k => k === AUDIO.SFX.BAT.key).length).toBeGreaterThanOrEqual(4);                // every bat woke
         expect(s.points - before).toBeGreaterThanOrEqual(5);                     // at least the silver over the pit
         expect(s.checkpoint.x).toBe(at(138));
     });
@@ -714,48 +747,77 @@ test.describe('level 3 (the bear\'s run)', () => {
 test.describe('level 4 (the dusk forest)', () => {
     const L3 = landmarks(levelOf('dusk'));
     const platform = L3.PLATFORMS[0];
-    const vine = L3.VINES.find(v => v.col === 116)!;
+    const vine = L3.VINES.find(v => v.col === 168)!;
 
     test.beforeEach(async ({ page }) => {
         await page.goto('/?play=dusk');
         await page.waitForFunction(n => window.__game?.getState().player?.onGround === true && window.__game.getState().levelNumber === n, levelOf('dusk'));
     });
 
-    test('out of the cave: under the first bat to the first campfire', async ({ page }) => {
-        await runRight(page, at(35), { meow: true });
+    test('out of the cave: under the first bat, the bat over the hedgehog, the hedgehog, the trunk and its bat, over the pit', async ({ page }) => {
+        // One section since 2026-12-12 (the campfire at col 54 went).
+        await runRight(page, at(89), { meow: true, careful: true, jumps: [79 * TILE], jumpMs: 400 });
         const s = await state(page);
         expect(s.deaths).toBe(0);
-        expect(s.checkpoint.x).toBe(at(34));
+        expect(s.checkpoint.x).toBe(at(88));
     });
 
-    test('the hedgehog, the trunk and its bat, over the pit', async ({ page }) => {
-        await startAt(page, 34, 15);
-        await runRight(page, at(69), { meow: true, careful: true, jumps: [59 * TILE], jumpMs: 400 });
-        const s = await state(page);
-        expect(s.deaths).toBe(0);
-        expect(s.checkpoint.x).toBe(at(68));
-    });
-
-    test('the marsh: the moving platform, two crumbling planks, the ledge, claw the snake', async ({ page }) => {
-        await startAt(page, 68, 15);
-        await runRight(page, 71.4 * TILE);                                       // well short of the edge: the cat slides a little
+    test('the marsh: the moving platform, two crumbling planks, the ledge, claw the snake; the mound: the vine, the fish, the crow', async ({ page }) => {
+        test.setTimeout(90_000);                                                 // the whole of L4-B since 2026-12-12
+        await startAt(page, 88, 15);
+        await runRight(page, 91.4 * TILE);                                       // well short of the edge: the cat slides a little
         await until(page, `s.platforms[0].x <= ${platform.x + 4}`);
         await jumpRight(page, platform.x + 1.5 * TILE);
         expect((await state(page)).player!.y).toBeCloseTo(feet(13), 0);
         await until(page, `s.platforms[0].x >= ${platform.x + platform.width - 3 * TILE - 4}`);
-        await jumpRight(page, 84.5 * TILE, 250);                                  // onto the first plank
-        await jumpRight(page, 87.5 * TILE, 250, true);                            // the second, a tile higher
-        await jumpRight(page, 91.5 * TILE, 250, true);                            // the ledge
+        await jumpRight(page, 104.5 * TILE, 250);                                  // onto the first plank
+        await jumpRight(page, 107.5 * TILE, 250, true);                            // the second, a tile higher
+        await jumpRight(page, 111.5 * TILE, 250, true);                            // the ledge
         expect((await state(page)).player!.y).toBeCloseTo(feet(12), 0);
         await clawSnake(page, L3.snakeIndex(0));
-        await runRight(page, at(109));
-        const s = await state(page);
-        expect(s.deaths).toBe(0);
-        expect(s.checkpoint.x).toBe(at(108));
-    });
-
-    test('the mound: up the vine, through the crack for the golden fish, onto the top, past the crow', async ({ page }) => {
-        await startAt(page, 108, 15);
+        // The lift past the snake (2026-12-12): ride it up over the pit, meow at the crow crossing its way (turned toward
+        // it), past the hedgehog on the ledge at the top, down two crumbling planks to the far side.
+        await page.evaluate(async () => {
+            const g = window.__game!, T = 16, s = () => g.getState(), p = () => s().player!;
+            const until = async (what: string, f: () => boolean, ms = 15000) => {
+                for (let t = 0; !f(); t += 16) {
+                    if (t > ms || s().deaths > 0) throw new Error(`bot: ${what} at ${(p().x / T).toFixed(1)},${(p().y / T).toFixed(1)}`);
+                    await g.wait(16);
+                }
+            };
+            const lift = () => s().platforms.find(q => q.x > 120 * T && q.x < 135 * T)!;
+            const crow = () => s().enemies.find(e => e.kind === 'crow' && e.x > 120 * T && e.x < 140 * T);
+            const hedgehog = () => s().enemies.find(e => e.kind === 'hedgehog' && e.x > 130 * T && e.x < 142 * T);
+            g.hold(['right']); await until('to the pit', () => p().x > 124.5 * T); g.release(['right']);
+            await until('waiting for the lift to go up', () => lift().y < 12 * T);           // a whole round: on it as it arrives
+            await until('waiting for the lift', () => lift().y > 14.8 * T);
+            g.hold(['right']); await until('onto the lift', () => p().x > 128.3 * T); g.release(['right']);
+            let turning = false;
+            await until('riding up', () => {
+                const c = crow();
+                if (c && !c.scared && !c.gone && !turning && s().meow.cooldownMs === 0 && Math.abs(c.x - p().x) < 60 && Math.abs(c.y - p().y) < 30) {
+                    turning = true;
+                    void g.press([c.x < p().x ? 'left' : 'right'], 30).then(() => g.press(['meow'], 50)).then(() => { turning = false; });
+                }
+                return p().y + 7 < 6.3 * T;
+            });
+            g.hold(['right']);
+            await until('along the ledge', () => {
+                const h = hedgehog();
+                if (h && !h.gone && !h.scared && s().meow.cooldownMs === 0 && Math.abs(h.x - p().x) < 50) void g.press(['meow'], 50);
+                if (h && !h.gone && h.scared && Math.abs(h.x - p().x) < 22) void g.press(['claw'], 50);
+                return p().x > 140.3 * T;
+            });
+            g.release(['right']);
+            const hop = async (to: number) => {
+                g.hold(['right']); void g.press(['jump'], 300); await g.wait(60);
+                await until(`hopping to ${to}`, () => { if (p().x >= to * T) g.release(['right']); return p().onGround; }, 3000);
+                g.release(['right']); await g.wait(60);
+            };
+            await hop(143.6); await hop(147.6); await hop(152);
+        });
+        // On to the mound in the same section since 2026-12-12 (the campfire at col 128 went): up the vine, through the
+        // crack for the golden fish, onto the top, past the crow.
         await runRight(page, centre(vine) - 4);
         await hold(page, ['up']);
         await until(page, 's.player.climbing');
@@ -777,17 +839,18 @@ test.describe('level 4 (the dusk forest)', () => {
         await page.evaluate(() => window.__game!.press(['jump'], 250));
         await until(page, `s.player.onGround && s.player.y < ${feet(7)}`);    // on top of the mound
         await release(page, ['right']);
-        await runRight(page, at(145), { meow: true });
+        await runRight(page, at(197), { meow: true });
         const s = await state(page);
         expect(s.deaths).toBe(0);
         expect(s.treasures.found).toBe(1);
-        expect(s.checkpoint.x).toBe(at(144));
+        expect(s.checkpoint.x).toBe(at(196));
     });
 
-    test('the bat grove: the yarn ball, over two pits under three bats, up the vine and back along the canopy for its feathers', async ({ page }) => {
-        const groveVine = L3.VINES.find(v => v.col === 171)!;
-        await startAt(page, 144, 15);
-        await runRight(page, centre(groveVine) - 4, { jumps: [153 * TILE, 162 * TILE], jumpMs: 400 });
+    test('the bat grove: over two pits under three bats, up the vine and back along the canopy for its feathers; the yarn ball, the high road over the big pit, to the last campfire', async ({ page }) => {
+        test.setTimeout(90_000);                                                 // the whole of L4-C since 2026-12-12
+        const groveVine = L3.VINES.find(v => v.col === 223)!;
+        await startAt(page, 196, 15);
+        await runRight(page, centre(groveVine) - 4, { meow: true, jumps: [205 * TILE, 214 * TILE], jumpMs: 400 });
         await hold(page, ['up']);
         await until(page, 's.player.climbing');
         await until(page, `s.player.y < ${feet(9) - 8}`);                       // above the canopy
@@ -806,19 +869,58 @@ test.describe('level 4 (the dusk forest)', () => {
                     await g.wait(16);
                 }
             } finally { g.release(['left']); }
-        }, [[166.4 * TILE, 157.4 * TILE], 150 * TILE] as const);
+        }, [[218.4 * TILE, 209.4 * TILE], 202 * TILE] as const);
         expect((await state(page)).points - before).toBe(20);                    // silver, gold, silver
         expect((await state(page)).player!.y).toBeCloseTo(feet(9), 0);
-        await runRight(page, at(173), { jumps: [153 * TILE, 162 * TILE], jumpMs: 400 });   // the same hops back right, down past the vine
+        await runRight(page, 228.6 * TILE, { jumps: [205 * TILE, 214 * TILE], jumpMs: 400 });   // the same hops back right, down past the vine
+        expect((await state(page)).player!.big).toBe(true);                     // the yarn ball where the campfire at col 192 was
+
+        // The high road over the big pit (2026-12-12; no campfire since col 164): up the trunk (col 197) between the crow's
+        // passes, a jump onto the vine (col 202), two crumbling planks, the ledge under a bat (meow), down to the far bank.
+        await page.evaluate(async () => {
+            const g = window.__game!, T = 16, s = () => g.getState(), p = () => s().player!;
+            const until = async (what: string, f: () => boolean, ms = 6000) => {
+                for (let t = 0; !f(); t += 16) {
+                    if (t > ms || s().deaths > 0) throw new Error(`bot: ${what} at ${(p().x / T).toFixed(1)},${(p().y / T).toFixed(1)}`);
+                    await g.wait(16);
+                }
+            };
+            const crow = () => s().enemies.find(e => e.kind === 'crow' && e.x > 222 * T && e.x < 237 * T)!;
+            g.hold(['right']); await until('to the trunk', () => p().x >= 229.3 * T); g.release(['right']);
+            await until('waiting for the crow', () => crow().x >= 227.5 * T && crow().x <= 231.5 * T);
+            g.hold(['up']); await until('up the trunk', () => p().climbing && p().y + 7 < 6 * T); g.release(['up']);
+            g.hold(['right']); g.press(['jump'], 400); await g.wait(100); g.hold(['up']);
+            await until('onto the vine', () => p().climbing && p().x > 232 * T); g.release(['right']);
+            await until('up the vine', () => p().y + 7 < 4.3 * T); g.release(['up']);
+            const hop = async (to: number) => {
+                g.hold(['right']); g.press(['jump'], 400); await g.wait(60);
+                await until(`hopping to ${to}`, () => { if (p().x >= to * T) g.release(['right']); return p().onGround; }, 3000);
+                g.release(['right']); await g.wait(60);
+            };
+            await hop(238.8); await hop(243.8);
+            g.hold(['right']); await until('to the plank\'s end', () => p().x > 244.6 * T); g.release(['right']);
+            await hop(249.5);
+            // Under the bat: meow when it swoops close, jump off the ledge's end to the far bank.
+            g.hold(['right']); let jumped = false;
+            await until('under the bat', () => {
+                const b = s().enemies.find(e => e.kind === 'bat' && e.x > 247 * T)!;
+                if (b.phase === 'swooping' && s().meow.cooldownMs === 0 && Math.hypot(b.x - p().x, b.y - p().y) < 56) g.press(['meow'], 50);
+                if (!jumped && p().x > 254.4 * T) { jumped = true; g.press(['jump'], 300); }
+                return jumped && p().onGround && p().x > 260 * T;
+            });
+            g.release(['right']);
+        });
+
+        // Past the hedgehog to the campfire of the last section (2026-12-12).
+        await runRight(page, at(278), { meow: true, careful: true });
         const s = await state(page);
         expect(s.deaths).toBe(0);
-        expect(s.player!.big).toBe(true);
-        expect(s.checkpoint.x).toBe(at(172));
+        expect(s.checkpoint.x).toBe(at(277));
     });
 
-    test('the deep woods: past the hedgehog, the bird flies on into them, the cat follows into the dark', async ({ page }) => {
-        await startAt(page, 172, 15);
-        await runRight(page, 185 * TILE, { meow: true, careful: true });
+    test('three bats under the low canopy with two hedgehogs between them (2026-12-12); the bird flies on into the deep woods, the cat follows', async ({ page }) => {
+        await startAt(page, 277, 15);
+        await runRight(page, 311 * TILE, { meow: true, careful: true });
         await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
         const s = await state(page);
         expect(s.deaths).toBe(0);
