@@ -140,7 +140,7 @@ test('restarting the night from its results 10× yields an identical initial sta
         await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [lick.x - 8, feet(15)]);
         await page.evaluate(() => window.__game!.press(['right'], 300));
         await page.waitForFunction(() => window.__game!.getState().firefly!.stunned);
-        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [132 * TILE, 12 * TILE]);
+        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [160 * TILE, 12 * TILE]);
         await page.waitForFunction(() => window.__game!.getState().deaths >= 1 && !window.__game!.getState().player!.dying);
         await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [hill.x - 2 * TILE, feet(9)]);
         await page.waitForFunction(() => window.__game!.getState().player!.onGround);

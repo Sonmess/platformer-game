@@ -932,7 +932,7 @@ test.describe('level 5 (the night)', () => {
     test.describe.configure({ timeout: 90_000 });       // the scenes take their time
     const LN = landmarks(levelOf('night'));
     const platform = LN.PLATFORMS[0];
-    const marshToad = LN.TOADS.findIndex(t => t.col === 168);
+    const marshToad = LN.TOADS.findIndex(t => t.col === 232);
     const hollow = LN.HOLLOWS[0];
     /** Waits out a scene the cat walked into (they run by themselves). */
     const sceneDone = async (page: Page, script: string) => {
@@ -960,37 +960,106 @@ test.describe('level 5 (the night)', () => {
         expect(s.checkpoint.x).toBe(at(76));
     });
 
-    test('spiders over the pits: the yarn ball, onto the ledge in the pit and on, past the spiders', async ({ page }) => {
+    test('spiders over the pits: the yarn ball, onto the ledge in the pit and on, past the spiders; the spiders\' climb', async ({ page }) => {
+        test.setTimeout(60_000);
         await startAt(page, 76, 15);
-        await runRight(page, at(117), { jumps: [79 * TILE, 88 * TILE, 93 * TILE, 101 * TILE], jumpMs: 400 });
+        await runRight(page, 113 * TILE, { jumps: [79 * TILE, 88 * TILE, 93 * TILE, 101 * TILE], jumpMs: 400 });
+        // The spiders' climb (2026-12-12): bait each spider (step under it and back), meow at it when it is down, climb while
+        // it is scared: the trunk (col 117) onto the first step, the vine (col 124) onto the top; down the two ledges.
+        await page.evaluate(async () => {
+            const g = window.__game!, T = 16, s = () => g.getState(), p = () => s().player!;
+            const until = async (what: string, f: () => boolean, ms = 6000) => {
+                for (let t = 0; !f(); t += 16) {
+                    if (t > ms || s().deaths > 0) throw new Error(`bot: ${what} at ${(p().x / T).toFixed(1)},${(p().y / T).toFixed(1)}`);
+                    await g.wait(16);
+                }
+            };
+            const spider = (col: number) => s().enemies.find(e => e.kind === 'spider' && Math.abs(e.x - col * T) < 12)!;
+            const bait = async (col: number, baitX: number, backX: number) => {
+                await until('waiting for the spider', () => spider(col).phase === 'hanging');
+                g.hold(['right']); await until('under the spider', () => p().x > baitX * T); g.release(['right']);
+                await until('the spider waking', () => spider(col).phase !== 'hanging', 1500);
+                g.hold(['left']); await until('backing off', () => p().x < backX * T, 1500); g.release(['left']);
+                await until('the spider down', () => spider(col).phase === 'holding', 3000);
+                g.hold(['right']); await until('to the spider', () => Math.abs(spider(col).x - p().x) < 40, 2000); g.release(['right']);
+                await g.press(['meow'], 50);
+                await until('the spider scared', () => spider(col).scared, 600);
+            };
+            const climb = async (x: number, what: string) => {
+                g.hold(['right']); await until(`to the ${what}`, () => p().x > x * T, 2000); g.release(['right']);
+                g.hold(['up']); await until(`onto the ${what}`, () => p().climbing, 1500); await until(`up the ${what}`, () => !p().climbing, 4000);
+                g.hold(['right']); await until(`over the ${what}'s top`, () => p().onGround, 2000); g.release(['up']); g.release(['right']);
+            };
+            const hop = async (to: number) => {
+                g.hold(['right']); void g.press(['jump'], 250); await g.wait(60);
+                await until(`hopping to ${to}`, () => { if (p().x >= to * T) g.release(['right']); return p().onGround; }, 3000);
+                g.release(['right']); await g.wait(60);
+            };
+            await bait(117.5, 116.3, 115); await climb(117.3, 'trunk');
+            await bait(124.5, 123.3, 121.5); await climb(124.3, 'vine');
+            g.hold(['right']); await until('along the top', () => p().x > 130.8 * T); g.release(['right']);
+            await hop(133.6);
+            g.hold(['right']); await until('along the ledge', () => p().x > 134.6 * T, 800); g.release(['right']);
+            await hop(136.6);
+            g.hold(['right']); await until('along the ledge', () => p().x > 137.6 * T, 800); g.release(['right']);
+            await hop(141);
+        });
+        await runRight(page, at(145));
         const s = await state(page);
         expect(s.deaths).toBe(0);
         expect(s.player!.big).toBe(true);
-        expect(s.checkpoint.x).toBe(at(116));
+        expect(s.checkpoint.x).toBe(at(144));
     });
 
     test('the toad puts the firefly out; by the cat\'s own eyes over the pit and past the hedgehog; its light back', async ({ page }) => {
-        await startAt(page, 116, 15);
+        await startAt(page, 144, 15);
         // No scene: the toad licks as the cat runs by and the cat runs on in the dark; past the dark stretch its light is back.
-        await runRight(page, at(129));                                          // past the toad, before the pit
+        await runRight(page, at(157));                                          // past the toad, before the pit
         let s = await state(page);
         expect(s.firefly!.stunned).toBe(true);
         expect(s.firefly!.dark).toBe(true);
         expect(s.cutsceneLog.started).toEqual([]);
-        await runRight(page, at(151), { meow: true, careful: true, jumps: [130 * TILE, 142 * TILE], jumpMs: 400 });
+        await runRight(page, at(179), { meow: true, careful: true, jumps: [158 * TILE, 170 * TILE], jumpMs: 400 });
         await until(page, '!s.firefly.dark');
         s = await state(page);
         expect(s.deaths).toBe(0);
         expect(s.firefly!.stunned).toBe(false);
-        expect(s.checkpoint.x).toBe(at(150));
+        expect(s.checkpoint.x).toBe(at(178));
+    });
+
+    test('the mushroom path (2026-12-12): wait for the firefly to scout it, then over the stones and the crumbling planks', async ({ page }) => {
+        await startAt(page, 178, 15);
+        await page.evaluate(async () => {
+            const g = window.__game!, T = 16, s = () => g.getState(), p = () => s().player!;
+            const until = async (what: string, f: () => boolean, ms = 12000) => {
+                for (let t = 0; !f(); t += 16) {
+                    if (t > ms || s().deaths > 0) throw new Error(`bot: ${what} at ${(p().x / T).toFixed(1)},${(p().y / T).toFixed(1)}`);
+                    await g.wait(16);
+                }
+            };
+            g.hold(['right']); await until('to the start', () => p().x > 181 * T); g.release(['right']);
+            await until('the firefly off', () => s().firefly!.phase !== 'following', 4000);
+            await until('the firefly back', () => s().firefly!.phase === 'following');
+            if (!s().glows.filter(q => q.x > 183 * T && q.x < 208 * T).every(q => q.phase === 'lit')) throw new Error('bot: the stones\' mushrooms are not lit');
+            g.hold(['right']); await until('to the edge', () => p().x > 182.3 * T); g.release(['right']);
+            for (const to of [185.8, 189.6, 192.6, 196.6, 199.6, 202.6, 205.6, 210]) {
+                g.hold(['right']); void g.press(['jump'], 350); await g.wait(60);
+                await until(`hopping to ${to}`, () => { if (p().x >= to * T) g.release(['right']); return p().onGround; }, 3000);
+                g.release(['right']); await g.wait(30);
+            }
+        });
+        await runRight(page, at(215));
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.checkpoint.x).toBe(at(214));
     });
 
     test('the marsh: past the moths, over the rotten planks, the toad driven off, the flash shows the fish in the hollow tree, the raft', async ({ page }) => {
-        await startAt(page, 150, 15);
-        await runRight(page, 155.3 * TILE);                                     // to the water's edge (the cat slides a little)
-        await jumpRight(page, 158.5 * TILE, 250);                                 // the first plank
-        await jumpRight(page, 161.5 * TILE, 250);                                 // the second, a tile higher
-        await jumpRight(page, 165 * TILE, 250);                                   // the far bank
+        await startAt(page, 214, 15);
+        await runRight(page, 219.3 * TILE);                                     // to the water's edge (the cat slides a little)
+        await jumpRight(page, 222.5 * TILE, 250);                                 // the first plank
+        await jumpRight(page, 225.5 * TILE, 250);                                 // the second, a tile higher
+        await jumpRight(page, 229 * TILE, 250);                                   // the far bank
         const toad = LN.TOADS[marshToad];
         await runRight(page, toad.x - 20);
         await page.evaluate(() => window.__game!.press(['claw'], 60));
@@ -1003,27 +1072,60 @@ test.describe('level 5 (the night)', () => {
         await page.evaluate(() => window.__game!.press(['jump'], 120));         // the fish sits in the hollow, over the cat
         await until(page, 's.treasures.found === 1');
         await until(page, 's.player.onGround');
-        await runRight(page, 176.8 * TILE);
+        await runRight(page, 240.8 * TILE);
         await until(page, `s.player.onGround && s.platforms[0].x <= ${platform.x + 4}`);
         await jumpRight(page, platform.x);                                       // the raft is two tiles: steer only to its near edge
         expect((await state(page)).player!.y).toBeCloseTo(feet(13), 0);
         await until(page, `s.platforms[0].x >= ${platform.x + platform.width - 2 * TILE - 4}`);
-        await jumpRight(page, 185 * TILE, 250);
-        await runRight(page, at(187));
+        await jumpRight(page, 249 * TILE, 250);
+        await runRight(page, at(250));
         const s = await state(page);
         expect(s.deaths).toBe(0);
         expect(s.treasures.found).toBe(1);
-        expect(s.checkpoint.x).toBe(at(186));
+        expect(s.checkpoint.x).toBe(at(249));
+    });
+
+    test('the toads\' pond (2026-12-12): a raft to the stump, the toad there driven off, a raft on past the toad on the bank', async ({ page }) => {
+        await startAt(page, 249, 15);
+        await page.evaluate(async () => {
+            const g = window.__game!, T = 16, s = () => g.getState(), p = () => s().player!;
+            const until = async (what: string, f: () => boolean, ms = 20000) => {
+                for (let t = 0; !f(); t += 16) {
+                    if (t > ms || s().deaths > 0) throw new Error(`bot: ${what} at ${(p().x / T).toFixed(1)},${(p().y / T).toFixed(1)}`);
+                    // Meow at a toad ahead before it can lick the firefly.
+                    for (const t of s().enemies) if (t.kind === 'toad' && !t.gone && !t.scared && s().meow.cooldownMs === 0 && t.x > p().x && t.x - p().x < 70) void g.press(['meow'], 50);
+                    await g.wait(16);
+                }
+            };
+            const r1 = () => s().platforms.find(q => q.x >= 252 * T && q.x < 265 * T)!, r2 = () => s().platforms.find(q => q.x >= 265.5 * T && q.x < 286 * T)!;
+            g.hold(['right']); await until('to the pond', () => p().x > 251.4 * T); g.release(['right']);
+            await until('waiting for the first raft', () => r1().x < 253.3 * T);
+            g.hold(['right']); void g.press(['jump'], 200);
+            await until('onto the first raft', () => { if (p().x > r1().x + 20) g.release(['right']); return p().onGround && p().y < 13 * T; }, 3000);
+            g.release(['right']);
+            await until('riding to the stump', () => r1().x + r1().width >= 263.8 * T);
+            g.hold(['right']); await until('onto the stump', () => p().x > 264.6 * T, 2000); g.release(['right']);
+            void g.press(['claw'], 50);                                           // the toad there, off for good
+            await until('the toad gone', () => s().enemies.filter(e => e.kind === 'toad' && Math.abs(e.x - 264.5 * T) < 8).every(e => e.gone), 2000);
+            await until('waiting for the second raft', () => r2().x < 266.3 * T);
+            g.hold(['right']); await until('onto the second raft', () => p().x > 267.5 * T, 2000); g.release(['right']);
+            await until('riding to the bank', () => r2().x + r2().width >= 279.8 * T);
+            g.hold(['right']); await until('onto the bank', () => p().x > 282 * T && p().onGround, 3000); g.release(['right']);
+        });
+        await runRight(page, at(287));
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.checkpoint.x).toBe(at(286));
     });
 
     test('up the hill: the swarm comes and the night lifts; down at the shore the boat, the firefly on its lantern, on to the river', async ({ page }) => {
-        await startAt(page, 186, 15);
-        await runRight(page, at(199), { jumps: [190 * TILE, 193 * TILE, 196 * TILE], jumpMs: 400 });
+        await startAt(page, 286, 15);
+        await runRight(page, at(299), { jumps: [290 * TILE, 293 * TILE, 296 * TILE], jumpMs: 400 });
         await sceneDone(page, 'swarm-lake');
         let s = await state(page);
         expect(s.swarm!.arrived).toBe(true);
         expect(s.nightStrength).toBe(0);
-        await runRight(page, 207.3 * TILE);                                      // into the scene's zone (col 208)
+        await runRight(page, 307.3 * TILE);                                      // into the scene's zone (col 308)
         await until(page, "s.cutscene !== null && s.cutscene.id === 'boat-bird'");
         await until(page, "s.firefly !== null && s.firefly.phase === 'perched'", 30000);
         await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete', undefined, { timeout: 30000 });

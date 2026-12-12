@@ -4,8 +4,8 @@ import { landmarks } from './landmarks';
 
 // Glowing mushrooms of the deep woods (M14 step 5): the firefly kindles them as it flies by (walking past, or scouting a
 // path), they stay lit through deaths and are dark again when the level starts over; a night checkpoint is a cluster of
-// big mushrooms instead of the campfire. On the real map (M14 step 11): the walk past cols 113 and 118 (from col 110.5,
-// clear of the spider at 107.5, stopping before the toad's scene at col 120); the second path leads up to the mushrooms
+// big mushrooms instead of the campfire. On the real map (M14 step 11): the walk past cols 113 and 115 (from col 110.5,
+// clear of the spider at 107.5, stopping short of the spider over the trunk at col 117.5, 2026-12-12); the second path leads up to the mushrooms
 // on the high ledge (col 68, row 9). The firefly's flight to a teleported cat kindles every mushroom on its way, so the
 // tests look only at mushrooms ahead of the spot they teleport to.
 
@@ -17,8 +17,8 @@ const wait = (page: Page, ms: number) => page.evaluate(m => window.__game!.wait(
 const teleport = (page: Page, x: number, y = GROUND_Y) => page.evaluate(([px, py]) => window.__game!.teleport(px, py), [x, y]);
 const phases = async (page: Page) => (await state(page)).glows.map(g => g.phase);
 const glowAt = (col: number) => L.GLOWS.findIndex(g => g.col === col);
-/** The walk: from WALK_FROM right until WALK_TO (the cat stops short of the toad's scene), past the mushrooms WALKED. */
-const WALK_FROM = 110.5 * TILE, WALK_TO = 117.5 * TILE, WALKED = [glowAt(113), glowAt(118)];
+/** The walk: from WALK_FROM right until WALK_TO (the cat stops short of the climb's spider), past the mushrooms WALKED. */
+const WALK_FROM = 110.5 * TILE, WALK_TO = 115.6 * TILE, WALKED = [glowAt(113), glowAt(115)];
 const walk = async (page: Page) => {
     await teleport(page, WALK_FROM);
     await wait(page, 1200);
@@ -62,10 +62,10 @@ test('the firefly kindles the mushrooms the cat walks past; they glow on, lighti
     expect(glowLights.length).toBeGreaterThanOrEqual(2);
     for (const l of glowLights) expect(Math.abs(l.radius - GLOW.LIGHT.RADIUS_PX)).toBeLessThanOrEqual(GLOW.LIGHT.RADIUS_PX * GLOW.LIGHT.PULSE + 0.01);
     // The cat moves on: the soil by a lit cluster shows, the soil between the last cluster and the cat stays dark.
-    await teleport(page, 128.5 * TILE);                                          // past the scene's zone (a teleport skips it)
+    await teleport(page, 121.5 * TILE, 10 * TILE - PLAYER.HEIGHT / 2);          // up on the climb's first step (2026-12-12)
     await wait(page, 1200);
     const lit = await brightness(page, L.GLOWS[WALKED[1]].x, 15 * TILE + 5);
-    const dark = await brightness(page, 124 * TILE, 15 * TILE + 5);
+    const dark = await brightness(page, 118.5 * TILE, 15 * TILE + 5);            // by the trunk's foot, out of every light
     expect(lit).toBeGreaterThan(dark * 2.5);
     expect(lit).toBeGreaterThan(60);
 });
@@ -86,7 +86,7 @@ test('lit mushrooms stay lit through a death; when the level starts over they ar
     await walk(page);
     const before = await phases(page);
     expect(at(before, WALKED)).toEqual(['lit', 'lit']);
-    await teleport(page, 132 * TILE, 12 * TILE);                                 // over the pit (cols 131-133)
+    await teleport(page, 160 * TILE, 12 * TILE);                                 // over the pit (cols 159-161)
     await page.waitForFunction(() => window.__game!.getState().deaths === 1);
     await page.waitForFunction(() => !window.__game!.getState().player!.dying && window.__game!.getState().player!.onGround);
     expect(await phases(page)).toEqual(before);

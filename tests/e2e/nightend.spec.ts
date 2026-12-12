@@ -36,9 +36,9 @@ test.beforeEach(async ({ page }) => {
 test('the golden fish hides in the hollow tree: a jump at it finds nothing until the firefly\'s flash shows it', async ({ page }) => {
     const hollow = L.HOLLOWS[0];
     let s = await state(page);
-    expect(s.hollows).toHaveLength(1);
+    expect(s.hollows).toHaveLength(L.HOLLOWS.length);                            // a second at the mushroom path's end since 2026-12-12
     expect(s.hollows[0]).toMatchObject({ x: hollow.x, shown: false });
-    expect(s.treasures.total).toBe(1);
+    expect(s.treasures.total).toBe(2);
     await teleport(page, hollow.x - 8);
     await wait(page, 1200);                                                      // the firefly catches up
     await page.evaluate(() => window.__game!.press(['jump'], 200));
@@ -56,7 +56,7 @@ test('the golden fish hides in the hollow tree: a jump at it finds nothing until
 });
 
 test('the toad\'s zone stuns the firefly with no scene: dark through a death and long after a douse, until the next zone', async ({ page }) => {
-    await teleport(page, at(116));                                               // the checkpoint before the zone
+    await teleport(page, at(144));                                               // the checkpoint before the zone
     await page.waitForFunction(() => window.__game!.getState().checkpointGlow[2]);
     await teleport(page, cueX('toad-lick') - 2 * TILE);
     await wait(page, 1200);                                                      // the firefly catches up
@@ -68,14 +68,14 @@ test('the toad\'s zone stuns the firefly with no scene: dark through a death and
     expect(s.cutsceneLog.started).toEqual([]);
     expect(s.sfx).toContain(AUDIO.SFX.DOUSE.key);
     expect(s.firefly!).toMatchObject({ stunned: true, dark: true, radius: 0 });
-    await teleport(page, 132 * TILE, 12 * TILE);                                 // into the pit (cols 131-133)
+    await teleport(page, 160 * TILE, 12 * TILE);                                 // into the pit (cols 159-161)
     await page.waitForFunction(() => window.__game!.getState().deaths === 1);
     await page.waitForFunction(() => !window.__game!.getState().player!.dying && window.__game!.getState().player!.onGround);
     await wait(page, FIREFLY.DOUSE.DARK_MS + FIREFLY.DOUSE.RELIGHT_MS + 500);
     s = await state(page);
-    expect(Math.abs(s.player!.x - at(116))).toBeLessThan(2);
+    expect(Math.abs(s.player!.x - at(144))).toBeLessThan(2);
     expect(s.firefly!).toMatchObject({ stunned: true, dark: true });
-    await teleport(page, cueX('firefly-wake') - 6);                              // into the next zone, just past the pit (cols 143-144)
+    await teleport(page, cueX('firefly-wake') - 6);                              // into the next zone, just past the pit (cols 171-172)
     await page.waitForFunction(() => !window.__game!.getState().firefly!.dark);
     s = await state(page);
     expect(s.firefly!.stunned).toBe(false);
@@ -83,14 +83,14 @@ test('the toad\'s zone stuns the firefly with no scene: dark through a death and
 });
 
 test('skipped scenes end the same: the night lifted at once, the level done at the boat', async ({ page }) => {
-    await walkInto(page, 'swarm-lake', at(197), 9);                               // on the hilltop
+    await walkInto(page, 'swarm-lake', at(297), 9);                               // on the hilltop
     expect((await state(page)).nightStrength).toBe(1);
     await skipScene(page);
     let s = await state(page);
     expect(s.swarm).toMatchObject({ arrived: true, gathered: 1, lift: 1 });
     expect(s.nightStrength).toBe(0);
     expect(s.sfx).toContain(AUDIO.SFX.SWARM.key);
-    await walkInto(page, 'boat-bird', at(206), 11);                               // down the hill's last steps
+    await walkInto(page, 'boat-bird', at(306), 11);                               // down the hill's last steps
     await skipScene(page);
     await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
     s = await state(page);

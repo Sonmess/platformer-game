@@ -4,7 +4,7 @@ import { landmarks } from './landmarks';
 
 // A swarm of moths (M14 step 8): the firefly near their spot → they crowd it and its light dims; a meow (the flash)
 // scatters them and the light comes back; they stay away until the cat dies; they give up on a firefly that leaves their
-// leash. The swarm's spot is over the edge of the marsh (col 154.5, row 11), away from the toads.
+// leash. The swarm's spot is over the edge of the marsh (col 182.5, row 11), away from the toads.
 
 const NIGHT_LEVEL = levelOf('night');
 const GROUND_Y = 15 * TILE - PLAYER.HEIGHT / 2;
@@ -12,7 +12,7 @@ const L = landmarks(NIGHT_LEVEL);
 const HOME = L.MOTHS[0];
 /** Out of their leash: back on the ground before the toad's scene (no toad near). */
 const AWAY = 112 * TILE;
-const PIT = { x: 144 * TILE, y: 12 * TILE };            // the pit before the moths (cols 143-144)
+const PIT = { x: 172 * TILE, y: 12 * TILE };            // the pit before the moths (cols 171-172)
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
 const wait = (page: Page, ms: number) => page.evaluate(m => window.__game!.wait(m), ms);
 const teleport = (page: Page, x: number, y = GROUND_Y) => page.evaluate(([px, py]) => window.__game!.teleport(px, py), [x, y]);
@@ -33,7 +33,7 @@ test.beforeEach(async ({ page }) => {
 
 test('moths flutter at their spot; the firefly near it: they crowd it and its light dims', async ({ page }) => {
     let s = await state(page);
-    expect(s.moths).toHaveLength(1);
+    expect(s.moths).toHaveLength(L.MOTHS.length);                              // a second swarm over the pond since 2026-12-12
     expect(s.moths[0]).toMatchObject({ phase: 'idle', x: HOME.x, y: HOME.y, dim: 0, count: MOTHS.COUNT });
     expect(await lightShare(page)).toBeCloseTo(1, 5);
     await crowd(page);

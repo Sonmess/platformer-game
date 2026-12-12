@@ -161,13 +161,26 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   Step 1 was a greybox map; the darkness, the firefly and the night's creatures came in later steps, its own look and
   sound in step 9, the real map in step 11. `route.spec` groups: level 5 = the night, level 6 = the river, level 8 = the dawn (M15).
   The level (step 11): `node tools/night-map.mjs` writes `src/levels/night.json` (the layout lives in the script; edit it
-  there and run it again): 220 cols, checkpoints 38, 76, 116, 150, 186; A 0–37 web, pit 21–23, ledge 27–30 row 12, spider
+  there and run it again): 320 cols, checkpoints 38, 76, 144, 178, 214, 249, 286; A 0–37 web, pit 21–23, ledge 27–30 row 12, spider
   33.5 · B toads 46 / 71, pit 50–53, hedgehog 55–60, ledges 63–64 row 12 and 66–69 row 9 · C spiders 81.5 (over pit 80–83),
-  94.5 (past the ledge 91–93 in pit 89–95), 99.5, 107.5; yarn 86.5; pit 102–105 · D cue zone `toad-lick` (col 123), the
-  dark stretch (pit 131–133, hedgehog 136–141, pit 143–144), cue zone `firefly-wake` (col 146; no scenes there: dropped
-  after playtest, they broke the play) · E moths 154.5, crumbles over
-  pit 156–163, toad 168, hollow tree 174, raft (2 tiles) over pit 178–183 · F the hill (cols 191–207, top row 9), scene
-  `swarm-lake` (col 199), scene `boat-bird` (col 208, moved here from the dusk forest), goal 211–213, `exit-lake.png`.
+  94.5 (past the ledge 91–93 in pit 89–95), 99.5, 107.5; yarn 86.5; pit 102–105; then the spiders' climb (28 columns put in
+  at col 114, 2026-12-12): a trunk at col 117 (rows 10–14) up the rock wall's first step (cols 119–124, top row 10), a vine
+  at col 124 (rows 5–9) up the second (cols 125–131, top row 5, two mushrooms), a spider over each (117.5 row 5, 124.5 row 1:
+  each drops down the climb under it; bait it, step back, meow at it when it is down, climb while it is scared), down two
+  ledges (133–134 row 8, 136–137 row 11) over pit 132–139 · D cue zone `toad-lick` (col 151), the dark stretch (pit
+  159–161, hedgehog 164–169, pit 171–172), cue zone `firefly-wake` (col 174; no scenes there: dropped after playtest, they
+  broke the play) · E the mushroom path (36 columns put in at col 177, 2026-12-12): pit 183–208 crossed by stones (ledges
+  185–186 row 12, 196–197 row 11, 205–206 row 12, a mushroom on each: their rims show in the dark) and two pairs of crumbles
+  (189 row 13 / 192 row 12, 199 row 13 / 202 row 12: no rims, only light shows them); a `firefly-path` from col 181 over
+  every stone, so a cat waiting at the edge sees the firefly kindle the way; a second hollow tree at col 211 (its fish
+  `night:1`, the object last in the map so the marsh's keeps `night:0`) · F moths 218.5, crumbles over pit 220–227, toad
+  232, hollow tree 238, raft (2 tiles) over pit 242–247 · G the toads' pond (36 columns put in at col 212, 2026-12-12;
+  cols here after the mushroom path): pond 253–279, a raft (`platforms[1]`, 3 tiles, path 253–263) to a stump (264–265,
+  top row 13, a toad on it) and a raft (`platforms[2]`, path 266–279) on to the far bank (a toad at 281); paths of
+  different length, so the rafts meet at the stump at different times; a toad's catch douses the firefly and the next raft
+  is hard to see in the dark (meow at them, claw the stump's one off); a second moth swarm over the second raft (272.5) ·
+  H the hill (cols 291–307, top row 9), scene `swarm-lake` (col 299), scene `boat-bird` (col 308, moved here from the
+  dusk forest), goal 311–313, `exit-lake.png`.
   Cues `NIGHT_CUES` → `Game.onNightCue()`, from Tiled rectangles `cue` (property `cue`, fire once a level as the cat walks
   through, no scene) or scene scripts: `toad-lick` (`Toad.lickNow()` on the toad nearest the cat; its catch, or a miss after
   `TOAD.SHOOT_MS`, = `Game.stunFirefly()` → `Firefly.stun()`: dark with no timer, kept through respawns, `douse()` ignored;
@@ -181,7 +194,7 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   `SPIDERS`, `TOADS`, `MOTHS`, `FIREFLY_PATHS`, `HOLLOWS`, `WEB`, `SCENES` (`script`), `CUES` (`cue`), `PLACES`, `SPAWN`; the
   firefly's flight to a teleported cat kindles every mushroom on its way and a cat standing within `SCOUT.REACH_PX` of a
   path start sends it scouting, so pick spots with that in mind (the flat ground at col ~12 is quiet). `route.spec` "level
-  5 (the night)" (six tests, the last on to the river), `tests/e2e/nightend.spec.ts`, `tests/unit/swarm.test.ts`.
+  5 (the night)" (eight tests, the last on to the river; inline bots for the spiders' climb in C, the mushroom path in E and the pond in G), `tests/e2e/nightend.spec.ts`, `tests/unit/swarm.test.ts`.
   The dark (step 3): `PlatformLevelDef.darkness` → `src/systems/Darkness.ts` (tuning `NIGHT`): a world-space
   DynamicTexture (view + `MARGIN_PX`, redrawn on the scene's PRE_RENDER at the camera's scroll; call `render()` after the
   commands, Phaser 4), filled with the night and lights erased with the baked `night-light` texture (stamp with
@@ -237,7 +250,7 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   gone); tuning `MOTHS`. `Game.updateFirefly()` updates the swarms; the meow's flash calls `flash(at)` on each;
   `Game.fireflyLight()` = the firefly's light × every swarm's `lightFactor` (`night.lights[1]`; `firefly.radius` stays
   undimmed); `respawnPlayer()` resets them. Events `moths:swarm|scatter`; test API `moths`; `tests/unit/moths.test.ts`,
-  `tests/e2e/moths.spec.ts`. The night's swarm is at col 154.5 row 11 (night specs that measure the firefly's light
+  `tests/e2e/moths.spec.ts`. The night's first swarm is at col 182.5 row 11 (a second over the pond at 272.5 since 2026-12-12) (night specs that measure the firefly's light
   keep more than `LEASH_PX` from it).
 - Up the hill (M15, ADR 0021): level 7 (`id` 'hill', map key `hill` = `src/levels/hill.json`, written by
   `node tools/hill-map.mjs` (the layout lives in the script), treasure ids `hill:<n>`), a platform level played in `Game`

@@ -29,6 +29,18 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - Doladenie jaskyne: východ s mesačným svetlom, tajná miestnosť so zlatou rybičkou, dvaja ježkovia pred východom,
   víťazná znelka ako mňaukanie; prvý checkpoint a prvé klbko odstránené (2026-11-20)
 - [ ] Korene v jaskyni s vlastným vzhľadom (zatiaľ vyzerajú ako zelené liany) (2026-11-20)
+- [x] L5-E hubová cesta (2026-12-12): nová sekcia s táborákom (st. 178), 36 nových stĺpcov (od st. 177): jama 183–208
+  cez kamene s hubami (okraje svietia v tme) a dva páry padajúcich dosiek (bez okrajov, ukáže ich len svetlo). Keď mačka
+  počká na kraji, svetluška preletí cestu a zapáli huby na kameňoch. Na konci druhý dutý strom so zlatou rybkou
+  (`night:1`). Močiar je teraz sekcia F (od st. 214).
+- [x] L5-F rybník s ropuchami (2026-12-12): nová sekcia s táborákom (st. 213), 36 nových stĺpcov (od st. 212): rybník
+  217–243, plť k pníku (228–229, na ňom ropucha), druhá plť k brehu (ropucha na st. 245), nad ňou druhý roj moľov. Plte majú
+  rôzne dlhé dráhy, takže sa pri pníku stretávajú v rôznych časoch; v tme po jazyku ropuchy ďalšiu plť skoro nevidno.
+  Po hubovej ceste je rybník sekcia G (st. 249–285) a kopec s jazerom H (od st. 286).
+- [x] L5-C pavúčí kmeň (2026-12-12): za pavúkmi nad jamami 28 nových stĺpcov (od st. 114, v `tools/night-map.mjs`):
+  kmeň (st. 117) na prvý stupeň skalnej steny (st. 119–124, r. 10), liana (st. 124) na druhý (st. 125–131, r. 5, dve huby),
+  nad každým lezením pavúk (117,5 / 124,5), ktorý sa spustí po celej dráhe lezenia: vylákať ho, ustúpiť, mňauknúť, keď je
+  dole, a vyliezť, kým je vyľakaný. Zostup cez dve rímsy nad jamou 132–139. Zvyšok levelu sa posunul o 28 stĺpcov.
 - [x] L4-D netopiere pod nízkym stropom (2026-12-12): pred vtáčikom 34 nových stĺpcov (od st. 276): táborák na st. 277,
   nízky zelený strop (st. 281–305, r. 8–9) s tromi netopiermi (284,5 / 291,5 / 298,5) a dvaja ježkovia medzi nimi
   (286–290, 293–298). Mňauknutie sa nabíja príliš pomaly na všetkých: mňauknúť, zabrzdiť pri pískaní, ustúpiť pred ježkom.
