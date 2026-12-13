@@ -9,7 +9,9 @@
     <meta name="theme-color" content="#000000" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <!-- From the home screen on an iPhone: the page reaches every edge in any orientation (sideways the status bar is
+         hidden anyway); #app keeps the game clear of the notch and the home bar by the safe area (style.css). -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Lost Cat" />
     <meta name="application-name" content="Lost Cat" />
     <!-- The page is in English for search engines and link cards (M10); once the game has loaded, src/systems/language.ts

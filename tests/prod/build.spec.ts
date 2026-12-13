@@ -54,6 +54,11 @@ test('the production build starts from a sub-folder and plays the start of level
     const manifest = await (await page.request.get(manifestUrl)).json();
     expect(manifest).toMatchObject({ name: 'Lost Cat', display: 'fullscreen', orientation: 'landscape', start_url: './' });
     for (const icon of manifest.icons) expect((await page.request.get(new URL(icon.src, manifestUrl).href)).ok()).toBe(true);
+    // From an iPhone's home screen: a web app drawn edge to edge (under the status bar and the notch; style.css pads by
+    // the safe area).
+    expect(await page.locator('meta[name="apple-mobile-web-app-capable"]').getAttribute('content')).toBe('yes');
+    expect(await page.locator('meta[name="apple-mobile-web-app-status-bar-style"]').getAttribute('content')).toBe('black-translucent');
+    expect(await page.locator('meta[name="viewport"]').getAttribute('content')).toContain('viewport-fit=cover');
     // The link card: an absolute address (social sites need one) to an image that is deployed with the game.
     const card = await page.locator('meta[property="og:image"]').getAttribute('content');
     expect(card).toMatch(/^https:\/\/.+\/og-image\.png$/);

@@ -137,6 +137,16 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   Phaser re-measure at once (`getParentBounds()` + `refresh()`). `tests/e2e/viewport.spec.ts` fakes `visualViewport` (a
   bar over the page). Full screen on an iPhone = Add to Home Screen: `public/manifest.webmanifest` (`display:
   fullscreen`, landscape), linked from index.html; `tests/prod/build.spec.ts` checks it and its icons.
+  The home screen hint (2026-12-13): the element Fullscreen API does not exist on an iPhone (Phaser's
+  `fullscreen.available` is false there, so `goFullscreen()` does nothing). An iPhone in the browser (`isIPhone()` on the
+  user agent, not `navigator.standalone` / `display-mode` standalone|fullscreen; pure `src/core/homeHint.ts`) gets an HTML
+  card inside `#app` over the title (`src/systems/homeHint.ts`, `HOME_HINT`, texts `homeHint`): Share → Add to Home
+  Screen; "Rozumiem" / Enter / Esc closes it for good (`HOME_HINT.STORAGE_KEY`, not a setting: clearing the progress
+  keeps it). While it shows it swallows taps and keys, so the title behind does not move. The status bar style is
+  `black-translucent` (edge to edge from the home screen; the safe-area padding keeps the game clear of the notch and
+  the home bar). A home screen web app on iOS has its own storage (progress from Safari does not carry over).
+  `tests/e2e/homehint.spec.ts` fakes the iPhone (`userAgent`) and the web app (`Navigator.prototype.standalone`);
+  `tests/unit/homeHint.test.ts`. The friend's real-iPhone checklist: `docs/test-iphone.md`.
 - Production build (M9 step 5): `npm run test:prod` (`playwright.prod.config.ts`, specs in `tests/prod/`, not part of
   `npm test`) builds and serves `dist/` from the sub-folder `/lost-cat/` via `vite preview --base`; no test API there, so
   it checks the page (title, icons, no errors / 404s) and plays by touch. Page icons (`public/favicon.png`,

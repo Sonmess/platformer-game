@@ -2248,6 +2248,27 @@ export const ORIENTATION = {
     TURN_MS: 2200
 } as const;
 
+// Full screen on an iPhone (2026-12-13; src/systems/homeHint.ts): no iPhone browser lets a page go full screen, only a game
+// added to the home screen runs without the browser's bars. An iPhone player in the browser gets a card over the title
+// saying how, until they close it (remembered under STORAGE_KEY: not a setting, so clearing the progress keeps it).
+export const HOME_HINT = {
+    ELEMENT_ID: 'home-hint',
+    STORAGE_KEY: 'lost-cat:home-hint',
+    get TEXT () { return texts().homeHint; },
+    SHOW_AFTER_MS: 700,             // on the title this long first (its menu shows, then the card comes)
+    SCRIM: 'rgba(5, 10, 8, 0.72)',  // over the title around the card
+    CARD: '#0d1410',
+    BORDER: '#ffe27a',
+    TITLE_COLOR: '#ffe27a',
+    COLOR: '#f4ecd6',
+    DIM_COLOR: '#b9b29a',
+    FONT: 'LostCatDigits, PixelifySans, sans-serif',     // as HUD.FONT_FAMILY: our capital Z (Pixelify's reads as 2)
+    FONT_PX: 17,                    // the steps; the heading is TITLE_PX
+    TITLE_PX: 22,
+    MAX_WIDTH_PX: 440,
+    SHARE_ICON_PX: 20               // the share icon drawn after "Ťukni na Zdieľať" (a box with an arrow up)
+} as const;
+
 // The player's settings (M8, src/core/settings.ts), saved in the browser: music and sound volume in STEPS (10 % each;
 // full = the game's own mix). The Settings screen changes them; a change is heard at once (sound: a sample plays).
 export const SETTINGS = {

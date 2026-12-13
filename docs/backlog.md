@@ -128,6 +128,11 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   a z obrazovky sa vráti do menu, Q odíde, M stlmí; na dotykovej obrazovke tlačidlá). Ovládanie podľa druhu levelu
   (plošinovka, lodička, útek pred medveďom), Nastavenia = hudba, zvuky a dotykové ovládanie (zmena platí hneď a uloží
   sa). Obrazovky Ovládanie a Nastavenia kreslí ten istý kód ako úvod (`src/systems/MenuScreens.ts`).
+- Celá obrazovka na iPhone (2026-12-13): žiadny prehliadač na iPhone nevie dať stránku na celú obrazovku (Apple to dovolí
+  len iPadu), jediná cesta je hra pridaná na plochu. Hráč na iPhone v prehliadači dostane na úvode kartičku „Hraj na celú
+  obrazovku“ (Zdieľať → Pridať na plochu), kým ju nezavrie; v aplikácii z plochy, na Androide a na počítači sa neukáže.
+  Stavový riadok `black-translucent` (hra z plochy siaha až po okraje, výrez a domovskú lištu obchádza okraj podľa
+  bezpečnej oblasti). Návod na test pre kamaráta s iPhonom: `docs/test-iphone.md`.
 - [ ] Jazyk v nastaveniach pauzy — v pauze zatiaľ chýba: prepnutie uprostred levelu by muselo znova napísať texty
   HUD-u, dialógového okna, pauzy aj pozastaveného levelu (názov levelu, nápovedy). (2026-12-12)
 
@@ -242,7 +247,14 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - [ ] Adaptívna hudba
 - [ ] Nastavenia: reduce motion (hlasitosť a ukladanie nastavení sú hotové v M8)
 - [x] Verejné nasadenie — Vercel, https://lost-cat-game.vercel.app/ (M9); itch.io neskôr podľa návodu v README
-- [ ] Playtest M9 na skutočnom telefóne (veľkosť a poloha tlačidiel, celá obrazovka, iPhone „Pridať na plochu“)
+- [ ] Playtest M9 na skutočnom telefóne (veľkosť a poloha tlačidiel, celá obrazovka, iPhone „Pridať na plochu“ —
+  postup v `docs/test-iphone.md`)
+- [ ] iPhone: zvuk pri stíšenom telefóne — Web Audio na iPhone stlmí prepínač tichého režimu (hra potom nehrá vôbec);
+  `navigator.audioSession.type = 'playback'` (Safari 17+) by hral aj vtedy, ako video; rozhodnúť po teste (2026-12-13)
+- [ ] iPhone: na široký displej (19,5 : 9) ostávajú pri hre 16 : 9 po stranách čierne pruhy (~18 % šírky z každej
+  strany) — širší výhľad v leveli by ich zaplnil, ale mení dizajn levelov (2026-12-13)
+- [ ] iPhone: ak sa ukáže, že spodný okraj podľa bezpečnej oblasti (~21 px kvôli domovskej lište) zbytočne zmenšuje hru,
+  dá sa hra kresliť až po spodok a len dotykové tlačidlá posunúť nad lištu (2026-12-13)
 - [ ] Playtest M11: zvuk a hudba po prekódovaní (kvalita, švy slučiek, hlavne na iPhone, kde sa hrá MP3)
 - [ ] Playtest M10 v angličtine (znenie textov, či sa všetko zmestí aj na telefóne, prepínanie SK | EN)
 - [x] *(hotové v M11, ADR 0017)* Menší build: hudbu a zvuky z WAV prekódovať do OGG/MP3 (build má ~13 MB, väčšinu tvorí hudba) — rýchlejšie načítanie na mobile.

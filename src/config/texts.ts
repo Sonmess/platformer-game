@@ -29,6 +29,18 @@ const sk = {
         MEOW_LABEL_TOUCH: 'mňau'        // on a touch screen there is no X key: the meow has its button
     },
     orientation: 'Otoč telefón na šírku',
+    // The card over the title for an iPhone player in the browser (src/systems/homeHint.ts): on an iPhone only a game
+    // added to the home screen runs full screen. Steps 1–3; the share icon is drawn after `share`.
+    homeHint: {
+        title: 'Hraj na celú obrazovku',
+        intro: 'Na iPhone to ide len z plochy:',
+        share: '1. Ťukni na Zdieľať',
+        shareMore: '(v Safari môže byť pod „…“)',
+        add: '2. Zvoľ „Pridať na plochu“.',
+        open: '3. Hru spusti z ikony Lost Cat.',
+        note: 'Postup z prehliadača sa tam neprenesie.',
+        button: 'Rozumiem'
+    },
     // The button that skips a story scene or a little scene in a level (M12 step 11), on a touch screen.
     skip: 'Preskočiť',
     // The story (M12): the scenes between the levels, one sentence per page (24px, it wraps into at most two rows).
@@ -266,6 +278,16 @@ const en: Texts = {
         MEOW_LABEL_TOUCH: 'meow'
     },
     orientation: 'Turn your phone sideways',
+    homeHint: {
+        title: 'Play full screen',
+        intro: 'On an iPhone, only from the home screen:',
+        share: '1. Tap Share',
+        shareMore: '(in Safari it may be under “…”)',
+        add: '2. Choose “Add to Home Screen”.',
+        open: '3. Start the game from the Lost Cat icon.',
+        note: 'Progress from the browser does not carry over.',
+        button: 'Got it'
+    },
     skip: 'Skip',
     dialogue: {
         wake: "Where did I wake up? I'm scared. I want to go home to my bed.",
