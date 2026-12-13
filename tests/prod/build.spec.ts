@@ -53,7 +53,18 @@ test('the production build starts from a sub-folder and plays the start of level
     const manifestUrl = new URL((await page.locator('link[rel="manifest"]').getAttribute('href'))!, page.url()).href;
     const manifest = await (await page.request.get(manifestUrl)).json();
     expect(manifest).toMatchObject({ name: 'Lost Cat', display: 'fullscreen', orientation: 'landscape', start_url: './' });
-    for (const icon of manifest.icons) expect((await page.request.get(new URL(icon.src, manifestUrl).href)).ok()).toBe(true);
+    for (const icon of manifest.icons) {
+        const res = await page.request.get(new URL(icon.src, manifestUrl).href);
+        expect(res.ok()).toBe(true);
+        // A PNG's width and height sit at bytes 16–23: the file is as big as the manifest says.
+        const png = await res.body();
+        expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`).toBe(icon.sizes);
+    }
+    // Android installs the game as an app (not just a shortcut) only with a 192 and a 512 px icon; a maskable one makes
+    // its adaptive icon (cut to a circle) without a white rim.
+    const sizes = (purpose: string) => manifest.icons.filter((i: { purpose?: string }) => (i.purpose ?? 'any') === purpose).map((i: { sizes: string }) => i.sizes);
+    expect(sizes('any')).toEqual(expect.arrayContaining(['192x192', '512x512']));
+    expect(sizes('maskable')).toContain('512x512');
     // From an iPhone's home screen: a web app drawn edge to edge (under the status bar and the notch; style.css pads by
     // the safe area).
     expect(await page.locator('meta[name="apple-mobile-web-app-capable"]').getAttribute('content')).toBe('yes');

@@ -1246,18 +1246,22 @@ write('snake-warn', SNAKE.warn, true);
 write('snake-spray', SNAKE.spray, true);
 
 // Page icons (M9): the HUD's cat head centred on a rounded night-blue tile, scaled up by whole pixels.
-// favicon.png = browser tab, apple-touch-icon.png = the home-screen icon on phones.
-const ICON = { TILE: 16, BACKGROUND: '#22304a', CORNER: 2 };
-function icon (size)
+// favicon.png = browser tab, apple-touch-icon.png = the home-screen icon on an iPhone, icon-192.png / icon-512.png = the
+// web app manifest's icons (Android installs the game as an app only with both sizes), icon-maskable-512.png = Android's
+// adaptive icon (cut to a circle or a squircle: the background fills the whole square and the tile sits within the middle
+// MASK_SAFE of it, the part every mask keeps).
+const ICON = { TILE: 16, BACKGROUND: '#22304a', CORNER: 2, MASK_SAFE: 0.8 };
+function icon (size, maskable = false)
 {
     const head = sheet([['.'.repeat(12), ...HEAD.map(r => '.' + r + '.'), '.'.repeat(12)]], true);
-    const n = ICON.TILE, scale = Math.floor(size / n), pad = Math.floor((size - n * scale) / 2);
+    const n = ICON.TILE, scale = Math.floor(size * (maskable ? ICON.MASK_SAFE : 1) / n), pad = Math.floor((size - n * scale) / 2);
     const ox = Math.floor((n - head.w) / 2), oy = Math.floor((n - head.h) / 2) + 1;
     const rgba = Buffer.alloc(size * size * 4);
     const bg = [...hex(ICON.BACKGROUND)];
+    if (maskable) for (let i = 0; i < size * size; i++) rgba.set(bg, i * 4);
     for (let ty = 0; ty < n; ty++) for (let tx = 0; tx < n; tx++) {
         const cx = Math.min(tx, n - 1 - tx), cy = Math.min(ty, n - 1 - ty);
-        if (cx + cy < ICON.CORNER) continue;                                    // the tile's cut corners
+        if (!maskable && cx + cy < ICON.CORNER) continue;                       // the tile's cut corners
         const hx = tx - ox, hy = ty - oy;
         const i = (hy * head.w + hx) * 4;
         const inHead = hx >= 0 && hy >= 0 && hx < head.w && hy < head.h && head.rgba[i + 3] > 0;
@@ -1268,4 +1272,7 @@ function icon (size)
 }
 writeFileSync('public/favicon.png', png(icon(32)));
 writeFileSync('public/apple-touch-icon.png', png(icon(180)));
-console.log('public/favicon.png 32×32, public/apple-touch-icon.png 180×180');
+writeFileSync('public/icon-192.png', png(icon(192)));
+writeFileSync('public/icon-512.png', png(icon(512)));
+writeFileSync('public/icon-maskable-512.png', png(icon(512, true)));
+console.log('public/favicon.png 32×32, public/apple-touch-icon.png 180×180, public/icon-192.png, icon-512.png, icon-maskable-512.png');

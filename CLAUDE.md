@@ -150,7 +150,8 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
 - Production build (M9 step 5): `npm run test:prod` (`playwright.prod.config.ts`, specs in `tests/prod/`, not part of
   `npm test`) builds and serves `dist/` from the sub-folder `/lost-cat/` via `vite preview --base`; no test API there, so
   it checks the page (title, icons, no errors / 404s) and plays by touch. Page icons (`public/favicon.png`,
-  `public/apple-touch-icon.png`) are drawn by `tools/sprites.mjs`. Deployment guide: README "Nasadenie" (the game goes to Vercel,
+  `public/apple-touch-icon.png`, and for the manifest `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`: Android
+  installs the game as an app only with 192 and 512 px icons; build.spec checks the sizes) are drawn by `tools/sprites.mjs`. Deployment guide: README "Nasadenie" (the game goes to Vercel,
   https://lost-cat-game.vercel.app/). Link card: Open Graph tags in `index.html` (absolute URLs to that host) + `public/og-image.png`;
   promo images in `promo/` (not deployed); both drawn from the running dev game by `node tools/promo.mjs`.
 - Languages (M10): every text the player sees is in `src/config/texts.ts` (`TEXTS.sk`, `TEXTS.en`; `en` has the type of

@@ -132,7 +132,8 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   len iPadu), jediná cesta je hra pridaná na plochu. Hráč na iPhone v prehliadači dostane na úvode kartičku „Hraj na celú
   obrazovku“ (Zdieľať → Pridať na plochu), kým ju nezavrie; v aplikácii z plochy, na Androide a na počítači sa neukáže.
   Stavový riadok `black-translucent` (hra z plochy siaha až po okraje, výrez a domovskú lištu obchádza okraj podľa
-  bezpečnej oblasti). Návod na test pre kamaráta s iPhonom: `docs/test-iphone.md`.
+  bezpečnej oblasti). Návod na test pre kamaráta s iPhonom: `docs/test-iphone.md`. Pre Android ikony 192 a 512 px
+  (aj „maskable“ pre okrúhlu ikonu) v manifeste: bez nich Chrome hru nenainštaluje ako aplikáciu, len pridá skratku.
 - [ ] Jazyk v nastaveniach pauzy — v pauze zatiaľ chýba: prepnutie uprostred levelu by muselo znova napísať texty
   HUD-u, dialógového okna, pauzy aj pozastaveného levelu (názov levelu, nápovedy). (2026-12-12)
 
