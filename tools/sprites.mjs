@@ -338,6 +338,47 @@ function catEatFrame (dip)
 }
 const CAT_EAT = [catEatFrame(1), catEatFrame(2)];
 
+// ── On the sled (level 8, M16 step 8): 32×22 frames, the sled under it is its own sprite (tools/sled.mjs). Sitting low with
+// the haunches tucked (no hind legs), the front paws on the sled's front, the tail streaming back in the wind; the bottom
+// row is where it sits on the slats. Frames: sit (two, the tail flutters), meow, duck (flat, ears back), air (tail up,
+// paws gripping), brake (leaning back, a front paw stuck out ahead to drag in the snow).
+function catSledFrame ({ bodyY = 14, head = HEAD, headDy = 0, tail = TAIL_BACK, front = 'sit', lift = 3 })
+{
+    const blankGrid = () => Array.from({ length: H }, () => Array(W).fill('.'));
+    const bodyX = 5;
+    // Body, head and tail first; then the front rises (each column shifted up by up to `lift` px toward the head), so the
+    // cat sits up with its rump low on the slats.
+    const top = blankGrid();
+    const putTop = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H && c !== '.') top[y][x] = c; };
+    BODY.forEach((row, y) => [...row].forEach((c, x) => putTop(bodyX + x, bodyY + y, c)));
+    head.forEach((row, y) => [...row].forEach((c, x) => putTop(bodyX + 13 + x, bodyY - 6 + headDy + y, c)));
+    for (const [x, y] of tail) { putTop(bodyX + x, bodyY + y, 'g'); putTop(bodyX + x, bodyY + y + 1, 'g'); }
+    const rise = x => Math.round(Math.min(1, Math.max(0, (x - bodyX - 2) / 14)) * lift);
+    const grid = blankGrid();
+    const put = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H && c !== '.') grid[y][x] = c; };
+    // The legs and the haunch go under the raised body.
+    if (front === 'sit') for (let y = bodyY + 5 - lift; y < H; y++) for (const [x, far] of [[16, true], [18, false]]) { put(bodyX + x, y, y === H - 1 ? 'w' : far ? 'd' : 'g'); put(bodyX + x + 1, y, y === H - 1 ? 'w' : far ? 'd' : 'g'); }
+    if (front === 'brake') {
+        // The far paw down on the slats, the near one stuck out ahead and down (dragging), white at the tip.
+        for (let y = bodyY + 5 - lift; y < H; y++) { put(bodyX + 15, y, 'd'); put(bodyX + 16, y, y === H - 1 ? 'w' : 'd'); }
+        [[18, 0], [19, 1], [20, 2], [21, 3], [22, 4], [23, 5], [24, 6]].forEach(([x, dy]) => { const y = bodyY + 4 - lift + dy; put(bodyX + x, y, dy > 4 ? 'w' : 'g'); put(bodyX + x, y + 1, dy > 4 ? 'w' : 'g'); });
+    }
+    if (front === 'air') for (const x of [14, 16]) for (let y = bodyY + 4; y < H; y++) { put(bodyX + x, y, y === H - 1 ? 'w' : 'g'); put(bodyX + x + 1, y, y === H - 1 ? 'w' : 'd'); }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = top[y][x]; if (c !== '.') put(x, y - rise(x), c); }
+    // The haunch: the hind paw white on the slats under the rump.
+    if (front !== 'none') for (const x of [3, 4, 5, 6]) put(bodyX + x, H - 1, 'w');
+    return grid.map(r => r.join(''));
+}
+const HEAD_DUCK = HEAD_CLAW.map((r, y) => y < 3 ? '..........' : r);          // ears flat back, eyes narrowed
+const CAT_SLED = [
+    catSledFrame({}),
+    catSledFrame({ tail: TAIL_BACK.map(([x, y], i) => i >= 5 ? [x, y + 1] : [x, y]) }),
+    catSledFrame({ head: HEAD_MEOW, headDy: -1, tail: TAIL_UP }),
+    catSledFrame({ bodyY: 15, head: HEAD_DUCK, headDy: 3, tail: TAIL_LOW.map(([x, y]) => [x, y - 1]), front: 'none', lift: 0 }),
+    catSledFrame({ bodyY: 12, head: HEAD_MEOW, tail: TAIL_UP, front: 'air', lift: 1 }),
+    catSledFrame({ bodyY: 14, head: HEAD_CLAW, headDy: -1, tail: TAIL_LOW, front: 'brake', lift: 4 })
+];
+
 const CAT_SHAKE = [
     catShakeFrame(-1, [[9, 9], [14, 9], [19, 9], [12, 8]]),
     catShakeFrame(1, [[11, 9], [16, 9], [21, 9], [17, 8]])
@@ -1165,6 +1206,7 @@ write('cat-slide', CAT_SLIDE, true);
 write('cat-shake', CAT_SHAKE, true);
 write('cat-sniff', CAT_SNIFF, true);
 write('cat-eat', CAT_EAT, true);
+write('cat-sled', CAT_SLED, true);
 write('zzz', ZZZ, true);
 write('portrait-cat', PORTRAIT_CAT, true);
 write('portrait-owl', PORTRAIT_OWL, true);

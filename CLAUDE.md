@@ -21,7 +21,46 @@ cave and the dusk forest, the cat running toward the viewer with a bear behind, 
 ADR 0019) complete (2026-12-06; the playtest of the whole game is still to come). Milestone 14 (the night in the deep woods: a new
 level 5 between the dusk forest and the river, pitch dark under the canopy, a firefly lights the way; ADR 0020) complete
 (2026-12-06; the playtest of the whole game is still to come). Milestone 15 (up the hill at first light: a new, tall
-level 7 between the river and the dawn, the owl attacking from afar, wind on the ridge; ADR 0021) complete (2026-12-08; the playtest of the whole game is still to come). Other ideas are in `docs/backlog.md`. Checklists in
+level 7 between the river and the dawn, the owl attacking from afar, wind on the ridge; ADR 0021) complete (2026-12-08; the playtest of the whole game is still to come). Milestone 16 (the sled ride down the hill: a new
+level 8 between the hill and the dawn, side view, snow turning into the forest; ADR 0022) complete (2026-12-13; the playtest of the whole game is still to come)
+(`id` 'sled', map `src/levels/sled.json` from `node tools/sled-map.mjs`, the real map since step 11: 564 × 149, sections
+A–E, checkpoints cols 112, 247, 335, 443, goal 560; ground only 16 rows deep; the fork in C: a jump anywhere on the kicker
+at cols 270–273 = the upper path (snow ledges, two tiles thick) through the snowdrift (a `secret`, its fish `sled:0`);
+`route.spec` "level 8 (the sled)" with `__bot.ride(toX, { fork })`; landmarks `SLED_FORK`; sled.spec reads its spots from
+the tiles; `PROGRESS.INSERTED` version 5 at 8;
+`route.spec` group "level 9" = the dawn). Slopes (step 2): tile style `sled` (tools/tiles.mjs) has slope tiles,
+gids 78–91, profiles in `SLOPE.PROFILES` (a unit test compares `tiles/sled.json`); `src/core/slope.ts` `surfaceAt()` / `slopeAt()`;
+`Game.slopeGrid` for `PlatformLevelDef.sled`; test API `surfaceAt`; G draws the surface; the sled map has no decor layer
+(Game skips a missing one). The ride (step 3): pure `src/core/sled.ts` (`Sled`, fixed 1/120 s steps; feel as outcomes `SLED_FEEL` →
+`SLED` via `deriveSled()`); `Player.board(grid)` / `dismount()` (the sled moves the body, the ground collider skips it), Game boards the
+cat at the start and after each respawn; `CameraRig` leads by the sled's speed (`SLED.CAMERA`); events `sled:board|takeoff|land|brake`;
+test API `sled`, `camera.leadX`; `tests/e2e/sled.spec.ts`. Jump, duck, crashes (step 4): jump 2 tiles (buffer + coyote), ↓ ducks; Tiled
+rectangles `sled-rock` / `stump` / `log` (jump), `branch` (duck), `bump` (stumble) → `Game.sledThings` (`sledMeets()`); a thing or a wall
+faster than `SLED.CRASH_SPEED` = `killPlayer('crash')`; test API `setSledThings()`, `sled.things`; landmarks `SLED_THINGS`; sled.spec's
+in-page `rider()` jumps and ducks. Put things before a checkpoint, never right after (a respawned sled only creeps). Meow, claw, touch (step 5):
+riding ignores the claw key; `levelIsSled()` / `levelHasClaw()`; Touch mode 'sled' (`keysForMode()` in touch.ts: no claw, the cross's up
+jumps); Pause kind 'sled' (`PAUSE.TEXT.CONTROLS_SLED` / `_TOUCH`). Surfaces and snow (step 6): Tiled `surface` (property `kind`
+ice | powder | grass | needles | mud; `SLED_FEEL.surfaces` as coast distance + brake time → `SLED.SURFACES`), `Sled.surface`,
+`sled:surface`; Tiled point `snow-cap` → `src/entities/SnowCap.ts` over pure `src/core/snowcap.ts` (one timeline; set off so a sled
+coasting on, `Sled.coastAx`, meets the pile halfway; a hit = stumble kind 'snow'); test API `setSledSurfaces()`, `setSnowCaps()`;
+landmarks `SLED_SURFACES`, `SNOW_CAPS`. What costs speed never comes right before a thing to jump or the kicker. Animals (step 7): Tiled point `crosser`
+(property `kind` hare | deer) → `src/entities/Crosser.ts` over pure `src/core/crosser.ts` (runs out `CROSSER.TRIGGER_S` before the sled,
+stands; a meow within `HEAR_PX` ahead sends it off via Game's `onMeow`, riding into it = `crashSled(kind)`; back after a respawn); events
+`crosser:enter|flee`; test API `sled.crossers`, `setCrossers()`; landmarks `CROSSERS`; sled.spec's `rider()` meows by default, and specs that
+clear the track for their own set-up call `setCrossers([])` too. The look (step 8): tile style `sled` = three bands (snow,
+melting snow, forest floor), each a whole 7 × 13 set (`TILE_BANDS.TILES` = 91 gids apart; `banded()` shifts `SLOPE.PROFILES`
+and `groundVariants(def)` by `PlatformLevelDef.tileBands`; sled-map.mjs picks the band by column); `cat-sled.png` (6 frames,
+anims `CAT_SLED*`) + the sled image (`SLED_ART`, art of the track / caps / animals from `node tools/sled.mjs`, keys
+`sledArtKey()`); `SLED_PARALLAX`: a layer's `fade` { from, to, out? } (`fadeAlpha()` in dawn.ts) blends the forest in over
+the snow at the foot, the sled's progress follows x; `src/systems/SledFx.ts` (`SLED_FX`: brake spray, landing / crash
+puffs, the track = pure `Trail` in src/core/trail.ts, glints; `Game.snowAt()`); test API `sled.look`;
+`tests/e2e/sledlook.spec.ts`. Sound (step 9): music `AUDIO.SLED_MUSIC` (sleigh bells); Game emits `sled:swish` { speed,
+snow } every `SLED.SOUND.EVERY_PX` on the ground → sfx `swish` / `rustle` × speed; `snow-land`, `brake`, `puff`, `snow-fall`,
+`hare`, `hooves` (Audio maps the sled / snowcap / crosser events); sled.spec's whole ride checks the sounds heard. Story (step 10): opening `sled-find` (while it plays
+the cat is on foot and `Game.parkedSled` stands at the Tiled `place` `sled-parked`; cues `SLED_STORY.CUE` push / board in
+`Game.onSledCue()`; spawn col 5), scene `sled-end` in the leaf pile (cue stop: `sled:stop`, the sled stays, the cat jumps
+out to `sled-out`; goal cols 132–134), Tiled `cue` `owl-far`; props `signpost` / `leaves` (`SLED_ART.PROPS`); test API
+`parkedSled`; tests in `levelscenes.spec` "the sled ride". Other ideas are in `docs/backlog.md`. Checklists in
 `docs/gameplan.md`.
 
 ## Stack
@@ -149,7 +188,7 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   running) draws `tools/out/maps/L<n>-<id>.png`: one band per section with real tiles + object markers (platform levels)
   or a schematic from above (river, bear). When the user sends notes per section, edit that section, then run the
   `route.spec` test for it and look at its map / an `?at=` screenshot. `tests/e2e/devtools.spec.ts`, `tests/unit/sections.test.ts`.
-- Level ids (M13): every `LevelDef` has an `id` (`LEVEL_ORDER`: forest · cave · bear · dusk · night · river · hill · dawn; a unit test keeps
+- Level ids (M13): every `LevelDef` has an `id` (`LEVEL_ORDER`: forest · cave · bear · dusk · night · river · hill · sled · dawn; a unit test keeps
   `LEVELS` in that order); `levelOf(id)` = its number. Story data (`STORY.SCENES` `before` / `backdrop`, `STORY_SETS`) and
   specs name levels by id (`landmarks(levelOf('dusk'))`, `?play=river`), never by a bare number 3+, so a level put in
   between shifts nothing. Map / route keys did not move (`level3` = the dusk map, `level4` = the river route, `level5` = the
@@ -497,6 +536,19 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   `Input.reset()` so a still-held key is not read as a new press; `Game` does the same on `RESUME`.
   `getState()` keeps reading the level while it is paused (`paused: true`, `scene: 'Pause'`). The pause also
   pauses `Hud` (its tweens, e.g. the meow refill bar, run on the Hud clock).
+  The pause menu (2026-12-12): every level scene launches `Pause` with `{ level: sceneKey }` (`Pause.init` drops the data
+  after use); `PauseMenu` in `src/core/menu.ts` (pure; `PAUSE_ITEMS` resume · controls · settings · quit; Esc/P resume
+  from the menu and go back from a screen, Q quits from any screen, M mutes). Controls = the rows of the level's kind
+  (`Pause.kind` platform | boat | run): a platform level shows `TITLE.TEXT.CONTROLS` without the row tagged `boat`, the
+  boat / the bear's run show `PAUSE.TEXT.CONTROLS_BOAT|RUN` (+ `_TOUCH`) plus the title's rows tagged `common`. Settings
+  = `SettingsMenu(PAUSE_SETTINGS_ROWS)` (music · sfx · touch · back; no clearing, no language yet — backlog); a change
+  applies at once (`setVolume()` → `music.refresh()`, still ducked) and is saved; a touch mode switch restarts the pause on
+  that row (`settingsRow`). The screens are drawn by `src/systems/MenuScreens.ts` (`createScreen()`, `ControlsPanel`,
+  `SettingsPanel`), shared with the Title; the pause's panel is `PAUSE.SCREEN` ("back" left of the touch pause button).
+  On a touch screen the items are `tapButton`s (keys: texts with the blinking pointer plus click zones); taps by name in
+  `taps.Pause` (`resume`, `controls`, `settings`, `quit`, `settings-<row>`, `bar-music`, `back-<heading>` …). Menu sounds
+  come from the paused level's `SoundEffects` (Pause makes none). Test API `pause` ({ screen, item, settingsRow, kind,
+  screenLines }); `paused` covers Chase too. `tests/e2e/pausemenu.spec.ts`, `tests/unit/menu.test.ts`.
 - Meow (X): `Player` owns a `Cooldown` and emits `player:meow` with a `MeowWave` (head position, `dir`, `range`,
   `halfHeight`, `behind`); enemies decide with `inMeowRange()` from `src/core/meow.ts` (pure, unit-tested).
   Effects draw the wave arcs, Audio plays the meow, Hud shows readiness. Tuning: `MEOW` in constants.

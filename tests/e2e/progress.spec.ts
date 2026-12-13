@@ -121,7 +121,7 @@ test('M14: a save from the six levels that had reached the river keeps the river
     expect((await state(page)).title!.unlocked).toBe(levelOf('river'));
 });
 
-test('M15: a save from the seven levels that had reached the dawn keeps the dawn (now level 8), and the hill before it', async ({ page }) => {
+test('M15: a save from the seven levels that had reached the dawn keeps the dawn (now level 9), the levels put in before it unlocked', async ({ page }) => {
     // Saved between M14 and M15: level 7 was the dawn, the level list's version 3.
     await page.addInitScript(([k, o]) => {
         if (!sessionStorage.getItem('seeded')) { localStorage.setItem(k, '7'); localStorage.setItem(o, '3'); sessionStorage.setItem('seeded', '1'); }
@@ -130,10 +130,31 @@ test('M15: a save from the seven levels that had reached the dawn keeps the dawn
     await onTitle(page);
     expect((await state(page)).title).toMatchObject({ unlocked: levelOf('dawn'), selected: levelOf('dawn') });
     expect(await page.evaluate(([k, o]) => [localStorage.getItem(k), localStorage.getItem(o)], [PROGRESS.STORAGE_KEY, PROGRESS.ORDER_KEY]))
-        .toEqual([String(levelOf('dawn')), '4']);
+        .toEqual([String(levelOf('dawn')), String(PROGRESS.INSERTED.at(-1)!.version)]);
+    await page.keyboard.press('ArrowLeft');
+    await wait(page, 100);
+    expect((await state(page)).title!.selected).toBe(levelOf('sled'));
     await page.keyboard.press('ArrowLeft');
     await wait(page, 100);
     expect((await state(page)).title!.selected).toBe(levelOf('hill'));
+    await page.reload();
+    await onTitle(page);
+    expect((await state(page)).title!.unlocked).toBe(levelOf('dawn'));
+});
+
+test('M16: a save from the eight levels that had reached the dawn keeps the dawn (now level 9), and the sled ride before it', async ({ page }) => {
+    // Saved between M15 and M16: level 8 was the dawn, the level list's version 4.
+    await page.addInitScript(([k, o]) => {
+        if (!sessionStorage.getItem('seeded')) { localStorage.setItem(k, '8'); localStorage.setItem(o, '4'); sessionStorage.setItem('seeded', '1'); }
+    }, [PROGRESS.STORAGE_KEY, PROGRESS.ORDER_KEY]);
+    await page.goto('/');
+    await onTitle(page);
+    expect((await state(page)).title).toMatchObject({ unlocked: levelOf('dawn'), selected: levelOf('dawn') });
+    expect(await page.evaluate(([k, o]) => [localStorage.getItem(k), localStorage.getItem(o)], [PROGRESS.STORAGE_KEY, PROGRESS.ORDER_KEY]))
+        .toEqual([String(levelOf('dawn')), '5']);
+    await page.keyboard.press('ArrowLeft');
+    await wait(page, 100);
+    expect((await state(page)).title!.selected).toBe(levelOf('sled'));
     await page.reload();
     await onTitle(page);
     expect((await state(page)).title!.unlocked).toBe(levelOf('dawn'));

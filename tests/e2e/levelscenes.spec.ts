@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { landmarks } from './landmarks';
 import { ANIM, AUDIO, CAVE_SIGNS, PLAYER, PROGRESS, SPEAKERS, STORY, TILE, levelOf } from '../../src/config/constants';
 
 // The story seeds of the dusk forest and the dawn (M12 step 9; levels 4 and 6 since M13). The dusk forest opens out of the cave mouth: the cat walks out of the dark,
@@ -234,4 +235,131 @@ test('skipping the hill\'s opening ends the same: the cat at the spawn, the fire
     expect(s.cutscene).toBeNull();
     expect(s.firefly).toMatchObject({ phase: 'gone', fade: 0 });
     expect(birdOf(s, 'hill-start')).toMatchObject({ visible: false });
+});
+
+// The sled ride (M16 step 10): no story scene before it. It opens on the summit with the cat on foot by the old sled: to
+// the edge by the signpost, a look down the hill at the smoke, the bird flies onto the sled and chirps, the cat finds the
+// sled, the bird flies off down the hill, the cat pushes the sled to the spawn and jumps on. At the foot the sled stops
+// dead in the leaves, the cat flies out, shakes the leaves off, the bird flies off toward the smoke, the cat walks home
+// into the goal. An owl hoots once from the woods below on the way.
+test.describe('the sled ride', () => {
+    const SLEDN = levelOf('sled');
+    const L = landmarks(SLEDN);
+    const parked = L.PLACES['sled-parked'];
+
+    test('it opens on the summit: the old sled, the look down, the bird on the sled, pushed to the spawn and on it; then it rides', async ({ page }) => {
+        test.setTimeout(60_000);
+        await newGameAt(page, SLEDN, false);
+        let s = await state(page);
+        expect(s.cutscene).toMatchObject({ id: 'sled-find' });
+        expect(s.sled).toBeNull();                                          // on foot
+        expect(s.parkedSled).toMatchObject({ x: parked.x });
+        expect(s.props.map(p => p.name)).toContain('signpost');
+        const spawnX = s.checkpoint.x;
+        const pushed: number[] = [];
+        const seenParked = async () => { const p = (await state(page)).parkedSled; if (p) pushed.push(p.x); };
+        const { seen, s: end } = await (async () => {
+            const w = watch(page);
+            for (let i = 0; i < 1000 && (await state(page)).cutscene; i++) { await seenParked(); await wait(page, 60); }
+            return w;
+        })();
+        s = end;
+        expect(seen.lines).toEqual([
+            { text: 'sledFar', who: 'cat', mood: 'sad' },
+            { text: 'birdChip', who: 'bird', mood: 'calm' },
+            { text: 'sledFound', who: 'cat', mood: 'happy' }
+        ]);
+        expect([...seen.birds]).toEqual(expect.arrayContaining(['sled-find:perched', 'sled-find:leaving']));
+        expect(Math.max(...pushed)).toBeGreaterThan(parked.x + TILE);       // pushed along toward the spawn
+        expect(s.cutsceneLog.ended.at(-1)).toEqual({ id: 'sled-find', skipped: false });
+        expect(s.parkedSled).toBeNull();
+        expect(s.sled).toMatchObject({ onGround: true, speed: 0 });         // on it, at rest at the spawn
+        expect(Math.abs(s.sled!.x - spawnX)).toBeLessThan(2);
+        await press(page, 'right', 600);
+        expect((await state(page)).sled!.x).toBeGreaterThan(spawnX + TILE);
+    });
+
+    test('Esc skips the opening: on the sled at the spawn, the old sled and the bird gone', async ({ page }) => {
+        await newGameAt(page, SLEDN, false);
+        await wait(page, 600);
+        await press(page, 'back');
+        await page.waitForFunction(() => window.__game!.getState().cutscene === null);
+        const s = await state(page);
+        expect(s.cutsceneLog.ended.at(-1)).toEqual({ id: 'sled-find', skipped: true });
+        expect(s.parkedSled).toBeNull();
+        expect(Math.abs(s.sled!.x - s.checkpoint.x)).toBeLessThan(2);
+        expect(birdOf(s, 'sled-find')).toMatchObject({ visible: false });
+    });
+
+    test('with ?play no opening: on the sled at the spawn from the start', async ({ page }) => {
+        await page.goto('/?play=sled');
+        await page.waitForFunction(() => window.__game?.getState().sled?.onGround === true);
+        const s = await state(page);
+        expect(s.cutscene).toBeNull();
+        expect(s.parkedSled).toBeNull();
+        expect(Math.abs(s.sled!.x - s.checkpoint.x)).toBeLessThan(2);
+    });
+
+    /** Sled at rest on the ground `tiles` past the last pit before `x` (the creek), the track cleared. */
+    const pastTheCreek = (page: Page, x: number, tiles: number) => page.evaluate(([to, n]) => {
+        const g = window.__game!;
+        g.setSledThings([]); g.setCrossers([]); g.setSnowCaps([]);
+        let at = to;
+        while (g.surfaceAt(at) !== null) at -= 8;
+        at += n * 16;
+        g.teleport(at, g.surfaceAt(at)!.y - 7);
+    }, [x, tiles] as const);
+    /** On the last stretch of the forest (past the creek), pushing on into the scene at the leaves. */
+    const rideToTheLeaves = async (page: Page) => {
+        await page.goto('/?play=sled&at=E');
+        await page.waitForFunction(() => window.__game?.getState().sled?.onGround === true);
+        await pastTheCreek(page, L.PROPS.find(p => p.name === 'leaves')!.x, 3);
+        await page.waitForFunction(() => window.__game!.getState().sled?.onGround === true);
+        await page.evaluate(() => window.__game!.hold(['right']));
+        await page.waitForFunction(() => window.__game!.getState().cutscene !== null, null, { timeout: 30_000 });
+        await page.evaluate(() => window.__game!.release(['right']));
+    };
+
+    test('an owl hoots from the woods below as the sled passes on the melting snow', async ({ page }) => {
+        const cue = L.CUES.find(c => c.cue === 'owl-far')!;
+        await page.goto('/?play=sled&at=D');
+        await page.waitForFunction(() => window.__game?.getState().sled?.onGround === true);
+        await page.evaluate(x => { const g = window.__game!; g.setSledThings([]); g.setCrossers([]); g.setSnowCaps([]); g.teleport(x, g.surfaceAt(x)!.y - 7); }, cue.x - 3 * TILE);
+        await page.waitForFunction(() => window.__game!.getState().sled?.onGround === true);
+        await page.evaluate(() => window.__game!.hold(['right']));
+        const heard = (await (await page.waitForFunction(x => {
+            const st = window.__game!.getState(), w = window as unknown as { heard?: Set<string> };
+            w.heard ??= new Set();
+            for (const k of st.sfx) w.heard.add(k);
+            return st.sled!.x > x ? [...w.heard] : null;
+        }, cue.x + cue.width + 2 * TILE, { timeout: 20_000, polling: 50 })).jsonValue()) as string[];
+        await page.evaluate(() => window.__game!.release(['right']));
+        expect(heard).toContain(AUDIO.SFX.HOOT.key);
+        expect((await state(page)).cutscene).toBeNull();                    // a sound only
+    });
+
+    test('at the foot the sled stops in the leaves, the cat flies out, shakes, the bird flies off; it walks into the goal', async ({ page }) => {
+        test.setTimeout(60_000);
+        await rideToTheLeaves(page);
+        let s = await state(page);
+        expect(s.cutscene).toMatchObject({ id: 'sled-end' });
+        const { seen, s: end } = await watch(page);
+        s = end;
+        expect(seen.anims).toContain(ANIM.CAT_SHAKE);
+        expect(seen.lines).toEqual([{ text: 'sledLeaves', who: 'cat', mood: 'happy' }]);
+        expect([...seen.birds]).toEqual(expect.arrayContaining(['sled-end:perched', 'sled-end:leaving']));
+        const leaves = L.PROPS.find(p => p.name === 'leaves')!;
+        expect(Math.max(...seen.xs)).toBeGreaterThan(leaves.x + 22);         // out over the pile
+        await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
+        expect((await state(page)).deaths).toBe(0);
+    });
+
+    test('Esc skips the end: the sled left in the leaves, the level done', async ({ page }) => {
+        await rideToTheLeaves(page);
+        const s = await state(page);
+        expect(s.parkedSled).not.toBeNull();
+        expect(s.sled).toBeNull();
+        await press(page, 'back');
+        await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
+    });
 });

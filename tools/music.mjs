@@ -1,5 +1,5 @@
 // Project-owned 8-bit music. Run: `node tools/music.mjs` → tools/out/music/forest.wav, cave.wav, dusk.wav, night.wav, river.wav,
-// hill.wav, dawn.wav, boss.wav, chase.wav, title.wav, ending.wav (not in git), then tools/encode.mjs makes the .ogg + .mp3 the game loads
+// hill.wav, sled.wav, dawn.wav, boss.wav, chase.wav, title.wav, ending.wav (not in git), then tools/encode.mjs makes the .ogg + .mp3 the game loads
 // (public/assets/own/music/).
 // Forest: a calm loop, 12 bars at 96 BPM (30 s) over Am–F–C–G. Bars 1–4 are bass + arpeggio only,
 // bars 5–8 add the melody, bars 9–12 vary it and end on G, which leads back into the Am of bar 1.
@@ -546,9 +546,66 @@ function chaseTrack ()
     return { notes: out, length: bars * bar };
 }
 
+/**
+ * The sled ride down the hill (M16 step 9): 16 bars at 132 BPM (~29 s) in D major. Brisk and bright: sleigh bells on every
+ * eighth (a jingle of tiny high bells over a shake of noise, louder on beats 2 and 4), an oom-pah bass with off-beat chord
+ * stabs, a bouncy square-wave tune. Bars 1–4 and 9–12 the main phrase, 5–8 an answer through B minor, 13–16 a run down that
+ * ends on A, leading back into the D of bar 1; a sweep of wind into the last phrase.
+ */
+function sledTrack ()
+{
+    const bpm = 132, beat = 60 / bpm, bar = 4 * beat, bars = 16;
+    const C = {
+        D: { notes: [62, 66, 69], bass: 38 }, G: { notes: [55, 59, 62], bass: 43 }, A: { notes: [57, 61, 64], bass: 45 },
+        Bm: { notes: [59, 62, 66], bass: 47 }, Em: { notes: [52, 55, 59], bass: 40 }
+    };
+    const chords = ['D', 'G', 'A', 'D', 'Bm', 'G', 'Em', 'A', 'D', 'G', 'A', 'D', 'Bm', 'G', 'A', 'A'].map(k => C[k]);
+    // The tune: [midi, beats] per bar (0 = rest).
+    const a1 = [[74, 0.5], [78, 0.5], [81, 1], [78, 0.5], [81, 0.5], [86, 1]];
+    const a2 = [[83, 1.5], [81, 0.5], [79, 1], [76, 1]];
+    const tune = [
+        a1, a2, [[73, 0.5], [76, 0.5], [81, 1], [79, 0.5], [76, 0.5], [73, 1]], [[74, 2], [0, 1], [69, 1]],
+        [[71, 0.5], [74, 0.5], [78, 1], [76, 0.5], [74, 0.5], [71, 1]], [[79, 1], [78, 0.5], [76, 0.5], [74, 1], [71, 1]],
+        [[76, 0.5], [79, 0.5], [83, 1], [81, 0.5], [79, 0.5], [76, 1]], [[73, 1], [76, 1], [81, 2]],
+        a1, a2, [[73, 0.5], [76, 0.5], [81, 0.5], [85, 0.5], [88, 1], [85, 1]], [[86, 2], [81, 1], [78, 1]],
+        [[83, 1], [81, 0.5], [78, 0.5], [74, 1], [78, 1]], [[79, 1.5], [81, 0.5], [83, 1], [79, 1]],
+        [[81, 1], [76, 0.5], [78, 0.5], [79, 1], [76, 1]], [[73, 2], [76, 0.5], [78, 0.5], [79, 0.5], [73, 0.5]]
+    ];
+    const BELLS = [2637, 3136, 3520, 2960, 3322];      // tiny high bells, a different pair on each shake
+    const out = [];
+    for (let b = 0; b < bars; b++) {
+        const t0 = b * bar, c = chords[b];
+        for (let k = 0; k < 4; k++) {
+            const at = t0 + k * beat;
+            // Oom-pah: the root on 1 and 3, the fifth on 2 and 4; a chord stab on each off-beat.
+            out.push(note({ wave: 'triangle', from: hz(c.bass + (k % 2 ? 7 : 0)), at, dur: beat * 0.45, vol: k % 2 ? 0.26 : 0.32, attack: 0.004, decay: 2 }));
+            for (const m of c.notes) out.push(note({ from: hz(m), at: at + beat / 2, dur: beat * 0.22, vol: 0.035, duty: 0.5, decay: 1.6 }));
+            if (k % 2 === 0) out.push(kick(at, 0.32));
+            else out.push(snare(at, 0.05));
+        }
+        // Sleigh bells on every eighth, the shake longer and louder on beats 2 and 4.
+        for (let e = 0; e < 8; e++) {
+            const at = t0 + e * beat / 2, accent = e === 2 || e === 6;
+            out.push(note({ wave: 'noise', from: 9500, to: 7000, at, dur: accent ? 0.16 : 0.06, vol: accent ? 0.06 : 0.035, attack: 0.002, decay: accent ? 1.4 : 2.5 }));
+            for (let j = 0; j < 2; j++) {
+                const f = BELLS[(b * 8 + e + j * 2) % BELLS.length];
+                out.push(note({ from: f, at: at + j * 0.012, dur: accent ? 0.12 : 0.05, vol: accent ? 0.02 : 0.012, duty: 0.5, attack: 0.001, decay: 2.2 }));
+            }
+        }
+        let at = t0;
+        for (const [midi, beats] of tune[b]) {
+            if (midi) out.push(note({ from: hz(midi), at, dur: beats * beat * 0.82, vol: 0.12, duty: 0.25, attack: 0.006, decay: 1.1, vibrato: beats >= 2 ? [6, 0.006] : null }));
+            at += beats * beat;
+        }
+    }
+    // A sweep of wind into the last phrase.
+    out.push(note({ wave: 'noise', from: 600, to: 4000, at: 11 * bar, dur: 2 * bar, vol: 0.05, attack: 1.9 * bar, decay: 0.3 }));
+    return { notes: out, length: bars * bar };
+}
+
 const OUT = `${WAV_DIR}/music`;
 mkdirSync(OUT, { recursive: true });
-for (const [name, track] of [['forest', { notes, length: BARS * BAR }], ['cave', caveTrack()], ['dusk', duskTrack()], ['night', nightTrack()], ['river', riverTrack()], ['hill', hillTrack()], ['dawn', dawnTrack()], ['boss', bossTrack()], ['chase', chaseTrack()], ['title', titleTrack()], ['ending', endingTrack()]]) {
+for (const [name, track] of [['forest', { notes, length: BARS * BAR }], ['cave', caveTrack()], ['dusk', duskTrack()], ['night', nightTrack()], ['river', riverTrack()], ['hill', hillTrack()], ['sled', sledTrack()], ['dawn', dawnTrack()], ['boss', bossTrack()], ['chase', chaseTrack()], ['title', titleTrack()], ['ending', endingTrack()]]) {
     const file = `${OUT}/${name}.wav`;
     const bytes = wav(render(track.notes, { length: track.length, loop: true }));
     writeFileSync(file, bytes);

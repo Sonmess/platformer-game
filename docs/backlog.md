@@ -124,6 +124,12 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - Pomôcky na ladenie levelov (2026-12-09): úseky od checkpointu po checkpoint (L1-A, L1-B …) a stĺpce, štart pri
   checkpointe `?play=<id>&at=C`, prekrytie v hre na klávese G (úsek, stĺpec, riadok, pravítko, hranice úsekov, dlaždica pod
   myšou) a prehľadové mapy `node tools/level-maps.mjs` → `tools/out/maps/` (README „Ladenie levelov“)
+- Pauza ako menu (2026-12-12): Pokračovať · Ovládanie · Nastavenia · Úvodná obrazovka (šípky + Enter, Esc/P pokračuje
+  a z obrazovky sa vráti do menu, Q odíde, M stlmí; na dotykovej obrazovke tlačidlá). Ovládanie podľa druhu levelu
+  (plošinovka, lodička, útek pred medveďom), Nastavenia = hudba, zvuky a dotykové ovládanie (zmena platí hneď a uloží
+  sa). Obrazovky Ovládanie a Nastavenia kreslí ten istý kód ako úvod (`src/systems/MenuScreens.ts`).
+- [ ] Jazyk v nastaveniach pauzy — v pauze zatiaľ chýba: prepnutie uprostred levelu by muselo znova napísať texty
+  HUD-u, dialógového okna, pauzy aj pozastaveného levelu (názov levelu, nápovedy). (2026-12-12)
 
 ## Chyby
 
@@ -241,3 +247,5 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - [ ] Playtest M10 v angličtine (znenie textov, či sa všetko zmestí aj na telefóne, prepínanie SK | EN)
 - [x] *(hotové v M11, ADR 0017)* Menší build: hudbu a zvuky z WAV prekódovať do OGG/MP3 (build má ~13 MB, väčšinu tvorí hudba) — rýchlejšie načítanie na mobile.
 - [x] *(hotové 2026-12-05)* Vlastné veľké „Z“ do písma `LostCatDigits` (ako číslice, nakreslené v `tools/digits.mjs` a pridané do `unicodeRange`): v Pixelify vyzerá ako 2 — napr. „Luis Zuno“ v titulkoch číta ako „2uno“; potom by sa dali vrátiť aj slová ako „Znova“ a veľké Z v menu (teraz sú riadky malými písmenami). (pripomenuté 2026-12-04)
+- [ ] Zjazd na saniach (M16): potok v lese je zatiaľ len jama (cez ňu vidno pozadie) — voda na dne a brehy; záveja na hornej
+  ceste s rybičkou má zatiaľ vzhľad bežných dlaždíc (snehový kopček by ju odlíšil) (2026-12-13)

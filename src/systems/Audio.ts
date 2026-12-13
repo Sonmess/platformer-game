@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { AUDIO, CHASE, CUTSCENE, JUICE, PLAYER_FEEL, SETTINGS, SPEAKERS, type FeatherKind } from '../config/constants';
+import { AUDIO, CHASE, CUTSCENE, JUICE, PLAYER_FEEL, SETTINGS, SLED, SPEAKERS, type FeatherKind } from '../config/constants';
 import { bearLoudness } from '../core/bear';
 import { playerSettings, volumeFactor } from '../core/settings';
 import { EV, events } from '../core/events';
@@ -135,6 +135,23 @@ export class SoundEffects
             [EV.SPIDER_DROP, (p: { x: number; y: number }) => this.playNear(AUDIO.SFX.SPIDER_DROP, p)],
             [EV.MOTHS_SWARM, (p: { x: number; y: number }) => this.playNear(AUDIO.SFX.MOTHS, p)],
             [EV.MOTHS_SCATTER, (p: { x: number; y: number }) => this.playNear(AUDIO.SFX.FLUTTER, p)],
+            // The sled ride (M16 step 9).
+            [EV.SLED_SWISH, ({ speed, snow }: { speed: number; snow: boolean }) => this.play(snow ? AUDIO.SFX.SWISH : AUDIO.SFX.RUSTLE, Math.max(SLED.SOUND.MIN_VOLUME, Math.min(1, speed / SLED.MAX_SPEED)))],
+            [EV.SLED_LAND, ({ impact }: { impact: number }) => {
+                if (impact >= SLED.SOUND.LAND_MIN_IMPACT) this.play(AUDIO.SFX.SNOW_LAND, Math.min(1, impact / SLED.SOUND.LAND_FULL_IMPACT));
+            }],
+            [EV.SLED_JUMP, () => this.play(AUDIO.SFX.JUMP)],
+            [EV.SLED_BRAKE, () => this.play(AUDIO.SFX.BRAKE)],
+            [EV.SLED_STUMBLE, ({ kind }: { kind: string }) => this.play(kind === 'snow' ? AUDIO.SFX.PUFF : AUDIO.SFX.STUMBLE)],
+            [EV.SLED_CRASH, ({ kind }: { kind: string }) => {
+                if (kind !== 'hare' && kind !== 'deer') this.play(AUDIO.SFX.BONK);
+                this.play(AUDIO.SFX.PUFF);
+            }],
+            [EV.SLED_STOP, () => { this.play(AUDIO.SFX.RUSTLE); this.play(AUDIO.SFX.PUFF); }],
+            [EV.SNOWCAP_DROP, (p: { x: number; y: number }) => this.playNear(AUDIO.SFX.SNOW_FALL, p)],
+            [EV.SNOWCAP_LAND, (p: { x: number; y: number }) => this.playNear(AUDIO.SFX.PUFF, p)],
+            [EV.CROSSER_ENTER, (p: { x: number; y: number; kind: string }) => this.playNear(p.kind === 'deer' ? AUDIO.SFX.HOOVES : AUDIO.SFX.HARE, p)],
+            [EV.CROSSER_FLEE, (p: { x: number; y: number; kind: string }) => this.playNear(p.kind === 'deer' ? AUDIO.SFX.HOOVES : AUDIO.SFX.HARE, p)],
             [EV.GLOW_KINDLE, (p: { x: number; y: number; checkpoint: boolean }) => { if (!p.checkpoint) this.playNear(AUDIO.SFX.KINDLE, p); }]
         ];
         for (const [name, fn] of this.handlers) events.on(name, fn, this);

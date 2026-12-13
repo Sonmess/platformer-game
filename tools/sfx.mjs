@@ -460,6 +460,46 @@ const SFX = {
         note({ wave: 'triangle', from: 3520, dur: 0.05, vol: 0.28, attack: 0.002, decay: 2 }),
         note({ wave: 'triangle', from: 4186, at: 0.05, dur: 0.08, vol: 0.26, attack: 0.002, decay: 2 })
     ],
+    // The sled ride (M16 step 9). The runners on snow: a soft "shhh" every few px the sled runs (louder the faster) …
+    swish: [
+        note({ wave: 'noise', from: 5200, to: 3200, dur: 0.18, vol: 0.3, attack: 0.07, decay: 1.2 }),
+        note({ wave: 'noise', from: 1600, to: 1100, dur: 0.18, vol: 0.1, attack: 0.06, decay: 1.4 })
+    ],
+    // … and on the forest floor: needles and twigs crackling under it.
+    rustle: [
+        ...[0, 0.03, 0.065, 0.1, 0.14].map((at, i) => note({ wave: 'noise', from: 3400 - (i % 2) * 800, at, dur: 0.02, vol: 0.16, attack: 0.002, decay: 2.5 })),
+        note({ wave: 'noise', from: 900, to: 600, dur: 0.16, vol: 0.1, attack: 0.04, decay: 1.4 })
+    ],
+    // Down into the snow from a jump: a soft thump and a whumph of powder.
+    'snow-land': [
+        note({ wave: 'triangle', from: 130, to: 60, dur: 0.1, vol: 0.4, attack: 0.002, decay: 1.8 }),
+        note({ wave: 'noise', from: 900, to: 260, dur: 0.22, vol: 0.5, attack: 0.008, decay: 1.6 })
+    ],
+    // The brake: the paws dug in, a grainy scrape that fades.
+    brake: [
+        note({ wave: 'noise', from: 3000, to: 1700, dur: 0.45, vol: 0.32, attack: 0.02, decay: 0.9, vibrato: [24, 0.3] }),
+        ...[0.05, 0.13, 0.2, 0.3].map(at => note({ wave: 'noise', from: 5200, at, dur: 0.02, vol: 0.14, attack: 0.002, decay: 2.5 }))
+    ],
+    // A puff of snow (a crash, a bump into snow, a cap landing): a short soft burst.
+    puff: [note({ wave: 'noise', from: 1300, to: 380, dur: 0.24, vol: 0.45, attack: 0.01, decay: 1.4 })],
+    // The snow sliding off a branch: a falling hiss.
+    'snow-fall': [
+        note({ wave: 'noise', from: 2600, to: 500, dur: 0.5, vol: 0.32, attack: 0.15, decay: 1.2 }),
+        note({ wave: 'noise', from: 6000, to: 3000, at: 0.02, dur: 0.12, vol: 0.08, attack: 0.005, decay: 2 })      // the twig springs back
+    ],
+    // A hare hops across: quick soft thumps and a tiny squeak.
+    hare: [
+        note({ from: 2200, to: 2700, dur: 0.05, vol: 0.07, duty: 0.25, decay: 1.6 }),
+        ...[0.04, 0.11, 0.18, 0.25].map((at, i) => note({ wave: 'triangle', from: 320 - i * 15, to: 200, at, dur: 0.04, vol: 0.28, attack: 0.002, decay: 2 }))
+    ],
+    // A deer bounds off: clops of hooves in pairs, a snort before.
+    hooves: [
+        note({ wave: 'noise', from: 1400, to: 800, dur: 0.12, vol: 0.18, attack: 0.01, decay: 1.6 }),
+        ...[0.12, 0.2, 0.36, 0.44].flatMap(at => [
+            note({ wave: 'triangle', from: 540, to: 380, at, dur: 0.04, vol: 0.26, attack: 0.002, decay: 2 }),
+            note({ wave: 'noise', from: 3200, at, dur: 0.015, vol: 0.12, attack: 0.001, decay: 3 })
+        ])
+    ],
     // The level is done: the same little fanfare as before (C–E–G, then a held high C over a chord), but every note is
     // sung as a happy meow — three quick "mňau"s up the arpeggio and a long, wobbly "mňaaau" on top.
     goal: [

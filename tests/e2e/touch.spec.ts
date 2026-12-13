@@ -203,3 +203,60 @@ test('on a computer (no touch screen) there are no touch buttons', async ({ page
     await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
     expect((await state(page)).touch.visible).toBe(false);
 });
+
+test.describe('on a phone, on the sled (M16 step 5)', () => {
+    test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+    test('the cross pushes and brakes, its down ducks and its up jumps; the jump button jumps, meow meows; no claws', async ({ page }) => {
+        const cdp = await page.context().newCDPSession(page);
+        await page.goto('/?play=sled');
+        await page.waitForFunction(() => window.__game?.getState().sled?.onGround === true && window.__game!.getState().hud !== null);
+        await page.evaluate(() => window.__game!.setSledThings([]));
+        await wait(page, 200);
+        let s = await state(page);
+        expect(s.touch).toMatchObject({ visible: true, mode: 'sled', held: [] });
+        expect(s.hud!.meowShown).toBe(true);
+        // → pushes, ← brakes.
+        await fingers(page, cdp, [{ x: D.x + 28, y: D.y }], 'touchStart');
+        await wait(page, 400);
+        s = await state(page);
+        expect(s.touch.held).toEqual(['right']);
+        expect(s.sled!.pushing).toBe(true);
+        expect(s.sled!.speed).toBeGreaterThan(0);
+        await fingers(page, cdp, [{ x: D.x - 28, y: D.y }], 'touchMove');
+        await page.waitForFunction(() => window.__game!.getState().sled!.speed === 0);
+        expect((await state(page)).sled!.log.brakes).toBe(1);
+        // ↓ ducks.
+        await fingers(page, cdp, [{ x: D.x, y: D.y + 28 }], 'touchMove');
+        await wait(page, 80);
+        s = await state(page);
+        expect(s.touch.held).toEqual(['down']);
+        expect(s.sled!.ducking).toBe(true);
+        await fingers(page, cdp, [], 'touchEnd');
+        // The cross's up jumps (nothing to climb here), as does the big button.
+        await fingers(page, cdp, [{ x: D.x, y: D.y - 28 }], 'touchStart');
+        await page.waitForFunction(() => window.__game!.getState().sled!.log.jumps === 1);
+        expect((await state(page)).touch.held).toEqual(['jump']);
+        await fingers(page, cdp, [], 'touchEnd');
+        await page.waitForFunction(() => window.__game!.getState().sled!.onGround);
+        await fingers(page, cdp, [{ x: B.jump.x, y: B.jump.y }], 'touchStart');
+        await page.waitForFunction(() => window.__game!.getState().sled!.log.jumps === 2);
+        await fingers(page, cdp, [], 'touchEnd');
+        await page.waitForFunction(() => window.__game!.getState().sled!.onGround);
+
+        const meows = (await state(page)).meow.count;
+        await fingers(page, cdp, [{ x: B.meow.x, y: B.meow.y }], 'touchStart');
+        await wait(page, 80);
+        await fingers(page, cdp, [], 'touchEnd');
+        expect((await state(page)).meow.count).toBe(meows + 1);
+
+        await fingers(page, cdp, [{ x: B.claw.x, y: B.claw.y }], 'touchStart');  // where the claw button would be
+        await wait(page, 80);
+        expect((await state(page)).touch.held).toEqual([]);
+        await fingers(page, cdp, [], 'touchEnd');
+        await page.evaluate(() => window.__game!.press(['claw'], 80));        // the key does nothing on the sled either
+        await wait(page, 100);
+        expect((await state(page)).claw.count).toBe(0);
+        await page.screenshot({ path: test.info().outputPath('sled-touch.png') });
+    });
+});

@@ -23,6 +23,12 @@ export const NO_KEYS: Readonly<MenuKeys> = { upPressed: false, downPressed: fals
 /** The Settings screen's rows, top to bottom. */
 export const SETTINGS_ROWS = ['music', 'sfx', 'touch', 'language', 'clear', 'back'] as const;
 export type SettingsRow = typeof SETTINGS_ROWS[number];
+/**
+ * The pause's Settings rows (2026-12-12): the volumes and the touch controls only. No clearing of the progress in
+ * the middle of a level, and no language yet (the Hud, the dialogue box and the paused level would all need their
+ * texts again).
+ */
+export const PAUSE_SETTINGS_ROWS = ['music', 'sfx', 'touch', 'back'] as const satisfies readonly SettingsRow[];
 
 /**
  * What one frame's keys did: moved the selection, chose a level, started the game, opened or closed a screen; on the
@@ -41,6 +47,9 @@ export type MenuAction =
     | { kind: 'clear' }
     | { kind: 'cancel' };
 
+/** What the pause menu's keys did: the same as the title's, plus going on and leaving to the title. */
+export type PauseAction = MenuAction | { kind: 'resume' } | { kind: 'quit' };
+
 /**
  * The Settings screen: up/down choose a row (Music, Sounds, Touch controls, Language, Clear progress, Back), left/right
  * change a volume, the touch mode or the language (confirm steps those two on too), confirm
@@ -54,9 +63,19 @@ export class SettingsMenu
     asking = false;
     yes = false;
 
+    /** `rows`: the rows this screen has, top to bottom (the title's all of them, the pause's fewer). */
+    constructor (readonly rows: readonly SettingsRow[] = SETTINGS_ROWS) {}
+
     get item (): SettingsRow
     {
-        return SETTINGS_ROWS[this.row];
+        return this.rows[this.row];
+    }
+
+    /** Chooses `row` (if this screen has it). */
+    select (row: SettingsRow): void
+    {
+        const i = this.rows.indexOf(row);
+        if (i >= 0) this.row = i;
     }
 
     reset (): void
@@ -85,7 +104,7 @@ export class SettingsMenu
         const actions: MenuAction[] = [];
         const step = (keys.downPressed ? 1 : 0) - (keys.upPressed ? 1 : 0);
         if (step !== 0) {
-            this.row = (this.row + step + SETTINGS_ROWS.length) % SETTINGS_ROWS.length;
+            this.row = (this.row + step + this.rows.length) % this.rows.length;
             actions.push({ kind: 'move' });
         }
         const dir = (keys.rightPressed ? 1 : 0) - (keys.leftPressed ? 1 : 0);
@@ -144,6 +163,91 @@ export class TitleMenu
                 this.screen = this.item;
                 if (this.item === 'settings') this.settings.reset();
                 actions.push({ kind: 'open', screen: this.item });
+            }
+        }
+        return actions;
+    }
+}
+
+/** The pause menu's items (2026-12-12), top to bottom, and its screens. */
+export const PAUSE_ITEMS = ['resume', 'controls', 'settings', 'quit'] as const;
+export type PauseItem = typeof PAUSE_ITEMS[number];
+export type PauseScreen = 'menu' | 'controls' | 'settings';
+
+/** One frame's keys in the pause: the menu keys plus pause (Esc / P) and quit (Q). */
+export interface PauseKeys extends MenuKeys
+{
+    pausePressed: boolean;
+    quitPressed: boolean;
+}
+
+/** No key pressed in the pause (a tap builds its keys on top of this). */
+export const NO_PAUSE_KEYS: Readonly<PauseKeys> = { ...NO_KEYS, pausePressed: false, quitPressed: false };
+
+/**
+ * The pause menu (pure): Resume, Controls, Settings, Title screen. Up/down move (wrapping around), confirm acts on the
+ * chosen item; Esc or P resumes from the menu itself and goes back to it from Controls or Settings; Q leaves to the
+ * title from any screen. The Settings screen is the title's `SettingsMenu` with the pause's rows (`PAUSE_SETTINGS_ROWS`).
+ */
+export class PauseMenu
+{
+    screen: PauseScreen = 'menu';
+    /** Index into PAUSE_ITEMS. */
+    selected = 0;
+    readonly settings = new SettingsMenu(PAUSE_SETTINGS_ROWS);
+
+    get item (): PauseItem
+    {
+        return PAUSE_ITEMS[this.selected];
+    }
+
+    /** Back to the start: the menu, Resume chosen. */
+    reset (): void
+    {
+        this.screen = 'menu';
+        this.selected = 0;
+        this.settings.reset();
+    }
+
+    /** Opens the Settings screen on `row` (the pause drawn again after the touch controls were switched). */
+    openSettings (row: SettingsRow): void
+    {
+        this.screen = 'settings';
+        this.selected = PAUSE_ITEMS.indexOf('settings');
+        this.settings.reset();
+        this.settings.select(row);
+    }
+
+    handle (keys: PauseKeys): PauseAction[]
+    {
+        if (keys.quitPressed) return [{ kind: 'quit' }];
+        // Esc counts as both back and pause; P alone works the same way.
+        const back = keys.backPressed || keys.pausePressed;
+        if (this.screen === 'settings') {
+            const actions = this.settings.handle({ ...keys, backPressed: back });
+            if (actions.some(a => a.kind === 'close')) this.screen = 'menu';
+            return actions;
+        }
+        if (this.screen === 'controls') {
+            if (!back && !keys.confirmPressed) return [];
+            this.screen = 'menu';
+            return [{ kind: 'close' }];
+        }
+        if (back) return [{ kind: 'resume' }];
+        const actions: PauseAction[] = [];
+        const step = (keys.downPressed ? 1 : 0) - (keys.upPressed ? 1 : 0);
+        if (step !== 0) {
+            this.selected = (this.selected + step + PAUSE_ITEMS.length) % PAUSE_ITEMS.length;
+            actions.push({ kind: 'move' });
+        }
+        if (keys.confirmPressed) {
+            const item = this.item;
+            if (item === 'resume') actions.push({ kind: 'resume' });
+            else if (item === 'quit') actions.push({ kind: 'quit' });
+            else {
+                this.screen = item;
+                if (item === 'settings') this.settings.reset();
+                actions.push({ kind: 'open', screen: item });
             }
         }
         return actions;

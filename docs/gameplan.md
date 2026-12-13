@@ -2452,6 +2452,419 @@ Dohodnuté 2026-12-06:
 - Po smrti mačky sova chvíľu neútočí a začne znova krúžením.
 - Úvodná obrazovka berie zo spodku mapy pás zeme a pozadie (sova sa tam neukáže).
 
+## Milestone 16 — „Zjazd na saniach“
+
+> Stav: **HOTOVÝ** (2026-12-13, okrem playtestu celej hry), navrhnuté a schválené 2026-12-12 (otvorené otázky podľa
+> návrhov). Rozsah: [ADR 0022](decisions/0022-rozsah-m16.md).
+
+Nový level 8 medzi výstupom do kopca a svitaním (svitanie bude 9, spolu deväť levelov). Na druhej, tienistej strane
+vrcholu ešte leží sneh. Mačka tam nájde staré sánky a vtáčik si na ne sadne, ako si kedysi sadol na lodičku. Mačka sa
+na nich spustí dolu svahom. Nie je to klasická plošinovka: sánky idú samy, rýchlosť im dáva svah a hráč uhýba
+prekážkam (skok, prikrčenie, brzdenie). Hore je sneh, nižšie sa topí a dolu je už les, aký je na svitaní. Jazda sa
+skončí na úpätí, kde dnes svitanie začína. Pohľad je bočný ako v ostatných plošinových leveloch a kamera ostáva tá
+istá (nie pseudo-3D ako plavba a útek pred medveďom).
+
+Zadanie od používateľa (2026-12-12):
+- Miesto: po leveli 7 (výstup do kopca), pred posledným levelom (svitanie, bude 9).
+- Téma: cesta dolu z kopca. Nie klasický plošinový level: mačka sa sánkuje dolu svahom a uhýba prekážkam.
+- Vzhľad: na začiatku sneh, potom sa to zmení späť na les.
+- Pohľad: klasický bočný ako v bežných leveloch, kamera sa nemení (nie pseudo-3D ako plavba či útek).
+
+Návrh v skratke (zdôvodnenie a zvážené možnosti sú v ADR 0022):
+- **Druh levelu:** `PlatformLevelDef` s príznakom `sled`, hrá ho `Game`, nie nový `kind` s vlastnou scénou. Pohľad je
+  rovnaký ako v plošinovkách, takže sa použije všetko, čo `Game` už má: tilemapa z Tiled JSON, dlaždice, parallax,
+  `CameraRig` (aj `tall`), kontrolné body, pierka, klbko, tajná skrýša, scénky (`Cutscene`), vtáčik, `DevOverlay`
+  a sekcie, `level-maps.mjs`, úvodná obrazovka. Nová je len jazda: `Player` dostane režim sánok (ako dnes šplhanie
+  alebo `slideTo()` v úvode jaskyne) a v ňom ho neposúva Arcade gravitácia a kolízia so zemou, ale čistá logika
+  `Sled` (`src/core/sled.ts`) po povrchu svahu. Arcade telo ostáva, takže prekrytia (pierka, zóny, scénky, cieľ)
+  fungujú ako všade.
+- **Svahy z dlaždíc:** Arcade svahy nepozná. Každá dlaždica svahu má v tabuľke profil (výška povrchu na ľavom a pravom
+  okraji v px): rovina, 1:4, 1:2, 1:1, dolu aj hore (odrazové mostíky). Čistá `src/core/slope.ts` z nich počíta
+  povrch `surfaceAt(x)` a sklon pod sánkami. Tabuľku píše generátor dlaždíc spolu s obrázkom (unit test ich porovná).
+  Na sánkach sa nikdy nechodí po svahu pešo: pešo len na rovnom vrchu na začiatku a na rovine na konci (bežné
+  kolidujúce dlaždice).
+- **Jazda:** po svahu dolu sánky zrýchľujú, na rovine a do kopca spomaľujú, majú najvyššiu rýchlosť. Skok, prikrčenie
+  (↓, pod konáre), brzda (←) a odrazenie labkami (→, len pomaly, aby sa nikde nezaseklo). Cez hranu alebo mostík pri
+  rýchlosti sánky vyletia a dopadnú na svah. Kamera ukazuje viac dopredu podľa rýchlosti (prekážka je vidieť aspoň
+  ~1 s vopred); je to to isté `CameraRig`, len iné ladenie predbiehania.
+- **Prekážky:** veľké (balvan, peň, kmeň v ceste, stena snehu) = náraz; nízke konáre = prikrčiť sa; malé (hrčka,
+  konárik) = zakopnutie (spomalí); roklina alebo potok = jama. Zvieratá na trati odplaší mňau; pazúr sa nepoužíva.
+- **Sneh → les:** jedna sada dlaždíc s tromi pásmi (sneh, topiaci sa sneh, lesná zem ako na svitaní), pozadie, kde
+  lesné vrstvy postupne prekryjú zasnežené (`fadeIn` podľa postupu doprava, ako na svitaní), obloha z vrchu kopca
+  plynulo do začiatku svitania.
+
+Dohodnuté 2026-12-12 (všetky otvorené otázky podľa návrhu):
+- **Ročné obdobie a sneh:** hra je inak v lete (svetlušky, kvety na kopci). Na severnej, tienistej strane vysokého
+  kopca ostalo staré snehové pole, kam slnko nedosvieti; nižšie sa topí a dolu je les.
+- **Sánky:** staré drevené sánky, zabudnuté od zimy pri drevenom smerovníku na vrchu. Vtáčik si na ne sadne
+  a zaštebotá, ako pri lodičke. Na konci ostanú pod kopcom (môžu sa ukázať na obrázku začiatku svitania).
+- **Ovládanie:** ← brzdí, → odráža sa labkou (len pomaly, na rovine a do kopca), skok (medzerník / Z, aj ↑),
+  ↓ prikrčenie pod konáre. Žiadne salta ani natáčanie vo vzduchu. Mňau áno (plaší zvieratá na trati), pazúr nie. Na
+  mobile kríž ← → ↓, skok, mňau, pauza.
+- **Náraz a pád** ako na rieke a pri medveďovi: veľká prekážka = náraz (veľká mačka sa zmenší, malá stratí život
+  a pokračuje od kontrolného bodu na sánkach, chvíľu nezraniteľná); malá prekážka = len zakopnutie (spomalí); pád do
+  rokliny alebo potoka = život.
+- **Dĺžka:** asi 1,5 minúty jazdy (mapa ~1000–1200 stĺpcov, ~120–160 riadkov na výšku), 4 kontrolné body (úseky A–E).
+- **Koniec jazdy:** posledná štvrtina ide už lesom po mokrej tráve a ihličí (pomalšie), na čistine pod kopcom sa sánky
+  zastavia v kope lístia, mačka z nich vyletí, otrasie sa a posledných pár krokov do cieľa ide pešo.
+- **Príbeh okolo:** bez scény pred levelom (scénka na vrchu kopca tam vedie priamo, ako pri svitaní), úvodná scénka
+  s nájdením sánok; sova v tomto leveli neútočí (vzduch patril kopcu, súboj je na svitaní), raz ju len počuť z lesa
+  pod kopcom. Vtáčik letí popredu a na konci odletí k dymu z komína.
+- **Názov:** „Zjazd na saniach“ / „Sled Ride“, id `sled`.
+
+### Fáza A — rámec a jazda
+
+- [x] **1. Nový level 8 a posunutie svitania** — id `sled` v `LEVEL_ORDER` medzi `hill` a `dawn`, greybox mapa
+  `src/levels/sled.json` z `tools/sled-map.mjs` (rozloženie v skripte ako pri noci a kopci; zatiaľ rovný vrch, rovina
+  a cieľ, dlaždice a pozadie dočasne z kopca), názov v `texts.ts` (sk aj en), `migrateUnlocked()` (`PROGRESS.INSERTED`
+  verzia 5 na pozícii 8): kto mal odomknuté svitanie, má ho aj teraz a k tomu sánky. Zlaté rybičky budú `sled:<n>`.
+  Skupiny `route.spec` podľa nového poradia (sánky = level 8, svitanie = level 9), špecifikácie volajú levely cez id.
+  Test: hra ide celá od začiatku do konca (aj cez nový level), prevod uloženého postupu (unit), úvod ponúka deväť
+  levelov, `?play=sled`, výsledky kopca → sánky → svitanie (životy a body sa prenášajú), hudba kopec → sánky →
+  svitanie.
+  Stav (2026-12-12): level `sled` je v `LEVEL_ORDER` medzi `hill` a `dawn` (číslo 8), svitanie je 9. Názov „Zjazd na
+  saniach“ / „Sled Ride“. Mapa `src/levels/sled.json` (kľúč `sled`) píše `tools/sled-map.mjs`; zatiaľ greybox 120 × 17:
+  rovný vrch (riadok 9), schody po dva riadky dolu na rovinu (riadok 15), cieľ; 9 pierok (17 bodov), 2 kontrolné body
+  (stĺpce 50, 85). Dlaždice, pozadie a hudba sú zatiaľ z kopca. Uložený postup: `PROGRESS.INSERTED` má verziu 5
+  (vložené na 8), takže kto mal odomknuté svitanie, má ho aj teraz a k tomu sánky. Testy: unit `progress.test` (prevod
+  z ôsmich levelov, sánky sú level 8 v `Game` medzi kopcom a svitaním, poradie), `levels.spec` (výsledky kopca → sánky
+  s rovnakými životmi a vlastnou mapou → cieľ → výsledky → svitanie; výsledky rieky → kopec → sánky), `progress.spec`
+  (starý uložený postup so svitaním z ôsmich aj zo siedmich levelov), `music.spec` (kopec → sánky, sánky → svitanie),
+  `route.spec` (skupina „level 9“ = svitanie, kopec končí „the sled ride comes next“).
+- [x] **2. Svahy z dlaždíc** — greybox dlaždice svahov (`tools/tiles.mjs`: rovina, 1:4, 1:2, 1:1 dolu aj hore, výplň
+  pod nimi) a tabuľka profilov (dlaždica → výška povrchu na ľavom a pravom okraji). Čistá `src/core/slope.ts`:
+  `surfaceAt(x)` (najvyšší kolidujúci povrch v stĺpci, bez nekolidujúcich dlaždíc tajnej skrýše), `slopeAt(x)` (uhol),
+  `null` nad jamou. Greybox mapa dostane dlhý svah s rovinou, hrbom, mostíkom a jamou. `DevOverlay` (G) nakreslí čiaru
+  povrchu. Kontrola veľkosti: mapa ~1100 × 150 dlaždíc nesmie zväčšiť sťahovanie priveľmi; keby áno, Tiled nekonečná
+  mapa (chunks, Phaser ju číta) alebo nižšia mapa.
+  Test: povrch je spojitý cez hrany dlaždíc, uhol podľa profilu, nad jamou `null`, tabuľka sedí s generátorom (unit);
+  pešia mačka na rovných častiach sa správa ako doteraz (e2e).
+  Stav (2026-12-12):
+  - Dlaždice: nový štýl `sled` v `tools/tiles.mjs` (zatiaľ greybox = skala a trávnik kopca, `tiles/sled.png`) má na
+    voľných riadkoch 11–12 štrnásť svahových dlaždíc: dolu 1:1 (gid 78), 1:2 (79–80), 1:4 (81–84), hore 1:1 (85), 1:2
+    (86–87), 1:4 (88–91). Trávnik ide po svahu stĺpec po stĺpci, pod ním zem. Profily (hĺbka povrchu pod vrchom dlaždice
+    na ľavom a pravom okraji) zapíše generátor do `tiles/sled.json` (`slopes`) a v hre sú v `SLOPE.PROFILES`. Ostatné
+    štýly sa nezmenili (PNG bajt po bajte rovnaké).
+  - Logika `src/core/slope.ts` (čistá): `surfaceAt(grid, x, fromY)` = prvý povrch pod `fromY` (rímsa či strop vyššie sa
+    preskočí), `slopeAt()` = uhol (kladný dolu doprava), `null` nad jamou a mimo mapy. `Game.slopeGrid` (len pri
+    `PlatformLevelDef.sled`) číta živú vrstvu `ground`: svahová dlaždica podľa profilu, iná kolidujúca rovná, dlaždica
+    tajnej skrýše bez kolízie = vzduch.
+  - Svahové dlaždice kolidujú v Arcade ako štvorce: pešia mačka (do kroku 3) schádza svah po schodíkoch a stojí až o
+    dlaždicu nad nakresleným svahom. Na rovinách je všetko ako doteraz; sánky v kroku 3 pôjdu po profile.
+  - Greybox mapa (`tools/sled-map.mjs`, úseky ako rad rovín, svahov dolu / hore a medzier): 140 × 40, `tall`, rovný vrch
+    (riadok 8), svah stále strmší (1:4, 1:2, 1:1), rovina s kontrolným bodom, hrb, dlhý svah 1:2, mostík (hore 1:2) nad
+    medzerou so spodnejším dopadom, mierny svah 1:4, rovina s druhým kontrolným bodom, strmý zráz a rovina s cieľom.
+  - Veľkosť: plná mapa ~1100 × 150 by mala ~400 KB vrstvy `ground` a ďalších ~320 KB prázdnej vrstvy `decor`; mapa sánok
+    preto `decor` nemá a `Game` chýbajúcu vrstvu preskočí. Nekonečná mapa (chunks) by veľa neušetrila, lebo pod
+    povrchom je všetko zem; ak bude treba, mapa bude nižšia.
+  - `DevOverlay` (G alebo `?grid`) kreslí ružovú čiaru povrchu (`DEV_TOOLS.SURFACE`), test API `surfaceAt(x, fromY)` a
+    `devOverlay.surfacePoints`.
+  Testy: `tests/unit/slope.test.ts` (rovina, jama, profil a uhol, `fromY`, svah dolu aj hore bez schodu pre všetky
+  strmosti, tabuľka = generátor, celá mapa sánok spojitá s medzerou a všetkými sklonmi), `tiles.test` (varianty aj pre
+  štýl `sled`), `tall.test` (vysoké sú kopec a sánky), `tests/e2e/slope.spec.ts` (povrch zo živej mapy podľa dlaždíc,
+  pešia mačka na vrchu a pri cieli stojí a skáče ako inde, čiara v prekrytí len v leveli so svahmi).
+- [x] **3. Jazda na saniach** — čistá logika `Sled` (`src/core/sled.ts`): zrýchlenie podľa sklonu, trenie a odpor
+  vzduchu, najvyššia rýchlosť; brzda (←), odrazenie (→, len do `PUSH_SPEED`); vo vzduchu balistický let, vzlet cez
+  hranu alebo mostík (keď povrch klesá rýchlejšie, ako by sánky padali), dopad na svah (rýchlosť sa premietne do smeru
+  svahu, tvrdý dopad spomalí, ale nezraní). Krokuje sa raz za fyzikálny krok (`WORLD_STEP`), rovnako pri každom FPS.
+  Ladenie `SLED` vo forme výsledkov pre dizajnéra (najvyššia rýchlosť v dlaždiciach za sekundu, čas do nej na svahu
+  1:1, za koľko sa zastaví na rovine a brzdou), fyzikálne hodnoty sa odvodia. `PlatformLevelDef.sled`; `Player.board()`
+  / `dismount()`: telo bez gravitácie, poloha zo `Sled`, kolízia so zemou vypnutá, sprite naklonený podľa svahu
+  (greybox: obdĺžnik sánok pod mačkou). Mačka zatiaľ začína rovno na sánkach (scénka v kroku 10). Kamera: predbiehanie
+  podľa rýchlosti (`CAMERA.SLED`, s `tall` aj zvislo dolu), aby bolo prekážku vidieť aspoň ~1 s vopred. Udalosti
+  `sled:board|takeoff|land|brake`, test API `sled` (rýchlosť, uhol, na zemi, brzdí, odráža sa, povrch).
+  Test: unit (zrýchľuje dolu, spomaľuje do kopca, najvyššia rýchlosť, brzda, odrazenie, vzlet cez hranu, dopad, pri
+  30 / 60 / 144 FPS rovnako); e2e (na greybox svahu zrýchli, brzda spomalí, na rovine zastane a → ho pohne, cez mostík
+  vyletí a dopadne, kamera ukáže pri plnej rýchlosti dosť dopredu, 10× reštart).
+  Pocit z jazdy: overené playtestom.
+  Stav (2026-12-12):
+  - Logika `src/core/sled.ts` (čistá): na zemi jedna rýchlosť pozdĺž povrchu (svah ťahá gravitácia × sin uhla, trenie
+    a brzda spomaľujú, nikdy nie cez nulu, labka pridáva len do `PUSH_SPEED`, strop `MAX_SPEED`). Kde zem klesá
+    rýchlejšie, ako by sánky padali (o viac než `stickPx` za krok), alebo pod nimi nie je, vzlietnu a letia ako hodený
+    kameň; pri dopade si nechajú zložku rýchlosti pozdĺž svahu (tvrdý dopad, rýchlo do svahu, len `hardLandKeep`, nikdy
+    nezraní). Stena (zem pred nimi vyššie, než ide svah 1:1) ich zastaví (náraz príde v kroku 4). Krokuje sa pevnými
+    krokmi 1/120 s s akumulátorom, takže jazda je rovnaká pri 30, 60 aj 144 FPS (namiesto `WORLD_STEP`: telo hýbu
+    sánky, nie Arcade). Pomocník `solidAt()` v `slope.ts` (bod v zemi).
+  - Ladenie `SLED_FEEL` (výsledky): najvyššia rýchlosť 22 dlaždíc/s, do nej za 2,4 s na svahu 1:1, z nej sa na rovine
+    dokĺže 100 dlaždíc, brzda ju zastaví za 1,5 s (na svahu 1:1 sánky udrží), labka do 4 dlaždíc/s za 0,6 s; `SLED` =
+    odvodené sily (`deriveSled()`), vo vzduchu gravitácia a najvyššia rýchlosť pádu mačky. Svah 1:4 ťahá mierne
+    (~25 px/s²), 1:2 citeľne, 1:1 naplno. Prvé nastavenie s trením na 60 dlaždíc nechalo sánky stáť na svahu 1:4.
+  - `Player.board(grid)` / `dismount()`: telo bez gravitácie, polohu mu dávajú sánky (`body.reset` na bežce), zrážku so
+    zemou `Game` vynechá (`collider` s process callback `!player.sled`); `onGround` = sánok. ← brzdí, → odráža sa, mňau
+    áno, pazúr nie, `awaitingRelease` po návrate platí. Greybox: hnedá doska (`SLED.LOOK`) pod mačkou, obe naklonené
+    podľa `tilt` (vo vzduchu k smeru letu, najviac 40°). `Game` posadí mačku na sánky na začiatku a po každom návrate na
+    kontrolný bod (stoja, rozbehne ich svah alebo labka). Smrť (`die()`) sánky zahodí; `teleport` ich prenesie (v pokoji).
+  - Kamera (`CameraRig`): na sánkach predbieha podľa rýchlosti (`SLED.CAMERA`, `sledLead()`): dopredu 0,5 s jazdy (najviac
+    180 px), dolu 0,3 s klesania (najviac 60 px), v pokoji 16 px hore. Pri ~300 px/s je pred mačkou ~340 px, teda viac ako
+    sekunda jazdy.
+  - Udalosti `sled:board|takeoff|land|brake`, test API `sled` (poloha, rýchlosť, uhol, sklon kresby, na zemi, brzdí,
+    odráža sa, stena, povrch, počty udalostí) a `camera.leadX`.
+  - Greybox mapa: vrchol skrátený na 8 stĺpcov (mačka sa odrazí labkou), 128 × 40; pierka nižšie, na dráhe sánok.
+    Celá jazda od odrazenia po cieľ trvá ~10 s: vzlet z mostíka cez medzeru, vzlet zo strmého zrázu s tvrdým dopadom.
+  Testy: `tests/unit/sled.test.ts` (sily z výsledkov, top rýchlosť za ~2,4 s a nie vyššia, dokĺzanie a brzda podľa
+  výsledkov, státie, labka po `PUSH_SPEED`, sám sa rozbehne na 1:4, brzda drží na 1:1, do kopca spomalí a vráti sa,
+  vzlet cez hranu a dopad nižšie, pomaly cez schod len zíde, jama, mostík s dopadom za medzerou, tvrdý dopad, stena na
+  zemi aj vo vzduchu, sklon kresby, 30 / 60 / 144 FPS rovnako, predbiehanie kamery), `tests/e2e/sled.spec.ts` (štart na
+  sánkach v pokoji, labka, svah ťahá; brzda, dokĺzanie a znovu labka; z vrcholu cez mostík ponad medzeru a kamera vidí
+  sekundu dopredu; pád do medzery = život a sánky na kontrolnom bode; celá greybox jazda do cieľa; 10× reštart).
+  `slope.spec` stratil test pešej mačky (v leveli sa už nechodí).
+- [x] **4. Skok, prikrčenie a nárazy** — skok zo sánok (výška v dlaždiciach, menší ako pešo), prikrčenie (↓: nižšie
+  telo, nedá sa skákať). Tiled objekty: `sled-rock` / `stump` / `log` (preskočiť), `branch` (obdĺžnik vo výške hlavy,
+  prikrčiť sa), `bump` (malá hrčka = zakopnutie: spomalí, mačka sa zakolíše), stena snehu alebo schod vyšší ako
+  `SLED.STEP_PX` = náraz, jama = pád pod mapu. Čisté kontroly `sledHits()` v `src/core/sled.ts`. Náraz cez
+  `killPlayer('crash')`: veľká mačka sa zmenší, malá stratí život, návrat na kontrolný bod na sánkach, pomalý
+  rozjazd, chvíľu nezraniteľná. Kontrolné body stoja na rovinkách. Udalosti
+  `sled:jump|duck|stumble|crash`, test API `sled.things`, landmarks pre nové objekty.
+  Test: kameň bez skoku = náraz, so skokom nie; konár bez prikrčenia = náraz, s prikrčením nie; hrčka spomalí bez
+  straty života; veľká mačka sa len zmenší; jama = život; návrat na kontrolný bod na sánkach; 10× reštart.
+  Stav (2026-12-12):
+  - Skok so sánkami (medzerník / Z / ↑): 2 dlaždice (`SLED_FEEL.jumpTiles`, pešo 3,5), rýchlosť pozdĺž svahu ostane;
+    stlačenie tesne pred dopadom (0,12 s) aj tesne po zjazde z hrany bez skoku (0,1 s) ešte skočí. Prikrčenie (↓
+    držané): mačka leží na sánkach (póza `cat-slide`), skok vtedy nejde. Udalosti `sled:jump`, `sled:duck`.
+  - Veci na trati (Tiled obdĺžniky, spodok na zemi; `LEVEL.SLED_THING_TYPES`): `sled-rock`, `stump`, `log` (preskočiť),
+    `branch` (vo výške hlavy: spodok 10 px nad zemou, prikrčená mačka má 7 px, sediaca 14; `SLED.BOX`), `bump` (hrčka:
+    zakopnutie = 60 % rýchlosti a mačka sa pol sekundy kolíše, raz za život). Čisté `sledHits()` (box sánok proti veci,
+    s 2 px rezervou), `sledOutcome()`, `sledMeets()`; `Sled.box()`, `Sled.stumble()`. Greybox: farebné obdĺžniky
+    (`SLED.THINGS`).
+  - Náraz (`Game.crashSled()` → `killPlayer('crash')`, udalosť `sled:crash` s `kind`): do veci, alebo do steny
+    (zem strmšia ako 1:1, aj stena jamy pri páde) rýchlejšie ako `SLED.CRASH_SPEED` (60 px/s; `Sled.wallImpact`).
+    Veľká mačka sa zmenší a ide ďalej cez vec (bliká), malá stratí život a vráti sa na kontrolný bod na sánky v pokoji.
+    Hrčky sa po návrate obnovia. Samostatný „schod vyšší ako `STEP_PX`“ nie je: v mape sú len svahy po 1:1 a steny.
+  - Poučenie z mapy: kameň hneď za kontrolným bodom sa po návrate nedá preskočiť (sánky idú len rýchlosťou labky, skok
+    je ~35 px dlhý), preto veci stoja pred kontrolným bodom alebo za svahom. Skok do protisvahu (hrb hneď za kameňom)
+    dopadne tvrdo a ubere 30 % rýchlosti, takže sánky potom nepreleteli medzeru. Greybox mapa je 136 stĺpcov: dlhšia
+    rovina pri prvom kontrolnom bode (kameň na st. 34, kontrolný bod 42), konár nad dlhým svahom (63), hrčka na miernom
+    svahu (83), pri päte peň (113), kmeň (121) a konár (127), cieľ 131.
+  - Test API `sled.ducking`, `stumbleMs`, `things` (s `tripped`), počty `jumps|ducks|stumbles|crashes`,
+    `setSledThings()`; landmarks `SLED_THINGS`.
+  Testy: unit `sled.test` (výška skoku a rýchlosť, prikrčený neskočí, skok pred dopadom a po zjazde z hrany len raz,
+  box a prikrčenie pod konárom, rezerva, hrčka spomalí a kolíše, `sledMeets` vynechá hotové, stena zaznamená rýchlosť
+  nárazu); e2e `sled.spec` s malým jazdcom v stránke (skáče pred kameňom / pňom / kmeňom, prikrčí sa pod konárom; dá sa
+  vypnúť): celá jazda do cieľa bez nárazu (skoky, prikrčenia, jedno zakopnutie), kameň bez skoku = náraz, život a
+  návrat na začiatok na sánkach (pred kameňom nie je kontrolný bod), so skokom nie; konár bez prikrčenia = náraz,
+  s prikrčením nie; veľká mačka sa len zmenší a prejde cez kameň; hrčka spomalí a mačka sa kolíše bez straty života;
+  10× reštart aj s vecami na trati.
+- [x] **5. Mňau, pazúr a mobil** — v režime sánok pazúr nič nerobí (`levelHasClaw()`), mňau ostáva (zvieratá v kroku 7).
+  Dotykový režim `sled` v `Touch`: kríž ← → ↓, skok, mňau, pauza, bez pazúra; ↑ na kríži tu skáče (nie je po čom
+  šplhať).
+  Test: `touch.spec` (emulovaný telefón: tlačidlá režimu `sled`, ← brzdí, ↓ prikrčí, skok), HUD ukazuje mňau.
+  Stav (2026-12-12):
+  - Na saniach jazda nečíta kláves pazúra vôbec (`Player.ride()`), mňau áno (HUD ho ukazuje, ako všade okrem úteku
+    pred medveďom). `levelIsSled(n)` a `levelHasClaw(n)` v constants (pazúr = platformový level na labkách).
+  - `Touch`: režim `sled` (`TouchMode` v `src/core/touch.ts`); čisté `keysForMode()` + `TOUCH_UNUSED` zahodia
+    klávesy, ktoré režim nepoužíva (loď: hore, dole, pazúr; útek: aj mňau; sane: pazúr), a na saniach zmenia hore z
+    kríža na skok. Tlačidlo pazúra sa na saniach nekreslí; kríž má všetky štyri ramená.
+  - Pauza: druh `sled` (`Pause.kind`), Ovládanie ukazuje riadky `PAUSE.TEXT.CONTROLS_SLED` / `_TOUCH` (brzda, odraz,
+    skok, mňau; rady: prikrčiť sa pod konár, kameň a peň preskočiť, hrčka len spomalí) + spoločné riadky úvodu.
+    Úvodná obrazovka svoje Ovládanie nemení (sane tam zatiaľ nespomína).
+  Testy: unit `touch.test` (kľúče podľa režimu, hore na saniach = skok, len sane sú platformový level bez pazúra);
+  e2e `touch.spec` (telefón na saniach: režim `sled`, → odraz, ← brzda, ↓ prikrčenie, hore z kríža aj veľké tlačidlo
+  skočia, mňau, bez pazúra aj z klávesnice), `pausemenu.spec` (Ovládanie na saniach), `language.spec` (riadky sánok
+  sa zmestia v sk / en na počítači aj telefóne).
+
+### Fáza B — trať
+
+- [x] **6. Povrchy a padajúci sneh** — Tiled obdĺžniky `surface` (vlastnosť `kind`): `ice` (rýchlejšie, brzda slabšia),
+  `powder` (hlboký sneh, pomalšie), v lese `grass` / `needles` / `mud` (pomalšie). Snehová čiapka zo smreka (Tiled bod
+  `snow-cap`, čistá logika ako stalaktit: keď sa mačka blíži, konár sa zatrasie a zhodí kopu snehu na trať tam, kde
+  bude mačka; brzdou alebo odrazením sa dá prejsť pred ňou či za ňou; zásah = zakopnutie). Udalosti
+  `sled:surface`, `snowcap:shake|drop`.
+  Test: unit (povrchy menia zrýchlenie, čiapka padá načas pri 30 / 60 / 144 FPS); e2e (na ľade rýchlejšie, v prašane
+  pomalšie, čiapku sa dá obísť brzdou).
+  Stav (2026-12-12):
+  - Povrchy: Tiled obdĺžnik `surface` (vlastnosť `kind`: `ice` | `powder` | `grass` | `needles` | `mud`), nohy sánok v ňom
+    = ten povrch (`surfaceKindAt()`, null = sneh). Ladenie ako výsledky v `SLED_FEEL.surfaces`: ako ďaleko sánky
+    doplachtia z najvyššej rýchlosti po rovine (sneh 100 dlaždíc; ľad 400, prašan 40, tráva 60, ihličie 70, blato 30) a
+    za ako dlho brzda zastaví (ľad 4 s); z toho trenie a brzda (`SLED.SURFACES`). Na svahu 1:2 (ťahá 117 px/s²) prašan
+    (97) ešte sotva zrýchľuje, blato (129) zastaví. Odraz labkou ide na každom povrchu rovnako. Zmena povrchu na zemi =
+    udalosť `sled:surface` (`kind`, null = späť na sneh). Greybox: pás vo farbe povrchu po zemi (`SLED.SURFACE_LOOK`).
+  - Snehová čiapka: Tiled bod `snow-cap` (spodok snehu na konári) → `src/entities/SnowCap.ts` nad `SnowCap` v
+    `src/core/snowcap.ts` (čistá logika, jedna časová os od začiatku trasenia: hanging → shaking 0,5 s → falling (pád
+    ½gt², g 900) → pile 0,6 s → gone; dlhý snímok prejde viac fáz naraz). Spustí ju sánka, ktorá by s rýchlosťou a
+    zrýchlením, aké má teraz (`Sled.coastAx` = ťah svahu mínus trenie povrchu, `coastReach()`), prišla do polovice času
+    kopy; pomalšia ako `MIN_SPEED` (100 px/s) sa počíta ako 100, takže odrazená labkou (64) príde, keď je kopa preč.
+    Zásah padajúcou hrudou alebo vbehnutie do kopy = zakopnutie (`Sled.stumble()`, `sled:stumble` s `kind` 'snow'),
+    hruda sa rozprskne (bez kopy). Prejsť sa dá brzdou (príde po kope) alebo skokom cez kopu; blikajúca mačka ju spustí,
+    ale sneh ňou prepadne. Po návrate na kontrolný bod visí znova. Udalosti `snowcap:shake|drop|land`. Ladenie `SNOW_CAP`.
+  - Poučenie z mapy: čo berie rýchlosť (zásah snehom, brzdenie pred ním, prašan, ihličie), nesmie byť tesne pred vecou
+    na skok ani pred mostíkom — pomalé sánky kmeň (28 px) nepreskočia (treba ~90 px/s), medzeru nepreletia. Greybox mapa:
+    ľad st. 78–83, prašan 84–90, čiapka nad druhou rovinou (st. 96; zráz za ňou vráti rýchlosť), peň 107 a kmeň 113 hneď
+    pod zrázom, konár 120, ihličie 116–124, tráva 124–136, čiapka 127 pred cieľom.
+  - Test API `sled.surfaceKind`, `surfaces`, `snowCaps` (`phase`, `dropPx`, `fallPx`, `landsAfterS`), log `surfaces`,
+    `capShakes|capDrops|capLands`, `snowHits`; `setSledSurfaces()`, `setSnowCaps()`; landmarks `SLED_SURFACES`, `SNOW_CAPS`.
+  Testy: unit `sled.test` (trenie a brzda podľa povrchu, ľad rýchlejší / prašan pomalší / blato zastaví na 1:2, brzda na
+  ľade dlhšia, odraz v blate, udalosti vstupu a výstupu), `snowcap.test` (spúšťač podľa rýchlosti aj zrýchlenia, fázy
+  v rovnakom čase pri 30 / 60 / 144 FPS, plachtiace sánky — spomaľujúce aj zrýchľujúce — kopu stretnú, zásah, rozprsknutie,
+  reset); e2e `sled.spec` (povrchy z mapy, ľad rýchlejší a prašan pomalší dolu dlhým svahom, udalosti; čiapka nad
+  úpätím: bez brzdy zásah bez straty života, s brzdou pri trasení nie; po návrate visí znova; celá jazda: malý jazdec brzdí
+  pred čiapkou a potom sa odrazí, do cieľa bez zásahu a nárazu, povrchy v poradí mapy).
+- [x] **7. Zvieratá na trati** — Tiled bod `crosser` (zajac v snehu, srnka v lese): keď je mačka o `TRIGGER_S` ďaleko,
+  vybehne na trať a zastane; mňau v dosahu pred mačkou = uskočí preč, inak náraz (zviera sa nezraní, uskočí, mačka
+  spadne). Čistá logika ako `ShoreVisit` na rieke. Udalosti `crosser:enter|flee`, test API `crossers`.
+  Test: unit (fázy, spúšťač podľa rýchlosti); e2e (mňau ho odplaší, bez mňau náraz, po návrate na kontrolný bod je
+  späť).
+  Stav (2026-12-12):
+  - Tiled bod `crosser` na zemi (vlastnosť `kind`: `hare` | `deer`) → `src/entities/Crosser.ts` nad `Crosser` v
+    `src/core/crosser.ts` (čistá logika: waiting → entering 0,4 s → standing → fleeing 0,6 s → gone). Vybehne, keď by
+    k nemu sánky došli za `TRIGGER_S` (1,5 s; pomalšie ako 100 px/s sa počítajú ako 100), takže s náskokom kamery je
+    vidno, ako beží na trať; potom stojí, kým ho niečo nepošle preč. V ceste je od polovice výbehu.
+  - Mňau: zviera ho počuje `HEAR_PX` (10 dlaždíc) pred hlavou mačky a 3 dlaždice nad / pod ňou — ďalej, ako siahajú
+    nakreslené vlny (4 dlaždice): sánky pri 250 px/s majú na mňau ~0,6 s. Game ho pridáva v `onMeow`.
+  - Vbehnutie do neho (box sánok proti telu zvieraťa, 2 px rezerva; zajac 12 × 10, srnka 18 × 22 — zajaca sa dá aj
+    preskočiť) = `crashSled(kind)`: veľká mačka sa zmenší, malá stratí život; zviera sa nezraní a odskočí. Po návrate
+    na kontrolný bod čaká znova. Udalosti `crosser:enter`, `crosser:flee` (`scared`: mňau / náraz). Ladenie `CROSSER`
+    (greybox: blok, ktorý narastie spoza trate a odskočí hore a dozadu).
+  - Greybox mapa: zajac na prvej rovine za jej kontrolným bodom (st. 46), srnka v lese pod kopcom za kmeňom (st. 124).
+  - Test API `sled.crossers` (`kind`, `x`, `y`, `phase`, `scared`), log `crosserEnters|crosserScared|crosserBumped`,
+    `setCrossers()`; landmarks `CROSSERS`. Malý jazdec v `sled.spec` mňauká na zviera na trati (dá sa vypnúť).
+  Testy: unit `crosser.test` (spúšťač podľa rýchlosti a `MIN_SPEED`, výbeh a státie, v ceste od polovice, okraj a skok
+  ponad nevadia, počutie pred / za mačkou a výška, odchod, reset, rovnaký čas pri 30 / 60 / 144 FPS); e2e `sled.spec`
+  (zajac na úpätí: bez mňau náraz, život, odskočí a po návrate čaká; s mňau v čase odbehne a sánky idú ďalej; celá jazda
+  odplaší obe zvieratá).
+
+### Fáza C — vzhľad, zvuk, príbeh a level
+
+- [x] **8. Vzhľad** — dlaždice (`tools/tiles.mjs`, štýl `sled`: jedna sada s pásmi sneh / topiaci sa sneh / lesná zem
+  ako na svitaní, každý so svahmi a variantmi), prepadávacie plošiny ak budú (zamrznutá doska), sánky a mačka na nich
+  (`tools/sprites.mjs`: sedí, prikrčená, skok, brzda, náraz s kotúľaním), prekážky a zvieratá (`tools/sled.mjs` →
+  `public/assets/own/sled/`), pozadie `SLED_PARALLAX` (`tools/parallax.mjs` `sled-*`: zasnežené hrebene a smreky,
+  lesné vrstvy ich prekryjú podľa postupu doprava, v doline dym z komína ako cieľ), obloha z vrchu kopca do začiatku
+  svitania. Efekty: snehový prach pri brzde a dopade, stopa za sánkami, iskrenie snehu. Úvodná obrazovka: pás zeme zo
+  snehu a pozadie zo začiatku mapy. CREDITS.
+  Test: textúry sa načítajú, mapa je kreslená dlaždicami sánok, vrstvy sa prelínajú podľa postupu, úvod ukáže sneh.
+  Vzhľad: overí playtest.
+  Stav (2026-12-13):
+  - Dlaždice: štýl `sled` v `tools/tiles.mjs` má tri pásy pod sebou, každý celá sada 7 × 13 (91 dlaždíc) aj so svahmi a
+    variantmi: sneh (bridlica kopca pod snehovou perinou, iskričky), topiaci sa sneh (tráva so snehovými fľakmi, mokrá
+    zem, mláka), lesná hrabanka (ihličie, mach, šiška). Pás `n` = gid + `n` × `TILE_BANDS.TILES`; `banded()` posunie
+    tabuľky (`SLOPE.PROFILES`, `groundVariants(def)` podľa `PlatformLevelDef.tileBands`). `tools/sled-map.mjs` kreslí
+    pás podľa stĺpca (`BANDS`: sneh do st. 97, topenie 98–111, les od 112). Prepadávacie plošiny nie sú (mapa ich nemá).
+  - Mačka na saniach (`cat-sled.png` zo `tools/sprites.mjs`, 6 snímok: sedí ×2 s chvostom vo vetre, mňau, prikrčená,
+    vo vzduchu, brzdí); sane sú samostatný obrázok, ktorý sa nakláňa so svahom. Náraz: sane ostanú stáť, mačka odletí so
+    snímkou zranenia a pretočením zo smrti (to je to kotúľanie); vlastnú snímku nemá.
+  - `tools/sled.mjs` → `public/assets/own/sled/` (`SLED_ART`): sane, kameň, peň, kmeň, hrbolček, konár (smrek za traťou +
+    konár pred mačkou), čiapka snehu (vysoký smrek, konár so snehom, kopa po páde), zajac a srnka (3 snímky: stojí, beží).
+    Povrchy (`SLED.SURFACE_LOOK`) sú kreslené po stĺpcoch pixelov (ľad sa leskne, prašan je nadýchaný, blato tmavé).
+  - Pozadie `SLED_PARALLAX`: obloha prvého svetla z kopca (`hill-sky-dawn`), `sled-far` zasnežené štíty nad dolinou s
+    chalúpkou a dymom z komína, `sled-mid` kopce so smrekmi, `sled-near` záveje; od topenia snehu (postup ~0,85) sa cez ne
+    prelínajú vrstvy lesa (Tall Forest v tónoch svitania) a snehové zmiznú — vrstva s `fade` { from, to, out? }
+    (`fadeAlpha()` v `src/core/dawn.ts`). Postup sánok sa ráta doprava (nie podľa výšky ako na kopci).
+  - Efekty `src/systems/SledFx.ts` (ladenie `SLED_FX`): sprej spred sánok pri brzde (sneh, na lesnej zemi hlina), pufnutie
+    pri dopade (viac pri tvrdšom), náraze, zakopnutí a páde čiapky, stopa za sánkami v snehu (čistá `Trail` v
+    `src/core/trail.ts`: bod každé 3 px, posledných 180, bez čiary cez vzduch a cez teleport), iskričky na snehu v zábere.
+  - Úvodná obrazovka sama ukáže snehový začiatok (pás zeme z pásu 0, lesné vrstvy pri postupe 0 skryté).
+  - Test API `sled.look` (`anim`, `snow`, `trail`, `stretches`, `particles`). CREDITS doplnené.
+  Testy: unit `trail.test` (stopa, medzery, `fadeAlpha`), `tiles.test` (varianty každého pásu); e2e `sledlook.spec`
+  (textúry a animácie, mapa v troch pásoch, vrstvy hore vs. pod kopcom, stopa a nový úsek po skoku, brzda so snehom,
+  úvodná obrazovka).
+- [x] **9. Zvuk a hudba** — hudba `sled` (`tools/music.mjs`: svižná, rolničky, ~30 s slučka), zvuky (`tools/sfx.mjs`):
+  šuchot sánok podľa rýchlosti (každých `SOUND.EVERY_PX`, ako kroky medveďa), skok, dopad do snehu, brzda (škrabanie),
+  náraz (`bonk` + pufnutie snehu), padajúca čiapka, zajac. Sťahovanie pod 6 MB (`npm run test:prod`).
+  Test: hudba `sled` a zvuky v logu `sfx`; prechod hudby kopec → sánky → svitanie.
+  Stav (2026-12-13):
+  - Hudba `sled` (`AUDIO.SLED_MUSIC`, `tools/music.mjs` `sledTrack()`): 16 taktov pri 132 BPM (~29 s) v D dur —
+    rolničky na každú osminu (šum + drobné vysoké zvončeky, na 2 a 4 silnejšie), basa „um-pa“ s akordmi na ľahkú dobu,
+    poskakujúca melódia (vlastná), na konci poryv vetra do poslednej frázy; posledný takt na A vedie späť do D.
+  - Zvuky (`tools/sfx.mjs`): `swish` (sánky po snehu) a `rustle` (po lesnej zemi): Game vysiela `sled:swish`
+    { speed, snow } každých `SLED.SOUND.EVERY_PX` (56 px) jazdy po zemi, pomalšie ako `QUIET_SPEED` ticho; hlasitosť
+    podľa rýchlosti (aspoň `MIN_VOLUME`). `snow-land` pri dopade od `LAND_MIN_IMPACT` (× náraz), `brake` (škrabanie),
+    skok = `jump`; zakopnutie = `stumble`, sneh z čiapky = `puff`; náraz = `bonk` + `puff` (do zvieraťa len `puff`);
+    `snow-fall` pri páde čiapky a `puff` pri jej dopade; `hare` / `hooves` keď zviera vybehne a keď odbehne (len blízko
+    kamery).
+  - Sťahovanie: hudba ogg 161 kB + mp3 229 kB, zvuky po pár kB (pozri `npm run test:prod`).
+  Testy: e2e `sled.spec` (celá jazda: všetky zvuky okrem nárazu; kameň bez skoku: `bonk`, `puff`, `die`),
+  `music.spec` (kopec → sánky prelínanie do vlastnej slučky, kopcová stíchne; sánky → svitanie). Ako znie: overí playtest.
+- [x] **10. Príbeh** — úvodná scénka `sled-find` (`on: ['new', 'next']`): tienistá strana vrcholu so snehom, mačka sa
+  pozrie dolu (dym z komína ďaleko), vtáčik sadne na staré sánky a zaštebotá, mačka ich potlačí k hrane, naskočí
+  (krok scénky alebo cue `sled-board` → režim sánok) a jazda sa začne. Na konci scénka `sled-end` (Tiled `scene` na
+  rovine pod kopcom): sánky sa zastavia v kope lístia, mačka vyletí, otrasie sa (`cat-shake`), krátka veta, vtáčik
+  odletí k dymu, mačka ide do cieľa. Svitanie: úvod `dawn-home` ostáva; obrázok začiatku `exit-hilltop.png` môže dostať
+  sánky pod svahom. Scéna pred levelom nie je; sova len raz zahúka z lesa pod kopcom (zvuk). Texty sk aj en.
+  Test: scénky odohrajú aj sa dajú preskočiť (mačka skončí na rovnakom mieste, na sánkach / v cieli), pri `?play` bez
+  scénky na sánkach, `levelscenes.spec`, `cutscene.test`, `story.test`, `language.spec`.
+  Tempo a texty: overí playtest.
+  Stav (2026-12-13):
+  - Úvod `sled-find` (`PlatformLevelDef.opening`, `['new', 'next']`): kým hrá, mačka nie je na sánkach a staré sánky
+    stoja pri Tiled `place` `sled-parked` (`Game.parkedSled`, za mačkou). Mačka (od `sled-find` tesne za nimi) ide k
+    hrane pri smerovníku (`summit-edge`, Tiled `prop` `signpost`), pohľad sa posunie dolu kopcom (v doline chalúpka s
+    dymom: v `sled-far` je teraz na x 380, viditeľná z vrchu aj na úvodnej obrazovke), veta `sledFar` (smutne); vtáčik
+    `sled-find` (`arrives`, `opening`, `down`) priletí na sánky, zaštebotá, mačka sa otočí, `birdChip`, `sledFound`
+    (veselo), vtáčik odletí dolu kopcom; mačka sa vráti za sánky, cue `sled-push` (sánky idú `SLED_STORY.PUSH_DX` pred
+    ňou, len dopredu), dotlačí ich k `sled-pushed`, skočí na spawn (posunutý na st. 5) a cue `sled-board` = na sánkach
+    (aj pri preskočení). Pri `?play` je na sánkach od začiatku.
+  - Koniec `sled-end` (Tiled `scene` v kope lístia, `prop` `leaves` vpredu, st. 128–130): cue `sled-stop` = sánky
+    stoja (obrázok ostane), mačka zosadne, udalosť `sled:stop` (lístie letí, šuchot + pufnutie); skok von na `sled-out`,
+    `cat-shake`, `sledLeaves` (veselo); vtáčik `sled-end` pri cieli zaštebotá a odletí doprava hore (k dymu); mačka
+    ide do cieľa (posunutý na st. 132–134), level končí (aj pri preskočení).
+  - Sova: Tiled `cue` zóna `owl-far` na druhej rovine (st. 94) = raz zahúka (`owl:hoot`).
+  - Texty sk / en: `sledFar`, `sledFound`, `sledLeaves`. Grafika: smerovník a kopa lístia v `tools/sled.mjs`
+    (`SLED_ART.PROPS`, `placeProp()`). Test API `parkedSled`.
+  - Nespravené: sánky pod svahom na obrázku začiatku svitania (`exit-hilltop.png`) — v pláne „môže“, nechané na neskôr.
+  Testy: e2e `levelscenes.spec` „the sled ride“ (úvod celý: vety, vtáčik, tlačenie, na sánkach na spawne, potom jazda;
+  Esc v úvode; `?play` bez úvodu; koniec celý so sovou cestou; Esc na konci = level hotový).
+- [x] **11. Mapa levelu** — `tools/sled-map.mjs` píše `src/levels/sled.json`. Úseky (návrh): A vrch a mierny zasnežený
+  svah (prvé hrčky a kamene, naučí skok); B strmý sneh (mostíky, konáre, ľad a prašan); C rozdvojenie: horná cesta
+  cez mostíky k záveji, za ktorou je v tajnej skrýši zlatá rybička, dolná bezpečná; D topiaci sa sneh (fľaky trávy,
+  snehové čiapky zo smrekov, zajac); E les (mokrá tráva, ihličie, korene, potok so skokom, srnka), rovina a cieľ.
+  4 kontrolné body na rovinkách, pierka (1/5/10, oblúky nad skokmi, nízko pod konármi), jedno klbko. `route.spec`
+  „level 8 (the sled)“ prejde úsek po úseku s botom `__bot.ride(toX)` (skočí v správnej vzdialenosti podľa rýchlosti,
+  prikrčí sa pod konármi, brzdí pred čiapkami, mňaukne na zvieratá).
+  Test: každý úsek prejde bot bez nárazu; `landmarks()` číta nové objekty; reštart 10×.
+  Obtiažnosť: overené playtestom.
+  Stav (2026-12-13): mapa 564 × 149 dlaždíc (209 KB), päť úsekov, kontrolné body na st. 112, 247, 335, 443, cieľ 560–562.
+  - A (0–111) vrch (scénka) a prvé svahy: hrčka st. 29 (len zakopnutie), prvý kameň 47 (skok, oblúk pierok nad ním),
+    peň 71, hrčka 77, hrb (strieborné pierko), kameň 104 pred kontrolným bodom.
+  - B (112–246) strmý sneh: mostík nad jamou (st. 135–142), ľad 151–163 s konárom 157, nízky konár 166 (pierka pod
+    ním), kmeň 187 (ďaleko na rovine: skok zo svahu tesne nad prekážkou je nízky), druhý mostík nad jamou (st. 212–219),
+    prašan 228–236 s konárom 232, hrčka 239.
+  - C (247–334) rozdvojenie: dlhý mostík st. 270–273; skok kdekoľvek na ňom (okno ~3 stĺpce) vynesie sánky na hornú
+    cestu (snehové rímsy dve dlaždice hrubé, aspoň tri riadky nad dolnou, zlaté pierko, mostík medzi rímsami so
+    striebornými pierkami); bez skoku alebo so skokom skôr či neskôr ostanú dole (nikde náraz). Na druhej rímse
+    záveja st. 305–311: jej spodné tri riadky sú tajná skrýša (`secret`, vchod zľava, prasklina) — sánky ňou prejdú
+    a vezmú zlatú rybičku (`sled:0`); skok nad závejou ju minie. Rímsa končí nad dolnou cestou, sánky dopadnú na
+    svah pred kontrolným bodom. Dolná cesta: modré pierka, hrčka.
+  - D (335–442) topiaci sa sneh (pás dlaždíc 1): tráva 352–364 so snehovou čiapkou 361.5, klbko 374.5, zajac 384.5,
+    blato 398–406 s čiapkou 402.5, kameň 420 (oblúk pierok), sova zahúka (cue `owl-far` st. 416).
+  - E (443–563) les (pás 2): mokrá tráva s koreňmi (hrčky 464, 469), potok — jama st. 490–493 (skok, dve strieborné
+    pierka), ihličie 494–524 s kmeňom 500 (strieborné pierko), srnka 520.5, rovina pod kopcom (tráva) s kopou lístia
+    557 (scénka `sled-end`), cieľ.
+  - 37 pierok = 78 bodov. Hĺbka zeme: len 16 riadkov pod povrchom (hlbšie nikdy nie je vidieť; prázdne dlaždice
+    zaberajú v JSON polovicu). Pás dlaždíc sa pod povrchom mení šikmo (vrstvy, nie stena).
+  - Prečo je mapa taká vysoká: trenie snehu (`coastTiles` 100) treba zaplatiť výškou, asi riadok na päť stĺpcov.
+    Jazda trvá podľa simulácie ~53 s bez zastavenia (~64 s, keď sa každý úsek ide od kontrolného bodu); odhad v ADR
+    bol 1,5 minúty — dĺžku posúdi playtest.
+  - Pri ladení som použil simuláciu čistej logiky `Sled` v Node nad vygenerovanou mapou (mimo repa), potom hru.
+  - Testy: `route.spec` „level 8 (the sled)“ (šesť testov: A–E od kontrolných bodov a horná cesta s rybičkou) s botom
+    `__bot.ride(toX, { fork })` (skáče kamene, pne, kmene a okraje jám, krčí sa pod konármi, brzdí pred čiapkami,
+    mňaukne na zvieratá, odráža sa, keď je pomalý); `landmarks()` má `SLED_FORK` (mostík pred hornou cestou, z dlaždíc);
+    `sled.spec` číta miesta z dlaždíc (prvá jama, prvý dlhý svah 1:2, rovina pod kopcom), celá jazda s jazdcom
+    (skáče aj jamy); `levelscenes.spec` koniec od potoka, sova zvlášť.
+  - Vzhľad potoka a záveje: v backlogu (jama zatiaľ ukazuje pozadie).
+
+### Fáza D — záver
+
+- [x] **12. Finálna kontrola M16** — texty sk/en (`language.spec`), telefón (tlačidlá režimu `sled`), všetky testy, FPS
+  ~60 vo všetkých deviatich leveloch (aj na emulovanom telefóne, mapa je veľká), reštart 10× v novom leveli,
+  `npm run test:prod` (pod 6 MB), README (deväť levelov, sánky), CLAUDE.md, playtest celej hry.
+  Stav (2026-12-13): všetky testy — 425 jednotkových, 523 e2e; jeden e2e test zlyhal a s M16 nesúvisel:
+  `jump.spec` „no jump once coyote time has run out“ staval mačku na rímsu pri lianách (st. 241, r. 5), ktorá sa pri
+  ladení L1 (40 stĺpcov vložených pri st. 160) posunula na st. 281 — mačka padala do prázdna a test vypršal. Opravené
+  (st. 281), `jump.spec` prešiel 5× za sebou.
+  FPS nad 55 vo všetkých deviatich leveloch, na saniach aj v plnej rýchlosti (nový test v `performance.spec`, úsek B)
+  a na emulovanom telefóne (pridaný `sled`). Texty sk/en (`language.spec`) aj tlačidlá režimu `sled` na telefóne
+  (`touch.spec`) prešli, reštart 10× (`sled.spec`) tiež. `npm run test:prod`: hráč stiahne 5,18 MB (limit 6 MB),
+  `dist/` 8,5 MB. README: deväť levelov, odsek o saniach, ovládanie na saniach (klávesnica aj telefón), anglický text
+  pre itch.io, veľkosti. Screenshoty (vrch, ľad, rozdvojenie, záveja, topiaci sa sneh, potok, úpätie s lístím, telefón):
+  bez chýb v konzole. Ostáva tvoj playtest celej hry.
+
+### Predvolené rozhodnutia M16 (zmeníme, ak pri playteste nebudú sedieť)
+
+- Jedna dráha zľava doprava a dolu, s jedným rozdvojením (horná cesta k rybičke); žiadne salta ani triky.
+- Pád z výšky nezraňuje (ako v celej hre); zraní len náraz, jama a zviera bez mňau.
+- Po návrate na kontrolný bod sánky stoja a rozbehnú sa samy (pomaly) alebo odrazením.
+- Vietor, sova a vrana v tomto leveli nie sú; ježko ani hadík tiež nie (na sánkach sa nedá škriabať).
+- Úvodná obrazovka berie zo začiatku mapy pás snehu a pozadie.
+
 ## Rozhodnutia
 
 | # | Téma | Rozhodnutie | ADR |
@@ -2482,6 +2895,7 @@ Dohodnuté 2026-12-06:
 | 24 | Rozsah M13 | Nový level 3 „Útek pred medveďom“ medzi jaskyňou a lesom za súmraku (ďalšie sa posunú na 4–6): pseudo-3D, mačka beží k hráčovi a za ňou medveď; ← → a skok, bez mňau a pazúrov; zásah = život a checkpoint; pierka a klbko; medveď sa zobudí v úvodnej scénke, na konci mačka preskočí priepasť | [0019](decisions/0019-rozsah-m13.md) |
 | 25 | Rozsah M14 | Nový level 5 „Noc v hustom lese“ medzi lesom za súmraku a plavbou (ďalšie sa posunú na 6–7): tma od hustého lesa, svetluška bez mena svieti mačke na cestu, mňau = zablikanie, svetlo neslabne; svietiace huby, ropucha, pavúk, mory; lodička sa presunie z konca súmraku na koniec nového levelu | [0020](decisions/0020-rozsah-m14.md) |
 | 26 | Rozsah M15 | Nový level 7 „Výstup do kopca“ medzi plavbou a svitaním (svitanie bude 8): vysoká mapa šikmo hore (~150 × 64), kamera a pozadie aj zvislo, úsvit podľa výšky; sova útočí z diaľky (varovanie, mieri s predstihom, úkryty pod rímsami, mňau ju na chvíľu odplaší), nebojuje sa s ňou; vietor na hrebeni; mólo a skok z lodičky sa presunú zo svitania na začiatok nového levelu, svetluška sa tam rozlúči | [0021](decisions/0021-rozsah-m15.md) |
+| 27 | Rozsah M16 | Nový level 8 „Zjazd na saniach“ medzi kopcom a svitaním (svitanie bude 9): bočný pohľad, kamera bez zmeny, `PlatformLevelDef` s režimom sánok v `Game`, svahy z dlaždíc s profilom výšky, rýchlosť zo sklonu, skok / prikrčenie / brzda, prekážky a zvieratá na trati; sneh hore, les dole | [0022](decisions/0022-rozsah-m16.md) |
 
 ## Mimo rozsahu M1
 

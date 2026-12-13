@@ -16,10 +16,14 @@ export interface ControlRow
     label?: string;
     icon?: 'run' | 'jump' | 'climb' | 'meow' | 'claw';
     text?: string;
+    /** The boat's row: the pause in a platform level leaves it out. */
+    boat?: boolean;
+    /** Holds in every kind of level (other keys, the goal): the pause on the boat and in the bear's run shows it too. */
+    common?: boolean;
 }
 
 const sk = {
-    levels: { forest: 'Les', cave: 'Jaskyňa', bear: 'Útek pred medveďom', dusk: 'Les za súmraku', night: 'Noc v hustom lese', river: 'Plavba po rieke', hill: 'Výstup do kopca', dawn: 'Svitanie' },
+    levels: { forest: 'Les', cave: 'Jaskyňa', bear: 'Útek pred medveďom', dusk: 'Les za súmraku', night: 'Noc v hustom lese', river: 'Plavba po rieke', hill: 'Výstup do kopca', sled: 'Zjazd na saniach', dawn: 'Svitanie' },
     hud: {
         MEOW_LABEL: 'X mňau',
         MEOW_LABEL_TOUCH: 'mňau'        // on a touch screen there is no X key: the meow has its button
@@ -54,7 +58,11 @@ const sk = {
         catThanksFirefly: 'Ďakujem, že si mi svietila na cestu!',
         hillHigh: 'Taký vysoký kopec… a niekde tam húka sova.',
         owlNotOver: 'Húhú… dnes si mi ušla. Ale v lese za kopcom sa ešte stretneme!',
-        chimneySmoke: 'Dym z komína! Tam dole niekto býva…'
+        chimneySmoke: 'Dym z komína! Tam dole niekto býva…',
+        // The sled ride (M16 step 10): looking down from the summit, the old sled, out of the leaves at the foot.
+        sledFar: 'Až tam dole… To mi potrvá do večera.',
+        sledFound: 'Staré sánky! Tie ma zvezú až dolu.',
+        sledLeaves: 'Brr! Lístie mám až v ušiach.'
     } as Record<string, string>,
     story: {
         intro: [
@@ -127,13 +135,68 @@ const sk = {
         RETRY: 'Enter alebo R = skúsiť znova',
         BACK: 'Esc = úvodná obrazovka'
     },
+    // The pause menu (2026-12-12): Pokračovať, Ovládanie and Nastavenia (the title's words), Úvodná obrazovka.
     pause: {
         TITLE: 'Pauza',
-        RESUME_BUTTON: 'Pokračovať',            // the buttons on a touch screen
+        RESUME_BUTTON: 'Pokračovať',
         QUIT_BUTTON: 'Úvodná obrazovka',
-        RESUME: 'Esc alebo P = pokračovať',
-        QUIT: 'Q = úvodná obrazovka',
-        MUSIC: 'M = hudba zap./vyp.'
+        KEYS: 'Esc alebo P = pokračovať, Q = úvod, M = hudba',
+        // Its Controls screen on the boat and in the bear's run (a platform level shows the title's rows, the boat's
+        // left out); the title's "ostatné" and "cieľ" rows follow at the bottom. Same rows in both languages.
+        CONTROLS_BOAT: [
+            { y: 38, label: 'na lodičke' },
+            { y: 58, icon: 'run', text: 'kormidlovanie: šípky alebo A, D' },
+            { y: 86, icon: 'jump', text: 'skok: medzerník, W alebo Z, cez kmene' },
+            { y: 112, icon: 'meow', text: 'mňau: X, bobor sa ponorí' },
+            { y: 138, label: 'rady' },
+            { y: 158, text: 'skaly sú na skok privysoké, oboplávaj ich' },
+            { y: 178, text: 'po náraze sa pokračuje od poslednej bóje' }
+        ] as readonly ControlRow[],
+        CONTROLS_BOAT_TOUCH: [
+            { y: 38, label: 'na lodičke' },
+            { y: 58, icon: 'run', text: 'kormidlovanie: kríž do strán' },
+            { y: 86, icon: 'jump', text: 'skok: veľké tlačidlo vpravo, cez kmene' },
+            { y: 112, icon: 'meow', text: 'mňau: tlačidlo s mačkou, bobor sa ponorí' },
+            { y: 138, label: 'rady' },
+            { y: 158, text: 'skaly sú na skok privysoké, oboplávaj ich' },
+            { y: 178, text: 'po náraze sa pokračuje od poslednej bóje' }
+        ] as readonly ControlRow[],
+        CONTROLS_RUN: [
+            { y: 38, label: 'útek pred medveďom' },
+            { y: 58, icon: 'run', text: 'do strán: šípky alebo A, D' },
+            { y: 86, icon: 'jump', text: 'skok: medzerník, W alebo Z' },
+            { y: 116, label: 'rady' },
+            { y: 136, text: 'mňau tu nepomôže, medveď sa nebojí' },
+            { y: 156, text: 'kamienky a korene preskoč, inak mačka zakopne' },
+            { y: 176, text: 'balvan obehni, cez trhlinu skoč' }
+        ] as readonly ControlRow[],
+        CONTROLS_RUN_TOUCH: [
+            { y: 38, label: 'útek pred medveďom' },
+            { y: 58, icon: 'run', text: 'do strán: kríž' },
+            { y: 86, icon: 'jump', text: 'skok: veľké tlačidlo vpravo' },
+            { y: 116, label: 'rady' },
+            { y: 136, text: 'mňau tu nepomôže, medveď sa nebojí' },
+            { y: 156, text: 'kamienky a korene preskoč, inak mačka zakopne' },
+            { y: 176, text: 'balvan obehni, cez trhlinu skoč' }
+        ] as readonly ControlRow[],
+        CONTROLS_SLED: [
+            { y: 38, label: 'na saniach' },
+            { y: 58, icon: 'run', text: 'brzda: šípka doľava, odraz: doprava' },
+            { y: 86, icon: 'jump', text: 'skok: medzerník, W, Z alebo hore' },
+            { y: 112, icon: 'meow', text: 'mňau: X' },
+            { y: 138, label: 'rady' },
+            { y: 158, text: 'pod konár sa prikrč šípkou dole' },
+            { y: 178, text: 'kameň a peň preskoč, hrčka len spomalí' }
+        ] as readonly ControlRow[],
+        CONTROLS_SLED_TOUCH: [
+            { y: 38, label: 'na saniach' },
+            { y: 58, icon: 'run', text: 'brzda: kríž doľava, odraz: doprava' },
+            { y: 86, icon: 'jump', text: 'skok: veľké tlačidlo alebo kríž hore' },
+            { y: 112, icon: 'meow', text: 'mňau: tlačidlo s mačkou' },
+            { y: 138, label: 'rady' },
+            { y: 158, text: 'pod konár sa prikrč krížom dole' },
+            { y: 178, text: 'kameň a peň preskoč, hrčka len spomalí' }
+        ] as readonly ControlRow[]
     },
     // Title screen. Lines starting with a lowercase letter on purpose: carons on 16px capitals read as dots.
     title: {
@@ -155,9 +218,9 @@ const sk = {
             { y: 138, label: 'schopnosti' },
             { y: 158, icon: 'meow', text: 'mňau: X, na chvíľu vyplaší nepriateľov' },
             { y: 184, icon: 'claw', text: 'pazúriky: c, vyženú nepriateľa z levelu' },
-            { y: 210, label: 'na lodičke:', text: 'šípky kormidlujú, medzerník skok, X mňau' },
-            { y: 229, label: 'ostatné:', text: 'pauza Esc alebo P, hudba M' },
-            { y: 248, label: 'cieľ:', text: 'priveď mačku domov a zbieraj pierka' }
+            { y: 210, boat: true, label: 'na lodičke:', text: 'šípky kormidlujú, medzerník skok, X mňau' },
+            { y: 229, common: true, label: 'ostatné:', text: 'pauza Esc alebo P, hudba M' },
+            { y: 248, common: true, label: 'cieľ:', text: 'priveď mačku domov a zbieraj pierka' }
         ] as readonly ControlRow[],
         // The same screen on a touch screen: the buttons instead of the keys.
         CONTROLS_TOUCH: [
@@ -168,9 +231,9 @@ const sk = {
             { y: 138, label: 'schopnosti' },
             { y: 158, icon: 'meow', text: 'mňau: tlačidlo s mačkou' },
             { y: 184, icon: 'claw', text: 'pazúriky: tlačidlo s tromi čiarkami' },
-            { y: 210, label: 'na lodičke:', text: 'kríž kormidluje, skok, mňau' },
-            { y: 229, label: 'ostatné:', text: 'pauza vpravo hore, hudba v nastaveniach' },
-            { y: 248, label: 'cieľ:', text: 'priveď mačku domov a zbieraj pierka' }
+            { y: 210, boat: true, label: 'na lodičke:', text: 'kríž kormidluje, skok, mňau' },
+            { y: 229, common: true, label: 'ostatné:', text: 'pauza vpravo hore, hudba v nastaveniach' },
+            { y: 248, common: true, label: 'cieľ:', text: 'priveď mačku domov a zbieraj pierka' }
         ] as readonly ControlRow[],
         // The Settings screen.
         MUSIC_ROW: 'hudba',              // lowercase like the Controls rows
@@ -197,7 +260,7 @@ export type Texts = typeof sk;
 
 // Checked on every screen, computer and phone (M10 step 3).
 const en: Texts = {
-    levels: { forest: 'Forest', cave: 'Cave', bear: 'Bear Chase', dusk: 'Forest at Dusk', night: 'Deep Woods at Night', river: 'River Ride', hill: 'Up the Hill', dawn: 'Dawn' },
+    levels: { forest: 'Forest', cave: 'Cave', bear: 'Bear Chase', dusk: 'Forest at Dusk', night: 'Deep Woods at Night', river: 'River Ride', hill: 'Up the Hill', sled: 'Sled Ride', dawn: 'Dawn' },
     hud: {
         MEOW_LABEL: 'X meow',
         MEOW_LABEL_TOUCH: 'meow'
@@ -227,7 +290,10 @@ const en: Texts = {
         catThanksFirefly: 'Thank you for lighting my way!',
         hillHigh: 'Such a high hill… and an owl is hooting up there.',
         owlNotOver: 'Hoo-hoo… you got away today. We will meet again in the woods!',
-        chimneySmoke: 'Smoke from a chimney! Someone lives down there…'
+        chimneySmoke: 'Smoke from a chimney! Someone lives down there…',
+        sledFar: 'All the way down there… That will take me till evening.',
+        sledFound: 'An old sled! That will take me all the way down.',
+        sledLeaves: 'Brr! Leaves right up to my ears.'
     },
     story: {
         intro: [
@@ -299,11 +365,63 @@ const en: Texts = {
     },
     pause: {
         TITLE: 'Paused',
-        RESUME_BUTTON: 'Continue',
+        RESUME_BUTTON: 'Resume',
         QUIT_BUTTON: 'Title screen',
-        RESUME: 'Esc or P = continue',
-        QUIT: 'Q = title screen',
-        MUSIC: 'M = music on/off'
+        KEYS: 'Esc or P = resume, Q = title, M = music',
+        CONTROLS_BOAT: [
+            { y: 38, label: 'on the boat' },
+            { y: 58, icon: 'run', text: 'steer: arrows or A, D' },
+            { y: 86, icon: 'jump', text: 'hop: space, W or Z, over logs' },
+            { y: 112, icon: 'meow', text: 'meow: X, a beaver dives' },
+            { y: 138, label: 'tips' },
+            { y: 158, text: 'rocks are too high to hop, steer around them' },
+            { y: 178, text: 'after a crash you go on from the last buoy' }
+        ],
+        CONTROLS_BOAT_TOUCH: [
+            { y: 38, label: 'on the boat' },
+            { y: 58, icon: 'run', text: 'steer: left and right on the cross' },
+            { y: 86, icon: 'jump', text: 'hop: big button on the right, over logs' },
+            { y: 112, icon: 'meow', text: 'meow: the cat head button, a beaver dives' },
+            { y: 138, label: 'tips' },
+            { y: 158, text: 'rocks are too high to hop, steer around them' },
+            { y: 178, text: 'after a crash you go on from the last buoy' }
+        ],
+        CONTROLS_RUN: [
+            { y: 38, label: 'running from the bear' },
+            { y: 58, icon: 'run', text: 'sideways: arrows or A, D' },
+            { y: 86, icon: 'jump', text: 'jump: space, W or Z' },
+            { y: 116, label: 'tips' },
+            { y: 136, text: 'meowing will not help, the bear is not afraid' },
+            { y: 156, text: 'jump pebbles and roots, or the cat stumbles' },
+            { y: 176, text: 'run around boulders, jump over cracks' }
+        ],
+        CONTROLS_RUN_TOUCH: [
+            { y: 38, label: 'running from the bear' },
+            { y: 58, icon: 'run', text: 'sideways: left and right on the cross' },
+            { y: 86, icon: 'jump', text: 'jump: big button on the right' },
+            { y: 116, label: 'tips' },
+            { y: 136, text: 'meowing will not help, the bear is not afraid' },
+            { y: 156, text: 'jump pebbles and roots, or the cat stumbles' },
+            { y: 176, text: 'run around boulders, jump over cracks' }
+        ],
+        CONTROLS_SLED: [
+            { y: 38, label: 'on the sled' },
+            { y: 58, icon: 'run', text: 'brake: left arrow, push off: right' },
+            { y: 86, icon: 'jump', text: 'jump: space, W, Z or up' },
+            { y: 112, icon: 'meow', text: 'meow: X' },
+            { y: 138, label: 'tips' },
+            { y: 158, text: 'duck under branches with the down arrow' },
+            { y: 178, text: 'jump rocks and stumps, a bump only slows you' }
+        ],
+        CONTROLS_SLED_TOUCH: [
+            { y: 38, label: 'on the sled' },
+            { y: 58, icon: 'run', text: 'brake: cross left, push off: right' },
+            { y: 86, icon: 'jump', text: 'jump: big button or cross up' },
+            { y: 112, icon: 'meow', text: 'meow: the cat head button' },
+            { y: 138, label: 'tips' },
+            { y: 158, text: 'duck under branches with the cross down' },
+            { y: 178, text: 'jump rocks and stumps, a bump only slows you' }
+        ]
     },
     title: {
         NAME: 'Lost Cat',
@@ -323,9 +441,9 @@ const en: Texts = {
             { y: 138, label: 'abilities' },
             { y: 158, icon: 'meow', text: 'meow: X, scares enemies for a moment' },
             { y: 184, icon: 'claw', text: 'claws: c, chase an enemy out of the level' },
-            { y: 210, label: 'on the boat:', text: 'arrows steer, space hops, X meows' },
-            { y: 229, label: 'other:', text: 'pause Esc or P, music M' },
-            { y: 248, label: 'goal:', text: 'bring the cat home, collect feathers' }
+            { y: 210, boat: true, label: 'on the boat:', text: 'arrows steer, space hops, X meows' },
+            { y: 229, common: true, label: 'other:', text: 'pause Esc or P, music M' },
+            { y: 248, common: true, label: 'goal:', text: 'bring the cat home, collect feathers' }
         ],
         CONTROLS_TOUCH: [
             { y: 38, label: 'movement' },
@@ -335,9 +453,9 @@ const en: Texts = {
             { y: 138, label: 'abilities' },
             { y: 158, icon: 'meow', text: 'meow: the button with the cat head' },
             { y: 184, icon: 'claw', text: 'claws: the button with three stripes' },
-            { y: 210, label: 'on the boat:', text: 'the cross steers, jump hops, meow' },
-            { y: 229, label: 'other:', text: 'pause top right, music in settings' },
-            { y: 248, label: 'goal:', text: 'bring the cat home, collect feathers' }
+            { y: 210, boat: true, label: 'on the boat:', text: 'the cross steers, jump hops, meow' },
+            { y: 229, common: true, label: 'other:', text: 'pause top right, music in settings' },
+            { y: 248, common: true, label: 'goal:', text: 'bring the cat home, collect feathers' }
         ],
         MUSIC_ROW: 'music',
         SFX_ROW: 'sounds',

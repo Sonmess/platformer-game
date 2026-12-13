@@ -422,13 +422,147 @@ CRUMBLE_STYLES.hill = {
     C: { r: '#9a4a40', rl: '#c46a5c', rd: '#642a2a', top: '#e09a88', crack: '#2a1018', speck: '#b45c50' }
 };
 
+// ── Down the hill on a sled (level 8, M16): three bands, each with slopes ──────────────────────────────────────────────
+// Step 8: one tileset of three bands stacked (BAND_TILES apart: the snowfield on the summit, melting snow lower down, the
+// forest floor at the foot), each the whole layout (autotile block, variants, slope tiles). The map picks a band by column.
+// The light is the hill top's first light: cold blue snow, the rock slate, the forest floor dark under the needles.
+/** The snowfield: a thick snow cushion over the hill's slate (a drift hangs over the edges), sparkles and blue shadows. */
+const SNOW = {
+    name: 'Sneh na vrchu',
+    C: { s1: '#4a5274', s2: '#586088', s3: '#3e4562', s4: '#677098', crack: '#252a40', lt: '#8890b8', moss: '#4a5a72', mossD: '#3c4a62',
+        n1: '#f6faff', n2: '#e2eaf8', n3: '#c6d4ec', n4: '#9fb0d2', glint: '#ffffff', shadow: '#b4c4e2', twig: '#5a4a46',
+        pebble: '#7a7c90', pebbleL: '#a4a8bc', pebbleD: '#54566a', cave: '#171a2a' },
+    tile (pos, v)
+    {
+        const { C } = this;
+        const g = STYLES.rock.tile.call({ C: { ...C, t2: C.moss, t3: C.mossD } }, { ...pos, top: false }, v === 2 ? 0 : v);
+        if (v === 2) { blob(g, 6, 9, 2.4, 1.7, C.pebble, C.pebbleL, C.pebbleD); blob(g, 11, 12, 1.4, 1.1, C.pebble, C.pebbleL, C.pebbleD); }
+        if (pos.top) {
+            // The snow: 5-7 rows, a soft wavy lower rim, bright on top, blue in its shade.
+            for (let x = 0; x < T; x++) {
+                const depth = 5 + Math.round(1 + Math.sin((x + v * 5) * 0.55) + hash(x, 41, v) * 0.8);
+                for (let y = 0; y < depth; y++) g[y][x] = y === 0 ? C.n1 : y < 3 ? (hash(x, y, 42, v) < 0.12 ? C.shadow : C.n2) : y < depth - 1 ? C.n3 : C.n4;
+            }
+            if (v === 1) { g[1][4] = C.glint; g[2][11] = C.glint; g[1][12] = C.shadow; }
+            if (v === 2) { for (const [x, y] of [[3, 1], [4, 0], [5, 0], [6, 1], [5, 1]]) g[y][x] = C.twig; }       // a twig in the snow
+            if (v === 3) { g[0][7] = C.glint; g[2][2] = C.glint; g[3][9] = C.shadow; }
+            if (pos.left || pos.right) { const x = pos.left ? 0 : T - 1; for (let y = 0; y < 8; y++) g[y][x] = y < 6 ? C.n3 : C.n4; }
+        }
+        return g;
+    },
+    cave () { const g = blank(); for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) g[y][x] = hash(x, y, 44) < 0.08 ? '#22263a' : this.C.cave; return g; }
+};
+/** Melting snow lower down: patches of old snow on wet dark earth, the first grass tips and wet stones showing through. */
+const MELT = {
+    name: 'Topiaci sa sneh',
+    C: { soil: '#3a3040', soilD: '#2a2230', soilL: '#4a3e52', stone: '#7a7a8e', stoneL: '#a4a6ba', stoneD: '#54566a', root: '#5a4848',
+        g1: '#a6c49a', g2: '#6c946e', g3: '#4a6c58', g4: '#34504a', flower: '#e8eef8', flower2: '#c8d4ec', cave: '#1a1622',
+        n1: '#eef4fc', n2: '#d4def0', n3: '#aebcd8', wet: '#26202c', puddle: '#5a6a8e' },
+    tile (pos, v)
+    {
+        const { C } = this, g = STYLES.grass.tile.call(this, pos, v);
+        if (pos.top) {
+            // Snow patches (several px wide) over the mat; where the snow is gone, the turf is dark with wet.
+            for (let x = 0; x < T; x++) {
+                const snow = noiseAt(x + v * 7, 45) > 0.42;
+                if (snow) {
+                    const depth = 2 + Math.round(noiseAt(x + v * 7, 46) * 2);
+                    for (let y = 0; y < depth; y++) g[y][x] = y === 0 ? C.n1 : y < depth - 1 ? C.n2 : C.n3;
+                } else if (hash(x, 47, v) < 0.25) g[0][x] = C.g1;
+                g[4][x] = hash(x, 48, v) < 0.3 ? C.wet : g[4][x];
+            }
+            if (v === 3) { for (let x = 9; x < 13; x++) g[1][x] = C.puddle; }                // a little meltwater
+        }
+        return g;
+    },
+    cave () { return STYLES.grass.cave.call(this); }
+};
+/** The forest floor at the foot: needle litter and moss over dark loam, a cone, roots. Cool, before the sunrise. */
+const NEEDLES = {
+    name: 'Ihličie lesa pod kopcom',
+    C: { soil: '#30283a', soilD: '#221c2a', soilL: '#40364a', stone: '#6c6a7e', stoneL: '#9896aa', stoneD: '#4a485a', root: '#5a4440',
+        g1: '#8a6a4a', g2: '#6a4e3a', g3: '#4a382e', g4: '#342a28', flower: '#a07a50', flower2: '#5e8a5e', cave: '#16121c',
+        needle: '#a47a50', needleD: '#5a402e', moss: '#4e7a5a', mossL: '#6e9a72', cone: '#7a5236', coneL: '#a8784a' },
+    tile (pos, v)
+    {
+        const { C } = this, g = STYLES.grass.tile.call(this, { ...pos, top: false }, v);
+        if (pos.top) {
+            // The litter: 3-5 rows of brown needles crossing every way, moss cushions here and there.
+            for (let x = 0; x < T; x++) {
+                const depth = 3 + Math.floor(hash(x, 51, v) * 3);
+                for (let y = 0; y < depth; y++) g[y][x] = y === depth - 1 ? C.g4 : hash(x, y, 52, v) < 0.3 ? C.needle : hash(x, y, 53, v) < 0.5 ? C.g2 : C.g3;
+                if (noiseAt(x + v * 5, 54) > 0.62) { g[0][x] = C.mossL; g[1][x] = C.moss; }
+            }
+            for (let i = 0; i < 5; i++) {                       // single needles lying across
+                const x = Math.floor(hash(i, 55, v) * (T - 3)), y = Math.floor(hash(i, 56, v) * 2);
+                g[y][x] = C.needleD; g[y][x + 1] = C.needle; g[y + 1][x + 2] = C.needle;
+            }
+            if (v === 1) { for (const [x, y, c] of [[6, 0, C.coneL], [7, 0, C.cone], [6, 1, C.cone], [7, 1, C.coneL], [8, 1, C.cone]]) g[y][x] = c; }    // a cone
+            if (pos.left || pos.right) { const x = pos.left ? 0 : T - 1; for (let y = 0; y < 4; y++) g[y][x] = C.g3; }
+        }
+        return g;
+    },
+    cave () { return STYLES.grass.cave.call(this); }
+};
+/** Smooth noise along x in [0, 1) that repeats every tile (so neighbouring tiles join). */
+function noiseAt (x, seed)
+{
+    const cells = 4, gx = (((x % T) + T) % T) / (T / cells), x0 = Math.floor(gx), f = gx - x0;
+    const v = i => hash(((i % cells) + cells) % cells, seed);
+    const s = f * f * (3 - 2 * f);
+    return v(x0) + (v(x0 + 1) - v(x0)) * s;
+}
+STYLES.sled = { name: 'Svah na sánkovanie (sneh, topiaci sa sneh, ihličie)', slopes: true, bands: [SNOW, MELT, NEEDLES] };
+
 // ── Layout ───────────────────────────────────────────────────────────────────────────────────
 const BLOCK = { top: 36, mid: 43, bottom: 50 };       // left index of each autotile row; +1 centre, +2 right
 const CAVE = 40;
 const FIRST_VARIANT = 9 * COLS;                        // variants start on row 9
+const BAND_TILES = ROWS * COLS;                        // a banded style (the sled ride): each band a whole layout below the last
+// Slope tiles (a style with `slopes`, M16 step 2) on rows 11–12: [left, right] = the surface's depth in px below the tile's
+// top at its left and right edge (0 = the top, T = the bottom), linear between; everything under the surface is ground.
+// Down = the surface falls to the right. 1:1 is one tile, 1:2 two, 1:4 four, in the order they follow on the slope.
+const FIRST_SLOPE = 11 * COLS;
+const SLOPE_TURF_PX = 6;                               // rows of the top tile (turf and its fringe) carried down the slope
+const SLOPES = [
+    [0, 16],                                    // down 1:1
+    [0, 8], [8, 16],                            // down 1:2
+    [0, 4], [4, 8], [8, 12], [12, 16],          // down 1:4
+    [16, 0],                                    // up 1:1
+    [16, 8], [8, 0],                            // up 1:2
+    [16, 12], [12, 8], [8, 4], [4, 0]           // up 1:4
+];
+
+/**
+ * A slope tile: the style's top tile (the turf) shifted down column by column to follow the surface, the middle tile's
+ * ground under it, nothing above.
+ */
+function slopeTile (style, [left, right], seed)
+{
+    const top = style.tile({ top: true, bottom: false, left: false, right: false }, 0, seed);
+    const mid = style.tile({ top: false, bottom: false, left: false, right: false }, 0, seed);
+    const g = blank();
+    for (let x = 0; x < T; x++) {
+        const s = Math.round(left + (right - left) * (x + 0.5) / T);
+        for (let y = s; y < T; y++) g[y][x] = y - s < SLOPE_TURF_PX ? top[y - s][x] : mid[y][x];     // the turf, the ground under it
+    }
+    return g;
+}
 
 function build (style)
 {
+    if (style.bands) {
+        // One whole layout per band, BAND_TILES apart (gid + band × BAND_TILES).
+        const out = { tiles: new Map(), variants: {}, slopes: style.slopes ? {} : undefined };
+        style.bands.forEach((band, b) => {
+            const one = build({ ...band, slopes: style.slopes });
+            const at = b * BAND_TILES;
+            for (const [i, grid] of one.tiles) out.tiles.set(i + at, grid);
+            for (const [gid, list] of Object.entries(one.variants)) out.variants[Number(gid) + at] = list.map(g => g + at);
+            if (one.slopes) for (const [gid, p] of Object.entries(one.slopes)) out.slopes[Number(gid) + at] = p;
+        });
+        return { ...out, bands: style.bands.length };
+    }
     const tiles = new Map();
     for (const [rowName, start] of Object.entries(BLOCK)) {
         ['left', 'centre', 'right'].forEach((side, i) => {
@@ -446,7 +580,10 @@ function build (style)
         for (const v of [1, 2, 3]) { tiles.set(next, style.tile(pos, v, next)); gids.push(next + 1); next++; }
         variants[start + 2] = gids;          // key: gid of the plain centre tile (index start + 1, gid start + 2)
     }
-    return { tiles, variants };
+    // Slope tiles (gid = index + 1 → [left, right]).
+    const slopes = style.slopes ? {} : undefined;
+    if (style.slopes) SLOPES.forEach((profile, i) => { tiles.set(FIRST_SLOPE + i, slopeTile(style, profile, FIRST_SLOPE + i)); slopes[FIRST_SLOPE + i + 1] = profile; });
+    return { tiles, variants, slopes };
 }
 
 function png (tiles, cols = COLS, rows = ROWS)
@@ -478,9 +615,9 @@ function png (tiles, cols = COLS, rows = ROWS)
 const OUT = process.argv[2] ?? 'public/assets/own/tiles';
 mkdirSync(OUT, { recursive: true });
 for (const [key, style] of Object.entries(STYLES)) {
-    const { tiles, variants } = build(style);
-    writeFileSync(`${OUT}/${key}.png`, png(tiles));
-    writeFileSync(`${OUT}/${key}.json`, JSON.stringify({ name: style.name, variants }));
+    const { tiles, variants, slopes, bands } = build(style);
+    writeFileSync(`${OUT}/${key}.png`, png(tiles, COLS, ROWS * (bands ?? 1)));
+    writeFileSync(`${OUT}/${key}.json`, JSON.stringify({ name: style.name, variants, ...(slopes ? { slopes } : {}), ...(bands ? { bands, bandTiles: BAND_TILES } : {}) }));
     console.log(`${OUT}/${key}.png  (${style.name})`);
 }
 for (const [key, style] of Object.entries(CRUMBLE_STYLES)) {

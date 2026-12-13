@@ -570,6 +570,113 @@ function hillNear ()
     return c;
 }
 
+// ── Down the hill on a sled (level 8, M16 step 8) ──────────────────────────────────────────────
+// Under the hill top's first-light sky (the hill's `hill-sky-dawn`): snowy peaks far off with the valley below and, in it,
+// a cottage whose chimney smokes (where the cat is going), snowy slopes with spruces nearer, drifts close by. The level fades
+// the dawn's forest layers in over these toward the foot of the hill.
+
+/** A snowy spruce silhouette `h` tall on (x, foot): tiers with snow lying on their upper edges. */
+function snowyPine (c, x, foot, h, { fill, snow, trunk: bark }, seed)
+{
+    pine(c, x, foot, h, { fill, light: fill, trunk: bark });
+    const tiers = Math.max(3, Math.round(h / 7));
+    for (let k = 0; k < tiers; k++) {
+        const yy = foot - 3 - h + Math.round((k + 1) * h / tiers) - Math.round(h / tiers) + 1;
+        const half = Math.round((k + 1) / tiers * h * 0.26 * 0.6);
+        for (let dx = -half; dx <= half; dx++) if (hash(x + dx, k, seed) < 0.7) c.put(x + dx, yy, snow);
+    }
+    c.put(x, foot - 3 - h + 1, snow);
+}
+
+/** Where the cottage stands in sled-far: in view from the summit (the camera near the left end, the layer at 0.25). */
+const SLED_COTTAGE_X = 380;
+/** Far: peaks under snow (lit crests), the valley below with a dark wood, the cottage and its smoke, mist. Transparent above. */
+function sledFar ()
+{
+    const c = canvas(960);
+    // Peaks: triangles (wrapping round the width); a column's top is the highest of them there, lit on the peak's left.
+    const peaks = Array.from({ length: 11 }, (_, i) => ({ cx: i * 88 + hash(i, 301) * 50, h: 40 + hash(i, 302) * 52, w: 60 + hash(i, 303) * 50 }));
+    for (let x = 0; x < c.w; x++) {
+        let top = 196, lit = true;
+        for (const p of peaks) {
+            const d = ((x - p.cx) % c.w + c.w * 1.5) % c.w - c.w / 2;
+            if (Math.abs(d) >= p.w) continue;
+            const y = Math.round(196 - p.h * (1 - Math.abs(d) / p.w) + noise(x, 0, 8, 304, c.w) * 3);
+            if (y < top) { top = y; lit = d < 0; }
+        }
+        const snowLine = 150 + Math.round(noise(x, 0, 40, 305, c.w) * 14);
+        for (let y = top; y < H; y++) {
+            const snow = y < snowLine || y < top + 6;
+            c.put(x, y, y === top ? (lit ? '#e8ecf8' : '#b4bcdc') : snow ? (lit ? '#b8c0e0' : '#8890b8') : lit ? '#6e76a0' : '#5c6490');
+        }
+    }
+    const valley = x => 206 + Math.round(noise(x, 0, 80, 306, c.w) * 14);
+    for (let x = 0; x < c.w; x++) {
+        const top = valley(x);
+        for (let y = top; y < H; y++) c.put(x, y, y === top ? '#9aa2c8' : y < top + 6 ? '#7a82aa' : '#5a6290');
+    }
+    for (let i = 0; i < 70; i++) {                                                  // the wood in the valley
+        const x = Math.floor(hash(i, 304) * c.w);
+        if (Math.abs(x - SLED_COTTAGE_X) < 22) continue;
+        pine(c, x, valley(x) + 3, 5 + Math.floor(hash(i, 305) * 5), { fill: '#3a4266', light: '#4a5276', trunk: '#30304a' });
+    }
+    // The cottage (seen from the summit, M16 step 10): a snowy roof, a lit window, the chimney and its smoke drifting up and left.
+    const cx = SLED_COTTAGE_X, base = valley(cx) + 2;
+    for (let y = base - 7; y <= base; y++) for (let x = cx - 6; x <= cx + 6; x++) c.put(x, y, '#5a4a52');
+    for (let k = 0; k <= 8; k++) for (let x = cx - 8 + k; x <= cx + 8 - k; x++) c.put(x, base - 8 - k / 1.4, k === 0 ? '#c8d0ec' : '#eef2fc');
+    for (const [x, y] of [[cx - 3, base - 4], [cx - 2, base - 4], [cx - 3, base - 3], [cx - 2, base - 3]]) c.put(x, y, '#ffd890');
+    for (let y = base - 17; y < base - 10; y++) { c.put(cx + 4, y, '#4a3a42'); c.put(cx + 5, y, '#4a3a42'); }
+    for (let k = 0; k < 46; k++) {
+        const y = base - 19 - k, x = cx + 4.5 - k * 0.35 + Math.sin(k / 5) * 2.2, r = 1.2 + k / 18;
+        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+            if (dx * dx + dy * dy <= r * r && (x + dx + y + dy) % 2 < 1.2) c.put(x + dx, y + dy, '#d4d4e4', 0.55 * (1 - k / 46));
+        }
+    }
+    mist(c, 222, 22, '#d8daf0', 0.45, 307);
+    return c;
+}
+
+/** Nearer: rounded snowy hills, spruces loaded with snow on them. Transparent above. */
+function sledMid ()
+{
+    const c = canvas(640);
+    const crest = x => 180 + Math.round(noise(x, 0, 96, 311, c.w) * 40 + noise(x, 0, 24, 312, c.w) * 6);
+    const SHADE = ['#a4acd0', '#9aa2c8', '#9098c0', '#868eb8', '#7c84b0'];
+    for (let x = 0; x < c.w; x++) {
+        const top = crest(x), slope = crest(x + 8) - crest(x - 8);
+        for (let y = top; y < H; y++) {
+            const k = Math.min(SHADE.length - 1, Math.floor((y - top) / 14) + (slope > 4 ? 1 : 0));
+            c.put(x, y, y === top ? '#eef2fc' : y < top + 3 ? '#c4cce6' : (y * 3 + x) % 17 === 0 ? SHADE[Math.max(0, k - 1)] : SHADE[k]);
+        }
+    }
+    for (let i = 0; i < 26; i++) {
+        const x = Math.floor(hash(i, 313) * c.w);
+        snowyPine(c, x, crest(x) + 3, 16 + Math.floor(hash(i, 314) * 22), { fill: '#28384e', snow: '#dce4f4', trunk: '#221e30' }, 315 + i);
+    }
+    mist(c, 236, 30, '#e8ecf8', 0.3, 316);
+    return c;
+}
+
+/** Close by: snow drifts with dark spruce tops sticking out of them and a few bare twigs. Transparent above. */
+function sledNear ()
+{
+    const c = canvas(704);
+    for (let i = 0; i < 12; i++) {                                                   // spruces half buried, dark against the snow
+        const x = 20 + i * 58 + Math.floor(hash(i, 321) * 30);
+        snowyPine(c, x, H + 2, 34 + Math.floor(hash(i, 322) * 30), { fill: '#1c2838', snow: '#c8d2ea', trunk: '#181624' }, 323 + i);
+    }
+    const drift = x => 236 + Math.round(noise(x, 0, 88, 324, c.w) * 18 + noise(x, 0, 22, 325, c.w) * 4);
+    for (let x = 0; x < c.w; x++) {
+        const top = drift(x);
+        for (let y = top; y < H; y++) c.put(x, y, y === top ? '#e4eaf8' : y < top + 2 ? '#b8c2e0' : '#7a84aa');
+    }
+    for (let i = 0; i < 14; i++) {                                                   // twigs out of the drifts
+        const x = Math.floor(hash(i, 326) * c.w), top = drift(x), len = 5 + hash(i, 327) * 7;
+        for (let k = 0; k < len; k++) c.put(x + k * 0.3, top - k, '#3a3040');
+    }
+    return c;
+}
+
 // ── PNG ──────────────────────────────────────────────────────────────────────────────────────
 function png ({ w, data, h = H })
 {
@@ -590,7 +697,7 @@ function png ({ w, data, h = H })
 
 const OUT = process.argv[2] ?? 'public/assets/own/parallax';
 mkdirSync(OUT, { recursive: true });
-for (const [name, draw] of [['cave-back', back], ['cave-far', far], ['cave-mid', mid], ['cave-near', near], ['dusk-sky', duskSky], ['dawn-sky-night', dawnSkyNight], ['dawn-sky-day', dawnSkyDay], ['dawn-sun', dawnSun], ['night-back', nightBack], ['night-far', nightFar], ['night-mid', nightMid], ['night-near', nightNear], ['hill-sky', hillSkyNight], ['hill-sky-dawn', hillSkyDawn], ['hill-far', hillFar], ['hill-mid', hillMid], ['hill-near', hillNear]]) {
+for (const [name, draw] of [['cave-back', back], ['cave-far', far], ['cave-mid', mid], ['cave-near', near], ['dusk-sky', duskSky], ['dawn-sky-night', dawnSkyNight], ['dawn-sky-day', dawnSkyDay], ['dawn-sun', dawnSun], ['night-back', nightBack], ['night-far', nightFar], ['night-mid', nightMid], ['night-near', nightNear], ['hill-sky', hillSkyNight], ['hill-sky-dawn', hillSkyDawn], ['hill-far', hillFar], ['hill-mid', hillMid], ['hill-near', hillNear], ['sled-far', sledFar], ['sled-mid', sledMid], ['sled-near', sledNear]]) {
     const layer = draw();
     writeFileSync(`${OUT}/${name}.png`, png(layer));
     console.log(`${OUT}/${name}.png  ${layer.w}×${layer.h ?? H}`);

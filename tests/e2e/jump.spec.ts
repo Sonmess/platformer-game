@@ -6,9 +6,10 @@ const PLATEAU_TOP = 12 * TILE;
 const PLATEAU_EDGE_X = 45 * TILE;                       // first column past the plateau
 const GROUND_Y = 15 * TILE - PLAYER.HEIGHT / 2;
 const OPEN_GROUND_X = 5 * TILE;                         // flat start area
-// A high ledge: the one of the vines (cols 241-245, top at row 5), ground (row 15) below its left edge.
+// A high ledge: the one of the vines (cols 281-285, top at row 5; cols 241-245 until 40 columns were put in at col 160,
+// 2026-12-11), ground (row 15) below its left edge.
 const HIGH_TOP = 5 * TILE;
-const HIGH_EDGE_X = 241 * TILE;                         // its first column; the cat walks off it to the left
+const HIGH_EDGE_X = 281 * TILE;                         // its first column; the cat walks off it to the left
 
 
 async function settleAt (page: Page, x: number, y: number)

@@ -1,5 +1,5 @@
 import Phaser, { Scene } from 'phaser';
-import { ANIM, ASSETS, AUDIO, BIRD_PROP, BOULDER, CAVE_SIGNS, COIN, CUTSCENE, CUTSCENES, DEATH, DIALOGUE, OWL_CHASE, STORY, DEPTH, GLOW, GROUND_TILES, HAZARD, HOME, LEVEL, LEVELS, NIGHT, OWL_BOSS, PLATFORM, PLAYER, PROGRESS, SECRET, SPIDER, STALACTITE, TILE, TITLE, levelDef, levelNumber, type PlatformLevelDef, WEB, NIGHT_CUES, TOAD, OWL_STRIKE, WIND } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, BIRD_PROP, BOULDER, CAVE_SIGNS, COIN, CUTSCENE, CUTSCENES, DEATH, DIALOGUE, OWL_CHASE, STORY, DEPTH, GLOW, GROUND_TILES, HAZARD, HOME, LEVEL, LEVELS, NIGHT, OWL_BOSS, PLATFORM, PLAYER, PROGRESS, SECRET, SPIDER, STALACTITE, TILE, TITLE, levelDef, levelNumber, groundVariants, type PlatformLevelDef, WEB, NIGHT_CUES, TOAD, OWL_STRIKE, WIND, SLOPE, SLED, SLED_ART, SLED_FX, SLED_STORY, TILE_BANDS, sledArtKey } from '../config/constants';
 import { EV, events, type DeathCause } from '../core/events';
 import { bearLoudness } from '../core/bear';
 import { sectionStart } from '../core/sections';
@@ -7,7 +7,7 @@ import { clawHits, clawOutcome, type ClawSwipe } from '../core/claw';
 import { inMeowCircle, inMeowRange, type MeowWave } from '../core/meow';
 import { state, type LevelEntry } from '../core/state';
 import { browserStore, loadFound, saveFound, unlockLevel } from '../core/progress';
-import { tileVariant } from '../core/tiles';
+import { tileHash, tileVariant } from '../core/tiles';
 import { Homecoming } from '../core/homecoming';
 import { Cutscene, endOf, openingPlays, resolvePlaces, type ScriptStep } from '../core/cutscene';
 import { CaveExit } from '../entities/CaveExit';
@@ -60,15 +60,41 @@ import { OwlStrikeEntity } from '../entities/OwlStrike';
 import { WindZone, type WindZoneDef } from '../entities/Wind';
 import { Cover, placeProp } from '../entities/Props';
 import { windDir, windPush } from '../core/wind';
+import { profileOf, surfaceAt, type SlopeGrid } from '../core/slope';
+import { SLED_THING_KINDS, sledMeets, sledOutcome, surfaceKindAt, type SledSurface, type SledSurfaceKind, type SledThing } from '../core/sled';
+import { SnowCapEntity } from '../entities/SnowCap';
+import { CrosserEntity } from '../entities/Crosser';
+import { SledFx } from '../systems/SledFx';
+import type { CrosserKind } from '../core/crosser';
+
+/** A thing on the sled track, as Game keeps it: tripped (a bump, once a life) and how it is drawn (SLED_ART). */
+type SledTrackThing = SledThing & { tripped: boolean; art: Phaser.GameObjects.Image[] };
 
 export class Game extends Scene
 {
     player: Player;
     map: Phaser.Tilemaps.Tilemap;
+    /** The sled ride's ground as a surface (M16 step 2, src/core/slope.ts); null in every other level. */
+    slopeGrid: SlopeGrid | null = null;
+    /** The sled ride's things on the track (step 4): jump the rocks, stumps and logs, duck under branches; bumps trip. */
+    sledThings: SledTrackThing[] = [];
+    /** M16 step 6: the track's other surfaces and the snow caps over it. */
+    sledSurfaces: SledSurface[] = [];
+    snowCaps: SnowCapEntity[] = [];
+    /** M16 step 7: animals crossing the sled track. */
+    crossers: CrosserEntity[] = [];
     private controls: Input;
     private cameraRig: CameraRig;
     parallax: Parallax;
     effects: Effects;
+    /** The sled ride's snow (M16 step 8): spray, bursts, the track, glints; null elsewhere. */
+    sledFx: SledFx | null = null;
+    /** px the sled has run on the ground since its last swish (SLED.SOUND). */
+    private swishPx = 0;
+    /** The sled ride's story (M16 step 10): the old sled standing without the cat (before the opening's board, after the
+     *  stop in the leaves), and whether the cat is pushing it. */
+    parkedSled: Phaser.GameObjects.Image | null = null;
+    private sledPushing = false;
     checkpoints: Checkpoint[] = [];
     enemies: Enemy[] = [];
     platforms: MovingPlatform[] = [];
@@ -172,6 +198,7 @@ export class Game extends Scene
         this.entry = data?.entry ?? 'new';
         this.skipOpening = data?.skipOpening ?? false;      // "?play": straight into the game
         this.startSection = data?.section ?? 0;
+        this.swishPx = 0;
         state.enter(this.entry);
         const def = levelDef(this.level);
         if (def.kind !== 'platform') throw new Error(`level ${this.level} is not a platformer level: start it with levelScene()`);
@@ -194,11 +221,19 @@ export class Game extends Scene
         const platformPrefix = platformTexturePrefix(def.map), crumblePrefix = crumbleTexturePrefix(def.map);
         bakePlatformTextures(this.textures, def.tiles.key, platformPrefix);
         bakeCrumbleTextures(this.textures, def.crumble.key, crumblePrefix);
-        this.map.createLayer(LEVEL.DECOR_LAYER, tileset);
+        // A map may leave the decor layer out (the sled ride's, M16: a wide, tall map of zeros would weigh ~300 KB).
+        if (this.map.getLayerIndex(LEVEL.DECOR_LAYER) !== null) this.map.createLayer(LEVEL.DECOR_LAYER, tileset);
         const ground = this.map.createLayer(LEVEL.GROUND_LAYER, tileset) as Phaser.Tilemaps.TilemapLayer;
         ground.setCollisionByProperty({ collides: true });
         // Variety: swap plain tiles for their variants (after the collision setup; a tile keeps its collision flags).
-        ground.forEachTile(t => { t.index = tileVariant(t.index, t.x, t.y, GROUND_TILES.VARIANTS, GROUND_TILES.PLAIN_SHARE); });
+        const variants = groundVariants(def);
+        ground.forEachTile(t => { t.index = tileVariant(t.index, t.x, t.y, variants, GROUND_TILES.PLAIN_SHARE); });
+        // The sled ride (M16 step 2): the ground as a surface. Slope tiles by their profile, any other colliding tile flat
+        // at its top; a tile a secret room made passable (no collision) is air. Read live, so a secret counts as it is now.
+        this.slopeGrid = def.sled ? {
+            tile: TILE, cols: this.map.width, rows: this.map.height,
+            profileAt: (c, r) => { const t = ground.getTileAt(c, r); return t && t.collides ? profileOf(t.index, SLOPE.PROFILES) : null; }
+        } : null;
 
         const { widthInPixels: w, heightInPixels: h } = this.map;
         this.physics.world.setBounds(0, 0, w, h);
@@ -240,9 +275,26 @@ export class Game extends Scene
         const start = startAt ?? { x: spawn.x!, y: spawn.y! };
         this.player = new Player(this, start.x, start.y - PLAYER.HEIGHT / 2);
         this.player.climbables = this.climbables;
+        // The sled ride's other surfaces and snow caps (M16 step 6).
+        this.sledSurfaces = this.objectsOfType(LEVEL.SURFACE_TYPE).map(o => ({ ...rect(o),
+            kind: ((o.properties ?? []) as { name: string; value: unknown }[]).find(p => p.name === LEVEL.SURFACE_KIND_PROPERTY)!.value as SledSurfaceKind }))
+            .map(z => ({ kind: z.kind, left: z.x, right: z.x + z.width, top: z.y, bottom: z.y + z.height }));
+        const openingNow = !!this.def.opening && !this.skipOpening && openingPlays(this.def.opening, this.entry);
+        // The sled ride: on the sled from the start (M16); while its opening plays on foot, the old sled standing by (step 10).
+        this.parkedSled = null;
+        this.sledPushing = false;
+        if (this.slopeGrid && !openingNow) this.player.board(this.slopeGrid, this.sledSurfaces);
+        const parked = this.slopeGrid && openingNow ? this.objectsOfType(LEVEL.PLACE_TYPE).find(o => o.name === SLED_STORY.PARKED_PLACE) : undefined;
+        if (parked) this.parkSled(parked.x!, surfaceAt(this.slopeGrid!, parked.x!, parked.y! - TILE) ?? parked.y!);
+        if (this.slopeGrid) this.drawSurfaces(this.slopeGrid);
+        this.setSnowCaps(this.objectsOfType(LEVEL.SNOW_CAP_TYPE).map(o => ({ x: o.x!, y: o.y! })));
+        this.setCrossers(this.objectsOfType(LEVEL.CROSSER_TYPE).map(o => ({ x: o.x!, y: o.y!,
+            kind: ((o.properties ?? []) as { name: string; value: unknown }[]).find(p => p.name === LEVEL.CROSSER_KIND_PROPERTY)!.value as CrosserKind })));
+        this.setSledThings(SLED_THING_KINDS.flatMap(kind => this.objectsOfType(LEVEL.SLED_THING_TYPES[kind])
+            .map(o => ({ kind, x: o.x!, y: o.y!, width: o.width!, height: o.height! }))));
         this.boulders = this.objectsOfType(LEVEL.BOULDER_TYPE).map(o => new Boulder(this, rect(o),
             ((o.properties ?? []) as { name: string; value: unknown }[]).find(p => p.name === BOULDER.LOOK_PROPERTY)?.value as string | undefined));
-        this.physics.add.collider(this.player, ground);
+        this.physics.add.collider(this.player, ground, undefined, () => !this.player.sled);     // a sled rides the slopes' profiles
         this.physics.add.collider(this.player, this.boulders.map(b => b.zone));
         this.platforms = this.objectsOfType(LEVEL.PLATFORM_TYPE).map(o => new MovingPlatform(this, { x: o.x!, y: o.y!, width: o.width!, height: o.height! },
             (o.properties as { name: string; value: number }[] | undefined)?.find(p => p.name === PLATFORM.TILES_PROPERTY)?.value ?? PLATFORM.DEFAULT_TILES, platformPrefix));
@@ -270,7 +322,6 @@ export class Game extends Scene
         this.places = { [CUTSCENE.PLACE]: spawn.x!, ...(goal ? { goal: goal.x + goal.width / 2 } : {}) };
         for (const o of this.objectsOfType(LEVEL.PLACE_TYPE)) this.places[o.name] = o.x!;
         this.glints = this.objectsOfType(LEVEL.GLINT_TYPE).map(o => ({ x: o.x!, y: o.y! }));
-        const openingNow = !!this.def.opening && !this.skipOpening && openingPlays(this.def.opening, this.entry);
         // M15 step 9: a bird that waits flies off to its `next` (that one is there only from then on), or `down`.
         const birdObjects = this.objectsOfType(LEVEL.BIRD_TYPE);
         const propOf = (o: Phaser.Types.Tilemaps.TiledObject, name: string) =>
@@ -393,6 +444,7 @@ export class Game extends Scene
         const onMeow = (wave: MeowWave) => {
             this.enemies.forEach(e => { if (!e.gone && (e.hearsAround ? inMeowCircle : inMeowRange)(wave, e.body.center)) e.scare(); });
             this.owlStrike?.scare();        // the hill's owl hears it from anywhere (only while it warns or aims)
+            for (const animal of this.crossers) if (animal.life.hears(wave, wave.dir)) animal.leave(true);     // the sled ride (M16)
             if (this.firefly?.logic.flash()) {
                 const at = { x: this.firefly.logic.x, y: this.firefly.logic.y };
                 events.emit(EV.FIREFLY_FLASH, at);
@@ -403,22 +455,30 @@ export class Game extends Scene
         events.on(EV.PLAYER_MEOW, onMeow);
         events.on(EV.PLAYER_CLAW, this.onClaw, this);
         events.on(EV.CUTSCENE_CUE, this.onNightCue, this);
+        events.on(EV.CUTSCENE_CUE, this.onSledCue, this);
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
             events.off(EV.PLAYER_MEOW, onMeow);
             events.off(EV.PLAYER_CLAW, this.onClaw, this);
             events.off(EV.CUTSCENE_CUE, this.onNightCue, this);
+            events.off(EV.CUTSCENE_CUE, this.onSledCue, this);
         });
 
         // Juice and sound only listen to events; the game plays the same without them.
         new SoundEffects(this);
         this.effects = new Effects(this, this.player);
+        this.sledFx = this.slopeGrid ? new SledFx(this, this.player, {
+            surfaceAt: (x, fromY) => surfaceAt(this.slopeGrid!, x, fromY),
+            snowAt: (x, y) => this.snowAt(x, y)
+        }) : null;
         this.controls = new Input(this);
         music.start(this, def.music);     // crossfades when the level's track differs
         // A tall level (M15): the layers sink as the camera climbs, and its dawn follows the height.
         const maxScrollY = h - this.cameras.main.height;
         if (def.tall) this.parallax.setVerticalRange(maxScrollY);
-        if (def.sun || def.parallax.some(l => l.tintTo !== undefined || l.fadeIn)) {
-            this.parallax.setProgressRange(def.tall ? maxScrollY : w - this.cameras.main.width, def.tall ? 'y' : 'x');
+        if (def.sun || def.parallax.some(l => l.tintTo !== undefined || l.fadeIn || l.fade)) {
+            // A tall level's light follows the climb; the sled ride (tall too, M16) goes right and down: it follows the ride.
+            const byHeight = def.tall && !def.sled;
+            this.parallax.setProgressRange(byHeight ? maxScrollY : w - this.cameras.main.width, byHeight ? 'y' : 'x');
         }
         this.cameraRig = new CameraRig(this.cameras.main, this.player, { width: w, height: h }, def.tall);
         this.cameraRig.snap();     // the camera survives scene restarts; never start from the old scroll
@@ -491,7 +551,7 @@ export class Game extends Scene
         const sprite = this.player.sprite;
         this.snore.update(delta, this.player.pose === ANIM.CAT_SLEEP ? { x: sprite.x, y: sprite.y, flip: sprite.flipX } : null);
         if (input.pausePressed || takePauseRequest()) {        // the pause key, or the phone turned upright
-            this.scene.launch('Pause');
+            this.scene.launch('Pause', { level: 'Game' });
             this.scene.pause();     // freezes physics, timers, tweens, animations and particles
             this.scene.pause('Hud');    // the meow refill bar runs on the Hud's clock
             return;
@@ -507,8 +567,11 @@ export class Game extends Scene
         } else {
             this.player.update(input, delta);
             if (this.player.body.top > this.map.heightInPixels + HAZARD.FALL_MARGIN) this.killPlayer('pit');
+            if (this.player.sled) this.updateSledThings(delta);
             this.cameraRig.update(delta);
         }
+        this.sledFx?.update(delta);
+        if (this.sledPushing && this.parkedSled) this.parkedSled.x = Math.max(this.parkedSled.x, Math.round(this.player.body.center.x + SLED_STORY.PUSH_DX));
         for (const crumble of this.crumbles) crumble.update(delta);
         const playerBounds = this.player.getBounds();
         for (const s of this.stalactites) s.update(delta, playerBounds);
@@ -1000,6 +1063,35 @@ export class Game extends Scene
         }
     }
 
+    /** The sled ride's story cues (M16 step 10): push the old sled, get on it at the spawn, stop dead in the leaves. */
+    private onSledCue ({ cue, skipped }: { cue: string; skipped: boolean }): void
+    {
+        const C = SLED_STORY.CUE, grid = this.slopeGrid;
+        if (!grid) return;
+        if (cue === C.PUSH) this.sledPushing = !skipped;
+        else if (cue === C.BOARD && !this.player.sled) {
+            this.sledPushing = false;
+            this.parkedSled?.destroy();
+            this.parkedSled = null;
+            const x = this.places[CUTSCENE.PLACE], feet = surfaceAt(grid, x, this.player.body.bottom - CUTSCENE.SKIP_SCAN_TILES * TILE) ?? this.player.body.bottom;
+            this.player.teleport(x, feet - PLAYER.HEIGHT / 2);
+            this.player.board(grid, this.sledSurfaces);
+        } else if (cue === C.STOP && this.player.sled) {
+            const { x, y } = this.player.sled;
+            this.parkSled(x, y);
+            this.player.dismount();
+            events.emit(EV.SLED_STOP, { x, y });
+        }
+    }
+
+    /** The old sled standing on its own at (x, y = the runners' bottom), behind the cat. */
+    private parkSled (x: number, y: number): void
+    {
+        this.parkedSled?.destroy();
+        this.parkedSled = this.add.image(Math.round(x), Math.round(y), sledArtKey(SLED_ART.SLED)).setOrigin(0.5, 1)
+            .setDepth(DEPTH.PLAYER - SLED_STORY.PARKED_DEPTH_BELOW_CAT);
+    }
+
     /** The tongue of a `toad-lick` cue caught the firefly: dark until `firefly-wake` (kept through deaths). */
     private stunFirefly (): void
     {
@@ -1070,6 +1162,121 @@ export class Game extends Scene
         return { x: this.player.x, y: this.player.y + NIGHT.CAT_LIGHT.OFFSET_Y, radius: NIGHT.CAT_LIGHT.RADIUS_PX };
     }
 
+    /** The things on the sled track instead of the map's (the level's own at the start; specs put their own). */
+    setSledThings (things: SledThing[]): void
+    {
+        this.sledThings.forEach(t => t.art.forEach(a => a.destroy()));
+        this.sledThings = things.map(t => ({ ...t, tripped: false, art: this.drawSledThing(t) }));
+    }
+
+    /**
+     * A thing on the track (SLED_ART): standing on its rectangle's bottom, centred, behind the cat; a branch is a bough in
+     * front of the cat at the rectangle's bottom, its spruce behind the track.
+     */
+    private drawSledThing (t: SledThing): Phaser.GameObjects.Image[]
+    {
+        const cx = t.x + t.width / 2, bottom = t.y + t.height;
+        if (t.kind !== 'branch') return [this.add.image(cx, bottom, sledArtKey(SLED_ART.THINGS[t.kind])).setOrigin(0.5, 1).setDepth(DEPTH.PLATFORMS)];
+        const ground = this.slopeGrid ? surfaceAt(this.slopeGrid, cx, bottom) ?? bottom : bottom;
+        return [
+            this.add.image(cx + SLED_ART.BRANCH_TREE_DX, ground, sledArtKey(SLED_ART.BRANCH_TREE)).setOrigin(0.5, 1).setDepth(DEPTH.TREASURE),
+            this.add.image(cx, bottom + SLED_ART.BRANCH_DROP_PX, sledArtKey(SLED_ART.THINGS.branch)).setOrigin(0.5, 1).setDepth(DEPTH.FOREGROUND)
+        ];
+    }
+
+    /** Surfaces instead of the map's (specs put their own; drawn only for the map's). */
+    setSledSurfaces (zones: SledSurface[]): void
+    {
+        this.sledSurfaces = zones;
+        const sled = this.player.sled;
+        if (sled) { sled.surfaces = zones; sled.surface = surfaceKindAt(zones, sled.x, sled.y); }
+    }
+
+    /** Snow caps instead of the map's (specs put their own): each falls to the track below its point. */
+    setSnowCaps (caps: { x: number; y: number }[]): void
+    {
+        this.snowCaps.forEach(c => c.destroy());
+        const bottom = this.map.heightInPixels;
+        this.snowCaps = caps.map(c => new SnowCapEntity(this, c.x, c.y,
+            (this.slopeGrid ? surfaceAt(this.slopeGrid, c.x, c.y) ?? bottom : bottom) - c.y));
+    }
+
+    /** Whether the ground at (x, y) (its top, or just under it) is snow: the snowfield or melting snow band of the tiles. */
+    snowAt (x: number, y: number): boolean
+    {
+        const tile = this.map.getTileAtWorldXY(x, y + 1, false, undefined, LEVEL.GROUND_LAYER) ?? this.map.getTileAtWorldXY(x, y - 1, false, undefined, LEVEL.GROUND_LAYER);
+        return tile !== null && Math.floor((tile.index - 1) / TILE_BANDS.TILES) < SLED_FX.SNOW_BANDS;
+    }
+
+    /** Animals crossing the track instead of the map's (specs put their own): each stands on the ground under its point. */
+    setCrossers (crossers: { kind: CrosserKind; x: number; y: number }[]): void
+    {
+        this.crossers.forEach(c => c.destroy());
+        this.crossers = crossers.map(c => new CrosserEntity(this, c.kind, c.x,
+            this.slopeGrid ? surfaceAt(this.slopeGrid, c.x, c.y - TILE) ?? c.y : c.y));
+    }
+
+    /** The other surfaces (SLED.SURFACE_LOOK): a ragged band along the ground, column by column (the same every start). */
+    private drawSurfaces (grid: SlopeGrid): void
+    {
+        const g = this.add.graphics().setDepth(DEPTH.PLATFORMS);
+        for (const z of this.sledSurfaces) {
+            const L = SLED.SURFACE_LOOK[z.kind];
+            for (let x = Math.floor(z.left); x < z.right; x++) {
+                const y = surfaceAt(grid, x + 0.5, z.top);
+                if (y === null || y > z.bottom) continue;
+                const top = Math.round(y), r = tileHash(x, top);
+                const up = r < L.SPARSE ? Math.round(L.UP * tileHash(top, x)) : 0;
+                g.fillStyle(L.COLOR, L.ALPHA).fillRect(x, top - up, 1, up + L.DOWN);
+                if (tileHash(x * 7, top * 3) < L.GLINT) g.fillStyle(L.LIGHT, L.ALPHA).fillRect(x, top - up, 1, 1);
+            }
+        }
+    }
+
+    /** The sled against a wall, the things on the track and the snow caps: a bump or snow trips it, anything else is a crash. */
+    private updateSledThings (delta: number): void
+    {
+        const sled = this.player.sled!;
+        if (sled.onGround && sled.speed > SLED.SOUND.QUIET_SPEED) {
+            this.swishPx += sled.speed * delta / 1000;
+            if (this.swishPx >= SLED.SOUND.EVERY_PX) {
+                this.swishPx %= SLED.SOUND.EVERY_PX;
+                events.emit(EV.SLED_SWISH, { x: sled.x, y: sled.y, speed: sled.speed, snow: this.snowAt(sled.x, sled.y) });
+            }
+        }
+        const box = sled.box(SLED.BOX);
+        for (const cap of this.snowCaps) {
+            if (cap.update(delta / 1000, box, sled.vx, sled.coastAx, !this.player.invulnerable)) {
+                sled.stumble();
+                events.emit(EV.SLED_STUMBLE, { x: sled.x, y: sled.y, kind: 'snow' });
+            }
+        }
+        for (const animal of this.crossers) {
+            animal.update(delta / 1000, box.right, sled.vx);
+            if (!animal.hits(box, SLED.THING_INSET_PX)) continue;
+            animal.leave(false);            // it is not hurt: it leaps away (and the cat falls, unless it blinks)
+            this.crashSled(animal.life.kind);
+            if (this.player.dying || !this.player.sled) return;
+        }
+        if (sled.wallImpact > SLED.CRASH_SPEED) this.crashSled('wall');
+        for (const thing of sledMeets(sled.box(SLED.BOX), this.sledThings, SLED.THING_INSET_PX, t => t.tripped)) {
+            if (this.player.dying || !this.player.sled) return;
+            if (sledOutcome(thing.kind) === 'stumble') {
+                thing.tripped = true;
+                sled.stumble();
+                events.emit(EV.SLED_STUMBLE, { x: sled.x, y: sled.y, kind: thing.kind });
+            } else this.crashSled(thing.kind);
+        }
+    }
+
+    /** A crash on the sled: a big cat shrinks (and rides on through, blinking), a small one loses a life. */
+    private crashSled (kind: string): void
+    {
+        if (this.player.invulnerable || this.player.dying) return;
+        events.emit(EV.SLED_CRASH, { x: this.player.x, y: this.player.y, kind });
+        this.killPlayer('crash');
+    }
+
     private killPlayer (cause: DeathCause): void
     {
         // Already down (several hazards in one step count once), or just respawned (a pit still counts). Home: safe.
@@ -1094,6 +1301,10 @@ export class Game extends Scene
     {
         const { x, y } = state.checkpoint;
         this.player.respawn(x, y);
+        if (this.slopeGrid) this.player.board(this.slopeGrid, this.sledSurfaces);     // back on the sled, at rest at the checkpoint
+        this.sledThings.forEach(t => { t.tripped = false; });
+        this.snowCaps.forEach(c => c.reset());
+        this.crossers.forEach(c => c.reset());      // back where they waited
         this.firefly?.logic.snapTo(this.catView());
         this.toads.forEach(t => t.reset());     // unlike the others, a toad driven off is back after a death
         this.spiders.forEach(s => s.reset());   // hanging again (one driven off stays gone)

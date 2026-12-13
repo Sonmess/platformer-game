@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CAVE_SIGNS, DEPTH, HILL } from '../config/constants';
+import { CAVE_SIGNS, DEPTH, HILL, SLED_ART, sledArtKey } from '../config/constants';
 
 /** The texture key of a prop: the hill's / the spruce (`node tools/hill.mjs`), the cave's bear signs (`node tools/exit.mjs`). */
 export const propKey = (name: string): string => HILL.KEY_PREFIX + name;
@@ -10,9 +10,10 @@ export const propKey = (name: string): string => HILL.KEY_PREFIX + name;
  */
 export function placeProp (scene: Phaser.Scene, o: Phaser.Types.Tilemaps.TiledObject): Phaser.GameObjects.Image | null
 {
-    if (!HILL.PROPS.includes(o.name) && !CAVE_SIGNS.PROPS.includes(o.name)) return null;     // the cave's bear signs too (2026-12-11)
+    const sled = SLED_ART.PROPS.includes(o.name);     // the sled ride's signpost and leaves (M16 step 10)
+    if (!sled && !HILL.PROPS.includes(o.name) && !CAVE_SIGNS.PROPS.includes(o.name)) return null;     // the cave's bear signs too (2026-12-11)
     const front = ((o.properties ?? []) as { name: string; value: unknown }[]).some(p => p.name === HILL.FRONT_PROPERTY && p.value === true);
-    return scene.add.image(o.x!, o.y!, propKey(o.name)).setOrigin(0.5, 1).setDepth(front ? DEPTH.FOREGROUND : DEPTH.CLIMBABLES);
+    return scene.add.image(o.x!, o.y!, sled ? sledArtKey(o.name) : propKey(o.name)).setOrigin(0.5, 1).setDepth(front ? DEPTH.FOREGROUND : DEPTH.CLIMBABLES);
 }
 
 /**

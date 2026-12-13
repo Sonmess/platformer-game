@@ -47,8 +47,8 @@ describe('the first light follows the height (M15)', () => {
         expect(heightProgress(100, 0)).toBe(0);
     });
 
-    it('only the hill is tall; its top\'s sky is the dawn\'s, its layers lit at the top and dark at the foot', () => {
-        expect(LEVELS.filter(l => l.kind === 'platform' && l.tall).map(l => l.id)).toEqual(['hill']);
+    it('only the hill and the sled ride (M16, going down) are tall; the hill\'s top sky is the dawn\'s, its layers lit at the top and dark at the foot', () => {
+        expect(LEVELS.filter(l => l.kind === 'platform' && l.tall).map(l => l.id)).toEqual(['hill', 'sled']);
         const hill = levelDef(levelOf('hill')), dawn = levelDef(levelOf('dawn'));
         if (hill.kind !== 'platform' || dawn.kind !== 'platform') throw new Error('platform levels');
         expect(hill.skyColorTo).toBe(dawn.skyColor);

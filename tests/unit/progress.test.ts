@@ -96,10 +96,11 @@ describe('a level put in between (M13)', () => {
         expect(migrateUnlocked(null, KEY, 'order', INSERTED)).toBe(1);
     });
 
-    it('the level list says where the bear, the night and the hill came in, and clearing the progress keeps the version', () => {
+    it('the level list says where the bear, the night, the hill and the sled ride came in, and clearing the progress keeps the version', () => {
         expect(PROGRESS.INSERTED).toContainEqual({ version: 2, at: levelOf('bear') });
         expect(PROGRESS.INSERTED).toContainEqual({ version: 3, at: levelOf('night') });
         expect(PROGRESS.INSERTED).toContainEqual({ version: 4, at: levelOf('hill') });
+        expect(PROGRESS.INSERTED).toContainEqual({ version: 5, at: levelOf('sled') });
         expect(PROGRESS.ORDER_KEY).not.toBe(PROGRESS.STORAGE_KEY);
     });
 
@@ -115,14 +116,21 @@ describe('a level put in between (M13)', () => {
 
     it('M15: a save from the seven levels (version 3) keeps its level, and the hill comes in before the dawn', () => {
         const v3 = (n: number) => { const s = memory({ [KEY]: String(n), order: '3' }); migrateUnlocked(s, KEY, 'order', PROGRESS.INSERTED); return s.data; };
-        expect(v3(levelOf('night'))).toEqual({ [KEY]: String(levelOf('night')), order: '4' });
-        expect(v3(6)).toEqual({ [KEY]: String(levelOf('river')), order: '4' });                      // had the river: still the river (6)
-        expect(v3(7)).toEqual({ [KEY]: String(levelOf('dawn')), order: '4' });                       // had the dawn (7): still the dawn (8)
-        expect(LAST).toBe('4');
+        expect(v3(levelOf('night'))).toEqual({ [KEY]: String(levelOf('night')), order: LAST });
+        expect(v3(6)).toEqual({ [KEY]: String(levelOf('river')), order: LAST });                     // had the river: still the river (6)
+        expect(v3(7)).toEqual({ [KEY]: String(levelOf('dawn')), order: LAST });                      // had the dawn (7): still the dawn (9 since M16)
+    });
+
+    it('M16: a save from the eight levels (version 4) keeps its level, and the sled ride comes in before the dawn', () => {
+        const v4 = (n: number) => { const s = memory({ [KEY]: String(n), order: '4' }); migrateUnlocked(s, KEY, 'order', PROGRESS.INSERTED); return s.data; };
+        expect(v4(levelOf('river'))).toEqual({ [KEY]: String(levelOf('river')), order: '5' });
+        expect(v4(7)).toEqual({ [KEY]: String(levelOf('hill')), order: '5' });                      // had the hill (7): still the hill
+        expect(v4(8)).toEqual({ [KEY]: String(levelOf('dawn')), order: '5' });                      // had the dawn (8): still the dawn (9)
+        expect(LAST).toBe('5');
     });
 });
 
-describe('level ids (M13, M14, M15)', () => {
+describe('level ids (M13, M14, M15, M16)', () => {
     it('LEVELS lists the levels in LEVEL_ORDER, each id once', () => {
         expect(LEVELS.map(l => l.id)).toEqual([...LEVEL_ORDER]);
         expect(new Set(LEVEL_ORDER).size).toBe(LEVEL_ORDER.length);
@@ -133,7 +141,7 @@ describe('level ids (M13, M14, M15)', () => {
         expect(levelDef(levelOf('bear')).kind).toBe('chase');
         expect(levelScene(levelOf('bear'))).toBe('Chase');
         expect(levelScene(levelOf('river'))).toBe('River');
-        expect([levelOf('dusk'), levelOf('night'), levelOf('river'), levelOf('hill'), levelOf('dawn')]).toEqual([4, 5, 6, 7, 8]);
+        expect([levelOf('dusk'), levelOf('night'), levelOf('river'), levelOf('hill'), levelOf('sled'), levelOf('dawn')]).toEqual([4, 5, 6, 7, 8, 9]);
     });
 
     it('the night in the deep woods is level 5, a platform level with its own map, between the dusk forest and the river', () => {
@@ -152,5 +160,15 @@ describe('level ids (M13, M14, M15)', () => {
         expect(hill.kind === 'platform' && hill.map).toBe('hill');
         expect(LEVEL_ORDER.indexOf('hill')).toBe(LEVEL_ORDER.indexOf('river') + 1);
         expect(LEVEL_ORDER.at(-1)).toBe('dawn');
+    });
+
+    it('the sled ride is level 8, a platform level with its own map, between the hill and the dawn (M16)', () => {
+        const sled = levelDef(levelOf('sled'));
+        expect(levelOf('sled')).toBe(8);
+        expect(sled.kind).toBe('platform');
+        expect(levelScene(levelOf('sled'))).toBe('Game');
+        expect(sled.kind === 'platform' && sled.map).toBe('sled');
+        expect(LEVEL_ORDER.indexOf('sled')).toBe(LEVEL_ORDER.indexOf('hill') + 1);
+        expect(LEVEL_ORDER.indexOf('dawn')).toBe(LEVEL_ORDER.indexOf('sled') + 1);
     });
 });

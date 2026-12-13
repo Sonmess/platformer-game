@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CHASE, CUTSCENES, DEPTH, GAME, NIGHT, PROGRESS, RIVER, levelDef } from './config/constants';
+import { CHASE, CUTSCENES, DEPTH, GAME, NIGHT, PROGRESS, RIVER, TILE, levelDef } from './config/constants';
 import { browserStore, loadFound } from './core/progress';
 import { state } from './core/state';
 import type { Game } from './scenes/Game';
@@ -12,6 +12,7 @@ import type { LevelComplete } from './scenes/LevelComplete';
 import type { Ending } from './scenes/Ending';
 import type { Story } from './scenes/Story';
 import type { Title } from './scenes/Title';
+import type { Pause } from './scenes/Pause';
 import type { Touch } from './scenes/Touch';
 import { EV, events } from './core/events';
 import type { CutStep } from './core/cutscene';
@@ -26,6 +27,7 @@ import { fullscreenRequests, isPortrait } from './systems/orientation';
 import { music } from './systems/Music';
 import type { ClawSwipe } from './core/claw';
 import { driftSpeed } from './core/river';
+import { slopeAt, surfaceAt } from './core/slope';
 import type { MeowWave } from './core/meow';
 import { virtualKeys, type VirtualKey } from './systems/Input';
 import { audioLoad } from './systems/audioTrim';
@@ -57,7 +59,29 @@ export interface GameState {
     } | null;
     level: { width: number; height: number } | null;
     /** `leadY`: px the view centres above the cat (a tall level leads up and down, M15; 0 elsewhere). */
-    camera: { scrollX: number; scrollY: number; width: number; height: number; leadY: number } | null;
+    camera: { scrollX: number; scrollY: number; width: number; height: number; leadY: number; leadX: number } | null;
+    /** The sled ride's story (M16 step 10): the old sled standing without the cat (its runners' bottom centre; before the
+     *  opening's board, after the stop in the leaves), null otherwise. */
+    parkedSled: { x: number; y: number } | null;
+    /** The sled ride (M16 step 3): the sled under the cat (feet x, y; speed along the ground, velocity, the ground's angle and
+     *  the drawing's tilt in radians; `surface` = the ground's y under it, null over a pit); null when the cat is on its paws. */
+    sled: { x: number; y: number; speed: number; vx: number; vy: number; angle: number; tilt: number; onGround: boolean; braking: boolean; pushing: boolean; walled: boolean; surface: number | null;
+        /** Step 4: lying low (↓), wobbling after a bump (ms left), the things on the track (`tripped` = a bump done this life). */
+        ducking: boolean; stumbleMs: number; things: { kind: string; x: number; y: number; width: number; height: number; tripped: boolean }[];
+        /** Step 6: the surface under it (null = snow; kept in the air), the stretches of other surfaces, the snow caps
+         *  (`y` = the bottom of the snow on the branch, `fallPx` to the track, `landsAfterS` from the shake's start). */
+        surfaceKind: string | null; surfaces: { kind: string; left: number; right: number; top: number; bottom: number }[];
+        snowCaps: { x: number; y: number; phase: string; dropPx: number; fallPx: number; landsAfterS: number }[];
+        /** Step 7: animals crossing the track (`y` = the ground under it; `scared` = sent off by a meow, false = bumped). */
+        crossers: { kind: string; x: number; y: number; phase: string; scared: boolean | null }[];
+        /** Step 8: the look — the cat's animation, snow under the sled, the track's points (`stretches` = runs without a
+         *  gap), live snow particles (spray, bursts, glints). */
+        look: { anim: string | null; snow: boolean; trail: number; stretches: number; particles: number };
+        log: { boards: number; takeoffs: number; lands: number; hardLands: number; brakes: number; jumps: number; ducks: number; stumbles: number; crashes: number;
+            /** Step 6: every surface entered (null = snow), snow caps set off / dropped / landed, snow hits on the cat. */
+            surfaces: (string | null)[]; capShakes: number; capDrops: number; capLands: number; snowHits: number;
+            /** Step 7: animals that ran out onto the track, and that left it (scared by a meow / bumped). */
+            crosserEnters: number; crosserScared: number; crosserBumped: number } } | null;
     deaths: number;
     /** Lives left (9 at the start of a run, game over at 0). */
     lives: number;
@@ -165,6 +189,12 @@ export interface GameState {
     sfx: string[];
     /** The level is frozen under the pause overlay. */
     paused: boolean;
+    /**
+     * The pause menu (2026-12-12) while it is open: the screen shown (menu / controls / settings), the chosen item, the
+     * chosen Settings row, the kind of level paused (platform / boat / run: which keys Controls lists), and the open
+     * screen's text lines.
+     */
+    pause: { screen: string; item: string; settingsRow: string; kind: string; screenLines: string[] } | null;
     /**
      * While the title screen is shown: background scroll (px), the blinking pointer at the chosen item, the levels
      * unlocked / chosen, and the menu (M8): the screen shown and the chosen item.
@@ -334,6 +364,16 @@ export interface GameTestApi {
     setOwlSky(zones: { x: number; y: number; width: number; height: number }[]): void;
     /** Gusts blow in these zones instead of the map's (Game, until it restarts; M15 step 7). */
     setWinds(zones: { x: number; y: number; width: number; height: number; dir: 1 | -1; power: number; offsetMs?: number }[]): void;
+    /** The sled ride's ground under `x` (M16 step 2): the first surface at or below `fromY` and its angle (radians,
+     *  positive downhill to the right); null over a pit or in a level without slopes. */
+    surfaceAt(x: number, fromY?: number): { y: number; angle: number } | null;
+    /** These things on the sled track instead of the map's (Game, until it restarts; M16 step 4). */
+    setSledThings(things: { kind: 'rock' | 'stump' | 'log' | 'branch' | 'bump'; x: number; y: number; width: number; height: number }[]): void;
+    /** These surfaces and snow caps instead of the map's (Game, until it restarts; M16 step 6). */
+    setSledSurfaces(zones: { kind: 'ice' | 'powder' | 'grass' | 'needles' | 'mud'; left: number; right: number; top: number; bottom: number }[]): void;
+    setSnowCaps(caps: { x: number; y: number }[]): void;
+    /** These animals crossing the track instead of the map's (Game, until it restarts; M16 step 7). */
+    setCrossers(crossers: { kind: 'hare' | 'deer'; x: number; y: number }[]): void;
     /** Every text on screen now (visible, in a running scene, at least partly in view), with its box in game px (M10: do
      *  the texts fit?). */
     texts(): { scene: string; text: string; left: number; right: number; top: number; bottom: number }[];
@@ -350,6 +390,22 @@ export function installTestApi (game: Phaser.Game): void
 {
     // Installed once per page: counts every meow event, across restarts.
     const meowLog = { count: 0, last: null as MeowWave | null };
+    const sledLog = { boards: 0, takeoffs: 0, lands: 0, hardLands: 0, brakes: 0, jumps: 0, ducks: 0, stumbles: 0, crashes: 0, surfaces: [] as (string | null)[], capShakes: 0, capDrops: 0, capLands: 0, snowHits: 0, crosserEnters: 0, crosserScared: 0, crosserBumped: 0 };
+    events.on(EV.CROSSER_ENTER, () => sledLog.crosserEnters++);
+    events.on(EV.CROSSER_FLEE, (e: { scared: boolean }) => { if (e.scared) sledLog.crosserScared++; else sledLog.crosserBumped++; });
+    events.on(EV.SLED_SURFACE, (e: { kind: string | null }) => sledLog.surfaces.push(e.kind));
+    events.on(EV.SNOWCAP_SHAKE, () => sledLog.capShakes++);
+    events.on(EV.SNOWCAP_DROP, () => sledLog.capDrops++);
+    events.on(EV.SNOWCAP_LAND, () => sledLog.capLands++);
+    events.on(EV.SLED_STUMBLE, (e: { kind: string }) => { if (e.kind === 'snow') sledLog.snowHits++; });
+    events.on(EV.SLED_JUMP, () => sledLog.jumps++);
+    events.on(EV.SLED_DUCK, () => sledLog.ducks++);
+    events.on(EV.SLED_STUMBLE, () => sledLog.stumbles++);
+    events.on(EV.SLED_CRASH, () => sledLog.crashes++);
+    events.on(EV.SLED_BOARD, () => sledLog.boards++);
+    events.on(EV.SLED_TAKEOFF, () => sledLog.takeoffs++);
+    events.on(EV.SLED_LAND, (e: { hard: boolean }) => { sledLog.lands++; if (e.hard) sledLog.hardLands++; });
+    events.on(EV.SLED_BRAKE, () => sledLog.brakes++);
     events.on(EV.PLAYER_MEOW, (w: MeowWave) => { meowLog.count++; meowLog.last = { x: w.x, y: w.y, dir: w.dir, range: w.range, halfHeight: w.halfHeight, behind: w.behind }; });
     const climbLog = { grabs: 0, steps: 0, lastLetGo: null as string | null };
     events.on(EV.PLAYER_GRAB, () => { climbLog.grabs++; });
@@ -395,6 +451,7 @@ export function installTestApi (game: Phaser.Game): void
             const ending = game.scene.getScene('Ending') as Ending | null;
             const story = game.scene.getScene('Story') as Story | null;
             const title = game.scene.getScene('Title') as Title | null;
+            const pause = game.scene.getScene('Pause') as Pause | null;
             const touch = game.scene.getScene('Touch') as Touch | null;
             const rs = riverScene();
             const r = rs?.sys.isActive() || rs?.sys.isPaused() ? rs : null;
@@ -418,7 +475,23 @@ export function installTestApi (game: Phaser.Game): void
                     spriteAlpha: p.sprite.alpha, spriteAngle: p.sprite.angle
                 } : null,
                 level: map ? { width: map.widthInPixels, height: map.heightInPixels } : null,
-                camera: cam ? { scrollX: cam.scrollX, scrollY: cam.scrollY, width: cam.width, height: cam.height, leadY: cam.followOffset.y } : null,
+                camera: cam ? { scrollX: cam.scrollX, scrollY: cam.scrollY, width: cam.width, height: cam.height, leadY: cam.followOffset.y, leadX: -cam.followOffset.x } : null,
+                parkedSled: g?.parkedSled ? { x: g.parkedSled.x, y: g.parkedSled.y } : null,
+                sled: p?.sled ? {
+                    x: p.sled.x, y: p.sled.y, speed: p.sled.speed, vx: p.sled.vx, vy: p.sled.vy, angle: p.sled.angle, tilt: p.sled.tilt,
+                    onGround: p.sled.onGround, braking: p.sled.braking, pushing: p.sled.pushing, walled: p.sled.walled,
+                    surface: surfaceAt(p.sled.grid, p.sled.x, p.sled.y - TILE), ducking: p.sled.ducking, stumbleMs: p.sled.stumbleMs,
+                    things: g!.sledThings.map(t => ({ kind: t.kind, x: t.x, y: t.y, width: t.width, height: t.height, tripped: t.tripped })),
+                    surfaceKind: p.sled.surface, surfaces: p.sled.surfaces.map(z => ({ ...z })),
+                    crossers: g!.crossers.map(c => ({ kind: c.life.kind, x: c.life.x, y: c.life.y, phase: c.phase, scared: c.life.scared })),
+                    look: {
+                        anim: p.sprite.anims.currentAnim?.key ?? null, snow: g!.snowAt(p.sled.x, p.sled.y),
+                        trail: g!.sledFx?.trail.points.length ?? 0, stretches: g!.sledFx?.trail.points.filter(t => t.gap).length ?? 0,
+                        particles: g!.sledFx?.particles ?? 0
+                    },
+                    snowCaps: g!.snowCaps.map(c => ({ x: c.life.x, y: c.life.y, phase: c.phase, dropPx: c.life.dropPx, fallPx: c.life.fallPx, landsAfterS: c.life.landsAfterS })),
+                    log: { ...sledLog, surfaces: [...sledLog.surfaces] }
+                } : null,
                 deaths: state.deaths,
                 lives: state.lives,
                 coins: state.coins,
@@ -479,7 +552,8 @@ export function installTestApi (game: Phaser.Game): void
                 effects: g && p ? { particles: g.effects.particles, catScaleX: p.sprite.scaleX, catScaleY: p.sprite.scaleY, shaking: cam!.shakeEffect.isRunning } : null,
                 sfx: [...sfxLog],
                 music: { ...music.state, instances: game.sound.getAll(music.state.track).length },
-                paused: (gs?.sys.isPaused() || rs?.sys.isPaused()) ?? false,
+                paused: (gs?.sys.isPaused() || rs?.sys.isPaused() || cs?.sys.isPaused()) ?? false,
+                pause: pause?.sys.isActive() ? { screen: pause.menu.screen, item: pause.menu.item, settingsRow: pause.menu.settings.item, kind: pause.kind, screenLines: pause.screenLines } : null,
                 title: title?.sys.isActive() ? { scrollX: title.scrollX, promptVisible: title.promptVisible, unlocked: title.unlocked, selected: title.selected, menu: { screen: title.menu.screen, item: title.menu.item }, screenLines: title.screenLines,
                     settings: { row: title.menu.settings.item, asking: title.menu.settings.asking, yes: title.menu.settings.yes }, backdrop: { ...title.backdrop } } : null,
                 settings: { ...playerSettings },
@@ -581,6 +655,15 @@ export function installTestApi (game: Phaser.Game): void
         setChaseThings: things => chaseScene().setThings(things),
         setOwlSky: zones => gameScene().setOwlSky(zones),
         setWinds: zones => gameScene().setWinds(zones),
+        setSledThings: things => gameScene().setSledThings(things),
+        setSledSurfaces: zones => gameScene().setSledSurfaces(zones),
+        setSnowCaps: caps => gameScene().setSnowCaps(caps),
+        setCrossers: crossers => gameScene().setCrossers(crossers),
+        surfaceAt: (x, fromY) => {
+            const grid = gameScene()?.slopeGrid;
+            const y = grid ? surfaceAt(grid, x, fromY) : null;
+            return grid && y !== null ? { y, angle: slopeAt(grid, x, fromY)! } : null;
+        },
         audio: () => {
             const cache = window.__game!.game.cache.audio;
             const lengths: Record<string, number> = {};

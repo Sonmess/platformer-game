@@ -22,6 +22,16 @@ export function smoothstep (t: number): number
     return x * x * (3 - 2 * x);
 }
 
+/**
+ * A layer's opacity for `p` (0..1) of the way through the level when it fades over part of it (M16 step 8, the sled
+ * ride's forest over its snow): 0 before `from`, 1 after `to`, eased between; `out` = the other way round.
+ */
+export function fadeAlpha (p: number, fade: { from: number; to: number; out?: boolean }): number
+{
+    const a = smoothstep((p - fade.from) / (fade.to - fade.from));
+    return fade.out ? 1 - a : a;
+}
+
 /** A colour (0xRRGGBB) between `a` and `b`, `t` of the way. */
 export function lerpColor (a: number, b: number, t: number): number
 {

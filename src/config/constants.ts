@@ -4,6 +4,9 @@ import type { Settings } from '../core/settings';
 import type { BeatDef } from '../core/story';
 import type { ScriptStep } from '../core/cutscene';
 import type { LevelEntry } from '../core/state';
+import { deriveSled, type SledCamera, type SledFeel, type SledSurfaceKind, type SledThingKind } from '../core/sled';
+import type { SnowCapTuning } from '../core/snowcap';
+import type { CrosserKind, CrosserSize, CrosserTuning } from '../core/crosser';
 import { texts } from './texts';
 
 export const GAME = {
@@ -340,7 +343,17 @@ export const AUDIO = {
         SWARM: { key: 'sfx-swarm', url: 'assets/own/sfx/swarm', volume: 0.5, detune: 0 },
         VOICE_FIREFLY_1: { key: 'sfx-voice-firefly-1', url: 'assets/own/sfx/voice-firefly-1', volume: 0.28, detune: 120 },
         VOICE_FIREFLY_2: { key: 'sfx-voice-firefly-2', url: 'assets/own/sfx/voice-firefly-2', volume: 0.28, detune: 120 },
-        VOICE_FIREFLY_3: { key: 'sfx-voice-firefly-3', url: 'assets/own/sfx/voice-firefly-3', volume: 0.28, detune: 120 }
+        VOICE_FIREFLY_3: { key: 'sfx-voice-firefly-3', url: 'assets/own/sfx/voice-firefly-3', volume: 0.28, detune: 120 },
+        // The sled ride (M16 step 9): the runners on snow / the forest floor (× SLED_SOUND's speed factor), the landing in
+        // snow (× impact), the brake's scrape, a puff of snow, the snow off a branch, the hare and the deer.
+        SWISH: { key: 'sfx-swish', url: 'assets/own/sfx/swish', volume: 0.3, detune: 120 },
+        RUSTLE: { key: 'sfx-rustle', url: 'assets/own/sfx/rustle', volume: 0.3, detune: 120 },
+        SNOW_LAND: { key: 'sfx-snow-land', url: 'assets/own/sfx/snow-land', volume: 0.5, detune: 80 },
+        BRAKE: { key: 'sfx-brake', url: 'assets/own/sfx/brake', volume: 0.4, detune: 80 },
+        PUFF: { key: 'sfx-puff', url: 'assets/own/sfx/puff', volume: 0.45, detune: 100 },
+        SNOW_FALL: { key: 'sfx-snow-fall', url: 'assets/own/sfx/snow-fall', volume: 0.4, detune: 80 },
+        HARE: { key: 'sfx-hare', url: 'assets/own/sfx/hare', volume: 0.4, detune: 100 },
+        HOOVES: { key: 'sfx-hooves', url: 'assets/own/sfx/hooves', volume: 0.45, detune: 80 }
     },
     // Background loops from tools/music.mjs, one per level (LevelDef.music); one instance each for the whole game.
     MUSIC: { key: 'music-forest', url: 'assets/own/music/forest', volume: 0.4, pausedVolume: 0.12 } as MusicTrack,
@@ -351,6 +364,8 @@ export const AUDIO = {
     RIVER_MUSIC: { key: 'music-river', url: 'assets/own/music/river', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
     // Up the hill at first light (level 7, M15 step 8): a steady climb in steps, wind swelling through it, a far owl.
     HILL_MUSIC: { key: 'music-hill', url: 'assets/own/music/hill', volume: 0.55, pausedVolume: 0.12 } as MusicTrack,
+    // Down the hill on a sled (M16 step 9): brisk, sleigh bells on every eighth.
+    SLED_MUSIC: { key: 'music-sled', url: 'assets/own/music/sled', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
     DAWN_MUSIC: { key: 'music-dawn', url: 'assets/own/music/dawn', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
     // The owl boss fight (level 5): a tense loop while the arena is closed; the level's track comes back after it.
     BOSS_MUSIC: { key: 'music-boss', url: 'assets/own/music/boss', volume: 0.42, pausedVolume: 0.12 } as MusicTrack,
@@ -496,6 +511,24 @@ export const HILL_PARALLAX = {
     ] as readonly ParallaxLayerDef[]
 } as const;
 
+// Down the hill on a sled (level 8, M16 step 8): under the hill top's first-light sky, snowy peaks over the valley with
+// the cottage's smoke, snowy hills with spruces, drifts close by (tools/parallax.mjs `sled-*`); toward the foot the dawn
+// level's forest layers (its first-light tints, so the two levels join) fade in over them and the snowy ones fade out.
+// `fade` is the share of the ride (the camera's scroll right) over which a layer fades: the forest from where the forest
+// floor starts (section E, col 443 of 564) until a little past the creek.
+export const SLED_PARALLAX = {
+    SKY_COLOR: '#121a3a',       // = hill-sky-dawn's top = the dawn level's sky colour
+    LAYERS: [
+        { key: 'hill-sky-dawn', url: 'assets/own/parallax/hill-sky-dawn.png', factor: 0.05, factorY: 0.02 },
+        { key: 'sled-far', url: 'assets/own/parallax/sled-far.png', factor: 0.25, factorY: 0.08 },
+        { key: 'bg-far', url: 'assets/tall-forest/far.png', factor: 0.3, factorY: 0.1, fillBelow: 0x1c2238, tint: 0x56628c, fade: { from: 0.76, to: 0.9 } },
+        { key: 'sled-mid', url: 'assets/own/parallax/sled-mid.png', factor: 0.5, factorY: 0.15, fade: { from: 0.8, to: 0.93, out: true } },
+        { key: 'bg-middle', url: 'assets/tall-forest/middle.png', factor: 0.5, factorY: 0.15, gap: 128, tint: 0x46527e, fade: { from: 0.78, to: 0.92 } },
+        { key: 'sled-near', url: 'assets/own/parallax/sled-near.png', factor: 0.75, factorY: 0.25, fade: { from: 0.82, to: 0.95, out: true } },
+        { key: 'bg-near', url: 'assets/tall-forest/middle.png', factor: 0.75, factorY: 0.25, gap: 352, flip: true, tint: 0x2c3658, fade: { from: 0.78, to: 0.92 } }
+    ] as readonly ParallaxLayerDef[]
+} as const;
+
 // The deep woods at night (level 5, M14 step 9): trunk after trunk under the canopy, far to near (tools/parallax.mjs). In
 // the level they lie under the dark (only lights show them); the title screen shows them as they are.
 export const NIGHT_PARALLAX = {
@@ -524,6 +557,8 @@ export interface ParallaxLayerDef
     fillBelowTo?: number;
     /** Shown more and more as the level goes on (alpha 0 → 1): the sunrise sky over the night sky. */
     fadeIn?: boolean;
+    /** Faded in (or `out`) over part of the level only (`from` → `to` of the progress; `fadeAlpha()` in dawn.ts): M16. */
+    fade?: { from: number; to: number; out?: boolean };
 }
 
 /**
@@ -767,8 +802,8 @@ export const ENDING = {
  * names it, so a level put in between never shifts what they mean. `LEVELS` lists the same ids in the same order (unit test).
  * The map / route keys stay what they were (`level3` = the dusk forest): saved treasure ids are "<map>:<n>".
  */
-export type LevelId = 'forest' | 'cave' | 'bear' | 'dusk' | 'night' | 'river' | 'hill' | 'dawn';
-export const LEVEL_ORDER: readonly LevelId[] = ['forest', 'cave', 'bear', 'dusk', 'night', 'river', 'hill', 'dawn'];
+export type LevelId = 'forest' | 'cave' | 'bear' | 'dusk' | 'night' | 'river' | 'hill' | 'sled' | 'dawn';
+export const LEVEL_ORDER: readonly LevelId[] = ['forest', 'cave', 'bear', 'dusk', 'night', 'river', 'hill', 'sled', 'dawn'];
 /** The number (1-based) of the level named `id`. */
 export const levelOf = (id: LevelId): number => LEVEL_ORDER.indexOf(id) + 1;
 
@@ -1109,6 +1144,184 @@ export const GROUND_TILES = {
     VARIANTS: { 38: [64, 65, 66], 45: [67, 68, 69], 52: [70, 71, 72] } as Record<number, readonly number[]>,
     PLAIN_SHARE: 0.55           // share of tiles that stay plain
 } as const;
+// A banded tile style (M16 step 8, the sled ride: snow, melting snow, the forest floor) repeats the whole layout
+// TILE_BANDS.TILES gids apart (tools/tiles.mjs, band b = gid + b × TILES); a level with `tileBands` gets each band's
+// variants and slopes.
+export const TILE_BANDS = { TILES: 91 } as const;
+/** `table` (gid → value) repeated for `bands` bands, each TILE_BANDS.TILES gids on; `shift` moves a value's own gids. */
+export function banded<V> (table: Readonly<Record<number, V>>, bands: number, shift: (v: V, by: number) => V = v => v): Record<number, V>
+{
+    const out: Record<number, V> = {};
+    for (let b = 0; b < bands; b++) for (const [gid, v] of Object.entries(table)) out[Number(gid) + b * TILE_BANDS.TILES] = shift(v, b * TILE_BANDS.TILES);
+    return out;
+}
+// Slope tiles (M16 step 2, ADR 0022): gid → [left, right] = the surface's depth in px below the tile's top at its edges
+// (src/core/slope.ts; any other ground tile is flat). Only the sled ride's tile style has them (tools/tiles.mjs writes
+// them to public/assets/own/tiles/sled.json; a unit test compares). Down = falling to the right; 1:2 and 1:4 in order.
+// Each of the style's BANDS bands (step 8) has its own, TILE_BANDS.TILES gids on.
+const SLOPE_PROFILES: Record<number, readonly [number, number]> = {
+    78: [0, 16],                                        // down 1:1
+    79: [0, 8], 80: [8, 16],                            // down 1:2
+    81: [0, 4], 82: [4, 8], 83: [8, 12], 84: [12, 16],  // down 1:4
+    85: [16, 0],                                        // up 1:1
+    86: [16, 8], 87: [8, 0],                            // up 1:2
+    88: [16, 12], 89: [12, 8], 90: [8, 4], 91: [4, 0]   // up 1:4
+};
+export const SLOPE = {
+    BANDS: 3,
+    PROFILES: banded(SLOPE_PROFILES, 3),
+    STYLE: 'sled'               // the tile style (tools/tiles.mjs) the profiles come from
+} as const;
+/** The ground variants of a level's tiles (GROUND_TILES.VARIANTS, once per band of a banded style). */
+export const groundVariants = (def: { tileBands?: number }): Record<number, readonly number[]> =>
+    banded(GROUND_TILES.VARIANTS, def.tileBands ?? 1, (list, by) => list.map(g => g + by));
+
+// The sled ride (M16 step 3, src/core/sled.ts): how it feels, as outcomes; the forces are derived (SLED).
+export const SLED_FEEL: SledFeel = {
+    topSpeedTiles: 22,          // tiles/s, the fastest a sled goes
+    topTimeS: 2.4,              // s from a stop to top speed down a 1:1 slope (a 1:4 slope pulls it gently)
+    coastTiles: 100,            // tiles a sled at top speed coasts on the flat before it stops (snow: low friction)
+    brakeStopS: 1.5,            // s the brake (←) takes to stop it from top speed on the flat (it holds it on a 1:1 slope)
+    pushSpeedTiles: 4,          // a push with the paw (→): only up to this speed (tiles/s) …
+    pushTimeS: 0.6,             // … reached on the flat in this long
+    hardLandSpeed: 300,         // px/s into the slope: a hard landing …
+    hardLandKeep: 0.7,          // … keeps this share of its speed (never hurts)
+    stickPx: 2,                 // px the ground may fall away from the sled's arc in one step before it takes off
+    stepS: 1 / 120,             // s, the fixed step (the same ride at any frame rate)
+    jumpTiles: 2,               // a jump with the sled (step 4): lower than on its paws (3.5)
+    jumpBufferS: 0.12,          // s a jump pressed before landing is kept …
+    coyoteS: 0.1,               // … and after rolling off an edge it still jumps
+    stumbleKeep: 0.6,           // a bump keeps this share of the speed …
+    stumbleMs: 500,             // … and the cat wobbles this long
+    tiltRateDeg: 360,           // °/s the drawing turns to the slope or its flight …
+    airTiltMaxDeg: 40,
+    // Step 6: coasting from top speed on the flat (plain snow: coastTiles 100) and braking to a stop. Ice runs on and
+    // barely brakes; on a 1:2 slope (it pulls 117 px/s²) powder (97) still barely speeds up, mud (129) slows to a stop;
+    // grass and needles slow it down.
+    surfaces: {
+        ice: { coastTiles: 400, brakeStopS: 4 },
+        powder: { coastTiles: 40, brakeStopS: 1.2 },
+        grass: { coastTiles: 60, brakeStopS: 1.2 },
+        needles: { coastTiles: 70, brakeStopS: 1.3 },
+        mud: { coastTiles: 30, brakeStopS: 1 }
+    }           // … in the air at most this far
+};
+export const SLED = {
+    ...deriveSled(SLED_FEEL, TILE, PHYSICS.gravity, PLAYER_FEEL.maxFallSpeed),
+    // Sounds (step 9): a swish (snow) or rustle (forest floor) every EVERY_PX the sled runs on the ground, × its speed over
+    // MAX_SPEED (at least MIN_VOLUME); slower than QUIET_SPEED (px/s: a push, creeping after a respawn) it runs silent.
+    // A landing sounds from LAND_MIN_IMPACT px/s into the slope, full at LAND_FULL_IMPACT.
+    SOUND: { EVERY_PX: 56, MIN_VOLUME: 0.3, QUIET_SPEED: 30, LAND_MIN_IMPACT: 60, LAND_FULL_IMPACT: 300 },
+    // The sled (SLED_ART `sled`, its runners' bottom on the ground) with the cat sitting on its slats SEAT_PX up; it wobbles
+    // after a bump.
+    LOOK: { SEAT_PX: 5, DEPTH_ABOVE_CAT: 0.5, WOBBLE_DEG: 12, WOBBLE_HZ: 6 },
+    // What things on the track hit (step 4): the cat on the runners, as wide and tall as its hitbox; lower while ducking (a
+    // branch hangs between the two heights). Grazing a thing by INSET_PX is fine.
+    BOX: { WIDTH: PLAYER.WIDTH, HEIGHT: PLAYER.HEIGHT, DUCK_HEIGHT: 7 },
+    THING_INSET_PX: 2,
+    // Into a wall (ground steeper than 1:1 in front) faster than this (px/s) is a crash; slower it just stops.
+    CRASH_SPEED: 60,
+    // The camera (CameraRig): ahead by the speed, so what comes is in view ~1 s before the sled is there; down while
+    // going down. px of the view's centre ahead of / above the cat.
+    CAMERA: { LEAD_S: 0.5, MAX_LEAD_PX: 180, REST_UP_PX: 16, DOWN_S: 0.3, MAX_DOWN_PX: 60, RATE: 0.05 } satisfies SledCamera,
+    // Surfaces (step 6): Tiled rectangles `surface` (string property `kind`), drawn along the ground (step 8): each column
+    // UP px above the surface (up to; ragged: SPARSE = share of columns that rise at all) and DOWN px into it, the top pixel
+    // LIGHT in GLINT of the columns. Ice a glossy skin, powder soft mounds, grass blades, needle litter, mud.
+    SURFACE_LOOK: {
+        ice: { COLOR: 0xa8d8f8, LIGHT: 0xf4fcff, UP: 0, DOWN: 2, SPARSE: 1, GLINT: 0.25, ALPHA: 0.9 },
+        powder: { COLOR: 0xeef4ff, LIGHT: 0xffffff, UP: 3, DOWN: 1, SPARSE: 1, GLINT: 0.3, ALPHA: 1 },
+        grass: { COLOR: 0x4e7e46, LIGHT: 0x86b46a, UP: 4, DOWN: 0, SPARSE: 0.5, GLINT: 0.5, ALPHA: 1 },
+        needles: { COLOR: 0x7a5232, LIGHT: 0xb08050, UP: 1, DOWN: 2, SPARSE: 0.8, GLINT: 0.35, ALPHA: 1 },
+        mud: { COLOR: 0x3a2a26, LIGHT: 0x6a6478, UP: 0, DOWN: 3, SPARSE: 1, GLINT: 0.1, ALPHA: 1 }
+    } as Record<SledSurfaceKind, { COLOR: number; LIGHT: number; UP: number; DOWN: number; SPARSE: number; GLINT: number; ALPHA: number }>
+} as const;
+
+/**
+ * The sled ride's look (M16 step 8): art from `node tools/sled.mjs` (→ public/assets/own/sled/, keys `sled-<name>`). A
+ * thing on the track stands on its rectangle's bottom, centred; the branch is a bough in front of the cat at the
+ * rectangle's bottom with a small spruce behind it (BRANCH_TREE_DX from the bough's centre, toward the track's far side).
+ * The snow cap hangs from a bough of a tall spruce. The animals are frame sheets (0 = standing, 1–2 = running).
+ */
+/**
+ * The sled ride's story (M16 step 10). While the opening plays the cat starts on foot and the old sled stands at the Tiled
+ * `place` PARKED_PLACE (drawn behind the cat); cue PUSH: it goes along PUSH_DX px ahead of the cat's centre (only forward);
+ * cue BOARD: the cat is on it at the spawn (a skip too). At the foot cue STOP: the sled stops dead where it is (the image
+ * stays) and the cat is off it (the script's next step jumps it out of the leaves), event `sled:stop` (leaves fly, SledFx:
+ * LEAVES).
+ */
+export const SLED_STORY = {
+    CUE: { PUSH: 'sled-push', BOARD: 'sled-board', STOP: 'sled-stop' },
+    PARKED_PLACE: 'sled-parked',
+    PUSH_DX: 23,                // the sled's centre ahead of the pushing cat's (half the sled + half the cat + 1)
+    PARKED_DEPTH_BELOW_CAT: 0.5
+} as const;
+
+export const SLED_ART = {
+    URL: 'assets/own/sled/',
+    KEY_PREFIX: 'sled-',
+    IMAGES: ['sled', 'rock', 'stump', 'log', 'bump', 'bough', 'cap-bough', 'spruce-small', 'spruce-tall', 'lump', 'pile', 'signpost', 'leaves'] as readonly string[],
+    // The story's props (step 10): Tiled points `prop` with these names (placeProp() in src/entities/Props.ts).
+    PROPS: ['signpost', 'leaves'] as readonly string[],
+    SLED: 'sled',
+    THINGS: { rock: 'rock', stump: 'stump', log: 'log', bump: 'bump', branch: 'bough' } as Record<SledThingKind, string>,
+    BRANCH_TREE: 'spruce-small', BRANCH_TREE_DX: 12, BRANCH_DROP_PX: 3,
+    CAP: { BOUGH: 'cap-bough', TREE: 'spruce-tall', TREE_DX: 12, LUMP: 'lump', PILE: 'pile' },
+    ANIMALS: {
+        hare: { key: 'hare', frameWidth: 18, frameHeight: 14, frameRate: 10 },
+        deer: { key: 'deer', frameWidth: 26, frameHeight: 28, frameRate: 8 }
+    } as Record<CrosserKind, { key: string; frameWidth: number; frameHeight: number; frameRate: number }>
+} as const;
+/**
+ * The sled ride's snow (M16 step 8, src/systems/SledFx.ts): a spray off the front while braking (snow, or forest dust off
+ * the snow), a burst on landing (more the harder), a puff where snow hits or the sled bumps, a track behind the runners in
+ * the snow (TRAIL: a point every SPACING_PX, the last MAX_POINTS, the oldest faded), glints on the snow in view.
+ */
+export const SLED_FX = {
+    LOOK_UP_PX: 16,             // the ground under a puff is looked for from this far above it
+    LEAVES: { COUNT: 28, TINT: [0xc0602a, 0xd88a34, 0x8a3a22, 0xe0a848] as readonly number[] },     // sled:stop (step 10)
+    SNOW_BANDS: 2,              // the tile bands that are snow (the snowfield, melting snow); the forest floor is not
+    SNOW_TINT: [0xffffff, 0xe2eaf8, 0xb4c4e2] as readonly number[],
+    DIRT_TINT: [0x8a6a4a, 0x6a4e3a, 0xa47a50] as readonly number[],
+    SPRAY: { EVERY_MS: 40, COUNT: 2, MIN_SPEED: 40, AHEAD_PX: 10, SPEED: { min: 30, max: 90 }, ANGLE: { min: 250, max: 320 }, GRAVITY_Y: 200, LIFESPAN: { min: 250, max: 450 } },
+    LAND: { MIN: 3, MAX: 14, FULL_IMPACT: 300 },
+    PUFF: 10,
+    TRAIL: { SPACING_PX: 3, MAX_STEP_PX: 24, MAX_POINTS: 180, COLOR: 0x8a9cc8, ALPHA: 0.75, DEPTH: 1 },     // a longer step = a gap (a teleport)
+    GLINT: { EVERY_MS: 120, LIFESPAN: 500 }
+} as const;
+
+/** The texture key of the sled ride's art `name` (SLED_ART). */
+export const sledArtKey = (name: string): string => SLED_ART.KEY_PREFIX + name;
+
+// An animal crossing the sled track (M16 step 7, src/core/crosser.ts): it runs out when a sled would get there in
+// TRIGGER_S (seen ~1 s ahead with the camera's lead) and stands; a meow it hears (HEAR_PX ahead of the head: more than
+// the meow's drawn reach, a sled at 250 px/s has ~0.6 s for it) sends it off, a sled into it is a crash.
+export const CROSSER = {
+    TRIGGER_S: 1.5,
+    MIN_SPEED: 100,
+    ENTER_MS: 400,
+    FLEE_MS: 600,
+    HEAR_PX: 10 * TILE,
+    HEAR_BEHIND_PX: 8,
+    HEAR_HALF_HEIGHT_PX: 3 * TILE,
+    SIZE: { hare: { WIDTH: 12, HEIGHT: 10 }, deer: { WIDTH: 18, HEIGHT: 22 } } as Record<CrosserKind, CrosserSize>,
+    // Drawn (step 8, SLED_ART.ANIMALS): it runs in from behind the track (from small and faint), stands facing the sled, and
+    // leaps off up and away (LEAP_PX high, BACK_PX on), fading.
+    LOOK: { FROM_SCALE: 0.4, LEAP_PX: 28, BACK_PX: 24 }
+} as const satisfies CrosserTuning & Record<string, unknown>;
+
+// A cap of snow on a spruce branch over the track (M16 step 6, src/core/snowcap.ts): the branch shakes SHAKE_MS, the snow
+// falls and lies as a pile PILE.MS, then scatters; a sled keeping its speed gets there halfway through the pile's time. A sled is reckoned at least MIN_SPEED fast, so a slow one sets it off
+// early. Being hit = a stumble (`Sled.stumble()`).
+export const SNOW_CAP = {
+    SHAKE_MS: 500,
+    FALL_GRAVITY: 900,
+    LUMP: { WIDTH: 14, HEIGHT: 10 },
+    PILE: { WIDTH: 16, HEIGHT: 6, MS: 600 },
+    MIN_SPEED: 100,         // a pushed sled (PUSH_SPEED 64) gets there well after the pile is gone
+    // Drawn (step 8, SLED_ART.CAP): the lump on a bough (its twig TWIG_ROW px down the bough's image) of a tall spruce behind
+    // the track; the bough and the lump shake before the fall.
+    LOOK: { TWIG_ROW: 5, SHAKE_PX: 1, SHAKE_STEP_MS: 60 }
+} as const satisfies SnowCapTuning & Record<string, unknown>;
 
 // Tiled map names (src/levels/*.json). The spawn point marks the player's feet.
 export const LEVEL = {
@@ -1155,7 +1368,17 @@ export const LEVEL = {
     WEB_TYPE: 'web',                // rectangle = the spider web with the firefly in it (M14 step 10), its bottom on the ground
     GLOW_TYPE: 'glow',              // point = a cluster of glowing mushrooms (its foot), kindled by the firefly (M14)
     FIREFLY_PATH_TYPE: 'firefly-path',  // polyline = where the firefly scouts ahead once the cat stands near its start (M14)
-    GOAL_TYPE: 'goal'
+    GOAL_TYPE: 'goal',
+    // The sled ride's things (M16 step 4): rectangles, the bottom on the ground; kind → Tiled type (SLED.THINGS).
+    SLED_THING_TYPES: { rock: 'sled-rock', stump: 'stump', log: 'log', branch: 'branch', bump: 'bump' } as Record<SledThingKind, string>,
+    // The sled ride (M16 step 6): a rectangle of another surface (string property `kind`), a snow cap's point (the bottom
+    // of the snow on the branch).
+    SURFACE_TYPE: 'surface',
+    SURFACE_KIND_PROPERTY: 'kind',
+    SNOW_CAP_TYPE: 'snow-cap',
+    // M16 step 7: an animal crossing the track (a point on the ground; string property `kind` hare | deer).
+    CROSSER_TYPE: 'crosser',
+    CROSSER_KIND_PROPERTY: 'kind'
 } as const;
 
 /**
@@ -1225,6 +1448,13 @@ export interface PlatformLevelDef
     firefly?: boolean | 'farewell';
     /** What a checkpoint looks like: the campfire (default) or a cluster of glowing mushrooms (GLOW, M14 step 5). */
     checkpoints?: 'campfire' | 'mushrooms';
+    /**
+     * The sled ride down the hill (M16, ADR 0022): the ground has slope tiles (SLOPE) and Game reads it as a surface
+     * (src/core/slope.ts, step 2); the cat rides it on a sled (step 3).
+     */
+    sled?: boolean;
+    /** A banded tile style (M16 step 8): how many bands (TILE_BANDS), each with its own variants. */
+    tileBands?: number;
 }
 
 /** A boat ride seen from behind the cat (pseudo-3D), played in the River scene; its route is data (RIVER_ROUTES). */
@@ -1369,6 +1599,26 @@ export const LEVELS: readonly LevelDef[] = [
         opening: { script: 'hill-landing', on: ['new', 'next'] }
     },
     {
+        // Down the hill on a sled (M16, ADR 0022): the snowfield on the shaded side of the summit, then the forest at its
+        // foot. A greybox map for now (tools/sled-map.mjs); slope tiles since step 2, its own look since step 8 (tile style
+        // `sled`: bands of snow, melting snow and forest floor; SLED_PARALLAX), tall (it goes down), its own music (step 9).
+        // The story (step 10, SLED_STORY): the opening `sled-find` (the cat finds the old sled on the summit, pushes it to
+        // the spawn and jumps on), the scene `sled-end` at the foot (into the leaves, off it, on foot into the goal).
+        kind: 'platform',
+        id: 'sled',
+        get name () { return texts().levels.sled; },
+        map: 'sled',
+        tiles: { key: 'tiles-sled', url: 'assets/own/tiles/sled.png' },
+        tileBands: SLOPE.BANDS,
+        crumble: { key: 'crumble-strip-hill', url: 'assets/own/tiles/crumble-hill.png' },
+        parallax: SLED_PARALLAX.LAYERS,
+        skyColor: SLED_PARALLAX.SKY_COLOR,
+        tall: true,
+        sled: true,
+        music: AUDIO.SLED_MUSIC,
+        opening: { script: 'sled-find', on: ['new', 'next'] }
+    },
+    {
         // The last level (M7): the forest at dawn (dewy grass, honey planks), from the top of the hill (M15; the jetty where
         // the boat landed until then) to the cottage on the next hill.
         kind: 'platform',
@@ -1397,6 +1647,10 @@ export const levelDef = (n: number): LevelDef => LEVELS[levelNumber(n) - 1];
 export const PLATFORM_LEVELS: readonly PlatformLevelDef[] = LEVELS.filter((l): l is PlatformLevelDef => l.kind === 'platform');
 /** Whether level `n` has the meow (HUD bar, touch button): not the bear's run, where nothing scares the bear (M13). */
 export const levelHasMeow = (n: number): boolean => levelDef(n).kind !== 'chase';
+/** Whether level `n` is the sled ride (M16): a platform level whose cat rides a sled. */
+export const levelIsSled = (n: number): boolean => { const d = levelDef(n); return d.kind === 'platform' && d.sled === true; };
+/** Whether level `n` has the claw (touch button): a platform level on its paws (not the boat, the bear's run or the sled). */
+export const levelHasClaw = (n: number): boolean => levelDef(n).kind === 'platform' && !levelIsSled(n);
 /** The scene that plays level `n`. */
 export const levelScene = (n: number): 'Game' | 'River' | 'Chase' => ({ platform: 'Game', river: 'River', chase: 'Chase' } as const)[levelDef(n).kind];
 
@@ -1829,6 +2083,8 @@ export const DEV_TOOLS = {
     GRID: { COLOR: 0xffffff, ALPHA: 0.08 },
     BORDER: { COLOR: 0xffd040, ALPHA: 0.9, DASH_PX: 4, GAP_PX: 3, LETTER_COLOR: '#ffd040', LETTER_Y: 32, LETTER_DX: 3 },     // the letter under the HUD
     CURSOR: { COLOR: 0xffd040, ALPHA: 0.9 },
+    // The sled ride's ground surface (M16 step 2, src/core/slope.ts): a line sampled every STEP_PX across the view.
+    SURFACE: { COLOR: 0xff5ad0, ALPHA: 0.95, STEP_PX: 4 },
     LABEL: { BACK: 0x000000, BACK_ALPHA: 0.6, PAD_X: 4, PAD_Y: 1 }
 } as const;
 
@@ -1857,13 +2113,22 @@ export const GAME_OVER = {
     get TEXT () { return texts().gameOver; }
 } as const;
 
-// Pause overlay over the frozen level.
+// Pause overlay over the frozen level (2026-12-12: a menu — Resume, Controls, Settings, Title screen; src/scenes/Pause.ts,
+// `PauseMenu` in src/core/menu.ts). Controls and Settings are the title's screens (src/systems/MenuScreens.ts).
 export const PAUSE = {
     OVERLAY_COLOR: 0x0d1410,
     OVERLAY_ALPHA: 0.6,
     TITLE_SIZE: '32px',
     LINE_SIZE: '16px',
-    LINE_SPACING: 24,
+    ITEM_SIZE: '24px',
+    // With keys: the name, the items (the chosen one with the blinking cat head), the hints under them.
+    MENU: { TITLE_Y: 52, ITEM_Y: 100, ITEM_GAP: 28, HINT_Y: 226, KEYS_Y: 248, TAP_W: 240, TAP_H: 26 },
+    // On a touch screen: the name, then one button per item.
+    BUTTONS: { TITLE_Y: 40, FIRST_Y: 90, STEP: 48 },
+    // Controls and Settings: the title's panel, its "back" moved left of the touch pause button (top right, still shown).
+    SCREEN: { TOP: 4, BOTTOM: 268, WIDTH: 456, HEADING_Y: 8, BACK_INSET: 40, BACK_Y: 14 },
+    // The pause's Settings rows (`PAUSE_SETTINGS_ROWS`), at the title's x positions (`TITLE.SETTINGS`).
+    SETTINGS: { ROWS_Y: { music: 44, sfx: 66, touch: 88, back: 114 }, HINT_Y: 250 },
     /** The texts in the language in force (src/config/texts.ts). */
     get TEXT () { return texts().pause; }
 } as const;
@@ -1930,8 +2195,9 @@ export const PROGRESS = {
     // The level list's version (M13): a level put in between shifts the numbers after it, so a saved unlocked level from
     // an older list is moved on once (`migrateUnlocked()` in src/core/progress.ts). Never cleared with the progress.
     ORDER_KEY: 'lost-cat:level-order',
-    // M13: the bear's run became level 3; M14: the night in the deep woods became level 5; M15: the hill became level 7.
-    INSERTED: [{ version: 2, at: 3 }, { version: 3, at: 5 }, { version: 4, at: 7 }] as readonly { version: number; at: number }[],
+    // M13: the bear's run became level 3; M14: the night in the deep woods became level 5; M15: the hill became level 7;
+    // M16: the sled ride down the hill became level 8.
+    INSERTED: [{ version: 2, at: 3 }, { version: 3, at: 5 }, { version: 4, at: 7 }, { version: 5, at: 8 }] as readonly { version: number; at: number }[],
     TREASURES_KEY: 'lost-cat:treasures'        // ids of the treasures (golden fish) ever found: "<map>:<n>"
 } as const;
 
@@ -2040,6 +2306,8 @@ export const ASSETS = {
         eat: { key: 'cat-eat', url: 'assets/own/cat-eat.png', frames: 2, frameRate: 4 },
         // Level 5's opening: nose up, sniffing the air (2 frames: the head lifts and drops).
         sniff: { key: 'cat-sniff', url: 'assets/own/cat-sniff.png', frames: 2, frameRate: 5 },
+        // The sled ride (M16 step 8): sitting (2 frames, the tail flutters), meow, duck, in the air, braking.
+        sled: { key: 'cat-sled', url: 'assets/own/cat-sled.png', sit: [0, 1], meow: 2, duck: 3, air: 4, brake: 5, frameRate: 6 },
         head: { key: 'cat-head', url: 'assets/own/cat-head.png' }        // HUD lives icon
     },
     YARN: { key: 'yarn', url: 'assets/own/yarn.png' },
@@ -2132,6 +2400,13 @@ export const ANIM = {
     CAT_SHAKE: 'cat-shake',         // shaking the dust off (loops)
     CAT_SNIFF: 'cat-sniff',         // nose up, sniffing the air (loops)
     CAT_EAT: 'cat-eat',             // lapping from the bowl (loops)
+    CAT_SLED: 'cat-sled',           // on the sled (M16 step 8): sitting, the tail fluttering (loops)
+    CAT_SLED_MEOW: 'cat-sled-meow',
+    CAT_SLED_DUCK: 'cat-sled-duck', // flat on the slats, ears back
+    CAT_SLED_AIR: 'cat-sled-air',   // in the air, tail up
+    CAT_SLED_BRAKE: 'cat-sled-brake',   // leaning back, a paw dragging in the snow
+    HARE_HOP: 'hare-hop',           // the sled ride's animals (loops)
+    DEER_RUN: 'deer-run',
     BOWL_STEAM: 'bowl-steam',       // the steam over the bowl (loops)
     STORY_FEATHER: 'story-feather',     // a blue feather, still (the falling one of the story)
     GOLDEN_FISH: 'golden-fish-glint',
@@ -2357,6 +2632,55 @@ export const CUTSCENES: Readonly<Record<string, readonly ScriptStep[]>> = {
         { do: 'cue', cue: 'owl-far' },
         { do: 'wait', ms: 900 },
         { do: 'say', text: 'hillHigh', mood: 'sad' }
+    ],
+    // The sled ride's opening (M16 step 10): on foot on the summit by the old sled (Tiled `place` sled-find, just behind it);
+    // to the edge by the signpost (summit-edge), the view glides down the hill to the chimney smoke far off, the line; the
+    // bird flies in and sits on the sled (bird `sled-find`: arrives, opening, down), chirps; the cat turns, finds the sled,
+    // the bird flies off down the hill; the cat pushes the sled to the spawn (sled-pushed = the spawn - PUSH_DX) and
+    // jumps on it (cue board: from here it rides).
+    'sled-find': [
+        { do: 'place', x: 'sled-find' },
+        { do: 'wait', ms: 500 },
+        { do: 'walk', x: 'summit-edge' },
+        { do: 'wait', ms: 300 },
+        { do: 'camera', dx: 100, ms: 1600 },
+        { do: 'wait', ms: 900 },
+        { do: 'say', text: 'sledFar', mood: 'sad' },
+        { do: 'cue', cue: 'sled-find:in' },
+        { do: 'wait', ms: 1500 },
+        { do: 'cue', cue: 'sled-find:chirp' },
+        { do: 'wait', ms: 300 },
+        { do: 'face', dir: -1 },
+        { do: 'wait', ms: 500 },
+        { do: 'say', text: 'birdChip', who: 'bird' },
+        { do: 'say', text: 'sledFound', mood: 'happy' },
+        { do: 'cue', cue: 'sled-find:off' },
+        { do: 'wait', ms: 700 },
+        { do: 'walk', x: 'sled-find' },
+        { do: 'face', dir: 1 },
+        { do: 'wait', ms: 300 },
+        { do: 'cue', cue: SLED_STORY.CUE.PUSH },
+        { do: 'walk', x: 'sled-pushed' },
+        { do: 'wait', ms: 300 },
+        { do: 'jump', x: 'spawn' },
+        { do: 'cue', cue: SLED_STORY.CUE.BOARD }
+    ],
+    // The sled ride's end (M16 step 10; Tiled `scene` in the leaf pile at the foot): the sled stops dead in the leaves, the
+    // cat flies out over them (to the place sled-out), shakes the leaves off, the line; the bird (`sled-end`, by the goal) chirps and flies off toward
+    // the smoke; the cat walks into the goal (the level is over).
+    'sled-end': [
+        { do: 'cue', cue: SLED_STORY.CUE.STOP },
+        { do: 'jump', x: 'sled-out' },
+        { do: 'wait', ms: 300 },
+        { do: 'pose', anim: ANIM.CAT_SHAKE, ms: 900 },
+        { do: 'pose', anim: null, ms: 200 },
+        { do: 'say', text: 'sledLeaves', mood: 'happy' },
+        { do: 'cue', cue: 'sled-end:chirp' },
+        { do: 'wait', ms: 500 },
+        { do: 'cue', cue: 'sled-end:off' },
+        { do: 'wait', ms: 900 },
+        { do: 'face', dir: 1 },
+        { do: 'walk', x: 'goal' }
     ],
     // The night's opening (M14 step 10): a few steps into the dark (Tiled `place` web-near), a look back the way it came,
     // then ahead at the little light in the web, the line. The cat frees the firefly itself (the claw).

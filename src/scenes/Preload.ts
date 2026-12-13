@@ -1,5 +1,5 @@
 import { Scene } from 'phaser';
-import { ANIM, ASSETS, AUDIO, BOULDER, CAVE_SIGNS, audioUrls, BIRD_ANIMS, FEATHER_SHEET, FEATHERS, HOME, LEVEL_ORDER, PLATFORM_LEVELS, PROGRESS, RIVER, SETTINGS, TREASURE, levelOf, levelScene, type LevelId, CHASE, FIREFLY, WEB, HOLLOW, MOTHS, GLOW, TOAD, SPIDER, HILL, DEV_TOOLS } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, BOULDER, CAVE_SIGNS, audioUrls, BIRD_ANIMS, FEATHER_SHEET, FEATHERS, HOME, LEVEL_ORDER, PLATFORM_LEVELS, PROGRESS, RIVER, SETTINGS, TREASURE, levelOf, levelScene, type LevelId, CHASE, FIREFLY, WEB, HOLLOW, MOTHS, GLOW, TOAD, SPIDER, HILL, DEV_TOOLS, SLED_ART, sledArtKey } from '../config/constants';
 import { parseSection } from '../core/sections';
 import { propKey } from '../entities/Props';
 import { audioFormats, chooseFormat, trimMp3Buffers } from '../systems/audioTrim';
@@ -48,6 +48,7 @@ export class Preload extends Scene
         this.load.spritesheet(CAT.shake.key, CAT.shake.url, cat);
         this.load.spritesheet(CAT.sniff.key, CAT.sniff.url, cat);
         this.load.spritesheet(CAT.eat.key, CAT.eat.url, cat);
+        this.load.spritesheet(CAT.sled.key, CAT.sled.url, cat);
         // The story's props (M12).
         this.load.spritesheet(ASSETS.ZZZ.key, ASSETS.ZZZ.url, { frameWidth: ASSETS.ZZZ.frameWidth, frameHeight: ASSETS.ZZZ.frameHeight });
         this.load.spritesheet(ASSETS.PORTRAIT_OWL.key, ASSETS.PORTRAIT_OWL.url, { frameWidth: ASSETS.PORTRAIT_OWL.frameWidth, frameHeight: ASSETS.PORTRAIT_OWL.frameHeight });
@@ -116,6 +117,8 @@ export class Preload extends Scene
         // Up the hill (tools/hill.mjs, M15 step 8): its props and the spruce over a cover.
         for (const name of [...HILL.PROPS, HILL.COVER.ART]) this.load.image(propKey(name), HILL.URL + name + '.png');
         for (const name of CAVE_SIGNS.PROPS) this.load.image(propKey(name), CAVE_SIGNS.URL + name + '.png');
+        for (const name of SLED_ART.IMAGES) this.load.image(sledArtKey(name), SLED_ART.URL + name + '.png');
+        for (const a of Object.values(SLED_ART.ANIMALS)) this.load.spritesheet(sledArtKey(a.key), SLED_ART.URL + a.key + '.png', { frameWidth: a.frameWidth, frameHeight: a.frameHeight });
         const formats = audioFormats();
         chooseFormat(this.game, formats);
         for (const sound of firstSounds()) this.load.audio(sound.key, audioUrls(sound.url, formats));
@@ -168,6 +171,14 @@ export class Preload extends Scene
         this.anims.create({ key: ANIM.CAT_SHAKE, frames: frames(CAT.shake.key, CAT.shake.frames), frameRate: CAT.shake.frameRate, repeat: -1 });
         this.anims.create({ key: ANIM.CAT_SNIFF, frames: frames(CAT.sniff.key, CAT.sniff.frames), frameRate: CAT.sniff.frameRate, repeat: -1 });
         this.anims.create({ key: ANIM.CAT_EAT, frames: frames(CAT.eat.key, CAT.eat.frames), frameRate: CAT.eat.frameRate, repeat: -1 });
+        const S = CAT.sled;
+        this.anims.create({ key: ANIM.CAT_SLED, frames: S.sit.map(frame => ({ key: S.key, frame })), frameRate: S.frameRate, repeat: -1 });
+        for (const [key, frame] of [[ANIM.CAT_SLED_MEOW, S.meow], [ANIM.CAT_SLED_DUCK, S.duck], [ANIM.CAT_SLED_AIR, S.air], [ANIM.CAT_SLED_BRAKE, S.brake]] as const) {
+            this.anims.create({ key, frames: [{ key: S.key, frame }] });
+        }
+        for (const [key, a] of [[ANIM.HARE_HOP, SLED_ART.ANIMALS.hare], [ANIM.DEER_RUN, SLED_ART.ANIMALS.deer]] as const) {
+            this.anims.create({ key, frames: [1, 2].map(frame => ({ key: sledArtKey(a.key), frame })), frameRate: a.frameRate, repeat: -1 });
+        }
         this.anims.create({ key: ANIM.BOWL_STEAM, frames: frames(HOME.BOWL.key, HOME.BOWL.frames), frameRate: HOME.BOWL.frameRate, repeat: -1 });
         this.anims.create({ key: ANIM.STORY_FEATHER, frames: [{ key: FEATHERS.normal.key, frame: 0 }] });
         this.anims.create({ key: ANIM.BAT_FLY, frames: frames(ASSETS.BAT.fly.key, ASSETS.BAT.fly.frames), frameRate: ASSETS.BAT.fly.frameRate, repeat: -1 });

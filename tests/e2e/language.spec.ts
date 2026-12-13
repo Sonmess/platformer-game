@@ -1,25 +1,28 @@
 import { test, expect, type Page } from '@playwright/test';
-import { DIALOGUE, ENDING, GAME, STORY, TITLE } from '../../src/config/constants';
+import { DIALOGUE, ENDING, GAME, PAUSE, STORY, TITLE, levelOf } from '../../src/config/constants';
 import { TEXTS } from '../../src/config/texts';
 
 // Every screen in both languages, on a computer and a phone (M10 step 3): no text sticks out of the screen, and on the
 // title's Controls and Settings screens none sticks out of their panel. The texts are found through the test API, with
 // their boxes in game px. The story (M12 step 11): every sentence of every story scene stays in the dark band, every line
-// of the little scenes in the dialogue box; on the phone the "Preskočiť" button is on screen too.
+// of the little scenes in the dialogue box; on the phone the "Preskočiť" button is on screen too. The pause menu
+// (2026-12-12): its Controls screen in each kind of level and its Settings screen stay inside their panel.
 
 type Box = { scene: string; text: string; left: number; right: number; top: number; bottom: number };
 const wait = (page: Page, ms: number) => page.evaluate(m => window.__game!.wait(m), ms);
 const key = async (page: Page, k: string) => { await page.keyboard.press(k); await wait(page, 60); };
-const PANEL = { left: (GAME.WIDTH - TITLE.SCREEN.WIDTH) / 2, right: (GAME.WIDTH + TITLE.SCREEN.WIDTH) / 2 };
+const panelOf = (width: number) => ({ left: (GAME.WIDTH - width) / 2, right: (GAME.WIDTH + width) / 2 });
+const PANELS: Record<string, { left: number; right: number }> = { Title: panelOf(TITLE.SCREEN.WIDTH), Pause: panelOf(PAUSE.SCREEN.WIDTH) };
 
-/** The texts on screen now that stick out (of the screen, or of the title's panel when `panel`), as readable lines. */
+/** The texts on screen now that stick out (of the screen, or of the title's or the pause's panel when `panel`), as readable lines. */
 async function sticking (page: Page, where: string, panel = false): Promise<string[]>
 {
     await wait(page, 150);
     const boxes: Box[] = await page.evaluate(() => window.__game!.texts());
     expect(boxes.length, `${where}: some text on screen`).toBeGreaterThan(0);
     return boxes.filter(b => {
-        const left = panel && b.scene === 'Title' ? PANEL.left : 0, right = panel && b.scene === 'Title' ? PANEL.right : GAME.WIDTH;
+        const box = panel ? PANELS[b.scene] : undefined;
+        const left = box?.left ?? 0, right = box?.right ?? GAME.WIDTH;
         return b.left < left - 0.5 || b.right > right + 0.5 || b.top < -0.5 || b.bottom > GAME.HEIGHT + 0.5;
     }).map(b => `${where}: "${b.text}" ${Math.round(b.left)}..${Math.round(b.right)} × ${Math.round(b.top)}..${Math.round(b.bottom)}`);
 }
@@ -69,6 +72,25 @@ for (const [language, locale] of [['sk', 'sk-SK'], ['en', 'en-US']] as const) fo
             await page.keyboard.press('Escape');
             await page.waitForFunction(() => window.__game!.getState().paused);
             out.push(...await sticking(page, 'pause'));
+            await key(page, 'ArrowDown');
+            await key(page, 'Enter');
+            expect((await page.evaluate(() => window.__game!.getState().pause))?.screen).toBe('controls');
+            out.push(...await sticking(page, 'pause controls', true));
+            await key(page, 'Escape');
+            await key(page, 'ArrowDown');
+            await key(page, 'Enter');
+            expect((await page.evaluate(() => window.__game!.getState().pause))?.screen).toBe('settings');
+            out.push(...await sticking(page, 'pause settings', true));
+            for (const level of [levelOf('river'), levelOf('bear'), levelOf('sled')]) {
+                await page.goto(`/?play=${level}`);
+                await page.waitForFunction(() => window.__game?.getState().hud != null);
+                await page.keyboard.press('Escape');
+                await page.waitForFunction(() => window.__game!.getState().pause?.screen === 'menu');
+                await key(page, 'ArrowDown');
+                await key(page, 'Enter');
+                expect((await page.evaluate(() => window.__game!.getState().pause))?.screen).toBe('controls');
+                out.push(...await sticking(page, `pause controls ${level}`, true));
+            }
 
             await fromLevel(page, 'LevelComplete');
             out.push(...await sticking(page, 'results'));

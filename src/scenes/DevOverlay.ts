@@ -1,6 +1,7 @@
 import Phaser, { Scene } from 'phaser';
 import { DEV_TOOLS, GAME, TILE } from '../config/constants';
 import { sectionIndex, sectionLabel, sectionLetter, tileAt } from '../core/sections';
+import { surfaceAt } from '../core/slope';
 import type { Game } from './Game';
 import type { River } from './River';
 import type { Chase } from './Chase';
@@ -15,9 +16,11 @@ export interface DevOverlayState
     row: number | null;
     along: number | null;
     cursor: { col: number; row: number } | null;
+    /** The sled ride's surface line (M16 step 2): how many points of it are drawn now (null: not a level with slopes). */
+    surfacePoints: number | null;
 }
 
-export const devOverlay: DevOverlayState = { shown: false, label: null, section: null, col: null, row: null, along: null, cursor: null };
+export const devOverlay: DevOverlayState = { shown: false, label: null, section: null, col: null, row: null, along: null, cursor: null, surfacePoints: null };
 
 const D = DEV_TOOLS;
 const LEVEL_SCENES = ['Game', 'River', 'Chase'] as const;
@@ -64,7 +67,7 @@ export class DevOverlay extends Scene
         for (const t of [...this.numbers, ...this.letters]) t.setVisible(false);
         this.label.setVisible(false);
         this.cursorText.setVisible(false);
-        Object.assign(devOverlay, { label: null, section: null, col: null, row: null, along: null, cursor: null });
+        Object.assign(devOverlay, { label: null, section: null, col: null, row: null, along: null, cursor: null, surfacePoints: null });
         const key = LEVEL_SCENES.find(k => { const s = this.scene.get(k); return s.sys.isActive() || s.sys.isPaused(); });
         if (!key) return;
         if (key === 'Game') this.platform(this.scene.get(key) as Game);
@@ -111,6 +114,21 @@ export class DevOverlay extends Scene
             for (let y = 0; y < top; y += D.BORDER.DASH_PX + D.BORDER.GAP_PX) this.gfx.lineBetween(x, y, x, Math.min(top, y + D.BORDER.DASH_PX));
             if (m < this.letters.length) this.letters[m++].setText(sectionLetter(sectionIndex(starts, s))).setPosition(Math.round(x) + D.BORDER.LETTER_DX, D.BORDER.LETTER_Y).setVisible(true);
         });
+        // The sled ride's ground surface (M16 step 2): the first surface below the view's top, broken over a pit.
+        if (g.slopeGrid) {
+            const S = D.SURFACE, grid = g.slopeGrid;
+            let points = 0, prev: { x: number; y: number } | null = null;
+            this.gfx.lineStyle(1, S.COLOR, S.ALPHA);
+            for (let wx = Math.floor(view.x / S.STEP_PX) * S.STEP_PX; wx <= view.right + S.STEP_PX; wx += S.STEP_PX) {
+                const wy = surfaceAt(grid, wx, view.y - TILE);
+                if (wy === null || wy > view.bottom + TILE) { prev = null; continue; }
+                const pt = { x: sx(wx), y: sy(wy) };
+                if (prev) this.gfx.lineBetween(prev.x, prev.y, pt.x, pt.y);
+                prev = pt;
+                points++;
+            }
+            devOverlay.surfacePoints = points;
+        }
         // The tile under the mouse.
         const p = this.input.activePointer;
         if (this.pointerInside && p.x >= 0 && p.x < W && p.y >= 0 && p.y < H) {

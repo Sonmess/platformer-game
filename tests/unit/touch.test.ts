@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buttonAt, dpadKeys, isTouchDevice, landsOnDpad, touchKeys, type TouchLayout } from '../../src/core/touch';
+import { buttonAt, dpadKeys, isTouchDevice, keysForMode, landsOnDpad, touchKeys, type TouchKey, type TouchLayout } from '../../src/core/touch';
+import { LEVELS, levelHasClaw, levelHasMeow, levelIsSled, levelOf } from '../../src/config/constants';
 
 const L: TouchLayout = {
     dpad: { x: 50, y: 200, r: 38, hitR: 60, dead: 7 },
@@ -56,5 +57,29 @@ describe('a touch device', () => {
         expect(isTouchDevice({ maxTouchPoints: 5, touchEvents: false })).toBe(true);
         expect(isTouchDevice({ maxTouchPoints: 0, touchEvents: true })).toBe(true);
         expect(isTouchDevice({ maxTouchPoints: 0, touchEvents: false })).toBe(false);
+    });
+});
+
+describe('keys by mode (M16: the sled)', () => {
+    const all = new Set<TouchKey>(['left', 'right', 'up', 'down', 'jump', 'meow', 'claw', 'pause']);
+    it('a platform level keeps every key; the boat and the bear\'s run drop what they cannot use; a scene none', () => {
+        expect([...keysForMode(all, 'level')].sort()).toEqual([...all].sort());
+        expect([...keysForMode(all, 'boat')].sort()).toEqual(['jump', 'left', 'meow', 'pause', 'right']);
+        expect([...keysForMode(all, 'run')].sort()).toEqual(['jump', 'left', 'pause', 'right']);
+        expect([...keysForMode(all, 'scene')]).toEqual([]);
+    });
+    it('on the sled there is no claw, ↓ ducks, and the cross\'s up jumps (nothing to climb)', () => {
+        expect([...keysForMode(all, 'sled')].sort()).toEqual(['down', 'jump', 'left', 'meow', 'pause', 'right']);
+        expect([...keysForMode(new Set<TouchKey>(['right', 'up']), 'sled')].sort()).toEqual(['jump', 'right']);
+        expect([...keysForMode(new Set<TouchKey>(['up']), 'level')]).toEqual(['up']);     // elsewhere up climbs, never jumps
+    });
+    it('the sled ride is the only level without the claw among the platform levels', () => {
+        const n = LEVELS.length;
+        const sled = Array.from({ length: n }, (_, i) => i + 1).filter(levelIsSled);
+        expect(sled).toEqual([levelOf('sled')]);
+        expect(levelHasClaw(levelOf('sled'))).toBe(false);
+        expect(levelHasClaw(levelOf('forest'))).toBe(true);
+        expect(levelHasClaw(levelOf('river'))).toBe(false);
+        expect(levelHasMeow(levelOf('sled'))).toBe(true);
     });
 });

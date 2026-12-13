@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, PLATFORM_LEVELS, type ParallaxLayerDef, type SunDef } from '../config/constants';
-import { heightProgress, lerpColor, levelProgress, smoothstep, sunY } from '../core/dawn';
+import { fadeAlpha, heightProgress, lerpColor, levelProgress, smoothstep, sunY } from '../core/dawn';
 import { layerOffsetY } from '../core/tall';
 
 /** Loaded image for a layer; Preload bakes it into the layer's own texture (`def.key`). */
@@ -130,6 +130,11 @@ export class Parallax
         for (const { sprite, def, fill } of this.layers) {
             if (def.tintTo !== undefined && def.tint !== undefined) sprite.setTint(lerpColor(def.tint, def.tintTo, eased));
             if (def.fadeIn) sprite.setAlpha(eased * this.opacity);
+            if (def.fade) {
+                const a = fadeAlpha(p, def.fade) * this.opacity;
+                sprite.setAlpha(a).setVisible(a > 0);
+                fill?.setAlpha(a).setVisible(a > 0);
+            }
             if (fill && def.fillBelowTo !== undefined && def.fillBelow !== undefined) fill.setFillStyle(lerpColor(def.fillBelow, def.fillBelowTo, eased));
         }
         if (this.skyTo !== null) {

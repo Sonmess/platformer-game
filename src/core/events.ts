@@ -10,6 +10,22 @@ export const EV = {
     PLAYER_GRAB: 'player:grab',         // { x, y, kind } (took hold of a vine or trunk; x, y = the paws)
     PLAYER_CLIMB_STEP: 'player:climb-step', // { x, y, kind } (every CLIMB.STEP_PX climbed)
     PLAYER_LET_GO: 'player:let-go',     // { x, y, kind, how } (how: 'jump' | 'top' | 'drop' | 'ground' | 'end')
+    SLED_BOARD: 'sled:board',           // { x, y } (the cat sits on the sled: the start of the sled ride, a respawn; M16)
+    SLED_TAKEOFF: 'sled:takeoff',       // { x, y, vx, vy } (off an edge, a kicker or into a pit: flying)
+    SLED_LAND: 'sled:land',             // { x, y, impact, hard } (impact = px/s into the slope; hard = it lost speed)
+    SLED_BRAKE: 'sled:brake',           // { x, y } (the brake goes on while the sled moves)
+    SLED_JUMP: 'sled:jump',             // { x, y } (a jump with the sled, step 4)
+    SLED_DUCK: 'sled:duck',             // { x, y } (↓: the cat lies low)
+    SLED_STUMBLE: 'sled:stumble',       // { x, y, kind } (a bump: slower, the cat wobbles)
+    SLED_CRASH: 'sled:crash',           // { x, y, kind } (into a thing or a wall; kind 'wall' for a wall; then player:die or player:shrink)
+    SLED_SURFACE: 'sled:surface',       // { x, y, kind } (onto another surface, step 6; kind null = back on snow)
+    SLED_STOP: 'sled:stop',             // { x, y } (the sled stops dead in the leaves at the foot and the cat flies off, step 10)
+    SLED_SWISH: 'sled:swish',           // { x, y, speed, snow } (every SLED_SOUND.EVERY_PX the sled runs on the ground, step 9)
+    SNOWCAP_SHAKE: 'snowcap:shake',     // { x, y } (the branch shakes: the snow will fall)
+    SNOWCAP_DROP: 'snowcap:drop',       // { x, y }
+    SNOWCAP_LAND: 'snowcap:land',       // { x, y } (a pile on the track; a hit on the cat is sled:stumble with kind 'snow')
+    CROSSER_ENTER: 'crosser:enter',     // { x, y, kind } (an animal runs out onto the sled track, step 7)
+    CROSSER_FLEE: 'crosser:flee',       // { x, y, kind, scared } (off it leaps: scared by a meow, or bumped: then sled:crash)
     PLAYER_DIE: 'player:die',           // { x, y, cause, lives } (lives left after this death)
     GAME_OVER: 'game:over',             // { coins, coinsTotal, timeMs }
     LIVES_CHANGE: 'lives:change',       // { lives }

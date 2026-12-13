@@ -197,8 +197,9 @@ test('going on from the boat ride to the hill crossfades to the hill\'s loop, an
     expect(await isPlaying(page, RIVER_MUSIC.key)).toBe(false);
 });
 
-test('going on from the hill to the dawn crossfades to the morning loop, and the hill\'s loop stops', async ({ page }) => {
-    const { DAWN_MUSIC } = AUDIO, HILL_MUSIC = levelDef(levelOf('hill')).music;
+test('going on from the hill to the sled ride crossfades to the sled ride\'s own loop, and the hill\'s stops (M16)', async ({ page }) => {
+    const HILL_MUSIC = levelDef(levelOf('hill')).music, SLED_MUSIC = levelDef(levelOf('sled')).music;
+    expect(SLED_MUSIC).toBe(AUDIO.SLED_MUSIC);
     const top = landmarks(levelOf('hill')).GOAL;
     await page.goto('/?play=hill');
     await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
@@ -207,11 +208,29 @@ test('going on from the hill to the dawn crossfades to the morning loop, and the
     await wait(page, RESULTS.INPUT_DELAY_MS);
     await page.keyboard.press('Enter');
     await skipStory(page);
+    await page.waitForFunction(n => window.__game!.getState().levelNumber === n && window.__game!.getState().scene === 'Game', levelOf('sled'));
+    await page.waitForFunction(() => !window.__game!.getState().music.waiting);
+    expect(await music(page)).toMatchObject({ track: SLED_MUSIC.key, playing: true, instances: 1 });
+    await wait(page, AUDIO.MUSIC_FADE_MS + 300);
+    expect(await music(page)).toMatchObject({ track: SLED_MUSIC.key, fading: false, volume: SLED_MUSIC.volume, instances: 1 });
+    expect(await isPlaying(page, HILL_MUSIC.key)).toBe(false);
+});
+
+test('going on from the sled ride to the dawn crossfades to the morning loop, and the sled ride\'s loop stops', async ({ page }) => {
+    const { DAWN_MUSIC } = AUDIO, SLED_MUSIC = levelDef(levelOf('sled')).music;
+    const goal = landmarks(levelOf('sled')).GOAL;
+    await page.goto('/?play=sled');
+    await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [goal.x, goal.y]);
+    await waitForScene(page, 'LevelComplete');
+    await wait(page, RESULTS.INPUT_DELAY_MS);
+    await page.keyboard.press('Enter');
+    await skipStory(page);
     await page.waitForFunction(n => window.__game!.getState().levelNumber === n && window.__game!.getState().scene === 'Game', levelOf('dawn'));
     expect(await music(page)).toMatchObject({ track: DAWN_MUSIC.key, playing: true, instances: 1 });
     await wait(page, AUDIO.MUSIC_FADE_MS + 300);
     expect(await music(page)).toMatchObject({ track: DAWN_MUSIC.key, fading: false, volume: DAWN_MUSIC.volume, instances: 1 });
-    expect(await isPlaying(page, HILL_MUSIC.key)).toBe(false);
+    expect(await isPlaying(page, SLED_MUSIC.key)).toBe(false);
 });
 
 // M11 step 4: only the title's theme loads before the title; the levels' music follows in the background.

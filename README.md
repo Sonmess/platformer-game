@@ -2,7 +2,7 @@
 
 2D plošinovka do webového prehliadača s parallax scrollovacím pozadím. Cieľom je hra, ktorá sa hrá plynulo a vyzerá profesionálne.
 
-**Stav:** Milestone 8 je hotový (úvodná obrazovka s menu, ovládaním a nastaveniami), M9 je hotový (hra na mobile s dotykovým ovládaním, nasadená na [lost-cat-game.vercel.app](https://lost-cat-game.vercel.app/)), M10 je hotový (slovenčina aj angličtina), M11 (ľahšia hra: zvuky v OGG a MP3), M12 (príbeh s modrým vtáčikom: scény medzi levelmi a scénky v leveloch), M13 (útek pred medveďom), M14 (noc v hustom lese so svetluškou) a M15 (výstup do kopca za prvého svetla) sú hotové a hra je dohraná od začiatku do konca — **Lost Cat** má osem levelov: dlhý **les** (~8 obrazoviek, 6 checkpointov)
+**Stav:** Milestone 8 je hotový (úvodná obrazovka s menu, ovládaním a nastaveniami), M9 je hotový (hra na mobile s dotykovým ovládaním, nasadená na [lost-cat-game.vercel.app](https://lost-cat-game.vercel.app/)), M10 je hotový (slovenčina aj angličtina), M11 (ľahšia hra: zvuky v OGG a MP3), M12 (príbeh s modrým vtáčikom: scény medzi levelmi a scénky v leveloch), M13 (útek pred medveďom), M14 (noc v hustom lese so svetluškou), M15 (výstup do kopca za prvého svetla) a M16 (zjazd na saniach) sú hotové a hra je dohraná od začiatku do konca — **Lost Cat** má deväť levelov: dlhý **les** (~8 obrazoviek, 6 checkpointov)
 s ježkami, vranami a hadíkmi, pohyblivými a prepadávacími plošinami, lianami a stromami na šplhanie, **jaskyňu**
 (~7 obrazoviek, 4 checkpointy) s vlastným terénom, pozadím a hudbou, padajúcimi stalaktitmi, tajnou miestnosťou so zlatou
 rybičkou a tmavým ústím hlbšie do jaskyne, **útek pred medveďom** (~2 minúty, 3 checkpointy) — iný typ hry: pohľad
@@ -16,7 +16,10 @@ spúšťajú z tmy, na kopci nad jazerom príde jej roj, noc sa rozplynie a dole
 rieke** (~100 s, 5 bójí): pohľad zozadu za lodičkou, kormidlovanie medzi kameňmi, kmeňmi, bobrami, prúdmi a vírmi,
 vodopád v polovici a živé brehy so zvieratkami, **výstup do kopca** (~5 obrazoviek na šírku a 4 na výšku,
 5 checkpointov): od móla, kde lodička pristála, hore lesom, skalnou stenou, suťou a hrebeňom, sova útočí z diaľky
-a na hrebeni fúka vietor, a nakoniec **svitanie** (~8 obrazoviek, 5 checkpointov): od úpätia kopca
+a na hrebeni fúka vietor, **zjazd na saniach** (~1 minúta, 4 checkpointy): pohľad z boku, mačka nájde
+na vrchu sane a zjazdí kopec snehom, ktorý sa dolu topí a mení na les — preskakuje kamene, pne a potok, krčí sa pod
+konármi, brzdí pred snehom padajúcim zo smrekov a mňauknutím plaší zajaca a srnku, na rozdvojení vedie skok na
+hornú cestu k zlatej rybičke v záveji, a nakoniec **svitanie** (~8 obrazoviek, 5 checkpointov): od úpätia kopca
 lesom, ktorý sa postupne rozjasňuje do ranného slnka, s balvanom, za ktorým je zlatá rybička, výťahom na útes a súbojom
 so sovou pred chalúpkou, kde mačka býva. Hra končí obrazovkou „Mačka je doma!“ so súhrnom celej cesty. Úvodná obrazovka má menu **Hrať / Pokračovať** (s výberom odomknutého levelu), **Ovládanie** (klávesy v skupinách
 s malými animovanými mačkami) a **Nastavenia** (hlasitosť hudby a zvukov zvlášť, vymazanie postupu); v pozadí sa
@@ -36,15 +39,17 @@ Krátky anglický popis, napríklad pre itch.io alebo pri zdieľaní hry:
 > way, so help her find a way home: through a sunny forest, a cave full of falling stalactites, a run from a bear she
 > woke up deep in the cave, a forest at dusk with bats, a pitch-dark night
 > in the deep woods where a firefly lights her way, a boat ride down a river with a waterfall, a climb up a tall hill
-> at first light with an owl swooping from afar, and a dawn walk to her cottage, where an owl guards the way. Scare enemies with a meow, chase them off with your claws, climb vines and
-> trees, collect feathers for extra lives and look for hidden golden fish. Eight levels, original pixel art, music and
+> at first light with an owl swooping from afar, a sled ride down the snowy hill into the forest, and a dawn walk to her cottage, where an owl guards the way. Scare enemies with a meow, chase them off with your claws, climb vines and
+> trees, collect feathers for extra lives and look for hidden golden fish. Nine levels, original pixel art, music and
 > sounds; English and Slovak. Free to play.
 >
 > **Controls:** ← → or A D run · Space / ↑ / W / Z jump (hold for higher) · ↑ ↓ climb at a vine or a tree · X meow ·
 > C claws · Esc or P pause · M music on/off. Running from the bear ← → move across the tunnel and jump leaps over
-> pebbles, roots and cracks. On the boat ← → steer, jump hops over logs and X makes beavers dive.
+> pebbles, roots and cracks. On the boat ← → steer, jump hops over logs and X makes beavers dive. On the sled → pushes
+> off, ← brakes, ↓ ducks under branches, jump hops rocks and pits and X sends animals off the track.
 > On a phone (held sideways): the cross on the left runs and climbs, the big button jumps, the cat head meows, the claws
-> button scratches, ‖ pauses (running from the bear and on the boat the cross only goes sideways).
+> button scratches, ‖ pauses (running from the bear and on the boat the cross only goes sideways; on the sled the cross
+> pushes, brakes, ducks and jumps).
 >
 > Play: https://lost-cat-game.vercel.app/
 
@@ -72,6 +77,9 @@ Pri úteku pred medveďom (level 3) mačka beží sama: ← → (A D) ju posúva
 
 Na lodičke (level 6): ← → kormidlujú, medzerník / ↑ / W / Z = skok lodičky (cez kmeň), X = mňau (bobor sa ponorí).
 
+Na saniach (level 8): → = odraz (rozbeh), ← = brzda, ↓ = prikrčiť sa pod konár, medzerník / ↑ / W / Z = skok (cez
+kameň, peň, kmeň a jamu; hrčka len spomalí), X = mňau (zajac a srnka zutekajú z dráhy). Pazúriky tam nie sú.
+
 ### Na mobile
 
 Na dotykovom zariadení sa hrá na šírku (na výšku hra požiada o otočenie a level sa pozastaví). Tlačidlá sa ukážu samy;
@@ -86,11 +94,12 @@ v **Nastaveniach** sa dá zvoliť *dotykové ovládanie: automaticky / vždy / n
 | ‖ vpravo hore | pauza |
 
 Pri úteku pred medveďom kríž posúva mačku len doľava / doprava, ostáva skok a pauza. Na lodičke kríž len kormidluje
-doľava / doprava a pazúriky chýbajú. Menu, nastavenia, pauza, výsledky aj koniec hry sa
+doľava / doprava a pazúriky chýbajú. Na saniach kríž doľava brzdí, doprava odráža, dole krčí a hore skáče; pazúriky
+chýbajú. Menu, nastavenia, pauza, výsledky aj koniec hry sa
 ovládajú ťuknutím; prvé ťuknutie na úvodnej obrazovke zapne celú obrazovku (kde to prehliadač dovolí).
 
 Cieľom je priviesť mačku domov: dobehnúť do jaskyne na konci lesa, jaskyňou hlbšie do tmy, pred medveďom von z jaskyne, lesom za súmraku do hustého lesa, nocou so svetluškou k jazeru,
-kde čaká lodička, po rieke k mólu pod vysokým kopcom, hore na kopec a za svitania až k chalúpke. Cestou zbieraj pierka (modré 1 bod, strieborné 5, zlaté 10; každých 50 bodov pridá život, až do 9), ohniská sú checkpointy. Ježka a vranu
+kde čaká lodička, po rieke k mólu pod vysokým kopcom, hore na kopec, na saniach dolu a za svitania až k chalúpke. Cestou zbieraj pierka (modré 1 bod, strieborné 5, zlaté 10; každých 50 bodov pridá život, až do 9), ohniská sú checkpointy. Ježka a vranu
 sa nedá zašliapnuť — mňauknutie ich na pár sekúnd vystraší a vtedy sa dá cez ne prejsť. Pazúrikmi (C) sa dá vrana hneď vyhnať z levelu; ježko
 utečie, len keď je zvinutý od strachu — nevystrašený mačku popichá. Hadík mňaukania sa nebojí: v pravidelnom cykle
 sa zastaví, nafúkne kapucňu a vystrekne okolo seba fialový oblak jedu — pazúrikmi ho treba vyhnať v chvíľke pokoja
@@ -136,6 +145,14 @@ tráva a lístie ho ohlásia, skok cez medzeru treba stihnúť v bezvetrí. V pu
 Cestou hore čaká vtáčik; na vrchu si sova sadne na suchý strom, sľúbi, že sa ešte stretnú, a v doline sa ukáže dym
 z komína.
 
+Na vrchu kopca nájde mačka pri drevenej tabuli staré sane, odtlačí ich a **zjazdí na nich kopec** (pohľad z boku).
+Sane idú samy, strmším svahom rýchlejšie; šípka doprava ich rozbehne, doľava brzdí. Kameň, peň a kmeň treba preskočiť,
+pod nízkym konárom sa prikrčiť — náraz stojí život (veľká mačka s klbkom sa len zmenší). Hrčka iba spomalí. Na ľade sa
+ide rýchlejšie, v prašane a neskôr v blate a tráve pomalšie. Zo smrekov padá sneh: keď sa konár zatrasie, treba pribrzdiť.
+Zajac a srnka vybehnú na dráhu — mňauknutie ich vyplaší. Z mostíkov sane preletia cez jamy samy; potok v lese treba preskočiť. Na
+rozdvojení vynesie skok z dlhého mostíka sane na hornú cestu po snehových rímsach — v záveji na nej je skrýša so zlatou
+rybičkou. Dolu sa sneh topí a mení na les. Na úpätí sane zastanú v kope lístia a mačka ďalej ide pešo.
+
 Za svitania mačka zíde z kopca a lesom, ktorý sa s každým krokom rozjasňuje, ide domov. Cestou je balvan s puklinou —
 tri údery pazúrikmi ho rozbijú a za ním je zlatá rybička. Pred chalúpkou čaká **sova**: keď mačka vojde na jej
 čistinku, obrazovka sa zastaví a začne súboj. Sova krúži vysoko, zahúka a na zemi sa ukáže oranžová značka — o chvíľu
@@ -173,7 +190,7 @@ Miesto v leveli sa označuje **úsekom** a **stĺpcom**, napríklad „L1-C st. 
 Pomôcky:
 
 - `http://localhost:8080/?play=forest&at=C` — level začne pri checkpointe, ktorým začína úsek C (rovnako `?play=river&at=B`,
-  `?play=bear&at=D`). Názvy levelov: forest, cave, bear, dusk, night, river, hill, dawn.
+  `?play=bear&at=D`). Názvy levelov: forest, cave, bear, dusk, night, river, hill, sled, dawn.
 - **G** v hre (alebo `&grid` v adrese) — prekrytie: kde je mačka („L1-C · st. 152 · r. 14“), pravítko stĺpcov, hranice
   úsekov a dlaždica pod myšou. Na rieke a v úteku ukazuje vzdialenosť `z`.
 - `node tools/level-maps.mjs` (pri bežiacom `npm run dev`) — prehľadové mapy všetkých levelov do `tools/out/maps/`
@@ -195,8 +212,8 @@ Veľkosť hry (M11): hudba a zvuky sú v OGG a MP3 namiesto WAV a prehliadač si
 
 | | pred M11 (WAV) | po M11 |
 |---|---|---|
-| priečinok `dist/` | ~13 MB | ~6 MB (oba formáty; so siedmimi levelmi po M14 7,6 MB, s ôsmimi po M15 8,2 MB) |
-| hráč stiahne spolu (nezbalené) | ~13 MB | ~3,4 MB (po M14 4,3 MB, po M15 4,6 MB) |
+| priečinok `dist/` | ~13 MB | ~6 MB (oba formáty; so siedmimi levelmi po M14 7,6 MB, s ôsmimi po M15 8,2 MB, s deviatimi po M16 8,5 MB) |
+| hráč stiahne spolu (nezbalené) | ~13 MB | ~3,4 MB (po M14 4,3 MB, po M15 4,6 MB, po M16 5,2 MB) |
 | z toho pred úvodnou obrazovkou | ~13 MB | ~2,3 MB (hudba levelov ~1,1 MB sa dotiahne na pozadí) |
 | cez sieť pred úvodom (JS zbalené gzipom: ~0,4 MB namiesto 1,7 MB) | ~11,7 MB | ~1,2 MB |
 
@@ -288,9 +305,9 @@ prehliadačoch zapne až po prvom ťuknutí alebo stlačení klávesu.
 | `docs/backlog.md` | Nápady a úlohy na neskôr |
 | `docs/decisions/` | Rozhodnutia (ADR) |
 | `src/` | Hra: `config` (ladiace konštanty), `core` (eventy, stav), `scenes`, `entities`, `systems` (vstup, kamera, parallax, efekty, zvuk) |
-| `src/levels/level1.json`, `level2.json`, `level3.json`, `night.json`, `hill.json`, `level5.json` | Plošinové levely (Tiled JSON): les, jaskyňa, les za súmraku, noc v hustom lese (kreslí ju `tools/night-map.mjs`), kopec (kreslí ho `tools/hill-map.mjs`), svitanie; `level4.json` = trasa plavby, `bear.json` = trasa úteku pred medveďom (kreslí ju `tools/bear-route.mjs`) |
+| `src/levels/level1.json`, `level2.json`, `level3.json`, `night.json`, `hill.json`, `sled.json`, `level5.json` | Plošinové levely (Tiled JSON): les, jaskyňa, les za súmraku, noc v hustom lese (kreslí ju `tools/night-map.mjs`), kopec (kreslí ho `tools/hill-map.mjs`), zjazd na saniach (kreslí ho `tools/sled-map.mjs`), svitanie; `level4.json` = trasa plavby, `bear.json` = trasa úteku pred medveďom (kreslí ju `tools/bear-route.mjs`) |
 | `public/assets/` | Grafika, písmo a zvuky; zdroje a licencie v `CREDITS.md` |
-| `tools/` | Generátory vlastnej grafiky a ikon stránky (`sprites.mjs`), náhľadu odkazu a propagačných obrázkov (`promo.mjs`), číslic písma (`digits.mjs`), dlaždíc terénu (`tiles.mjs`), pozadia jaskyne, oblohy za súmraku a za svitania a hustého lesa v noci a kopca za prvého svetla (`parallax.mjs`), východu z jaskyne, okraja hustého lesa, jazera, móla a úpätia kopca (`exit.mjs`), tvorov noci, húb, pavučiny a dutého stromu (`night.mjs`), mapy noci (`night-map.mjs`), rekvizít kopca — smreky, kamene, suchý strom (`hill.mjs`), mapy kopca (`hill-map.mjs`), grafiky plavby (`river.mjs`), grafiky úteku pred medveďom (`chase.mjs`), trasy úteku (`bear-route.mjs`), rekvizít svitania — sova, balvan, chalúpka (`dawn.mjs`), zvukov (`sfx.mjs`) a hudby (`music.mjs`); spoločný syntetizátor `synth.mjs`, kódovanie zvuku do OGG + MP3 (`encode.mjs`; WAV sa robia len do `tools/out/`, mimo gitu) |
+| `tools/` | Generátory vlastnej grafiky a ikon stránky (`sprites.mjs`), náhľadu odkazu a propagačných obrázkov (`promo.mjs`), číslic písma (`digits.mjs`), dlaždíc terénu (`tiles.mjs`), pozadia jaskyne, oblohy za súmraku a za svitania a hustého lesa v noci a kopca za prvého svetla a zasnežených kopcov pri zjazde (`parallax.mjs`), východu z jaskyne, okraja hustého lesa, jazera, móla a úpätia kopca (`exit.mjs`), tvorov noci, húb, pavučiny a dutého stromu (`night.mjs`), mapy noci (`night-map.mjs`), rekvizít kopca — smreky, kamene, suchý strom (`hill.mjs`), mapy kopca (`hill-map.mjs`), grafiky zjazdu — sane, kamene, konáre, snehové čiapky, zajac, srnka, tabuľa, lístie (`sled.mjs`), mapy zjazdu (`sled-map.mjs`), grafiky plavby (`river.mjs`), grafiky úteku pred medveďom (`chase.mjs`), trasy úteku (`bear-route.mjs`), rekvizít svitania — sova, balvan, chalúpka (`dawn.mjs`), zvukov (`sfx.mjs`) a hudby (`music.mjs`); spoločný syntetizátor `synth.mjs`, kódovanie zvuku do OGG + MP3 (`encode.mjs`; WAV sa robia len do `tools/out/`, mimo gitu) |
 | `tests/` | Unit (Vitest) a e2e (Playwright) testy |
 | `CLAUDE.md` | Pravidlá projektu pre Claude |
 | `.claude/skills/phaser-platformer/` | Claude skill: pocit zo skoku, parallax, efekty, architektúra, testovanie |

@@ -475,9 +475,9 @@ test('M14: Enter on the dusk forest\'s results starts the night in the deep wood
     await page.waitForFunction(n => window.__game!.getState().scene === 'River' && window.__game!.getState().levelNumber === n, RIVER);
 });
 
-test('M15: Enter on the river\'s results starts the hill (level 7) with the same lives; its goal leads on to the dawn (level 8)', async ({ page }) => {
-    const HILL = levelOf('hill'), DAWN = levelOf('dawn');
-    expect([levelOf('river') + 1, HILL + 1, DAWN]).toEqual([HILL, DAWN, LEVELS.length]);
+test('M15: Enter on the river\'s results starts the hill (level 7) with the same lives; its goal leads on to the sled ride (level 8, M16)', async ({ page }) => {
+    const HILL = levelOf('hill'), SLED = levelOf('sled');
+    expect([levelOf('river') + 1, HILL + 1]).toEqual([HILL, SLED]);
     await page.goto('/?play=river');
     await page.waitForFunction(() => window.__game?.getState().river != null);
     await page.evaluate(() => window.__game!.teleport(0, window.__game!.getState().river!.length - 10));
@@ -494,6 +494,33 @@ test('M15: Enter on the river\'s results starts the hill (level 7) with the same
     await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
     s = await state(page);
     expect(s.levelNumber).toBe(HILL);
+    expect(s.finalScreen).toBe(false);
+    await page.evaluate(ms => window.__game!.wait(ms), RESULTS.INPUT_DELAY_MS);
+    await page.keyboard.press('Enter');
+    await skipStory(page);
+    await page.waitForFunction(n => window.__game!.getState().scene === 'Game' && window.__game!.getState().levelNumber === n, SLED);
+});
+
+test('M16: Enter on the hill\'s results starts the sled ride (level 8) with the same lives and its own map; its goal leads on to the dawn (level 9)', async ({ page }) => {
+    const HILL = levelOf('hill'), SLED = levelOf('sled'), DAWN = levelOf('dawn');
+    expect([HILL + 1, SLED + 1, DAWN]).toEqual([SLED, DAWN, LEVELS.length]);
+    await page.goto('/?play=hill');
+    await playing(page);
+    const top = landmarks(HILL).GOAL;
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [top.x, top.y]);
+    await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
+    await page.evaluate(ms => window.__game!.wait(ms), RESULTS.INPUT_DELAY_MS);
+    await page.keyboard.press('Enter');
+    await skipStory(page);
+    await playing(page);
+    let s = await state(page);
+    expect(s).toMatchObject({ levelNumber: SLED, levelName: levelDef(SLED).name, lives: 3, deaths: 0 });
+    expect(s.level).toMatchObject({ width: landmarks(SLED).LEVEL.width, height: landmarks(SLED).LEVEL.height });   // its own map
+    const goal = landmarks(SLED).GOAL;
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [goal.x, goal.y]);
+    await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
+    s = await state(page);
+    expect(s.levelNumber).toBe(SLED);
     expect(s.finalScreen).toBe(false);
     await page.evaluate(ms => window.__game!.wait(ms), RESULTS.INPUT_DELAY_MS);
     await page.keyboard.press('Enter');

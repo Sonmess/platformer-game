@@ -1,0 +1,130 @@
+/**
+ * An animal crossing the sled track (M16 step 7: a hare in the snow, a deer in the forest), without Phaser (unit-tested in
+ * tests/unit/crosser.test.ts). Like the river's shore animals: it waits off the track until a sled would get to it in
+ * `TRIGGER_S`, runs out onto the track (`ENTER_MS`) and stands there. A meow it hears (ahead of the cat, within
+ * `HEAR_PX`) sends it off; a sled riding into it is a crash (it is not hurt: it leaps away too). It is back where it
+ * waited when the cat respawns.
+ */
+export type CrosserPhase = 'waiting' | 'entering' | 'standing' | 'fleeing' | 'gone';
+export const CROSSER_KINDS = ['hare', 'deer'] as const;
+export type CrosserKind = typeof CROSSER_KINDS[number];
+
+export interface CrosserTuning
+{
+    /** s: it sets off when a sled would get to it this soon (reckoned at least MIN_SPEED fast). */
+    TRIGGER_S: number;
+    MIN_SPEED: number;
+    /** ms out onto the track (it is in the way from halfway), ms leaping off. */
+    ENTER_MS: number;
+    FLEE_MS: number;
+    /** px ahead of the cat's head it hears a meow (and BEHIND_PX behind it), px above and below. */
+    HEAR_PX: number;
+    HEAR_BEHIND_PX: number;
+    HEAR_HALF_HEIGHT_PX: number;
+}
+
+/** Its body on the track (px). */
+export interface CrosserSize { WIDTH: number; HEIGHT: number }
+export interface CrosserBox { left: number; right: number; top: number; bottom: number }
+
+export class Crosser
+{
+    phase: CrosserPhase = 'waiting';
+    /** ms in the current phase. */
+    phaseMs = 0;
+    /** Scared off by a meow (true) or bumped by the sled (false); null until it leaves. */
+    scared: boolean | null = null;
+
+    /** @param x its middle on the track, @param y the ground under it (its feet). */
+    constructor (private readonly t: CrosserTuning, readonly kind: CrosserKind, private readonly size: CrosserSize, readonly x: number, readonly y: number) {}
+
+    /** 0..1 how far out onto the track it is (1 while standing). */
+    get out (): number
+    {
+        return this.phase === 'entering' ? Math.min(1, this.phaseMs / this.t.ENTER_MS) : this.phase === 'standing' ? 1 : 0;
+    }
+
+    /** 0..1 how far into its leap off the track. */
+    get fled (): number
+    {
+        return this.phase === 'fleeing' ? Math.min(1, this.phaseMs / this.t.FLEE_MS) : this.phase === 'gone' ? 1 : 0;
+    }
+
+    /** In the way: standing, or out onto the track at least halfway. */
+    get inTheWay (): boolean
+    {
+        return this.phase === 'standing' || (this.phase === 'entering' && this.out >= 0.5);
+    }
+
+    /** Does a sled whose front is at `front`, riding at `vx`, send it out now? */
+    triggers (front: number, vx: number): boolean
+    {
+        const dist = this.x - this.size.WIDTH / 2 - front;
+        return this.phase === 'waiting' && dist >= 0 && dist <= Math.max(vx, this.t.MIN_SPEED) * this.t.TRIGGER_S;
+    }
+
+    /** Out onto the track. */
+    start (): void
+    {
+        if (this.phase === 'waiting') this.enter('entering');
+    }
+
+    /** Advances time; returns every phase entered (in order). */
+    update (dtS: number): CrosserPhase[]
+    {
+        if (this.phase === 'waiting' || this.phase === 'standing' || this.phase === 'gone') return [];
+        this.phaseMs += dtS * 1000;
+        const out: CrosserPhase[] = [];
+        if (this.phase === 'entering' && this.phaseMs >= this.t.ENTER_MS) out.push(this.enter('standing', this.phaseMs - this.t.ENTER_MS));
+        if (this.phase === 'fleeing' && this.phaseMs >= this.t.FLEE_MS) out.push(this.enter('gone'));
+        return out;
+    }
+
+    /** Does a meow from the cat's head at (x, y), facing `dir`, reach it? */
+    hears (head: { x: number; y: number }, dir: 1 | -1): boolean
+    {
+        if (this.phase !== 'entering' && this.phase !== 'standing') return false;
+        const ahead = (this.x - head.x) * dir;
+        const midY = this.y - this.size.HEIGHT / 2;
+        return ahead >= -this.t.HEAR_BEHIND_PX && ahead <= this.t.HEAR_PX && Math.abs(midY - head.y) <= this.t.HEAR_HALF_HEIGHT_PX;
+    }
+
+    /** Off it goes: scared by a meow, or bumped by the sled. False if it was not on the track. */
+    leave (scared: boolean): boolean
+    {
+        if (this.phase !== 'entering' && this.phase !== 'standing') return false;
+        this.scared = scared;
+        this.enter('fleeing');
+        return true;
+    }
+
+    /** Its body while in the way, else null. */
+    box (): CrosserBox | null
+    {
+        if (!this.inTheWay) return null;
+        const half = this.size.WIDTH / 2;
+        return { left: this.x - half, right: this.x + half, top: this.y - this.size.HEIGHT, bottom: this.y };
+    }
+
+    /** Does a sled's box (minus `inset` px all round, grazing is fine) run into it? */
+    hits (b: CrosserBox, inset: number): boolean
+    {
+        const s = this.box();
+        return s !== null && b.left + inset < s.right && b.right - inset > s.left && b.top + inset < s.bottom && b.bottom - inset > s.top;
+    }
+
+    /** Waiting off the track again (the cat respawned). */
+    reset (): void
+    {
+        this.phase = 'waiting';
+        this.phaseMs = 0;
+        this.scared = null;
+    }
+
+    private enter (phase: CrosserPhase, carryMs = 0): CrosserPhase
+    {
+        this.phase = phase;
+        this.phaseMs = carryMs;
+        return phase;
+    }
+}

@@ -25,6 +25,7 @@ declare global {
             clawSnake (index: number): Promise<void>;
             sail (toZ: number, timeoutMs?: number): Promise<void>;
             run (toZ: number, timeoutMs?: number): Promise<void>;
+            ride (toX: number, opts?: { fork?: [number, number]; hearPx?: number; pushSpeed?: number; timeoutMs?: number }): Promise<void>;
             guard (on: boolean): void;
             guarding: boolean;
         };
@@ -234,6 +235,52 @@ function installBot ()
                 }
             } finally {
                 steer(null);
+            }
+        },
+        /**
+         * The sled ride (M16): rides until the sled is at `toX` (or a scene starts, or the level is done). Every frame:
+         * jumps a rock, stump or log close ahead and the edge of a pit (no ground at all a little ahead), ducks under a
+         * branch close ahead, brakes while a snow cap ahead is shaking, falling or lies on the track, meows at an animal
+         * on the track within most of its hearing, pushes while slower than a push goes. `fork`: [from, to] x where it
+         * jumps once (off the fork's kicker: the upper path).
+         */
+        async ride (toX, opts = {})
+        {
+            const { fork, hearPx = 100, pushSpeed = 60, timeoutMs = 60000 } = opts;
+            const start = g().getState().deaths;
+            const held = new Set<'left' | 'right' | 'down'>();
+            const want = (k: 'left' | 'right' | 'down', on: boolean) => {
+                if (on && !held.has(k)) { g().hold([k]); held.add(k); }
+                if (!on && held.has(k)) { g().release([k]); held.delete(k); }
+            };
+            let forked = false;
+            const trail: string[] = [];
+            try {
+                for (let t = 0; ; t += 16) {
+                    const s = g().getState(), sl = s.sled;
+                    if (s.deaths !== start) throw new Error(`bot: ${s.player?.dying ? 'down' : 'died'} near x=${trail.at(-1)} (last: ${trail.slice(-10).join(' ')})`);
+                    if (s.scene !== 'Game' || s.cutscene) return;
+                    if (t > timeoutMs) throw new Error(`bot: ride timed out at x=${((sl?.x ?? 0) / 16).toFixed(1)}`);
+                    if (!sl || s.player!.dying) { want('left', false); want('right', false); want('down', false); await g().wait(16); continue; }
+                    if (sl.x >= toX) return;
+                    trail.push(`${(sl.x / 16).toFixed(1)}:${Math.round(sl.vx)}${sl.onGround ? '' : '^'}`);
+                    if (trail.length > 40) trail.shift();
+                    const front = sl.x + 9, back = sl.x - 9, v = Math.max(sl.vx, 40);
+                    const near = (o: { x: number; width: number }, ahead: number) => o.x - front < ahead && o.x + o.width > back;
+                    let jump = false;
+                    if (sl.onGround && sl.things.some(o => ['rock', 'stump', 'log'].includes(o.kind) && o.x > front && near(o, v * 0.1 + 4))) jump = true;
+                    if (sl.onGround && g().surfaceAt(front + v * 0.12) === null) jump = true;
+                    if (fork && !forked && sl.onGround && sl.x >= fork[0] && sl.x < fork[1]) { jump = true; forked = true; }
+                    if (jump) g().press(['jump'], 50);
+                    want('down', sl.things.some(o => o.kind === 'branch' && near(o, v * 0.25 + 4)));
+                    if (s.meow.cooldownMs === 0 && sl.crossers.some(c => ['entering', 'standing'].includes(c.phase) && c.x - front > 0 && c.x - front < hearPx)) g().press(['meow'], 50);
+                    const brake = sl.snowCaps.some(c => c.x > back && c.x - front < 240 && ['shaking', 'falling', 'pile'].includes(c.phase));
+                    want('left', brake);
+                    want('right', !brake && sl.onGround && sl.speed < pushSpeed);
+                    await g().wait(16);
+                }
+            } finally {
+                want('left', false); want('right', false); want('down', false);
             }
         },
         /**
@@ -1336,11 +1383,64 @@ test.describe('level 7 (the hill)', () => {
         await until(page, "s.scene === 'LevelComplete'", 40000);
         const s = await state(page);
         expect(s.deaths).toBe(0);
+        expect(s.finalScreen).toBe(false);                                         // the sled ride comes next (M16)
+    });
+});
+
+test.describe('level 8 (the sled)', () => {
+    const SLEDN = levelOf('sled');
+    const LS = landmarks(SLEDN);
+    const cps = LS.CHECKPOINTS.map(c => c.x + c.width / 2);
+    const ride = (page: Page, toX: number, opts?: Parameters<Window['__bot']['ride']>[1]) =>
+        page.evaluate(([x, o]) => window.__bot.ride(x, o), [toX, opts] as const);
+    /** From a section's start (`?play=sled&at=`) on the sled at rest, to the next checkpoint, without a crash. */
+    const section = async (page: Page, at: string | null, to: number, opts?: Parameters<Window['__bot']['ride']>[1]) => {
+        await page.goto(at ? `/?play=sled&at=${at}` : '/?play=sled');
+        await page.waitForFunction(() => window.__game?.getState().sled?.onGround === true);
+        await ride(page, to + 1, opts);
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
+        expect(s.checkpoint.x).toBeCloseTo(to, -1);
+    };
+
+    test('A: the first slopes: a bump, the first rock, a stump, the hump', async ({ page }) => {
+        await section(page, null, cps[0]);
+    });
+
+    test('B: steep snow: two kickers over pits, ice and a branch, a low branch, a log, powder', async ({ page }) => {
+        await section(page, 'B', cps[1]);
+    });
+
+    test('C: the fork, the lower path (no jump off the kicker): safe', async ({ page }) => {
+        await section(page, 'C', cps[2]);
+        expect((await state(page)).treasures.found).toBe(0);
+    });
+
+    test('C: the fork, the upper path (a jump off the kicker): over the ledges, through the drift, the golden fish', async ({ page }) => {
+        const kicker = LS.SLED_FORK!;
+        await section(page, 'C', cps[2], { fork: [kicker.from, kicker.to] });
+        expect((await state(page)).treasures.found).toBe(1);
+    });
+
+    test('D: melting snow: grass and mud, snow caps, the yarn ball, the hare, a rock', async ({ page }) => {
+        await section(page, 'D', cps[3]);
+        expect((await state(page)).player!.big).toBe(true);
+    });
+
+    test('E: the forest: roots, the creek, a log, the deer; the leaf pile, the goal', async ({ page }) => {
+        test.setTimeout(90_000);
+        await page.goto('/?play=sled&at=E');
+        await page.waitForFunction(() => window.__game?.getState().sled?.onGround === true);
+        await ride(page, LS.GOAL.x);
+        await until(page, "s.cutscene !== null && s.cutscene.id === 'sled-end'");
+        await until(page, "s.scene === 'LevelComplete'", 30000);
+        const s = await state(page);
+        expect(s.deaths).toBe(0);
         expect(s.finalScreen).toBe(false);                                         // the dawn comes next
     });
 });
 
-test.describe('level 8 (the dawn)', () => {
+test.describe('level 9 (the dawn)', () => {
     const N = LEVELS.findIndex(l => l.kind === 'platform' && l.sun) + 1;
     const L5 = landmarks(N);
     const lift = L5.PLATFORMS.findIndex(p => p.vertical);

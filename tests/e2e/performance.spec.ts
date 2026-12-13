@@ -83,12 +83,34 @@ test('holds ~60 FPS on the title while the backgrounds fade from one level into 
     expect(Math.min(...fps)).toBeGreaterThan(55);
 });
 
+// The sled ride at speed (M16): down the steep snow of section B, spray, the track and the glints behind the sled, the
+// big map (564 × 149) scrolled fast in both directions.
+test('holds ~60 FPS riding the sled fast down the steep snow', async ({ page }) => {
+    await page.goto('/?play=sled&at=B');
+    await page.waitForFunction(() => window.__game?.getState().sled?.onGround === true);
+    const fps = await page.evaluate(async () => {
+        const g = window.__game!;
+        g.setSledThings([]);
+        const samples: number[] = [];
+        let fastest = 0;
+        for (let i = 0; i < 12; i++) {
+            g.press(['right'], 500);
+            await g.wait(500);
+            fastest = Math.max(fastest, g.getState().sled?.speed ?? 0);
+            samples.push(g.game.loop.actualFps);
+        }
+        return { fps: samples.slice(4), fastest };
+    });
+    expect(fps.fastest).toBeGreaterThan(250);
+    expect(Math.min(...fps.fps)).toBeGreaterThan(55);
+});
+
 // On a phone held sideways (M9): the touch buttons drawn over the level, on the platforms, on the boat and in the dark
 // of the deep woods (M14: the dark layer redrawn every frame).
 test.describe('on a phone', () => {
     test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
-    for (const level of ['forest', 'river', 'night', 'hill']) test(`holds ~60 FPS with the touch buttons in the level ${level}`, async ({ page }) => {
+    for (const level of ['forest', 'river', 'night', 'hill', 'sled']) test(`holds ~60 FPS with the touch buttons in the level ${level}`, async ({ page }) => {
         await page.goto(`/?play=${level}`);
         await page.waitForFunction(() => window.__game?.getState().player?.onGround === true || window.__game?.getState().river != null);
         expect((await page.evaluate(() => window.__game!.getState().touch.visible))).toBe(true);

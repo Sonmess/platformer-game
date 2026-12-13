@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
-import { ANIM, ASSETS, CLAW, CLIMB, DEATH, DEPTH, MEOW, PHYSICS, PLAYER, PLAYER_FEEL, POWER, RUN_ANIM_THRESHOLD, TILE } from '../config/constants';
+import { ANIM, ASSETS, CLAW, CLIMB, DEATH, DEPTH, MEOW, PHYSICS, PLAYER, PLAYER_FEEL, POWER, RUN_ANIM_THRESHOLD, SLED, SLED_ART, TILE, sledArtKey } from '../config/constants';
 import { EV, events } from '../core/events';
 import { JumpAssist, extraGravity } from '../core/jump';
 import type { ClawSwipe } from '../core/claw';
 import { atTop, climbVelocity, launchVelocity, pastBottom, wantsGrab, zoneAt, zoneCentreX, type Box, type ClimbZone } from '../core/climb';
 import { Cooldown, type MeowWave } from '../core/meow';
 import type { InputSnapshot } from '../systems/Input';
+import { Sled, type SledEvent, type SledSurface } from '../core/sled';
+import type { SlopeGrid } from '../core/slope';
 
 /** Anything solid the cat can stand on that is a body, not a tile (moving and crumbling platforms). */
 export interface Rideable
@@ -72,6 +74,17 @@ export class Player extends Phaser.GameObjects.Rectangle
     wind = 0;
     /** Whether the cat's box moved `dx` px sideways would end up in a wall (set by Game; walls stop the push). */
     windBlocked: ((box: Box, dx: number) => boolean) | null = null;
+    /**
+     * On a sled (M16 step 3, src/core/sled.ts): the sled moves the cat, not Arcade (gravity off, the ground collider skips
+     * it, Game asks `sled`); ← brakes, → pushes, the meow still works, the claw does not. null = on its paws.
+     */
+    sled: Sled | null = null;
+    /** The sled as drawn (SLED_ART). */
+    private sledArt: Phaser.GameObjects.Image | null = null;
+    /** Braking on the sled this frame (← on the ground, moving): the cat leans back, a paw dragging. */
+    private sledBraking = false;
+    /** Braking on the sled now (SledFx sprays snow off the front). */
+    get braking (): boolean { return this.sled !== null && this.sledBraking; }
 
     constructor (scene: Phaser.Scene, x: number, y: number)
     {
@@ -91,6 +104,7 @@ export class Player extends Phaser.GameObjects.Rectangle
             scene.events.off(Phaser.Scenes.Events.POST_UPDATE, this.syncSprite, this);
             world.off(Phaser.Physics.Arcade.Events.WORLD_STEP, this.countStep, this);
             this.sprite.destroy();
+            this.sledArt?.destroy();
         });
         this.body.setCollideWorldBounds(true);
         this.body.setMaxVelocity(PLAYER_FEEL.runSpeed, PLAYER_FEEL.maxFallSpeed);
@@ -103,6 +117,7 @@ export class Player extends Phaser.GameObjects.Rectangle
 
     get onGround (): boolean
     {
+        if (this.sled) return this.sled.onGround;
         // Tiles set blocked.down (kept between steps); a moving platform (another body) only reports in its
         // collider callback, so remember whether the latest physics step found the cat on one.
         return this.body.blocked.down || this.standingOn !== null;
@@ -122,7 +137,7 @@ export class Player extends Phaser.GameObjects.Rectangle
      */
     private blow (stepS: number): void
     {
-        if (this.wind === 0 || this.dying || this.climbingOn || !this.body.enable) return;
+        if (this.wind === 0 || this.dying || this.climbingOn || this.sled || !this.body.enable) return;
         const dx = this.wind * stepS;
         if (this.windBlocked?.(this.box, dx)) return;
         this.body.x += dx;
@@ -174,6 +189,7 @@ export class Player extends Phaser.GameObjects.Rectangle
     {
         this.dying = true;
         this.climbingOn = null;
+        this.sled = null;           // the sled stays where it was; Game puts the cat on it again at the respawn
         this.body.setAllowGravity(true);
         this.meowPoseMs = 0;
         this.clawPoseMs = 0;
@@ -190,7 +206,10 @@ export class Player extends Phaser.GameObjects.Rectangle
         if (this.awaitingRelease && !input.left && !input.right) this.awaitingRelease = false;
         const steer = !this.awaitingRelease;
         const dir = steer ? (input.right ? 1 : 0) - (input.left ? 1 : 0) : 0;
-
+        if (this.sled) {
+            this.ride(input, dir, deltaMs);
+            return;
+        }
 
         // Climbing: a vine or trunk within reach; up grabs it (and does not jump there), a trunk also catches a jump.
         const reachable = zoneAt(this.climbables, this.box, CLIMB.SIDE_MARGIN_PX, CLIMB.REACH_PX);
@@ -248,6 +267,69 @@ export class Player extends Phaser.GameObjects.Rectangle
         if (!this.wasOnGround && onGround && !this.climbing) events.emit(EV.PLAYER_LAND, { impact: this.lastVy });
         this.wasOnGround = onGround || this.climbing;     // climbing down onto the ground is no landing
         this.lastVy = body.velocity.y;
+    }
+
+    /**
+     * Sit on a sled on this ground (the sled ride; also after a respawn): it stands where the cat's feet are, at rest. Arcade
+     * no longer moves the body: the sled does, each frame.
+     */
+    board (grid: SlopeGrid, surfaces: readonly SledSurface[] = []): void
+    {
+        const body = this.body;
+        this.climbingOn = null;
+        this.standingOn = this.contact = null;
+        this.sled = new Sled(grid, SLED, body.center.x, body.bottom, { left: PLAYER.WIDTH / 2, right: this.scene.physics.world.bounds.width - PLAYER.WIDTH / 2 });
+        this.sled.surfaces = surfaces;
+        this.sled.place(this.sled.x, this.sled.y);      // again, to know the surface it starts on
+        body.setAllowGravity(false);
+        body.setGravityY(0);
+        body.setAcceleration(0, 0);
+        body.setDrag(0, 0);
+        body.stop();
+        this.facing = 1;
+        const L = SLED.LOOK;
+        this.sledArt ??= this.scene.add.image(0, 0, sledArtKey(SLED_ART.SLED)).setOrigin(0.5, 1).setDepth(DEPTH.PLAYER + L.DEPTH_ABOVE_CAT);
+        this.sledArt.setVisible(true);
+        this.placeOnSled();
+        events.emit(EV.SLED_BOARD, { x: this.sled.x, y: this.sled.y });
+    }
+
+    /** Off the sled, on its paws again (gravity back on). */
+    dismount (): void
+    {
+        if (!this.sled) return;
+        this.sled = null;
+        this.sledArt?.setVisible(false);
+        this.sprite.setRotation(0);
+        this.body.setAllowGravity(true);
+    }
+
+    /** One frame on the sled: ← brakes, → pushes (not while the arrows wait to be let go after a respawn); meow only. */
+    private ride (input: InputSnapshot, dir: number, deltaMs: number): void
+    {
+        const happened = this.sled!.update(deltaMs / 1000, { brake: dir < 0, push: dir > 0, jump: input.jumpPressed, duck: input.down });
+        this.sledBraking = dir < 0 && this.sled!.onGround && this.sled!.speed > 0;
+        happened.forEach(e => this.emitSled(e));
+        this.placeOnSled();
+        this.updateMeow(input, deltaMs);
+        this.clawPoseMs = 0;
+    }
+
+    private emitSled (e: SledEvent): void
+    {
+        if (e.type === 'takeoff') events.emit(EV.SLED_TAKEOFF, { x: e.x, y: e.y, vx: e.vx, vy: e.vy });
+        else if (e.type === 'land') events.emit(EV.SLED_LAND, { x: e.x, y: e.y, impact: e.impact, hard: e.hard });
+        else if (e.type === 'brake') events.emit(EV.SLED_BRAKE, { x: e.x, y: e.y });
+        else if (e.type === 'jump') events.emit(EV.SLED_JUMP, { x: e.x, y: e.y });
+        else if (e.type === 'surface') events.emit(EV.SLED_SURFACE, { x: e.x, y: e.y, kind: e.kind });
+        else events.emit(EV.SLED_DUCK, { x: e.x, y: e.y });
+    }
+
+    /** The body (the hitbox for feathers, checkpoints, the goal) sits on the sled's runners. */
+    private placeOnSled (): void
+    {
+        const sled = this.sled!;
+        this.body.reset(sled.x, sled.y - PLAYER.HEIGHT / 2);
     }
 
     /** Meow: allowed on the ground and in the air; the open-mouth frame shows briefly. */
@@ -378,6 +460,23 @@ export class Player extends Phaser.GameObjects.Rectangle
             this.sprite.play(ANIM.CAT_HURT, true);     // Effects moves it (the hop and the fall)
             return;
         }
+        if (this.sled) {
+            // The sled tilts with the slope; the cat sits on it, tilted along (both turn about the runners' middle); after a
+            // bump it wobbles.
+            const sled = this.sled, L = SLED.LOOK;
+            const t = sled.tilt + (sled.stumbleMs > 0 ? Math.sin(sled.stumbleMs / 1000 * L.WOBBLE_HZ * 2 * Math.PI) * L.WOBBLE_DEG * Math.PI / 180 * sled.stumbleMs / SLED.STUMBLE_MS : 0);
+            this.sledArt!.setPosition(sled.x, sled.y).setRotation(t);
+            this.sprite.setPosition(sled.x + Math.sin(t) * L.SEAT_PX, sled.y - Math.cos(t) * L.SEAT_PX).setRotation(t).setFlipX(false);
+            if (this.pose) {
+                if (this.shownPose !== this.pose) this.sprite.play(this.pose);
+                this.shownPose = this.pose;
+                return;
+            }
+            this.shownPose = null;
+            this.sprite.play(sled.ducking ? ANIM.CAT_SLED_DUCK : this.meowPoseMs > 0 ? ANIM.CAT_SLED_MEOW : !sled.onGround ? ANIM.CAT_SLED_AIR
+                : this.sledBraking ? ANIM.CAT_SLED_BRAKE : ANIM.CAT_SLED, true);
+            return;
+        }
         const body = this.body;
         const platform = this.standingOn;
         if (this.climbing) {
@@ -440,6 +539,12 @@ export class Player extends Phaser.GameObjects.Rectangle
         this.standingOn = null;
         this.climbingOn = null;
         this.regrabMs = 0;
+        if (this.sled) {
+            // On the sled it goes along, at rest (falling if the spot is above the ground).
+            this.sled.place(x, y + PLAYER.HEIGHT / 2);
+            this.placeOnSled();
+            return;
+        }
         this.body.setAllowGravity(true);
         this.body.reset(x, y);
     }

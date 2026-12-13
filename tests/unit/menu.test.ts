@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MENU_ITEMS, SettingsMenu, TitleMenu, type MenuKeys, SETTINGS_ROWS } from '../../src/core/menu';
+import { MENU_ITEMS, NO_PAUSE_KEYS, PAUSE_ITEMS, PAUSE_SETTINGS_ROWS, PauseMenu, SettingsMenu, TitleMenu, type MenuKeys, type PauseKeys, SETTINGS_ROWS } from '../../src/core/menu';
 
 const NONE: MenuKeys = { upPressed: false, downPressed: false, leftPressed: false, rightPressed: false, confirmPressed: false, backPressed: false };
 const press = (k: Partial<MenuKeys>): MenuKeys => ({ ...NONE, ...k });
@@ -126,5 +126,96 @@ describe('the Settings screen', () => {
         expect(s.handle(press({ backPressed: true }))).toEqual([{ kind: 'close' }]);
         s.row = SETTINGS_ROWS.indexOf('back');
         expect(s.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'close' }]);
+    });
+});
+
+describe('the pause menu', () => {
+    const key = (k: Partial<PauseKeys>): PauseKeys => ({ ...NO_PAUSE_KEYS, ...k });
+    /** Esc counts as both back and pause (Input maps it to both). */
+    const ESC = key({ backPressed: true, pausePressed: true });
+
+    it('starts on Resume; up and down move through the items, wrapping around', () => {
+        const m = new PauseMenu();
+        expect(m).toMatchObject({ screen: 'menu', item: 'resume' });
+        expect(m.handle(NO_PAUSE_KEYS)).toEqual([]);
+        expect(m.handle(key({ downPressed: true }))).toEqual([{ kind: 'move' }]);
+        expect(m.item).toBe('controls');
+        m.handle(key({ upPressed: true }));
+        m.handle(key({ upPressed: true }));
+        expect(m.item).toBe(PAUSE_ITEMS[PAUSE_ITEMS.length - 1]);
+    });
+
+    it('Esc or P resumes from the menu; Enter on Resume too, on Title screen it quits', () => {
+        const m = new PauseMenu();
+        expect(m.handle(ESC)).toEqual([{ kind: 'resume' }]);
+        expect(m.handle(key({ pausePressed: true }))).toEqual([{ kind: 'resume' }]);
+        expect(m.handle(key({ confirmPressed: true }))).toEqual([{ kind: 'resume' }]);
+        m.handle(key({ upPressed: true }));
+        expect(m.handle(key({ confirmPressed: true }))).toEqual([{ kind: 'quit' }]);
+    });
+
+    it('Controls opens its screen; Esc, P or Enter go back to the menu, still on Controls', () => {
+        const m = new PauseMenu();
+        m.handle(key({ downPressed: true }));
+        expect(m.handle(key({ confirmPressed: true }))).toEqual([{ kind: 'open', screen: 'controls' }]);
+        expect(m.screen).toBe('controls');
+        expect(m.handle(key({ downPressed: true }))).toEqual([]);
+        expect(m.handle(ESC)).toEqual([{ kind: 'close' }]);
+        expect(m).toMatchObject({ screen: 'menu', item: 'controls' });
+        m.handle(key({ confirmPressed: true }));
+        expect(m.handle(key({ pausePressed: true }))).toEqual([{ kind: 'close' }]);
+        m.handle(key({ confirmPressed: true }));
+        expect(m.handle(key({ confirmPressed: true }))).toEqual([{ kind: 'close' }]);
+    });
+
+    it('Settings has only the volumes, the touch controls and Back; Esc goes back to the menu', () => {
+        const m = new PauseMenu();
+        m.handle(key({ downPressed: true }));
+        m.handle(key({ downPressed: true }));
+        expect(m.handle(key({ confirmPressed: true }))).toEqual([{ kind: 'open', screen: 'settings' }]);
+        expect(m.settings.rows).toEqual(PAUSE_SETTINGS_ROWS);
+        expect(m.settings.item).toBe('music');
+        expect(m.handle(key({ leftPressed: true }))).toEqual([{ kind: 'volume', which: 'music', dir: -1 }]);
+        m.handle(key({ downPressed: true }));
+        m.handle(key({ downPressed: true }));
+        expect(m.handle(key({ confirmPressed: true }))).toEqual([{ kind: 'touch', dir: 1 }]);
+        m.handle(key({ downPressed: true }));
+        expect(m.settings.item).toBe('back');
+        m.handle(key({ downPressed: true }));
+        expect(m.settings.item).toBe('music');                  // wraps over the pause's four rows
+        expect(m.handle(ESC)).toEqual([{ kind: 'close' }]);
+        expect(m).toMatchObject({ screen: 'menu', item: 'settings' });
+        m.handle(key({ confirmPressed: true }));
+        m.handle(key({ upPressed: true }));
+        expect(m.handle(key({ confirmPressed: true }))).toEqual([{ kind: 'close' }]);
+        expect(m.screen).toBe('menu');
+    });
+
+    it('Q leaves to the title from any screen', () => {
+        const m = new PauseMenu();
+        expect(m.handle(key({ quitPressed: true }))).toEqual([{ kind: 'quit' }]);
+        m.openSettings('touch');
+        expect(m).toMatchObject({ screen: 'settings', item: 'settings' });
+        expect(m.settings.item).toBe('touch');
+        expect(m.handle(key({ quitPressed: true }))).toEqual([{ kind: 'quit' }]);
+    });
+
+    it('reset() goes back to the menu on Resume', () => {
+        const m = new PauseMenu();
+        m.openSettings('sfx');
+        m.reset();
+        expect(m).toMatchObject({ screen: 'menu', item: 'resume' });
+        expect(m.settings.item).toBe('music');
+    });
+});
+
+describe('a Settings screen with fewer rows', () => {
+    it('select() picks a row by name; one it does not have changes nothing', () => {
+        const s = new SettingsMenu(PAUSE_SETTINGS_ROWS);
+        s.select('back');
+        expect(s.item).toBe('back');
+        s.select('clear');
+        expect(s.item).toBe('back');
+        expect(new SettingsMenu().rows).toEqual(SETTINGS_ROWS);
     });
 });

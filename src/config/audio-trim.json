@@ -53,6 +53,11 @@
       "preroll": 2048,
       "postroll": 2048
     },
+    "assets/own/music/sled": {
+      "samples": 641455,
+      "preroll": 2048,
+      "postroll": 2048
+    },
     "assets/own/music/title": {
       "samples": 882000,
       "preroll": 2048,
@@ -70,6 +75,11 @@
     },
     "assets/own/sfx/bonk": {
       "samples": 5292,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/brake": {
+      "samples": 9923,
       "preroll": 0,
       "postroll": 1024
     },
@@ -228,6 +238,11 @@
       "preroll": 0,
       "postroll": 1024
     },
+    "assets/own/sfx/hare": {
+      "samples": 6395,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/hiss": {
       "samples": 9923,
       "preroll": 0,
@@ -235,6 +250,11 @@
     },
     "assets/own/sfx/hoot": {
       "samples": 19404,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/hooves": {
+      "samples": 10584,
       "preroll": 0,
       "postroll": 1024
     },
@@ -298,6 +318,11 @@
       "preroll": 0,
       "postroll": 1024
     },
+    "assets/own/sfx/puff": {
+      "samples": 5292,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/roar": {
       "samples": 22050,
       "preroll": 0,
@@ -310,6 +335,11 @@
     },
     "assets/own/sfx/rumble": {
       "samples": 9923,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/rustle": {
+      "samples": 3528,
       "preroll": 0,
       "postroll": 1024
     },
@@ -368,6 +398,16 @@
       "preroll": 0,
       "postroll": 1024
     },
+    "assets/own/sfx/snow-fall": {
+      "samples": 11025,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/snow-land": {
+      "samples": 4851,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/spider-drop": {
       "samples": 7056,
       "preroll": 0,
@@ -390,6 +430,11 @@
     },
     "assets/own/sfx/swarm": {
       "samples": 35942,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/swish": {
+      "samples": 3969,
       "preroll": 0,
       "postroll": 1024
     },

@@ -64,3 +64,24 @@ export function touchKeys (layout: TouchLayout, fingers: readonly Finger[]): Set
 /** A touch screen (a phone or tablet)? `maxTouchPoints` from the navigator, `touchEvents` = 'ontouchstart' exists. */
 export const isTouchDevice = (env: { maxTouchPoints: number; touchEvents: boolean }): boolean =>
     env.maxTouchPoints > 0 || env.touchEvents;
+
+/** What the on-screen controls are for (M9; M13 'run', M16 'sled'): a platform level, the boat, the bear's run, the sled
+ *  ride, or a little scene (only "Preskočiť"). */
+export type TouchMode = 'level' | 'boat' | 'run' | 'sled' | 'scene';
+
+/** Keys a mode has no use for: nothing to climb or claw on the boat, no meow in the bear's run, no claw on the sled. */
+export const TOUCH_UNUSED: Record<Exclude<TouchMode, 'scene'>, readonly TouchKey[]> = {
+    level: [],
+    boat: ['up', 'down', 'claw'],
+    run: ['up', 'down', 'claw', 'meow'],
+    sled: ['claw']
+};
+
+/** The keys held, as the mode uses them: unused ones dropped; on the sled (nothing to climb) the cross's up jumps. */
+export function keysForMode (keys: ReadonlySet<TouchKey>, mode: TouchMode): Set<TouchKey>
+{
+    if (mode === 'scene') return new Set();
+    const out = new Set([...keys].filter(k => !TOUCH_UNUSED[mode].includes(k)));
+    if (mode === 'sled' && out.delete('up')) out.add('jump');
+    return out;
+}
