@@ -258,6 +258,36 @@ test('the background goes through the platform levels in turn, fading from one i
 
 // ── Language (M10 step 1) ───────────────────────────────────────────────────────────────────
 
+// ── The logo (2026-12-15) ───────────────────────────────────────────────────────────────────
+
+test('the logo: the Slovak letters over the menu, the cat and the bird come alive, hidden behind a screen, English after a switch', async ({ page }) => {
+    const logo = async () => (await state(page)).title!.logo;
+    let l = await logo();
+    expect(l).toMatchObject({ key: 'logo-sk', visible: true });
+    expect(l.y).toBeGreaterThanOrEqual(0);
+    expect(l.y + l.height).toBeLessThan(TITLE.MENU.PLAY_Y - 10);             // over Play (24px text) with room to spare
+    expect(Math.abs(l.x + l.width / 2 - 240)).toBeLessThan(l.width / 4);     // about the middle (the cat and the bird lean it)
+    // a cycle of the loop: the cat blinks, flicks its tail, meows and licks a paw; the bird blinks, hops and chirps
+    const cats = new Set<string>(), birds = new Set<string>();
+    for (let t = 0; t < TITLE.LOGO.CYCLE_MS; t += 60) {
+        await wait(page, 60);
+        l = await logo();
+        cats.add(l.cat); birds.add(l.bird);
+    }
+    expect([...cats].sort()).toEqual(['blink', 'lickA', 'lickB', 'meow', 'sit', 'tailOut', 'tailUp']);
+    expect([...birds]).toEqual(expect.arrayContaining(['sit', 'blink', 'hop', 'chirp']));
+
+    await key(page, 'ArrowDown');
+    await key(page, 'Enter');                                                  // Controls: a panel over the background
+    expect((await logo()).visible).toBe(false);
+    await key(page, 'Escape');
+    expect((await logo()).visible).toBe(true);
+
+    await clickTarget(page, 'Title', 'language-en');
+    await page.waitForFunction(() => window.__game!.getState().title?.logo.key === 'logo-en');
+    expect((await logo()).visible).toBe(true);
+});
+
 test.describe('a first visit from an English browser', () => {
     test.use({ locale: 'en-US' });
 

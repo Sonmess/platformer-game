@@ -37,7 +37,7 @@ const sk = {
         share: '1. Ťukni na Zdieľať',
         shareMore: '(v Safari môže byť pod „…“)',
         add: '2. Zvoľ „Pridať na plochu“.',
-        open: '3. Hru spusti z ikony Lost Cat.',
+        open: '3. Hru spusti z jej ikony na ploche.',
         note: 'Postup z prehliadača sa tam neprenesie.',
         button: 'Rozumiem'
     },
@@ -102,7 +102,7 @@ const sk = {
         ] as readonly string[]
     },
     // The browser tab (set when the language changes; index.html holds the English one for search engines and link cards).
-    pageTitle: 'Lost Cat — pixelová plošinovka v prehliadači aj na mobile',
+    pageTitle: 'Zatúlaná mačka — pixelová plošinovka v prehliadači aj na mobile',
     ending: {
         TITLE: 'Mačka je doma!',
         COINS: 'Pierka',
@@ -114,7 +114,7 @@ const sk = {
         // Matches public/assets/CREDITS.md. The first line is the game's name (24px); the rest 16px, so no capitals with
         // carons, and "cc0" in lowercase. Each fits the column on one line.
         CREDITS: [
-            'Lost Cat',
+            'Zatúlaná mačka',
             'grafika, zvuky a hudba: vlastné',
             'les a bodáky: Luis Zuno, cc0',
             'písmo: Stefie Justprince, OFL',
@@ -212,7 +212,7 @@ const sk = {
     },
     // Title screen. Lines starting with a lowercase letter on purpose: carons on 16px capitals read as dots.
     title: {
-        NAME: 'Lost Cat',
+        NAME: 'Zatúlaná mačka',     // the game's Slovak name (the English one is Lost Cat); the title shows it as the logo
         PLAY: 'Hrať',
         CONTINUE: 'Pokračovať',     // the highest unlocked level is chosen
         CONTROLS_ITEM: 'Ovládanie',

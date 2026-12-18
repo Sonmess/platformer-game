@@ -1,8 +1,9 @@
 import Phaser, { Scene } from 'phaser';
-import { ANIM, ASSETS, AUDIO, GAME, GROUND_TILES, HUD, LEVELS, PLATFORM_LEVELS, PROGRESS, SETTINGS, TILE, TITLE, levelDef, type PlatformLevelDef } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, GAME, GROUND_TILES, LEVELS, PLATFORM_LEVELS, PROGRESS, SETTINGS, TILE, TITLE, levelDef, type PlatformLevelDef } from '../config/constants';
 import { EV, events } from '../core/events';
 import { MENU_ITEMS, NO_KEYS, TitleMenu, type MenuAction, type MenuKeys, type TitleScreen } from '../core/menu';
 import { backdropAt } from '../core/backdrop';
+import { logoPose } from '../core/logo';
 import { clearProgress, LANGUAGES, playerSettings, stepLanguage, stepVolume, type Language } from '../core/settings';
 import { setLanguage } from '../systems/language';
 import { tileVariant } from '../core/tiles';
@@ -37,7 +38,8 @@ export class Title extends Scene
     private levelText: Phaser.GameObjects.Text;
     private pointer: Phaser.GameObjects.Image;
     private hint: Phaser.GameObjects.Text;
-    private nameText: Phaser.GameObjects.Text;
+    /** The logo (2026-12-15): the letters of the language in force, the bird and the cat sitting on them. */
+    private logo!: { key: string; image: Phaser.GameObjects.Image; bird: Phaser.GameObjects.Sprite; cat: Phaser.GameObjects.Sprite };
     private runner: Phaser.GameObjects.Sprite;
     /** A touch screen: hints for tapping (the taps themselves work everywhere, a mouse click too). */
     private touch = false;
@@ -99,7 +101,7 @@ export class Title extends Scene
 
         const cx = GAME.WIDTH / 2, M = TITLE.MENU;
         this.touch = touchControls();
-        this.nameText = this.add.text(cx, TITLE.NAME_Y, TITLE.TEXT.NAME, menuStyle(TITLE.NAME_SIZE, 2 * HUD.TEXT_STROKE_WIDTH)).setOrigin(0.5);
+        this.logo = this.createLogo();
         this.items = {
             play: this.add.text(cx, M.PLAY_Y, '', menuStyle(TITLE.ITEM_SIZE)).setOrigin(0.5),
             controls: this.add.text(cx, M.CONTROLS_Y, TITLE.TEXT.CONTROLS_ITEM, menuStyle(TITLE.ITEM_SIZE)).setOrigin(0.5),
@@ -137,6 +139,48 @@ export class Title extends Scene
         this.cameras.main.fadeIn(TITLE.FADE_MS);
     }
 
+    /**
+     * The logo in place of the name: the language's letters centred, the bird and the cat at their spots on them
+     * (ASSETS.LOGO.ART, from tools/logo.mjs). The logo comes down from TOP when the bird would stick out over BIRD_TOP.
+     */
+    private createLogo (): typeof this.logo
+    {
+        const { LOGO } = ASSETS, L = TITLE.LOGO, language = playerSettings.language;
+        const art = LOGO.ART[language], birdH = ASSETS.BIRD.frameHeight;
+        const x = Math.round((GAME.WIDTH - art.width) / 2);
+        const y = Math.max(L.TOP, L.BIRD_TOP + birdH - 1 - art.bird.y);
+        const image = this.add.image(x, y, LOGO[language].key).setOrigin(0, 0);
+        // The bird's feet are its frame's bottom row; the cat's are row `feetY`, centred on its spot.
+        const bird = this.add.sprite(x + art.bird.x, y + art.bird.y - (birdH - 1), ASSETS.BIRD.key, ASSETS.BIRD.FRAME.sit).setOrigin(0, 0);
+        const cat = this.add.sprite(x + art.cat.x - Math.floor(LOGO.CAT.frameWidth / 2), y + art.cat.y - LOGO.CAT.feetY, LOGO.CAT.key, LOGO.CAT.frames.sit)
+            .setOrigin(0, 0);
+        bird.setData('y', bird.y);
+        return { key: LOGO[language].key, image, bird, cat };
+    }
+
+    /** The cat and the bird on the logo, posed for the time the title has been shown (src/core/logo.ts). */
+    private animateLogo (): void
+    {
+        const L = TITLE.LOGO, { bird, cat } = this.logo;
+        const b = logoPose(L.BIRD, this.shownMs, L.CYCLE_MS);
+        bird.setFrame(ASSETS.BIRD.FRAME[b.pose]).setY(bird.getData('y') + b.dy);
+        cat.setFrame(ASSETS.LOGO.CAT.frames[logoPose(L.CAT, this.shownMs, L.CYCLE_MS).pose]);
+    }
+
+    /** The logo for the test API: its texture, the box round it all (the letters, the cat and the bird; game px), their poses. */
+    get logoState (): { key: string; x: number; y: number; width: number; height: number; visible: boolean; cat: string; bird: string }
+    {
+        const { key, image, bird, cat } = this.logo;
+        const boxes = [image, bird, cat].map(o => o.getBounds());
+        const left = Math.min(...boxes.map(r => r.left)), top = Math.min(...boxes.map(r => r.top));
+        const right = Math.max(...boxes.map(r => r.right)), bottom = Math.max(...boxes.map(r => r.bottom));
+        const poseOf = (frames: Record<string, number>, frame: number) => Object.keys(frames).find(k => frames[k] === frame) ?? '';
+        return {
+            key, x: left, y: top, width: right - left, height: bottom - top, visible: image.visible,
+            cat: poseOf(ASSETS.LOGO.CAT.frames, Number(cat.frame.name)), bird: poseOf(ASSETS.BIRD.FRAME, Number(bird.frame.name))
+        };
+    }
+
     /** The pointer at the chosen item is showing (it blinks); exposed to the test API. */
     get promptVisible (): boolean
     {
@@ -155,6 +199,7 @@ export class Title extends Scene
         this.paintGround(Math.floor(Math.round(this.scrollX) / TILE));
         this.showBackdrop();
         this.pointer.setVisible(this.menu.screen === 'menu' && Math.floor(this.shownMs / TITLE.PROMPT_BLINK_MS) % 2 === 0);
+        this.animateLogo();
         if (this.menu.screen === 'controls') this.controlsPanel.actOut(this.shownMs);
         if (this.menu.screen === 'settings') this.renderSettings();
 
@@ -279,7 +324,7 @@ export class Title extends Scene
         this.hint.setVisible(inMenu);
         for (const t of this.languageShortcut) t.setVisible(inMenu);
         for (const z of this.menuZones) z.setVisible(inMenu);
-        this.nameText.setVisible(inMenu);
+        for (const part of [this.logo.image, this.logo.bird, this.logo.cat]) part.setVisible(inMenu);
         this.runner.setVisible(inMenu);
         const at = this.items[this.menu.item];
         this.pointer.setPosition(at.x - at.width / 2 - M.POINTER_GAP, at.y);

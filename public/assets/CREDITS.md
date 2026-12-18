@@ -85,6 +85,9 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
   lesa z Tall Forest, pozri vyššie); mačka na saniach (`cat-sled.png`) v `tools/sprites.mjs`; sane, kameň, peň, kmeň,
   hrbolček, konár, smreky, čiapka snehu, zajac, srnka, smerovník a kopa lístia v `sled/` zo `tools/sled.mjs` — kreslené procedurálne pre tento
   projekt; bez cudzej licencie, patria projektu.
+- **Logo na úvodnej obrazovke** (`logo/logo-sk.png` „Zatúlaná mačka“, `logo/logo-en.png` „Lost Cat“: hranaté pixelové
+  písmená z buniek, a sediaca mačka s chvostom dolu po písmene `logo/cat.png`; vtáčik na logu je `bird` vyššie) — kreslené
+  procedurálne pre tento projekt skriptom `tools/logo.mjs`; bez cudzej licencie, patria projektu.
 - **Pozadie jaskyne** (`parallax/cave-back.png`, `cave-far`, `cave-mid`, `cave-near`) — vrstvy kreslené procedurálne
   pre tento projekt skriptom `tools/parallax.mjs`; PNG generuje `node tools/parallax.mjs`. Bez cudzej licencie, patrí projektu.
 - **Plavba po rieke** (`river/`: lodička s mačkou, kameň, kmeň, bója, stromy, ker, trstina, mólo, bobor, stĺpik na priviazanie, bobor na brehu, srnka, sova) — kreslené
@@ -109,8 +112,8 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
 - **Ikony** (`public/favicon.png`, `public/apple-touch-icon.png`) — hlávka mačky z HUD na dlaždici, generuje
   `node tools/sprites.mjs`. Bez cudzej licencie, patrí projektu.
 - **Náhľad odkazu a propagácia** (`public/og-image.png`, `promo/itch-cover.png`, `promo/logo-square.png`,
-  `promo/banner.png`) — screenshoty konca jaskyne (level 2) z hry s nápisom, generuje `node tools/promo.mjs`. Obsahujú
-  len vlastnú grafiku projektu (dlaždice, pozadie a východ z jaskyne, mačka, ježko, pierka, svetlušky) a písmo Pixelify
-  Sans (SIL OFL 1.1 dovoľuje písmo použiť v obrázkoch) s vlastnými číslicami.
+  `promo/banner.png`) — screenshoty začiatku lesa za súmraku (level 4) z hry s anglickým logom (od 2026-12-18), generuje
+  `node tools/promo.mjs`. Obsahujú vlastnú grafiku projektu (logo, dlaždice, ústie jaskyne, obloha s mesiacom, mačka,
+  vtáčik, netopier, pierka), tónované vrstvy lesa Tall Forest (CC0, vyššie) a písmo Pixelify Sans (SIL OFL 1.1 dovoľuje písmo použiť v obrázkoch) s vlastnými číslicami.
 
 Ďakujeme autorom — pri ansimuzovej grafike uvedenie mena nie je povinné, ale je vítané.

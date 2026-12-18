@@ -41,7 +41,7 @@ test('the production build starts from a sub-folder and plays the start of level
     page.on('response', r => { if (r.ok()) downloads.push(r.body().then(b => ({ url: r.url(), bytes: b.length }), () => ({ url: r.url(), bytes: 0 }))); });
 
     await page.goto(PROD_BASE);
-    await expect(page).toHaveTitle(/^Lost Cat — /);
+    await expect(page).toHaveTitle(TEXTS.sk.pageTitle);        // the game runs in Slovak here (locale sk-SK) and names the tab so
     await expect(page.locator('canvas')).toBeVisible();
     expect(await page.evaluate(() => 'window.__game' in window || '__game' in window)).toBe(false);   // dev only
     for (const rel of ['icon', 'apple-touch-icon']) {

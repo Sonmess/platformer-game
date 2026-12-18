@@ -153,7 +153,9 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   `public/apple-touch-icon.png`, and for the manifest `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`: Android
   installs the game as an app only with 192 and 512 px icons; build.spec checks the sizes) are drawn by `tools/sprites.mjs`. Deployment guide: README "Nasadenie" (the game goes to Vercel,
   https://lost-cat-game.vercel.app/). Link card: Open Graph tags in `index.html` (absolute URLs to that host) + `public/og-image.png`;
-  promo images in `promo/` (not deployed); both drawn from the running dev game by `node tools/promo.mjs`.
+  promo images in `promo/` (not deployed); both drawn from the running dev game by `node tools/promo.mjs` (since 2026-12-18:
+  the dusk forest's start — cave mouth, moon — with the English logo, as the title draws it, over a tagline; per image
+  `catX` moves the camera; keep the moon clear of the words; `PORT=` for another dev port).
 - Languages (M10): every text the player sees is in `src/config/texts.ts` (`TEXTS.sk`, `TEXTS.en`; `en` has the type of
   `sk`, so a missing text fails the build; a unit test compares the shapes). Constants expose them through getters
   (`TITLE.TEXT`, `PAUSE.TEXT`, `RESULTS.TEXT`, `GAME_OVER.TEXT`, `ENDING.TEXT`, `HUD.MEOW_LABEL`, `ORIENTATION.TEXT`,
@@ -183,7 +185,18 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   (`music.refresh()` after a change). Test API `settings`, `title.settings`. The menu screens' rows are lowercase (carons on
   16px capitals). The title's background (step 4): a `Parallax` (`ownSky`) and a ground strip
   per platform level, `backdropAt()` (src/core/backdrop.ts) picks the current one and the one fading in over it
-  (`setDepthBase()` / `setOpacity()`, `TITLE.BACKDROP`); grounds sit below every text. Test API `title.backdrop`. Specs that use real keys wait
+  (`setDepthBase()` / `setOpacity()`, `TITLE.BACKDROP`); grounds sit below every text. Test API `title.backdrop`.
+  The logo (2026-12-15) in place of the name: the game is "Zatúlaná mačka" in Slovak, "Lost Cat" in English (Slovak
+  `NAME`, `pageTitle` and the credits' first line too; index.html, the manifest and the home-screen icon's label
+  (`apple-mobile-web-app-title`) stay "Lost Cat", so the iPhone hint's step 3 names no icon). `node tools/logo.mjs` draws
+  `public/assets/own/logo/logo-sk|en.png` (two words of cell-built pixel letters: a small blue one, like the bird, over a big one from the cat's grey to white),
+  `logo/cat.png` (the cat sitting, facing left, its tail down the letter; frames sit · blink · tailOut · tailUp · meow · lickA · lickB) and writes
+  `src/config/logoArt.ts` (sizes and the cat's / bird's feet spots; a TS module because Playwright loads the constants in
+  Node, which rejects a plain JSON import) → `ASSETS.LOGO`. `Title.createLogo()` centres the language's letters
+  (`TITLE.LOGO.TOP`, lower when the bird would rise over `BIRD_TOP`) with the game's `bird` sheet and the logo cat on them;
+  `logoPose()` (src/core/logo.ts, pure) poses both from `shownMs` on a loop (`TITLE.LOGO.CAT` / `BIRD` keys, `CYCLE_MS`).
+  Hidden with the menu. Test API `title.logo` ({ key, x, y, width, height (the box round letters, cat and bird), visible,
+  cat, bird }); `language.spec` checks it is on screen and clear of every title text; `tests/unit/logo.test.ts`. Specs that use real keys wait
   ~60 ms between presses when the order matters. Play is the default item, so Enter on the title still starts the game.
 - The game boots into the `Title` scene; level specs open `/?play` (dev-only, handled in `Preload`) to start
   straight in `Game` (level 1; `/?play=2` = level 2, `/?play=dusk` = the level of that id). Only `boot.spec.ts` and

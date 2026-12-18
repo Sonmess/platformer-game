@@ -27,6 +27,20 @@ async function sticking (page: Page, where: string, panel = false): Promise<stri
     }).map(b => `${where}: "${b.text}" ${Math.round(b.left)}..${Math.round(b.right)} × ${Math.round(b.top)}..${Math.round(b.bottom)}`);
 }
 
+/** The title's logo (2026-12-15): the language's own, on screen, and clear of every text there (the menu, "SK | EN"). */
+async function logoClear (page: Page, language: string): Promise<string[]>
+{
+    const logo = (await page.evaluate(() => window.__game!.getState())).title!.logo;
+    const boxes: Box[] = await page.evaluate(() => window.__game!.texts());
+    const out: string[] = [];
+    if (logo.key !== `logo-${language}` || !logo.visible) out.push(`logo: ${logo.key} shown ${logo.visible}`);
+    if (logo.x < 0 || logo.y < 0 || logo.x + logo.width > GAME.WIDTH || logo.y + logo.height > GAME.HEIGHT) out.push(`logo off the screen: ${JSON.stringify(logo)}`);
+    for (const b of boxes.filter(b => b.scene === 'Title')) {
+        if (b.left < logo.x + logo.width && logo.x < b.right && b.top < logo.y + logo.height && logo.y < b.bottom) out.push(`logo over "${b.text}"`);
+    }
+    return out;
+}
+
 /** From the running level straight to another screen (as the level would go there). */
 async function fromLevel (page: Page, scene: string)
 {
@@ -55,6 +69,7 @@ for (const [language, locale] of [['sk', 'sk-SK'], ['en', 'en-US']] as const) fo
             expect((await page.evaluate(() => window.__game!.getState())).settings.language).toBe(language);
             await wait(page, TITLE.INPUT_DELAY_MS);
             out.push(...await sticking(page, 'title'));
+            out.push(...await logoClear(page, language));
             await key(page, 'ArrowDown');
             await key(page, 'Enter');
             out.push(...await sticking(page, 'controls', true));

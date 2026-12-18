@@ -8,6 +8,8 @@ import { deriveSled, type SledCamera, type SledFeel, type SledSurfaceKind, type 
 import type { SnowCapTuning } from '../core/snowcap';
 import type { CrosserKind, CrosserSize, CrosserTuning } from '../core/crosser';
 import { texts } from './texts';
+import type { LogoKey } from '../core/logo';
+import { LOGO_ART } from './logoArt';
 
 export const GAME = {
     WIDTH: 480,
@@ -2139,14 +2141,29 @@ export const TITLE = {
     FADE_MS: 250,               // fade out of the title, fade into the level
     DRIFT_SPEED: 40,            // px/s of virtual camera scroll; the parallax layers follow with their factors
     PROMPT_BLINK_MS: 550,       // the pointer at the chosen menu item blinks
-    NAME_SIZE: '48px',
     LINE_SIZE: '16px',
     ITEM_SIZE: '24px',
-    NAME_Y: 40,
     LINE_GAP: 2,                // extra px between lines on the Controls screen
-    // The main menu (M8): items centred under the name; the level choice sits under Play.
+    // The logo (2026-12-15) in place of the name: the letters of the language in force (ASSETS.LOGO, tools/logo.mjs)
+    // centred on the screen, its top TOP px down (the bird sitting on it reaches higher: its top stays at BIRD_TOP or
+    // lower), the cat and the bird on it at the spots logoArt.ts gives. They come alive on a loop of CYCLE_MS
+    // (`logoPose()` in src/core/logo.ts): keys [ms, pose] (the bird's with a dy in px) — the cat blinks, the bird hops,
+    // chirps, and the cat flicks its tail at the chirp.
+    LOGO: {
+        TOP: 14, BIRD_TOP: 6,   // BIRD_TOP: room for the hop (a pixel of the frame and the key's dy)
+        CYCLE_MS: 9600,
+        // The bird chirps, the cat flicks its tail and meows back; later the cat licks a paw while the bird hops again.
+        CAT: [[0, 'sit'], [1200, 'blink'], [1330, 'sit'], [3760, 'tailOut'], [3880, 'tailUp'], [4000, 'tailOut'], [4120, 'sit'],
+            [4400, 'meow'], [4950, 'sit'], [5300, 'blink'], [5430, 'sit'],
+            [6600, 'lickA'], [6850, 'lickB'], [7100, 'lickA'], [7350, 'lickB'], [7600, 'lickA'], [7850, 'sit'],
+            [8800, 'blink'], [8930, 'sit']] as readonly LogoKey<keyof typeof LOGO_ART.cat.frames>[],
+        BIRD: [[0, 'sit'], [600, 'blink'], [720, 'sit'], [2200, 'crouch'], [2290, 'hop', -3], [2470, 'crouch'], [2560, 'sit'],
+            [3300, 'chirp'], [3420, 'sit'], [3540, 'chirp'], [3660, 'sit'], [6000, 'blink'], [6120, 'sit'],
+            [7300, 'crouch'], [7390, 'hop', -3], [7570, 'crouch'], [7660, 'sit'], [8200, 'blink'], [8320, 'sit']] as readonly LogoKey<'sit' | 'blink' | 'crouch' | 'hop' | 'chirp'>[]
+    },
+    // The main menu (M8): items centred under the logo; the level choice sits under Play.
     MENU: {
-        PLAY_Y: 96, LEVEL_Y: 118, CONTROLS_Y: 148, SETTINGS_Y: 174,
+        PLAY_Y: 114, LEVEL_Y: 136, CONTROLS_Y: 164, SETTINGS_Y: 190,
         COLOR: '#ffffff', CHOSEN_COLOR: '#ffe27a', DIM_ALPHA: 0.75,
         POINTER_GAP: 10,        // px between the pointer (a cat head) and the chosen item
         TAP_W: 200, TAP_H: 26,  // tap zones over the items (the level line: its left and right halves choose)
@@ -2373,6 +2390,14 @@ export const ASSETS = {
     BIRD: {
         key: 'bird', url: 'assets/own/bird.png', frameWidth: 20, frameHeight: 16,
         FRAME: { sit: 0, blink: 1, chirp: 2, crouch: 3, hop: 4, wingUp: 5, wingDown: 6, ruffle: 7 }
+    },
+    // The title's logo (tools/logo.mjs): the letters per language, and the cat sitting on them (frames by pose, `feetY` =
+    // the frame row put on the spot logoArt.ts gives); each language's size and the cat's / bird's spots in `ART`.
+    LOGO: {
+        sk: { key: 'logo-sk', url: 'assets/own/logo/logo-sk.png' },
+        en: { key: 'logo-en', url: 'assets/own/logo/logo-en.png' },
+        CAT: { key: 'logo-cat', url: 'assets/own/logo/cat.png', ...LOGO_ART.cat },
+        ART: { sk: LOGO_ART.sk, en: LOGO_ART.en }
     },
     HEDGEHOG: {
         frameWidth: 20, frameHeight: 14,

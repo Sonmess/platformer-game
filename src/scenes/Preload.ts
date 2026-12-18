@@ -62,6 +62,10 @@ export class Preload extends Scene
             if (typeof piece === 'object') this.load.image(piece.key, piece.url);
         }
         this.load.image(CAT.head.key, CAT.head.url);
+        const { LOGO } = ASSETS;      // the title's logo: both languages (a switch restarts the title at once)
+        this.load.image(LOGO.sk.key, LOGO.sk.url);
+        this.load.image(LOGO.en.key, LOGO.en.url);
+        this.load.spritesheet(LOGO.CAT.key, LOGO.CAT.url, { frameWidth: LOGO.CAT.frameWidth, frameHeight: LOGO.CAT.frameHeight });
         this.load.image(ASSETS.YARN.key, ASSETS.YARN.url);
         this.load.image(ASSETS.STALACTITE.key, ASSETS.STALACTITE.url);
         const { GOLDEN_FISH } = ASSETS;

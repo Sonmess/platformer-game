@@ -134,6 +134,23 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   Stavový riadok `black-translucent` (hra z plochy siaha až po okraje, výrez a domovskú lištu obchádza okraj podľa
   bezpečnej oblasti). Návod na test pre kamaráta s iPhonom: `docs/test-iphone.md`. Pre Android ikony 192 a 512 px
   (aj „maskable“ pre okrúhlu ikonu) v manifeste: bez nich Chrome hru nenainštaluje ako aplikáciu, len pridá skratku.
+- Logo na úvodnej obrazovke (2026-12-15): hra sa po slovensky volá **Zatúlaná mačka**, po anglicky ostáva **Lost Cat**.
+  Namiesto nápisu je logo podľa jazyka — dve slová z hranatých pixelových písmen (malé modré „ZATÚLANÁ“ / „LOST“ nad
+  veľkým „MAČKA“ / „CAT“ od sivej farby mačky k bielej — do 2026-12-16 zlatým), na prvom písmene sedí modrý vtáčik, na poslednom mačka s chvostom dolu po písmene
+  a pozerajú na seba; mačka žmurká, pri čvirikaní mykne chvostom a mňaukne naspäť, neskôr si olizuje labku; vtáčik
+  žmurká a poskočí (slučka 9,6 s, 2026-12-16). Kreslí ho `node tools/logo.mjs`. Menu je o 10 px nižšie.
+- Nový názov aj inde (2026-12-15): po slovensky aj `NAME` v textoch, názov karty prehliadača (`pageTitle`) a prvý riadok
+  titulkov na konci. Kartička „Hraj na celú obrazovku“ na iPhone už nemenuje ikonu („z jej ikony na ploche“), lebo ikona
+  na ploche má meno z `index.html` (`apple-mobile-web-app-title`), a to je vo všetkých jazykoch Lost Cat.
+- [ ] Meno ikony na ploche podľa jazyka — dnes vždy „Lost Cat“ (`index.html`, manifest). Dalo by sa meniť
+  `apple-mobile-web-app-title` za behu v `syncPage()`, ale treba overiť na iPhone, či ho Safari pri „Pridať na plochu“
+  číta až vtedy; „Zatúlaná mačka“ (14 znakov) iOS pod ikonou asi skráti (2026-12-15)
+- [ ] README: úvod a popis hry stále hovoria „Lost Cat“ aj v slovenskom texte (2026-12-15)
+- Obrázok odkazu a propagačné obrázky s novým logom (2026-12-18): `og-image.png` a `promo/` ukazujú začiatok lesa
+  za súmraku (level 4: ústie jaskyne, mesiac) s anglickým logom — písmená, mačka a vtáčik ako na úvode — nad podnadpisom; predtým koniec jaskyne s nápisom
+  písmom (ten východ pod mesiacom už v hre nie je).
+- [ ] Ikona stránky (`favicon`, ikona na ploche) z nového loga namiesto hlávky mačky (2026-12-15)
+- [ ] Logo aj na konci hry („Mačka je doma!“) alebo v titulkoch; vtáčik na logu by mohol na úvode priletieť (2026-12-15)
 - [ ] Jazyk v nastaveniach pauzy — v pauze zatiaľ chýba: prepnutie uprostred levelu by muselo znova napísať texty
   HUD-u, dialógového okna, pauzy aj pozastaveného levelu (názov levelu, nápovedy). (2026-12-12)
 

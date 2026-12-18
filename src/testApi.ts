@@ -203,7 +203,10 @@ export interface GameState {
         /** The Settings screen: the chosen row, and whether it asks "really clear the progress?" (with Yes chosen). */
         settings: { row: string; asking: boolean; yes: boolean };
         /** The background (M8): the level shown, the next one, and how far it has faded in (0..1). */
-        backdrop: { level: number; next: number; t: number } } | null;
+        backdrop: { level: number; next: number; t: number };
+        /** The logo (2026-12-15): its texture (logo-sk / logo-en), the box round the letters, the cat and the bird on them
+         *  (game px), shown (only with the main menu), and the cat's and the bird's poses now. */
+        logo: { key: string; x: number; y: number; width: number; height: number; visible: boolean; cat: string; bird: string } } | null;
     /** Touch controls (M9): shown now (a touch screen, a level playing), and the keys the fingers hold. */
     touch: { visible: boolean; held: string[]; mode: string };
     /** Everything that can be tapped now (M9), by scene and name: its centre in game pixels. */
@@ -555,7 +558,7 @@ export function installTestApi (game: Phaser.Game): void
                 paused: (gs?.sys.isPaused() || rs?.sys.isPaused() || cs?.sys.isPaused()) ?? false,
                 pause: pause?.sys.isActive() ? { screen: pause.menu.screen, item: pause.menu.item, settingsRow: pause.menu.settings.item, kind: pause.kind, screenLines: pause.screenLines } : null,
                 title: title?.sys.isActive() ? { scrollX: title.scrollX, promptVisible: title.promptVisible, unlocked: title.unlocked, selected: title.selected, menu: { screen: title.menu.screen, item: title.menu.item }, screenLines: title.screenLines,
-                    settings: { row: title.menu.settings.item, asking: title.menu.settings.asking, yes: title.menu.settings.yes }, backdrop: { ...title.backdrop } } : null,
+                    settings: { row: title.menu.settings.item, asking: title.menu.settings.asking, yes: title.menu.settings.yes }, backdrop: { ...title.backdrop }, logo: title.logoState } : null,
                 settings: { ...playerSettings },
                 devOverlay: { ...devOverlay, cursor: devOverlay.cursor && { ...devOverlay.cursor } },
                 touch: { visible: touch?.visible ?? false, held: touch?.held ?? [], mode: touch?.mode ?? 'level' },
