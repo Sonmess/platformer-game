@@ -11,7 +11,10 @@
   = down), `CHASE.VIEW`, the eye's distance derived from `REACTION_S` (`camDistFor()`); a greybox until step 5. Until 2026-12-18 no meow there; now the meow (X, `MEOW.COOLDOWN_MS`, HUD bar,
   touch button; Touch mode 'run' = the cross sideways, jump, meow, pause) sends the bats off roots (see Bats on roots
   below); the bear is not afraid of it. The bear (step 3): `BearChase` in `src/core/bear.ts` (pure; `gap` behind the cat, a stumble slows the cat
-  and closes it, the cat draws away at `RECOVER_PX_S`, a second stumble while `close` = `caught`; lunges are looks only),
+  and gives the bear `stumbleLoss()` = (GAP − CATCH) / (n − ½) px, n = `STUMBLES_TO_CATCH` of the difficulty read at
+  each stumble (2026-12-18: easy 3, normal 2, hard 1; was 2 within ~1 s), so n in a row = `caught`, with under
+  `FORGIVE_S` / 2 of clean running between them all; the cat wins back one stumble in `FORGIVE_S`, from farther back the
+  bear closes in at `CLOSE_IN_PX_S`; lunges are looks only),
   tuning `CHASE.BEAR`; a catch = shrink if big, else a life and a respawn at `lastCheckpoint()` with the bear
   `RESPAWN_GAP_PX` back, invulnerable. Events `chase:stumble|caught|checkpoint`, `bear:roar`; test API `chase.bear`,
   `stumble()` (a stumble without an obstacle; specs needing two stumbles for a catch wait for `bear.gap === GAP_PX`).
@@ -29,8 +32,8 @@
   cat sneaks past it at x 92 / 80, a unit test keeps the den's moves clear of it); roots have a `look` (`RootLook`
   'arches' | 'moss', `CHASE.ART.ROOT[look]`; bear-route.mjs alternates them). Test API `chase.art.bearScale`,
   `art.things[].key`. The pebbles are five separate round stones (2026-12-18: the old grey strip read as a third root).
-  Bats on roots (2026-12-18, the user's idea): a route root with `bats: true` (bear-route.mjs `batRoot()`; at 9011, 10986,
-  12799, 18553, 26597, the first roots of section B stay plain) has bats sitting on it (`batsOnRoot()` one every
+  Bats on roots (2026-12-18, the user's idea): a route root with `bats: true` (bear-route.mjs `batRoot()`; at 7511, 9299,
+  15553, 23597 since 2026-12-18 (sections A and B shortened), the first roots of section B stay plain) has bats sitting on it (`batsOnRoot()` one every
   `EVERY_PX`, frames `CHASE.ART.BAT.frames.perch` [open, blink]). Pure logic `src/core/rootBats.ts` (`RootBats`:
   perched → flying → gone, `flight()` of each bat, `meowReachesBats()`); tuning `CHASE.ROOT_BATS`. While they sit
   there the root counts as `BLOCK_HEIGHT` tall (more than a jump): jumping into them = a stumble (kind 'bats') and they
@@ -69,11 +72,16 @@
   teleports to `length - 10` waits ~2 s for the results. `Chase.drawEnd()` draws the chasm, the cliff with the arch and
   the ground outside (`CHASE.FINALE.LOOK`). Event `chase:escape`. Test API `chase.finale`; `tests/unit/finale.test.ts`,
   `tests/e2e/finale.spec.ts`.
-  The level (step 11): `node tools/bear-route.mjs` writes `src/levels/bear.json` (24000 u = 30122 px since step 12, checkpoints at u 6000 / 12000 /
-  18000: boulders → pebbles and roots → cracks (yarn at 12850) → stalactites, then everything; the last 700 px clear).
+  The level (step 11): `node tools/bear-route.mjs` writes `src/levels/bear.json` (21300 u = 27122 px since 2026-12-18,
+  was 24000 u = 30122 px; checkpoints at u 4500 / 9300 / 15300, sections of 22.5, 24, 30 and 30 s: boulders → pebbles and
+  roots, ending in the root run (three roots across ~0.6 s apart) → cracks (yarn at u 10150; the section ends in the
+  crack run: u 13900–15005, ten across-the-tunnel jumps 115–130 u (~0.6 s) apart, cracks with a root and full-width
+  pebbles, while the speed ramps up after the cave-in; no jump buffer, so it is a rhythm) → stalactites (22 since
+  2026-12-18, singles then pairs leaving one lane), then everything; the last 700 px clear). Unit tests check what lies
+  across is at least a hop's air time + 0.05 s apart (in time, `travelS()`) and the section lengths.
   Route thing `feather` (`value`, optional `h`: `CHASE.FEATHER.HIGH_PX` = only reached in a jump), `featherReach()`,
   `Chase.collected` (kept through catches), `countFeathers()` sets the totals (also after `setChaseThings`); 65 feathers
-  = 82 points. `route.spec.ts` "level 3" runs it section by section with `__bot.run(toZ)` (lane choice like `sail()`, no
+  = 78 points. `route.spec.ts` "level 3" runs it section by section with `__bot.run(toZ)` (lane choice like `sail()`, no
   lane through a boulder close ahead, stops where it would stop given its speed, jumps ~50 px before what lies across its
   lane); keep every section runnable by it.
   Deeper and faster (step 12): `ChaseRoute.descent` { slide, collapse } (in bear.json) + `CHASE.DESCENT`; pure
@@ -87,7 +95,8 @@
   (`lastZ`), all snapped in `freshLife()` (respawn / teleport). Shakes there move the view (`shakeView()`), not the camera
   (a strong camera shake shows the screen's edge). Art: cat / bear `slide` frames, `CHASE.ART.ROCK`; sfx `chute`, `cave-in`,
   `rockfall`. bear-route.mjs authors in "u" (px at 200 px/s) and maps through a copy of the profile (`zOf()`), so the
-  gaps stay the same in time (30122 px, ~2 min; a unit test checks the checkpoints come every 30 s). Test API `chase.speed`,
+  gaps stay the same in time (27122 px, ~1:47; a unit test checks the sections' lengths). The chute is 10 s into
+  section B (SLIDE_U 6500), the cave-in 20 s into section C (COLLAPSE_U 13300). Test API `chase.speed`,
   `floor`, `camLevel`, `descent`; the bot scales its distances by `speed / 200`. `tests/unit/descent.test.ts`,
   `tests/e2e/descent.spec.ts`.
   `tests/unit/chase.test.ts`, `tests/unit/bear.test.ts`, `tests/unit/cave.test.ts`, `tests/e2e/chase.spec.ts`, `tests/e2e/den.spec.ts`,

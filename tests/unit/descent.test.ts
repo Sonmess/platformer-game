@@ -4,7 +4,7 @@ import { chuteEnd, floorAt, inChute, rockFall, rocksOf, speedAt, travelS, type D
 import type { ChaseRoute } from '../../src/core/chase';
 import route from '../../src/levels/bear.json';
 
-// Deeper and faster (M13 step 12): the chute after the first third, the cave-in after the second, the speed and the floor
+// Deeper and faster (M13 step 12): the chute in the second section, the cave-in in the third, the speed and the floor
 // as functions of where the cat is, the cave-in's rocks.
 
 const D = CHASE.DESCENT, BASE = CHASE.SPEED, R = D.ROCKS;
@@ -69,17 +69,20 @@ describe('the level and the speed profile (tools/bear-route.mjs keeps a copy)', 
     const r = route as ChaseRoute, desc = r.descent!;
     const time = (z: number) => travelS(0, z, BASE, desc, D);
 
-    it('the chute after the first third of the run\'s time, the cave-in after the second; about two minutes', () => {
-        expect(time(r.length)).toBeGreaterThan(115);
-        expect(time(r.length)).toBeLessThan(125);
-        expect(time(desc.slide) / time(r.length)).toBeCloseTo(1 / 3, 2);
-        expect(time(desc.collapse) / time(r.length)).toBeCloseTo(2 / 3, 2);
+    // Sections 1–2 shortened on 2026-12-18 (22.5 s and 24 s, was 30 s each): the run is ~1:47.
+    const cps = r.things.filter(t => t.type === 'checkpoint').map(t => t.z).sort((a, b) => a - b);
+
+    it('about 1:47; the chute 10 s into the second section, the cave-in 20 s into the third', () => {
+        expect(time(r.length)).toBeGreaterThan(100);
+        expect(time(r.length)).toBeLessThan(115);
+        expect(time(desc.slide) - time(cps[0])).toBeCloseTo(10, 1);
+        expect(time(desc.collapse) - time(cps[1])).toBeCloseTo(20, 1);
     });
 
-    it('the checkpoints come every 30 s, as laid out at the base speed (the generator ran the same profile)', () => {
-        const cps = r.things.filter(t => t.type === 'checkpoint').map(t => t.z).sort((a, b) => a - b);
-        expect(cps.map(z => time(z))).toEqual(cps.map((_, i) => expect.closeTo((i + 1) * 30, 0)));
-        for (const [i, z] of cps.entries()) expect(Math.abs(time(z) - (i + 1) * 30)).toBeLessThan(0.1);
+    it('the sections last 22.5, 24, 30 and 30 s, as laid out at the base speed (the generator ran the same profile)', () => {
+        const ends = [...cps, r.length].map(z => time(z));
+        const lasts = ends.map((t, i) => t - (i ? ends[i - 1] : 0));
+        for (const [i, s] of [22.5, 24, 30, 30].entries()) expect(Math.abs(lasts[i] - s), `section ${i + 1}`).toBeLessThan(0.1);
     });
 
     it('nothing but feathers on the chute, and a moment\'s room around it and after the cave-in', () => {

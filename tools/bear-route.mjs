@@ -16,7 +16,7 @@ import { writeFileSync } from 'node:fs';
 
 // ── The speed profile: a copy of CHASE.DESCENT (src/config/constants.ts) and speedAt() (src/core/descent.ts) ─────────
 const BASE = 200, SLIDE = { LENGTH_PX: 560, DROP_PX: 150, PEAK: 380 }, RUNOUT_PX = 900, MID = 250, RAMP_PX = 1200, FAST = 300;
-const SLIDE_U = 8000, COLLAPSE_U = 16000;
+const SLIDE_U = 6500, COLLAPSE_U = 13300;     // 2026-12-18: sections 1–2 shortened by 2700 u
 const ease = (t) => { const u = Math.min(Math.max(t, 0), 1); return u * u * (3 - 2 * u); };
 let collapseZ = Infinity;
 const speedAt = (z) => {
@@ -63,77 +63,96 @@ const high = (z, x = 0, value = 1, count = 1, step = 20) => {
     for (let i = 0; i < n; i++) add({ type: 'feather', x, z: z + (i - (n - 1) / 2) * step, value, h: 20 });
 };
 
-const LENGTH = 24000;        // u: 2 minutes
+const LENGTH = 21300;        // u: ~1:47 (2026-12-18, was 24000: sections 1–2 shortened)
 
-// ── 1. Boulders (0–6000): one in the way, then pairs with a lane between, a slalom ───────────────────────────────────
+// ── 1. Boulders (0–4500, shortened 2026-12-18): one in the way, then pairs with a lane between, a slalom ─────────────
 boulder(800, 0);              trail(4, 680, 800, -20, -60);
 boulder(1150, -55);           trail(3, 1080, 1180, 0, 30);
 boulder(1500, 55);            trail(3, 1430, 1530, 0, -30);
 boulder(1900, -65, 65);       trail(3, 1820, 1880, 0); add({ type: 'feather', x: 0, z: 1900, value: 1 });
-boulder(2350, 0);
-boulder(2650, -70, 30);       trail(3, 2560, 2650, -20);
-boulder(3000, -40);           trail(2, 2960, 3000, 40);
-boulder(3250, 40);            trail(2, 3210, 3250, -40);
-boulder(3500, -40);           trail(2, 3460, 3500, 40);
-boulder(3750, 40);            trail(2, 3710, 3750, -40);
-boulder(4150, -45, 75);       trail(3, 4080, 4150, -90);
-boulder(4500, 0);
-boulder(4750, -70, 70);       trail(3, 4690, 4750, 0);
-boulder(5100, 35);
-boulder(5350, -35);
-boulder(5650, -65, 65);       add({ type: 'feather', x: 0, z: 5650, value: 5 });
-checkpoint(6000);
+boulder(2300, 0);
+boulder(2600, -70, 30);       trail(3, 2510, 2600, -20);
+boulder(2950, -40);           trail(2, 2910, 2950, 40);
+boulder(3200, 40);            trail(2, 3160, 3200, -40);
+boulder(3450, -40);           trail(2, 3410, 3450, 40);
+boulder(3700, 40);            trail(2, 3660, 3700, -40);
+boulder(4050, -65, 65);       add({ type: 'feather', x: 0, z: 4050, value: 5 });
+checkpoint(4500);
 
-// ── 2. Pebbles and roots (6000–12000): round them or jump; roots across the whole tunnel must be jumped ───────────────
-// After the chute the first root with bats on it (meow, then jump); one more, then a plain root right after it.
-pebbles(6350, -60, 110);      trail(3, 6280, 6380, 60);
-pebbles(6700, 60, 110);       trail(3, 6630, 6730, -60);
-root(7050);                   high(7050, 0, 1, 3);
-pebbles(7450, 0, 240);        high(7450, 0, 1, 1);
-root(7850, -55, 130); pebbles(7850, 70, 100);
+// ── 2. Pebbles and roots (4500–9300, shortened 2026-12-18): round them or jump; roots across the tunnel must be jumped ─
+// After the chute the first root with bats on it (meow, then jump); at the end three roots in a row.
+pebbles(4850, -60, 110);      trail(3, 4780, 4880, 60);
+pebbles(5200, 60, 110);       trail(3, 5130, 5230, -60);
+root(5550);                   high(5550, 0, 1, 3);
+pebbles(5950, 0, 240);        high(5950, 0, 1, 1);
+root(6350, -55, 130); pebbles(6350, 70, 100);
 // The chute (SLIDE_U, about 380 u long): nothing in it but a trail of feathers down it.
-trail(8, 8040, 8340, 0, -50);
-batRoot(8650);                high(8650, -40, 1, 2);
-pebbles(8900, 0, 240);
-boulder(9350, -65, 65); root(9350, 0, 60);  high(9350, 0, 1);
-pebbles(9800, -45, 150);      trail(3, 9730, 9830, 85);
-batRoot(10200);
-root(10450);                  high(10450, 40, 1, 2);
-boulder(10900, -40, 75); pebbles(10900, -90, 40);   trail(2, 10850, 10900, 20);
-pebbles(11300, 0, 240);
-batRoot(11650);               high(11650, 0, 1, 3);
-checkpoint(12000);
+trail(8, 6540, 6840, 0, -50);
+batRoot(7150);                high(7150, -40, 1, 2);
+pebbles(7400, 0, 240);
+boulder(7850, -65, 65); root(7850, 0, 60);  high(7850, 0, 1);
+pebbles(8250, -45, 150);      trail(3, 8180, 8280, 85);
+batRoot(8550);
+// The root run (2026-12-18): three roots across the tunnel ~0.6 s apart (120 u; a hop is ~100 u), a taste of the crack
+// run at the end of section 3.
+root(8800);
+root(8920);                   high(8920, 0, 1, 3);
+root(9040);
+checkpoint(9300);
 
-// ── 3. Cracks (12000–18000): across the tunnel, jump them; the yarn ball off the line ─────────────────────────────────
-crack(12450);                 high(12450, 0, 1, 3);
-add({ type: 'yarn', x: -70, z: 12850 });     trail(2, 12780, 12820, -50);
-crack(13200);
-boulder(13550, 0); crack(13800);           trail(3, 13480, 13560, 70);
-pebbles(14150, -60, 110); crack(14450);    high(14450, 30, 1, 2);
-crack(14850);
-crack(15150);                 high(15150, 0, 10);
-boulder(15550, -60, 60); crack(15750);     trail(2, 15500, 15560, 0);
+// ── 3. Cracks (9300–15300): across the tunnel, jump them; the yarn ball off the line; the crack run at the end ───────
+crack(9750);                 high(9750, 0, 1, 3);
+add({ type: 'yarn', x: -70, z: 10150 });     trail(2, 10080, 10120, -50);
+crack(10500);
+boulder(10850, 0); crack(11100);           trail(3, 10780, 10860, 70);
+pebbles(11450, -60, 110); crack(11750);    high(11750, 30, 1, 2);
+crack(12150);
+crack(12450);                 high(12450, 0, 10);
+boulder(12850, -60, 60); crack(13050);     trail(2, 12800, 12860, 0);
 // The cave-in at COLLAPSE_U: a moment's room after it.
-batRoot(16250); crack(16550);                 high(16550, 0, 1, 2);
-boulder(16850, -50); crack(17050); pebbles(17350, 0, 240);   trail(3, 16780, 16860, 40);
-checkpoint(18000);
+batRoot(13550);
+// The crack run (2026-12-18, tightened the same day): the section's climax, ten jumps in a row while the run speeds up
+// after the cave-in, all across the whole tunnel (no way round), 115–130 u apart (~0.6 s; a hop is ~100 u): a rhythm
+// to keep, and a late take-off leaves next to no time for the next one (a jump pressed in the air is lost). Each takes
+// off in a window of ~0.35 s. Feathers over three of them.
+crack(13900);                 high(13900, 0, 1);
+crack(14030);
+crack(14150);
+root(14275);                  high(14275, 0, 1);
+crack(14395);
+crack(14525);
+crack(14640);
+pebbles(14760, 0, 240);       high(14760, 0, 1);
+crack(14885);
+crack(15005);
+checkpoint(15300);
 
-// ── 4. Stalactites (18000–20000), then everything together (20000–23500); the last 500 px clear before the chasm ──────
-stalactite(18450, 0);         trail(3, 18380, 18460, -60);
-stalactite(18850, -50);       trail(2, 18800, 18850, 30);
-stalactite(19250, 50);        trail(2, 19200, 19250, -30);
-stalactite(19600, 0);         trail(3, 19530, 19610, 60);
-stalactite(19950, -60); stalactite(20000, 60);   trail(3, 19900, 20000, 0);
-crack(20350);                 high(20350, 0, 1, 2);
-stalactite(20700, 0);         trail(2, 20650, 20700, -55);
-boulder(21050, -60, 60);      trail(2, 21000, 21050, 0);
-stalactite(21300, 30);
-batRoot(21650);               high(21650, -30, 5);
-stalactite(21950, -40);
-crack(22250);
-boulder(22600, -60); pebbles(22600, 60, 100);   trail(2, 22540, 22600, 0);
-stalactite(22900, 0);
-crack(23250);                 high(23250, 0, 1, 3);
+// ── 4. Stalactites (15300–17300), then everything together (17300–20800); the last 500 px clear before the chasm ──────
+// Stalactites doubled (2026-12-18, 22): singles, then pairs with one lane left between or beside them.
+stalactite(15700, 0);         trail(3, 15630, 15710, -60);
+stalactite(15950, -55);       trail(2, 15900, 15950, 30);
+stalactite(16150, 55);        trail(2, 16100, 16150, -30);
+stalactite(16350, -70); stalactite(16350, 10);   trail(2, 16300, 16350, 70);
+stalactite(16600, 70); stalactite(16600, -10);   trail(2, 16550, 16600, -70);
+stalactite(16850, 0);         trail(3, 16780, 16860, 60);
+stalactite(17050, -60); stalactite(17050, 60);   trail(3, 16980, 17060, 0);
+stalactite(17250, -25);
+stalactite(17400, 40);
+crack(17650);                 high(17650, 0, 1, 2);
+stalactite(17850, -55);       trail(2, 17800, 17850, 20);
+stalactite(18050, 45);
+boulder(18350, -60, 60);      trail(2, 18300, 18350, 0);
+stalactite(18600, 30);
+stalactite(18750, -40);
+batRoot(18950);               high(18950, -30, 5);
+stalactite(19200, -40);
+stalactite(19350, 50);
+crack(19550);
+stalactite(19750, -30);
+boulder(19900, -60); pebbles(19900, 60, 100);   trail(2, 19840, 19900, 0);
+stalactite(20200, 0);
+stalactite(20400, -50); stalactite(20400, 50);
+crack(20550);                 high(20550, 0, 1, 3);
 
 const sorted = things.sort((a, b) => a.z - b.z).map(t => ({ ...t, z: zOf(t.z) }));
 const points = sorted.filter(t => t.type === 'feather').reduce((s, t) => s + t.value, 0);

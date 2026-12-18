@@ -15,6 +15,7 @@ import { browserStore, unlockLevel } from '../core/progress';
 import { Hop, hash01, keepOnRiver, pixelScale, steer } from '../core/river';
 import { state, type LevelEntry } from '../core/state';
 import { sectionStart } from '../core/sections';
+import { playerSettings } from '../core/settings';
 import { CHASE_ROUTES } from '../levels';
 import { SoundEffects } from '../systems/Audio';
 import { DialogueBox } from '../systems/DialogueBox';
@@ -391,8 +392,8 @@ export class Chase extends Scene
         // The last stretch at full speed (a stumble's slowing would shorten the leap), out of sight it stops.
         this.speed = this.speedAt(this.cat.z);
         this.cat.z = Math.min(fin.outZ, this.cat.z + this.speed * (ending ? 1 : this.bear.speedFactor) * dt);
-        // The bear's gap is reckoned at the base speed: a stumble costs the same however fast the run goes.
-        if (this.bear.update(delta, CHASE.SPEED).lunged && !ending) events.emit(EV.BEAR_ROAR, { x: this.bearX, z: this.bearZ, gap: this.bear.gap });
+        // The bear's gap is reckoned apart from the speed: a stumble costs the same however fast the run goes.
+        if (this.bear.update(delta).lunged && !ending) events.emit(EV.BEAR_ROAR, { x: this.bearX, z: this.bearZ, gap: this.bear.gap });
         this.descend(delta);
         if (end.roar) {
             events.emit(EV.BEAR_ROAR, { x: this.bearX, z: fin.bearStop, gap: CHASE.BEAR.CLOSE_PX });
@@ -723,7 +724,7 @@ export class Chase extends Scene
     stumble (kind: TripKind | null = null): void
     {
         if (this.invulnerableMs > 0 || this.hurtMs > 0 || this.completed || this.finale.ending(this.cat.z)) return;
-        this.bear.stumble();
+        this.bear.stumble(CHASE.BEAR.STUMBLES_TO_CATCH[playerSettings.difficulty]);
         events.emit(EV.CHASE_STUMBLE, { x: this.cat.x, z: this.cat.z, close: this.bear.close, kind });
     }
 

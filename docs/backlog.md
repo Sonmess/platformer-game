@@ -41,6 +41,19 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   koreň sa nedá preskočiť (skok do nich = zakopnutie). Mňau (X, tlačidlo s mačkou, pásik v HUD) ich na ~1 s dopredu
   vyplaší, odletia ponad mačku a medveďa a koreň sa potom preskočí ako každý iný. Prvé korene úseku B ostali bez
   netopierov (najprv sa naučí skok). Ladenie v `CHASE.ROOT_BATS`; overiť hraním, či je dosah a čas mňauknutia férový.
+- [x] L3 medveď chytí podľa obtiažnosti (2026-12-18): predtým chytil len pri dvoch zakopnutiach do ~1 s, teraz ľahká
+  3, normálna 2, ťažká 1 zakopnutie za sebou (`CHASE.BEAR.STUMBLES_TO_CATCH`). „Za sebou“ = spolu menej ako ~10 s
+  čistého behu medzi nimi (`FORGIVE_S` / 2); mačka sa od medveďa vzďaľuje pomaly. Obtiažnosť sa číta pri každom
+  zakopnutí (zmena v pauze platí hneď). Overené hraním (2026-12-18).
+- [x] L3 rad puklín na konci úseku C (2026-12-18): náročnejšia pasáž po zrútení stropu, desať skokov za sebou
+  (pukliny, koreň a kamienky cez celý tunel, nedajú sa obísť) s odstupom ~0,6 s, kým sa beh zrýchľuje (prvá verzia
+  s 0,75–0,9 s bola podľa hráča priľahká). Skok sa počas letu nedá stlačiť dopredu, takže treba trafiť rytmus (okno na
+  odraz ~0,35 s). Pierka nad tromi z nich. Upravuje sa v `tools/bear-route.mjs` (sekcia 3).
+- [x] L3 dvojnásobok padajúcich stalaktitov (2026-12-18): v úseku D 22 namiesto 10, najprv po jednom, potom dvojice,
+  medzi ktorými alebo vedľa ktorých ostane jeden voľný pruh.
+- [x] L3 kratší level (2026-12-18): úseky A a B skrátené (22,5 s a 24 s namiesto 30 s), samotný beh ~1:47 namiesto
+  2:00 (s úvodom v brlohu bol ~2:30). Na konci úseku B rad troch koreňov ~0,6 s za sebou (predzvesť radu puklín).
+  Netopiere sedia na 4 z 11 koreňov.
 - [x] L5-E hubová cesta (2026-12-12): nová sekcia s táborákom (st. 178), 36 nových stĺpcov (od st. 177): jama 183–208
   cez kamene s hubami (okraje svietia v tme) a dva páry padajúcich dosiek (bez okrajov, ukáže ich len svetlo). Keď mačka
   počká na kraji, svetluška preletí cestu a zapáli huby na kameňoch. Na konci druhý dutý strom so zlatou rybkou

@@ -1679,10 +1679,14 @@ export const CHASE = {
     CAT: { WIDTH: 18, LENGTH: 14, HEIGHT: 16 },     // the cat's box: WIDTH across, LENGTH along, HEIGHT up
     STEER: { MAX_SPEED: 170, ACCEL_TIME: 0.12, DECEL_TIME: 0.16 },    // px/s across; s to full speed / to a stop
     HOP: { HEIGHT_PX: 24, TIME_TO_APEX: 0.28, FALL_MULT: 1.5 },       // the cat's jump
-    // The bear behind the cat (src/core/bear.ts): one stumble (−STUMBLE_MS × SPEED × (1 − KEEP) = 55 px) brings it
-    // close; a second one before the cat has drawn away (≈ 2 s) is a catch.
+    // The bear behind the cat (src/core/bear.ts): a stumble slows the cat (to STUMBLE_KEEP for STUMBLE_MS, high enough to
+    // clear a crack mid-stumble, unit-tested) and gives the bear ground; STUMBLES_TO_CATCH of them in a row, by the
+    // difficulty in Settings (2026-12-18, read at each stumble), are a catch: (GAP_PX − CATCH_PX) / (n − ½) px each
+    // (easy 36, normal 60, hard 180). "In a row" = with under FORGIVE_S / 2 (10 s) of clean running between them all;
+    // the cat wins back one stumble's ground in FORGIVE_S.
     BEAR: {
-        GAP_PX: 100, CATCH_PX: 10, CLOSE_PX: 60, RECOVER_PX_S: 25, STUMBLE_MS: 500, STUMBLE_KEEP: 0.45,
+        GAP_PX: 100, CATCH_PX: 10, CLOSE_PX: 60, FORGIVE_S: 20, CLOSE_IN_PX_S: 25, STUMBLE_MS: 500, STUMBLE_KEEP: 0.45,
+        STUMBLES_TO_CATCH: { easy: 3, normal: 2, hard: 1 },
         LUNGE: { EVERY_MS: 4500, JITTER: 0.3, MS: 600, PX: 30 },    // the roar and reach now and then (looks only)
         RESPAWN_GAP_PX: 170,    // back at a checkpoint the bear is farther back and closes in to GAP_PX
         FOLLOW: 3,              // how fast it swings across after the cat (share of the distance a second)

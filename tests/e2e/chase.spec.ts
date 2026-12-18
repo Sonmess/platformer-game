@@ -1,12 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
-import { AUDIO, CHASE, GAME, POWER, PROGRESS, RESULTS, STORY, TITLE, levelDef, levelOf } from '../../src/config/constants';
+import { AUDIO, CHASE, GAME, POWER, PROGRESS, RESULTS, SETTINGS, STORY, TITLE, levelDef, levelOf } from '../../src/config/constants';
+import { stumbleLoss } from '../../src/core/bear';
 import { TEXTS } from '../../src/config/texts';
 import type { ChaseThing } from '../../src/core/chase';
 
 // The run from the bear (M13 steps 1–2): level 3 since M13, in its own scene, seen from in front of the cat (still a
 // greybox). The cat runs forward on its own, ← → move it across the tunnel (never through its walls), a jump key makes
 // it jump, and the route's end finishes the level; the results go on to the dusk scene and the dusk forest (level 4).
-// No meow here. An older save is moved on.
+// A meow since 2026-12-18 (bats on roots). An older save is moved on.
 
 const BEAR = levelOf('bear');
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
@@ -155,8 +156,13 @@ test.describe('the bear (step 3)', () => {
         expect(c.bear.close).toBe(true);
         expect(c.bear.gap).toBeLessThan(B.CLOSE_PX);
         expect((await state(page))).toMatchObject({ lives: 3, deaths: 0 });
-        await wait(page, (B.GAP_PX - B.CLOSE_PX) / B.RECOVER_PX_S * 1000 + 800);
-        expect((await chase(page)).bear.close).toBe(false);
+        // It draws away only slowly (one stumble's ground in FORGIVE_S): a second later the bear is a little farther back.
+        const recover = stumbleLoss(B, B.STUMBLES_TO_CATCH.normal) / B.FORGIVE_S, gap = c.bear.gap;
+        await wait(page, 1000);
+        c = await chase(page);
+        expect(c.bear.gap).toBeGreaterThan(gap + recover * 0.5);
+        expect(c.bear.gap).toBeLessThan(gap + recover * 2);
+        expect(c.bear.close).toBe(true);
     });
 
     test('a second stumble while it is close is a catch: a life, then back at the last checkpoint with the bear farther back, blinking', async ({ page }) => {
@@ -201,6 +207,25 @@ test.describe('the bear (step 3)', () => {
         }
         await page.waitForFunction(() => window.__game!.getState().scene === 'GameOver');
         expect((await state(page)).lives).toBe(0);
+    });
+
+    test('how many stumbles in a row are a catch follows the difficulty: easy 3, hard 1 (2026-12-18)', async ({ page }) => {
+        const caught = () => page.evaluate(() => window.__game!.getState().chase!.caught);
+        for (const [d, n] of [['easy', 3], ['hard', 1]] as const) {
+            expect(B.STUMBLES_TO_CATCH[d]).toBe(n);
+            await page.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify({ difficulty: v })), [SETTINGS.STORAGE_KEY, d]);
+            await page.goto('/?play=bear');
+            await page.waitForFunction(() => window.__game?.getState().chase != null && window.__game!.getState().hud !== null);
+            await useThings(page, CHECKPOINTS);
+            expect((await state(page)).settings.difficulty).toBe(d);
+            for (let i = 1; i < n; i++) {
+                await stumble(page);
+                await wait(page, B.STUMBLE_MS + 100);
+                expect(await caught(), `${d}: ${i} of ${n}`).toBe(false);
+            }
+            await stumble(page);
+            await page.waitForFunction(() => window.__game!.getState().chase!.caught);
+        }
     });
 
     test('now and then it lunges (a roar), which only looks closer', async ({ page }) => {

@@ -5,6 +5,7 @@ import { Hop } from '../../src/core/river';
 import route from '../../src/levels/bear.json';
 import type { ChaseRoute } from '../../src/core/chase';
 import { StalactiteLife } from '../../src/core/stalactite';
+import { travelS } from '../../src/core/descent';
 
 const V = CHASE.VIEW;
 const view: ChaseView = {
@@ -171,6 +172,10 @@ describe('feathers and the level (M13 step 11)', () => {
             if ('x' in t) expect(Math.abs(t.x) + ('width' in t ? t.width / 2 : 0)).toBeLessThanOrEqual(half);
         }
         const across = r.things.filter(t => t.type === 'crack' || ((t.type === 'root' || t.type === 'pebbles') && t.width >= CHASE.WIDTH)).map(t => t.z).sort((a, b) => a - b);
-        for (let i = 1; i < across.length; i++) expect(across[i] - across[i - 1]).toBeGreaterThanOrEqual(160);
+        // In time (the run speeds up): a hop's air time and a little more, so the cat has landed before it must jump again
+        // (the crack run and the root run, 2026-12-18, are ~0.6 s apart: that is the tightest).
+        const H = CHASE.HOP, airS = H.TIME_TO_APEX * (1 + 1 / Math.sqrt(H.FALL_MULT));
+        const time = (z: number) => travelS(0, z, CHASE.SPEED, r.descent!, CHASE.DESCENT);
+        for (let i = 1; i < across.length; i++) expect(time(across[i]) - time(across[i - 1]), `at ${across[i]}`).toBeGreaterThanOrEqual(airS + 0.05);
     });
 });
