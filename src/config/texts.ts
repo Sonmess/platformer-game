@@ -39,7 +39,12 @@ const sk = {
         add: '2. Zvoľ „Pridať na plochu“.',
         open: '3. Hru spusti z jej ikony na ploche.',
         note: 'Postup z prehliadača sa tam neprenesie.',
-        button: 'Rozumiem'
+        button: 'Rozumiem',
+        // Android (Chrome, Edge, Samsung Internet): the browser's own install, opened by a button.
+        installTitle: 'Nainštaluj si hru',
+        installBody: 'Ako aplikácia sa spustí rovno na celú obrazovku a na šírku.',
+        installButton: 'Inštalovať',
+        installLater: 'Teraz nie'
     },
     // The button that skips a story scene or a little scene in a level (M12 step 11), on a touch screen.
     skip: 'Preskočiť',
@@ -286,7 +291,11 @@ const en: Texts = {
         add: '2. Choose “Add to Home Screen”.',
         open: '3. Start the game from the Lost Cat icon.',
         note: 'Progress from the browser does not carry over.',
-        button: 'Got it'
+        button: 'Got it',
+        installTitle: 'Install the game',
+        installBody: 'As an app it opens straight to full screen, sideways.',
+        installButton: 'Install',
+        installLater: 'Not now'
     },
     skip: 'Skip',
     dialogue: {

@@ -134,6 +134,11 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   Stavový riadok `black-translucent` (hra z plochy siaha až po okraje, výrez a domovskú lištu obchádza okraj podľa
   bezpečnej oblasti). Návod na test pre kamaráta s iPhonom: `docs/test-iphone.md`. Pre Android ikony 192 a 512 px
   (aj „maskable“ pre okrúhlu ikonu) v manifeste: bez nich Chrome hru nenainštaluje ako aplikáciu, len pridá skratku.
+  Test na skutočnom iPhone z plochy (2026-12-18): hra na celú šírku, zvuk aj ovládanie v poriadku.
+- Výzva na inštaláciu na Androide (2026-12-18): keď Chrome (aj Edge, Samsung Internet) ohlási, že sa hra dá nainštalovať,
+  dostane hráč s dotykovou obrazovkou na úvode kartičku „Nainštaluj si hru“ s tlačidlami „Inštalovať“ (otvorí okno
+  prehliadača na inštaláciu) a „Teraz nie“; po zatvorení sa už neukáže. Vo Firefoxe na Androide sa neukáže (inštaláciu
+  neohlasuje), na počítači tiež nie.
 - Logo na úvodnej obrazovke (2026-12-15): hra sa po slovensky volá **Zatúlaná mačka**, po anglicky ostáva **Lost Cat**.
   Namiesto nápisu je logo podľa jazyka — dve slová z hranatých pixelových písmen (malé modré „ZATÚLANÁ“ / „LOST“ nad
   veľkým „MAČKA“ / „CAT“ od sivej farby mačky k bielej — do 2026-12-16 zlatým), na prvom písmene sedí modrý vtáčik, na poslednom mačka s chvostom dolu po písmene
@@ -266,7 +271,8 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - [ ] Nastavenia: reduce motion (hlasitosť a ukladanie nastavení sú hotové v M8)
 - [x] Verejné nasadenie — Vercel, https://lost-cat-game.vercel.app/ (M9); itch.io neskôr podľa návodu v README
 - [ ] Playtest M9 na skutočnom telefóne (veľkosť a poloha tlačidiel, celá obrazovka, iPhone „Pridať na plochu“ —
-  postup v `docs/test-iphone.md`)
+  postup v `docs/test-iphone.md`; iPhone z plochy a Android cez Chrome → Inštalovať fungujú, 2026-12-18; ešte vyskúšať
+  kartičku „Nainštaluj si hru“ na Androide po nasadení)
 - [ ] iPhone: zvuk pri stíšenom telefóne — Web Audio na iPhone stlmí prepínač tichého režimu (hra potom nehrá vôbec);
   `navigator.audioSession.type = 'playback'` (Safari 17+) by hral aj vtedy, ako video; rozhodnúť po teste (2026-12-13)
 - [ ] iPhone: na široký displej (19,5 : 9) ostávajú pri hre 16 : 9 po stranách čierne pruhy (~18 % šírky z každej

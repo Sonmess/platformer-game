@@ -1,46 +1,72 @@
 import Phaser from 'phaser';
 import { HOME_HINT } from '../config/constants';
 import { browserStore } from '../core/progress';
-import { shouldShowHomeHint, type HomeHintEnv } from '../core/homeHint';
+import { homeHintKind, type HomeHintEnv, type HomeHintKind } from '../core/homeHint';
+import { touchScreen } from './tap';
 
 /**
- * Full screen on an iPhone (2026-12-13): no iPhone browser can put a page full screen (the title's first tap asks for it
- * in vain there), only a game added to the home screen runs without the browser's bars. So an iPhone player in the
- * browser gets a card over the title saying how (Share → Add to Home Screen), once the title has shown for a moment.
- * "Rozumiem" (or Enter / Esc / space) closes it for good: remembered under its own key. Plain HTML inside `#app` (the
- * visible area, see viewport.ts), like the "turn your phone" overlay; while it shows, its taps and keys never reach the
- * game, so the title behind it does not move.
+ * Full screen on a phone: a card over the title, once the title has shown for a moment (pure choice in
+ * src/core/homeHint.ts).
+ * - iPhone (2026-12-13): no iPhone browser can put a page full screen (the title's first tap asks for it in vain there),
+ *   only a game added to the home screen runs without the browser's bars. The card says how (Share → Add to Home Screen);
+ *   "Rozumiem" (or Enter / Esc / space) closes it.
+ * - Android (2026-12-18): Chrome, Edge and Samsung Internet say when the game can be installed (`beforeinstallprompt`);
+ *   the game keeps that event (so the browser shows no bar of its own) and its card's "Inštalovať" (or Enter) opens the
+ *   browser's install dialog; "Teraz nie" (or Esc) closes it. The event may come late (the browser first waits for the
+ *   player to use the page a while): the card then comes on the next visit to the title.
+ * Either card, once closed, is gone for good (remembered under its own key). Plain HTML inside `#app` (the visible area,
+ * see viewport.ts), like the "turn your phone" overlay; while it shows, its taps and keys never reach the game, so the
+ * title behind it does not move.
  */
 let card: HTMLDivElement | null = null;
+let cardKind: HomeHintKind | null = null;
 let shownThisVisit = false;
+/** Something changed since the last look (the title came, the install offer arrived): decide again. */
+let recheck = true;
 
-/** The page's facts for the decision (pure logic in src/core/homeHint.ts). */
+/** The browser's install offer (not in the DOM's types). */
+interface InstallPrompt extends Event
+{
+    prompt (): Promise<void>;
+    userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+let installPrompt: InstallPrompt | null = null;
+
+const dismissed = (): boolean =>
+{
+    try {
+        return browserStore()?.getItem(HOME_HINT.STORAGE_KEY) === '1';
+    } catch {
+        return false;
+    }
+};
+
+/** The page's facts for the decision. */
 function environment (): HomeHintEnv
 {
     const nav = navigator as Navigator & { standalone?: boolean };
-    let dismissed = false;
-    try {
-        dismissed = browserStore()?.getItem(HOME_HINT.STORAGE_KEY) === '1';
-    } catch {
-        dismissed = false;
-    }
     return {
         userAgent: nav.userAgent,
         standalone: nav.standalone,
         displayModeApp: window.matchMedia?.('(display-mode: standalone), (display-mode: fullscreen)').matches ?? false,
-        dismissed
+        dismissed: dismissed(),
+        touchScreen: touchScreen(),
+        installReady: installPrompt !== null
     };
 }
 
-/** Is the card on screen (for specs and the test API)? */
-export const homeHintShown = (): boolean => card !== null;
+/** Which card is on screen, if any (for specs and the test API). */
+export const homeHintShown = (): HomeHintKind | null => card ? cardKind : null;
 
-function dismiss (): void
+/** Takes the card away; `remember` = never again (a closed card, an install answered). */
+function close (remember: boolean): void
 {
     if (!card) return;
     card.remove();
     card = null;
+    cardKind = null;
     window.removeEventListener('keydown', onKey, true);
+    if (!remember) return;
     try {
         browserStore()?.setItem(HOME_HINT.STORAGE_KEY, '1');
     } catch {
@@ -48,12 +74,25 @@ function dismiss (): void
     }
 }
 
-/** While the card shows, keys are its own: Enter / Esc / space close it, none reaches the game (captured before Phaser). */
+/** "Inštalovať": the browser's own dialog (allowed from a tap or a key); whatever the answer, the card has done its job. */
+function install (): void
+{
+    const offer = installPrompt;
+    installPrompt = null;               // the browser lets an offer be used once
+    close(true);
+    if (!offer) return;
+    offer.prompt().catch(() => { /* refused (no user gesture, already shown): the menu still has "Install" */ });
+}
+
+/** While the card shows, keys are its own (captured before Phaser): Enter = the main button, Esc = close. */
 function onKey (e: KeyboardEvent): void
 {
     e.stopPropagation();
     e.preventDefault();
-    if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') dismiss();
+    if (cardKind === 'install') {
+        if (e.key === 'Enter') install();
+        else if (e.key === 'Escape') close(true);
+    } else if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') close(true);
 }
 
 /** The share icon, as iOS draws it: a box open at the top with an arrow up out of it. */
@@ -65,15 +104,46 @@ function shareIcon (): string
         <path d="M10 13V2M6.5 5.5 10 2l3.5 3.5" fill="none" stroke="${c}" stroke-width="1.8"/></svg>`;
 }
 
-function show (): void
+/** A button on the card: `main` = filled, otherwise outlined. */
+function button (name: string, label: string, main: boolean): string
+{
+    const H = HOME_HINT;
+    const look = main ? `color: ${H.CARD}; background: ${H.TITLE_COLOR}; border: 2px solid ${H.TITLE_COLOR};`
+        : `color: ${H.TITLE_COLOR}; background: transparent; border: 2px solid ${H.TITLE_COLOR};`;
+    return `<button type="button" data-name="${name}" style="font: inherit; font-size: ${H.TITLE_PX}px; ${look}
+        border-radius: 4px; padding: 2px 20px; margin: 0 6px; cursor: pointer">${label}</button>`;
+}
+
+/** What the card says. */
+function content (kind: HomeHintKind): { title: string; body: string }
+{
+    const T = HOME_HINT.TEXT;
+    if (kind === 'install') {
+        return { title: T.installTitle, body: `
+            <p style="margin: 0 0 10px; text-align: center">${T.installBody}</p>
+            <div style="text-align: center">${button('install', T.installButton, true)}${button('later', T.installLater, false)}</div>` };
+    }
+    return { title: T.title, body: `
+        <p style="margin: 0 0 4px">${T.intro}</p>
+        <p style="margin: 0">${T.share}${shareIcon()}</p>
+        <p style="margin: 0 0 2px 18px; color: ${HOME_HINT.DIM_COLOR}">${T.shareMore}</p>
+        <p style="margin: 0">${T.add}</p>
+        <p style="margin: 0 0 6px">${T.open}</p>
+        <p style="margin: 0 0 8px; color: ${HOME_HINT.DIM_COLOR}">${T.note}</p>
+        <div style="text-align: center">${button('ok', T.button, true)}</div>` };
+}
+
+function show (kind: HomeHintKind): void
 {
     const app = document.getElementById('app');
     if (!app || card) return;
-    const H = HOME_HINT, T = H.TEXT;
+    const H = HOME_HINT, { title, body } = content(kind);
     card = document.createElement('div');
+    cardKind = kind;
     card.id = H.ELEMENT_ID;
+    card.dataset.kind = kind;
     card.setAttribute('role', 'dialog');
-    card.setAttribute('aria-label', T.title);
+    card.setAttribute('aria-label', title);
     Object.assign(card.style, {
         position: 'absolute', inset: '0', display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: H.SCRIM, zIndex: '5', fontFamily: H.FONT, padding: '8px', boxSizing: 'border-box'
@@ -82,39 +152,54 @@ function show (): void
         <div class="box" style="background: ${H.CARD}; border: 2px solid ${H.BORDER}; border-radius: 6px; padding: 10px 16px 12px;
             max-width: ${H.MAX_WIDTH_PX}px; max-height: 100%; overflow: auto; box-sizing: border-box; color: ${H.COLOR};
             font-size: ${H.FONT_PX}px; line-height: 1.3; text-align: left">
-            <p class="title" style="margin: 0 0 6px; color: ${H.TITLE_COLOR}; font-size: ${H.TITLE_PX}px; text-align: center">${T.title}</p>
-            <p style="margin: 0 0 4px">${T.intro}</p>
-            <p style="margin: 0">${T.share}${shareIcon()}</p>
-            <p style="margin: 0 0 2px 18px; color: ${H.DIM_COLOR}">${T.shareMore}</p>
-            <p style="margin: 0">${T.add}</p>
-            <p style="margin: 0 0 6px">${T.open}</p>
-            <p style="margin: 0 0 8px; color: ${H.DIM_COLOR}">${T.note}</p>
-            <div style="text-align: center"><button type="button" style="font: inherit; font-size: ${H.TITLE_PX}px;
-                color: ${H.CARD}; background: ${H.TITLE_COLOR}; border: none; border-radius: 4px; padding: 4px 22px;
-                cursor: pointer">${T.button}</button></div>
+            <p class="title" style="margin: 0 0 6px; color: ${H.TITLE_COLOR}; font-size: ${H.TITLE_PX}px; text-align: center">${title}</p>
+            ${body}
         </div>`;
     // Taps and clicks on the card stay here: Phaser listens on the window too and would see them on the title behind.
     for (const type of ['touchstart', 'touchend', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'click']) {
         card.addEventListener(type, e => e.stopPropagation());
     }
-    const button = card.querySelector('button')!;
-    button.addEventListener('click', dismiss);
-    button.addEventListener('touchend', e => { e.preventDefault(); dismiss(); });     // no 300 ms wait, no ghost click
+    const actions: Record<string, () => void> = { ok: () => close(true), later: () => close(true), install };
+    card.querySelectorAll<HTMLButtonElement>('button').forEach(b => {
+        const act = actions[b.dataset.name ?? ''];
+        b.addEventListener('click', act);
+        b.addEventListener('touchend', e => { e.preventDefault(); act(); });     // no 300 ms wait, no ghost click
+    });
     window.addEventListener('keydown', onKey, true);
     app.appendChild(card);
 }
 
-/** Watches for the title (call once, at start): an iPhone in the browser gets the card there once a visit. */
+/** Watches for the title and the browser's install offer (call once, at start). */
 export function installHomeHint (game: Phaser.Game): void
 {
+    // Kept only when the card may use it; otherwise the browser is left to offer the install in its own way.
+    window.addEventListener('beforeinstallprompt', e => {
+        if (dismissed() || !touchScreen()) return;
+        e.preventDefault();
+        installPrompt = e as InstallPrompt;
+        recheck = true;
+    });
+    window.addEventListener('appinstalled', () => {
+        installPrompt = null;
+        if (cardKind === 'install') close(true);
+    });
+
     let titleMs = 0;
     const step = (_time: number, delta: number) => {
         if (shownThisVisit) return;
-        titleMs = game.scene.isActive('Title') ? titleMs + delta : 0;
-        if (titleMs < HOME_HINT.SHOW_AFTER_MS) return;
-        shownThisVisit = true;
-        if (shouldShowHomeHint(environment())) show();
-        game.events.off(Phaser.Core.Events.STEP, step);
+        if (!game.scene.isActive('Title')) {
+            titleMs = 0;
+            recheck = true;
+            return;
+        }
+        titleMs += delta;
+        if (titleMs < HOME_HINT.SHOW_AFTER_MS || !recheck) return;
+        recheck = false;
+        const kind = homeHintKind(environment());
+        if (kind) {
+            shownThisVisit = true;
+            show(kind);
+        }
     };
     game.events.on(Phaser.Core.Events.STEP, step);
 }

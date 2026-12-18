@@ -146,7 +146,14 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   `black-translucent` (edge to edge from the home screen; the safe-area padding keeps the game clear of the notch and
   the home bar). A home screen web app on iOS has its own storage (progress from Safari does not carry over).
   `tests/e2e/homehint.spec.ts` fakes the iPhone (`userAgent`) and the web app (`Navigator.prototype.standalone`);
-  `tests/unit/homeHint.test.ts`. The friend's real-iPhone checklist: `docs/test-iphone.md`.
+  `tests/unit/homeHint.test.ts`. The friend's real-iPhone checklist: `docs/test-iphone.md` (playtested 2026-12-18: full
+  width, sound and controls fine). Android install card (2026-12-18): `homeHintKind()` = 'iphone' | 'install' | null; on a
+  touch screen that is not an iPhone, `beforeinstallprompt` (Chrome, Edge, Samsung Internet; never Firefox) is kept
+  (`preventDefault`, so no browser bar) unless the card was closed before or on a computer; the title then shows
+  "Nainštaluj si hru" (texts `installTitle` …): "Inštalovať" / Enter = `prompt()` (the browser's dialog, once), "Teraz nie"
+  / Esc = close; either is remembered under the same key, `appinstalled` closes it. The offer can come late (the browser
+  waits for engagement): the card comes on the title once it has arrived (`recheck`). The card has `data-kind`; specs
+  dispatch a fake `beforeinstallprompt` with `prompt` / `userChoice`.
 - Production build (M9 step 5): `npm run test:prod` (`playwright.prod.config.ts`, specs in `tests/prod/`, not part of
   `npm test`) builds and serves `dist/` from the sub-folder `/lost-cat/` via `vite preview --base`; no test API there, so
   it checks the page (title, icons, no errors / 404s) and plays by touch. Page icons (`public/favicon.png`,
