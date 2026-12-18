@@ -69,11 +69,11 @@ export const isTouchDevice = (env: { maxTouchPoints: number; touchEvents: boolea
  *  ride, or a little scene (only "Preskočiť"). */
 export type TouchMode = 'level' | 'boat' | 'run' | 'sled' | 'scene';
 
-/** Keys a mode has no use for: nothing to climb or claw on the boat, no meow in the bear's run, no claw on the sled. */
+/** Keys a mode has no use for: nothing to climb or claw on the boat or in the bear's run, no claw on the sled. */
 export const TOUCH_UNUSED: Record<Exclude<TouchMode, 'scene'>, readonly TouchKey[]> = {
     level: [],
     boat: ['up', 'down', 'claw'],
-    run: ['up', 'down', 'claw', 'meow'],
+    run: ['up', 'down', 'claw'],
     sled: ['claw']
 };
 

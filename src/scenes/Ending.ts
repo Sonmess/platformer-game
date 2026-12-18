@@ -8,6 +8,8 @@ import { tileVariant } from '../core/tiles';
 import { Cottage } from '../entities/Cottage';
 import { CHASE_ROUTES, LEVEL_MAPS, RIVER_ROUTES } from '../levels';
 import { Input } from '../systems/Input';
+import { Logo, type LogoState } from '../systems/Logo';
+import { playerSettings } from '../core/settings';
 import { music } from '../systems/Music';
 import { touchControls } from '../systems/tap';
 import { Parallax } from '../systems/Parallax';
@@ -15,7 +17,8 @@ import { Parallax } from '../systems/Parallax';
 /**
  * "Mačka je doma!" — the end of the journey (after the homecoming of the last level). The cottage at sunrise with the
  * cat in the lit window and smoke from the chimney; on the right the journey's summary (feathers of the whole run out
- * of all there are, golden fish ever found out of all hidden, lives, the time), then short credits rise into its place.
+ * of all there are, golden fish ever found out of all hidden, lives, the time), then short credits rise into its place
+ * under the game's logo (2026-12-18: it fades in where the title was, and the blue bird flies onto it, as on the title).
  * Enter or Esc (or a tap anywhere, on a touch screen) = the title screen.
  */
 export class Ending extends Scene
@@ -25,6 +28,8 @@ export class Ending extends Scene
     private leaving = false;
     private summary: Phaser.GameObjects.Text[] = [];
     private credits: Phaser.GameObjects.Container;
+    private title: Phaser.GameObjects.Text;
+    private logo: Logo;
     /** The summary lines (for the test API). */
     lines: string[] = [];
     /** The credits are rising / shown (the summary is gone). */
@@ -61,7 +66,7 @@ export class Ending extends Scene
             testString: HUD.TEXT_METRICS, wordWrap: { width: ENDING.COLUMN_WIDTH }
         });
         const t = ENDING.TEXT, x = ENDING.COLUMN_X;
-        this.add.text(x, ENDING.TITLE_Y, t.TITLE, style(ENDING.TITLE_SIZE)).setOrigin(0.5).setDepth(DEPTH.EFFECTS);
+        this.title = this.add.text(x, ENDING.TITLE_Y, t.TITLE, style(ENDING.TITLE_SIZE)).setOrigin(0.5).setDepth(DEPTH.EFFECTS);
 
         const totals = journeyTotals(Object.values(LEVEL_MAPS) as TiledMap[], [...Object.values(RIVER_ROUTES), ...Object.values(CHASE_ROUTES)] as unknown as Route[], COIN.VALUE_PROPERTY);
         const found = Math.min(loadFound(browserStore(), PROGRESS.TREASURES_KEY).length, totals.treasures);
@@ -69,7 +74,8 @@ export class Ending extends Scene
             `${t.COINS}: ${state.totalPoints}/${totals.points}`,
             `${t.TREASURES}: ${found}/${totals.treasures}`,
             `${t.LIVES}: ${state.lives}`,
-            `${t.TIME}: ${formatTime(state.totalTimeMs)}`
+            `${t.TIME}: ${formatTime(state.totalTimeMs)}`,
+            `${t.DIFFICULTY}: ${TITLE.TEXT.DIFFICULTIES[state.difficulty]}`       // the easiest the run was played on (2026-12-18)
         ];
         this.summary = this.lines.map((line, i) =>
             this.add.text(x, ENDING.LINES_Y + i * ENDING.LINE_SPACING, line, style(ENDING.LINE_SIZE)).setOrigin(0.5, 0).setDepth(DEPTH.EFFECTS));
@@ -77,11 +83,17 @@ export class Ending extends Scene
         // The credits wait below the screen until the summary has been read.
         this.credits = this.add.container(0, GAME.HEIGHT).setDepth(DEPTH.EFFECTS);
         let y = 0;
-        for (const [i, line] of t.CREDITS.entries()) {
-            const text = this.add.text(x, y, line, style(i === 0 ? ENDING.LINE_SIZE : ENDING.SMALL_SIZE)).setOrigin(0.5, 0);
+        for (const line of t.CREDITS) {
+            const text = this.add.text(x, y, line, style(ENDING.SMALL_SIZE)).setOrigin(0.5, 0);
             this.credits.add(text);
             y += text.height + ENDING.CREDITS_SPACING;
         }
+        // The logo over the credits, hidden until they come (the bird away until then too).
+        const L = ENDING.LOGO, A = L.ARRIVAL, language = playerSettings.language;
+        const at = Logo.place(language, x, L.TOP, L.BIRD_TOP);
+        this.logo = new Logo(this, at.x, at.y, language, TITLE.LOGO,
+            { delayMs: A.DELAY_MS, flightMs: A.FLIGHT_MS, from: { dx: A.FROM.DX, dy: A.FROM.DY }, liftPx: A.LIFT_PX });
+        for (const part of this.logo.parts) part.setDepth(DEPTH.EFFECTS).setAlpha(0);
         const touch = touchControls();
         this.add.text(x, ENDING.HINT_Y, touch ? t.BACK_TOUCH : t.BACK, style(ENDING.SMALL_SIZE)).setOrigin(0.5, 0).setAlpha(0.8).setDepth(DEPTH.EFFECTS);
         // A tap anywhere does what Enter does (once the summary has been up a moment).
@@ -98,6 +110,7 @@ export class Ending extends Scene
         const input = this.controls.read();
         music.handleKeys(input);
         if (!this.creditsShown && this.shownMs >= ENDING.SUMMARY_MS) this.showCredits();
+        if (this.creditsShown) this.logo.update(this.shownMs - ENDING.SUMMARY_MS);
         if (input.confirmPressed || input.backPressed) this.leave();
     }
 
@@ -115,8 +128,15 @@ export class Ending extends Scene
     private showCredits (): void
     {
         this.creditsShown = true;
-        this.tweens.add({ targets: this.summary, alpha: 0, duration: ENDING.SWAP_MS });
-        this.tweens.add({ targets: this.credits, y: ENDING.LINES_Y, duration: ENDING.CREDITS_RISE_MS, ease: 'Cubic.easeOut' });
+        this.tweens.add({ targets: [...this.summary, this.title], alpha: 0, duration: ENDING.SWAP_MS });
+        this.tweens.add({ targets: this.logo.parts, alpha: 1, duration: ENDING.SWAP_MS, delay: ENDING.SWAP_MS });
+        this.tweens.add({ targets: this.credits, y: ENDING.CREDITS_Y, duration: ENDING.CREDITS_RISE_MS, ease: 'Cubic.easeOut' });
+    }
+
+    /** The logo for the test API: shown once the credits come (its alpha above 0). */
+    get logoState (): LogoState
+    {
+        return this.logo.state;
     }
 
     /** The level's ground along the bottom: grass top, earth below (as on the title screen). */

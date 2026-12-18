@@ -4,9 +4,10 @@ import { state } from '../core/state';
 import type { ControlRow } from '../config/texts';
 import { EV, events } from '../core/events';
 import { NO_PAUSE_KEYS, PAUSE_ITEMS, PauseMenu, type PauseAction, type PauseItem, type PauseKeys, type SettingsRow } from '../core/menu';
-import { playerSettings, stepVolume } from '../core/settings';
+import { playerSettings, stepLanguage, stepVolume } from '../core/settings';
 import { Input } from '../systems/Input';
-import { ControlsPanel, createScreen, menuStyle, screenLines, SettingsPanel, setVolume, stepTouch } from '../systems/MenuScreens';
+import { ControlsPanel, createScreen, menuStyle, screenLines, SettingsPanel, setVolume, stepDifficultySetting, stepTouch } from '../systems/MenuScreens';
+import { setLanguage } from '../systems/language';
 import { music } from '../systems/Music';
 import { onTap, tapButton, touchControls } from '../systems/tap';
 
@@ -16,8 +17,10 @@ export type PauseKind = 'platform' | 'boat' | 'run' | 'sled';
 /**
  * Overlay launched by the level's scene (Game, River or Chase, passed as `level`), which pauses itself underneath
  * (physics, timers, tweens, animations and particles all stop with it). A small menu (2026-12-12, `PauseMenu` in
- * src/core/menu.ts): Resume, Controls (the keys of this kind of level), Settings (music, sounds, touch controls — the
- * title's panel, src/systems/MenuScreens.ts), Title screen. Up/down + Enter choose; Esc/P resume (and go back from a
+ * src/core/menu.ts): Resume, Controls (the keys of this kind of level), Settings (music, sounds, touch controls, language,
+ * difficulty — the title's panel, src/systems/MenuScreens.ts), Title screen. A language switch here (2026-12-18) draws the
+ * pause again and emits `language:change` (setLanguage), so the Hud and the Touch scene re-text themselves; the level
+ * underneath stays as it is, paused. A difficulty change counts from the next new game or retry (this run's lives stay). Up/down + Enter choose; Esc/P resume (and go back from a
  * screen), Q leaves, M mutes. On a touch screen the items are buttons (and the touch pause button resumes too).
  */
 export class Pause extends Scene
@@ -183,6 +186,15 @@ export class Pause extends Scene
                 stepTouch(action.dir);
                 this.scene.restart({ level: this.level, settingsRow: 'touch' });
                 return;
+            case 'language':
+                // Every text of the pause changes: draw it again, back on this row (the Hud and Touch follow the event).
+                setLanguage(stepLanguage(playerSettings.language, action.dir));
+                events.emit(EV.MENU_SELECT, {});
+                this.scene.restart({ level: this.level, settingsRow: 'language' });
+                return;
+            case 'difficulty':
+                stepDifficultySetting(action.dir);
+                break;
             case 'resume':
                 this.resume();
                 return;
@@ -190,7 +202,7 @@ export class Pause extends Scene
                 this.quit();
                 return;
             default:
-                break;      // the title's own (level, start, language, clearing) never come from the pause's rows
+                break;      // the title's own (level, start, clearing) never come from the pause's rows
         }
         this.show();
     }

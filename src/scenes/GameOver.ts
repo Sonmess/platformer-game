@@ -6,7 +6,7 @@ import { music } from '../systems/Music';
 import { tapButton, touchControls } from '../systems/tap';
 
 /**
- * The last life is gone: confirm (Enter/R) starts the same level from scratch with LIVES.START lives (the points of the
+ * The last life is gone: confirm (Enter/R) starts the same level from scratch with the difficulty's lives (the points of the
  * earlier levels kept), back (Esc) goes to the
  * title. A short delay first, so a key mashed during the death animation does not skip the screen.
  */

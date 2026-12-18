@@ -91,6 +91,11 @@ describe('the Settings screen', () => {
         expect(s.handle(press({ leftPressed: true }))).toEqual([{ kind: 'language', dir: -1 }]);
         expect(s.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'language', dir: 1 }]);
         s.handle(press({ downPressed: true }));
+        expect(s.item).toBe('difficulty');
+        expect(s.handle(press({ rightPressed: true }))).toEqual([{ kind: 'difficulty', dir: 1 }]);
+        expect(s.handle(press({ leftPressed: true }))).toEqual([{ kind: 'difficulty', dir: -1 }]);
+        expect(s.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'difficulty', dir: 1 }]);
+        s.handle(press({ downPressed: true }));
         expect(s.item).toBe('clear');
         expect(s.handle(press({ rightPressed: true }))).toEqual([]);
         s.handle(press({ downPressed: true }));
@@ -168,7 +173,7 @@ describe('the pause menu', () => {
         expect(m.handle(key({ confirmPressed: true }))).toEqual([{ kind: 'close' }]);
     });
 
-    it('Settings has only the volumes, the touch controls and Back; Esc goes back to the menu', () => {
+    it('Settings has the volumes, the touch controls, the language, the difficulty and Back (no clearing); Esc goes back to the menu', () => {
         const m = new PauseMenu();
         m.handle(key({ downPressed: true }));
         m.handle(key({ downPressed: true }));
@@ -180,9 +185,16 @@ describe('the pause menu', () => {
         m.handle(key({ downPressed: true }));
         expect(m.handle(key({ confirmPressed: true }))).toEqual([{ kind: 'touch', dir: 1 }]);
         m.handle(key({ downPressed: true }));
-        expect(m.settings.item).toBe('back');
+        expect(m.settings.item).toBe('language');
+        expect(m.handle(key({ rightPressed: true }))).toEqual([{ kind: 'language', dir: 1 }]);
         m.handle(key({ downPressed: true }));
-        expect(m.settings.item).toBe('music');                  // wraps over the pause's four rows
+        expect(m.settings.item).toBe('difficulty');
+        expect(m.handle(key({ confirmPressed: true }))).toEqual([{ kind: 'difficulty', dir: 1 }]);
+        m.handle(key({ downPressed: true }));
+        expect(m.settings.item).toBe('back');
+        expect(m.settings.rows).not.toContain('clear');
+        m.handle(key({ downPressed: true }));
+        expect(m.settings.item).toBe('music');                  // wraps over the pause's six rows
         expect(m.handle(ESC)).toEqual([{ kind: 'close' }]);
         expect(m).toMatchObject({ screen: 'menu', item: 'settings' });
         m.handle(key({ confirmPressed: true }));

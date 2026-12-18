@@ -65,7 +65,7 @@ describe('keys by mode (M16: the sled)', () => {
     it('a platform level keeps every key; the boat and the bear\'s run drop what they cannot use; a scene none', () => {
         expect([...keysForMode(all, 'level')].sort()).toEqual([...all].sort());
         expect([...keysForMode(all, 'boat')].sort()).toEqual(['jump', 'left', 'meow', 'pause', 'right']);
-        expect([...keysForMode(all, 'run')].sort()).toEqual(['jump', 'left', 'pause', 'right']);
+        expect([...keysForMode(all, 'run')].sort()).toEqual(['jump', 'left', 'meow', 'pause', 'right']);   // the meow since 2026-12-18 (bats on roots)
         expect([...keysForMode(all, 'scene')]).toEqual([]);
     });
     it('on the sled there is no claw, ↓ ducks, and the cross\'s up jumps (nothing to climb)', () => {

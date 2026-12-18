@@ -41,7 +41,11 @@ const things = [];
 const add = (t) => things.push(t);
 const boulder = (z, ...xs) => xs.forEach(x => add({ type: 'boulder', x, z }));
 const pebbles = (z, x, width) => add({ type: 'pebbles', x, z, width });
-const root = (z, x = 0, width = 240) => add({ type: 'root', x, z, width });
+/** Roots take turns between the two looks (CHASE.ART.ROOT: gnarled arches, a mossy root with glowing mushrooms). */
+let roots = 0;
+const root = (z, x = 0, width = 240, look = ['arches', 'moss'][roots++ % 2]) => add({ type: 'root', x, z, width, look });
+/** A root with bats sitting on it (2026-12-18, CHASE.ROOT_BATS): too tall to jump until a meow sends them off. */
+const batRoot = (z, x = 0, width = 240) => { root(z, x, width); things[things.length - 1].bats = true; };
 const crack = (z) => add({ type: 'crack', z });
 const stalactite = (z, x) => add({ type: 'stalactite', x, z });
 const checkpoint = (z) => add({ type: 'checkpoint', z });
@@ -81,6 +85,7 @@ boulder(5650, -65, 65);       add({ type: 'feather', x: 0, z: 5650, value: 5 });
 checkpoint(6000);
 
 // ── 2. Pebbles and roots (6000–12000): round them or jump; roots across the whole tunnel must be jumped ───────────────
+// After the chute the first root with bats on it (meow, then jump); one more, then a plain root right after it.
 pebbles(6350, -60, 110);      trail(3, 6280, 6380, 60);
 pebbles(6700, 60, 110);       trail(3, 6630, 6730, -60);
 root(7050);                   high(7050, 0, 1, 3);
@@ -88,15 +93,15 @@ pebbles(7450, 0, 240);        high(7450, 0, 1, 1);
 root(7850, -55, 130); pebbles(7850, 70, 100);
 // The chute (SLIDE_U, about 380 u long): nothing in it but a trail of feathers down it.
 trail(8, 8040, 8340, 0, -50);
-root(8650);                   high(8650, -40, 1, 2);
+batRoot(8650);                high(8650, -40, 1, 2);
 pebbles(8900, 0, 240);
 boulder(9350, -65, 65); root(9350, 0, 60);  high(9350, 0, 1);
 pebbles(9800, -45, 150);      trail(3, 9730, 9830, 85);
-root(10200);
+batRoot(10200);
 root(10450);                  high(10450, 40, 1, 2);
 boulder(10900, -40, 75); pebbles(10900, -90, 40);   trail(2, 10850, 10900, 20);
 pebbles(11300, 0, 240);
-root(11650);                  high(11650, 0, 1, 3);
+batRoot(11650);               high(11650, 0, 1, 3);
 checkpoint(12000);
 
 // ── 3. Cracks (12000–18000): across the tunnel, jump them; the yarn ball off the line ─────────────────────────────────
@@ -109,7 +114,7 @@ crack(14850);
 crack(15150);                 high(15150, 0, 10);
 boulder(15550, -60, 60); crack(15750);     trail(2, 15500, 15560, 0);
 // The cave-in at COLLAPSE_U: a moment's room after it.
-root(16250); crack(16550);                 high(16550, 0, 1, 2);
+batRoot(16250); crack(16550);                 high(16550, 0, 1, 2);
 boulder(16850, -50); crack(17050); pebbles(17350, 0, 240);   trail(3, 16780, 16860, 40);
 checkpoint(18000);
 
@@ -123,7 +128,7 @@ crack(20350);                 high(20350, 0, 1, 2);
 stalactite(20700, 0);         trail(2, 20650, 20700, -55);
 boulder(21050, -60, 60);      trail(2, 21000, 21050, 0);
 stalactite(21300, 30);
-root(21650);                  high(21650, -30, 5);
+batRoot(21650);               high(21650, -30, 5);
 stalactite(21950, -40);
 crack(22250);
 boulder(22600, -60); pebbles(22600, 60, 100);   trail(2, 22540, 22600, 0);

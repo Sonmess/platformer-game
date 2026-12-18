@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { clearProgress, languageFor, loadSettings, saveSettings, stepLanguage, stepTouchMode, stepVolume, touchControlsOn, volumeFactor } from '../../src/core/settings';
+import { clearProgress, easierOf, languageFor, loadSettings, saveSettings, stepDifficulty, stepLanguage, stepTouchMode, stepVolume, touchControlsOn, volumeFactor } from '../../src/core/settings';
 import { TEXTS } from '../../src/config/texts';
 import type { KeyValueStore } from '../../src/core/progress';
 
-const KEY = 'settings', DEFAULTS = { music: 10, sfx: 10, touch: 'auto' as const, language: 'sk' as const };
+const KEY = 'settings', DEFAULTS = { music: 10, sfx: 10, touch: 'auto' as const, language: 'sk' as const, difficulty: 'normal' as const };
 function fakeStore (init: Record<string, string> = {}): KeyValueStore & { data: Record<string, string> }
 {
     const data = { ...init };
@@ -20,17 +20,19 @@ describe('settings', () => {
 
     it('are saved and read back; values out of range or not whole steps fall back one by one', () => {
         const store = fakeStore();
-        saveSettings(store, KEY, { music: 4, sfx: 0, touch: 'never', language: 'en' });
-        expect(loadSettings(store, KEY, 10, DEFAULTS)).toEqual({ music: 4, sfx: 0, touch: 'never', language: 'en' });
+        saveSettings(store, KEY, { music: 4, sfx: 0, touch: 'never', language: 'en', difficulty: 'hard' });
+        expect(loadSettings(store, KEY, 10, DEFAULTS)).toEqual({ music: 4, sfx: 0, touch: 'never', language: 'en', difficulty: 'hard' });
         store.data[KEY] = JSON.stringify({ music: 12, sfx: 2.5 });
         expect(loadSettings(store, KEY, 10, DEFAULTS)).toEqual(DEFAULTS);
         store.data[KEY] = JSON.stringify({ music: 3, touch: 'sometimes' });
-        expect(loadSettings(store, KEY, 10, DEFAULTS)).toEqual({ music: 3, sfx: 10, touch: 'auto', language: 'sk' });
+        expect(loadSettings(store, KEY, 10, DEFAULTS)).toEqual({ music: 3, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal' });
+        store.data[KEY] = JSON.stringify({ difficulty: 'nightmare' });
+        expect(loadSettings(store, KEY, 10, DEFAULTS).difficulty).toBe('normal');       // also settings saved before the difficulty
     });
 
     it('a store that cannot be written changes nothing and throws nothing', () => {
         const broken: KeyValueStore = { getItem: () => null, setItem: () => { throw new Error('full'); } };
-        expect(() => saveSettings(broken, KEY, { music: 1, sfx: 1, touch: 'auto', language: 'sk' })).not.toThrow();
+        expect(() => saveSettings(broken, KEY, { music: 1, sfx: 1, touch: 'auto', language: 'sk', difficulty: 'easy' })).not.toThrow();
     });
 
     it('volume steps stay within 0..steps; the factor is the share of full', () => {
@@ -63,6 +65,15 @@ describe('settings', () => {
         expect(loadSettings(fakeStore({ [KEY]: '{"language":"sk"}' }), KEY, 10, DEFAULTS, ['en-GB']).language).toBe('sk');
         expect(loadSettings(fakeStore({ [KEY]: '{"music":3}' }), KEY, 10, DEFAULTS, ['en-GB']).language).toBe('en');
         expect(loadSettings(fakeStore({ [KEY]: '{"language":"fr"}' }), KEY, 10, DEFAULTS, ['cs-CZ']).language).toBe('sk');
+    });
+
+    it('the difficulty steps round easy → normal → hard; easierOf picks the easier one', () => {
+        expect(stepDifficulty('easy', 1)).toBe('normal');
+        expect(stepDifficulty('hard', 1)).toBe('easy');
+        expect(stepDifficulty('easy', -1)).toBe('hard');
+        expect(easierOf('hard', 'normal')).toBe('normal');
+        expect(easierOf('easy', 'hard')).toBe('easy');
+        expect(easierOf('hard', 'hard')).toBe('hard');
     });
 
     it('the language steps round sk → en → sk', () => {

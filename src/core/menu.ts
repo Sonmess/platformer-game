@@ -20,15 +20,15 @@ export interface MenuKeys
 /** No key pressed (a tap builds its keys on top of this). */
 export const NO_KEYS: Readonly<MenuKeys> = { upPressed: false, downPressed: false, leftPressed: false, rightPressed: false, confirmPressed: false, backPressed: false };
 
-/** The Settings screen's rows, top to bottom. */
-export const SETTINGS_ROWS = ['music', 'sfx', 'touch', 'language', 'clear', 'back'] as const;
+/** The Settings screen's rows, top to bottom (the difficulty since 2026-12-18). */
+export const SETTINGS_ROWS = ['music', 'sfx', 'touch', 'language', 'difficulty', 'clear', 'back'] as const;
 export type SettingsRow = typeof SETTINGS_ROWS[number];
 /**
- * The pause's Settings rows (2026-12-12): the volumes and the touch controls only. No clearing of the progress in
- * the middle of a level, and no language yet (the Hud, the dialogue box and the paused level would all need their
- * texts again).
+ * The pause's Settings rows (2026-12-12): all of the title's but clearing the progress (not in the middle of a level).
+ * The language since 2026-12-18 (the level and its overlays re-text themselves on `language:change`); the difficulty
+ * too, counting from the next new game or retry after the game was over (the lives of this run stay).
  */
-export const PAUSE_SETTINGS_ROWS = ['music', 'sfx', 'touch', 'back'] as const satisfies readonly SettingsRow[];
+export const PAUSE_SETTINGS_ROWS = ['music', 'sfx', 'touch', 'language', 'difficulty', 'back'] as const satisfies readonly SettingsRow[];
 
 /**
  * What one frame's keys did: moved the selection, chose a level, started the game, opened or closed a screen; on the
@@ -43,6 +43,7 @@ export type MenuAction =
     | { kind: 'volume'; which: 'music' | 'sfx'; dir: 1 | -1 }
     | { kind: 'touch'; dir: 1 | -1 }
     | { kind: 'language'; dir: 1 | -1 }
+    | { kind: 'difficulty'; dir: 1 | -1 }
     | { kind: 'ask' }
     | { kind: 'clear' }
     | { kind: 'cancel' };
@@ -51,8 +52,8 @@ export type MenuAction =
 export type PauseAction = MenuAction | { kind: 'resume' } | { kind: 'quit' };
 
 /**
- * The Settings screen: up/down choose a row (Music, Sounds, Touch controls, Language, Clear progress, Back), left/right
- * change a volume, the touch mode or the language (confirm steps those two on too), confirm
+ * The Settings screen: up/down choose a row (Music, Sounds, Touch controls, Language, Difficulty, Clear progress, Back),
+ * left/right change a volume, the touch mode, the language or the difficulty (confirm steps those three on too), confirm
  * on "Clear progress" asks first (left/right choose Yes or No, No to start with; confirm answers, back takes it back),
  * confirm on Back or back anywhere else closes the screen.
  */
@@ -113,6 +114,8 @@ export class SettingsMenu
         if (keys.confirmPressed && this.item === 'touch') actions.push({ kind: 'touch', dir: 1 });
         if (dir !== 0 && this.item === 'language') actions.push({ kind: 'language', dir: dir as 1 | -1 });
         if (keys.confirmPressed && this.item === 'language') actions.push({ kind: 'language', dir: 1 });
+        if (dir !== 0 && this.item === 'difficulty') actions.push({ kind: 'difficulty', dir: dir as 1 | -1 });
+        if (keys.confirmPressed && this.item === 'difficulty') actions.push({ kind: 'difficulty', dir: 1 });
         if (keys.confirmPressed) {
             if (this.item === 'clear') { this.asking = true; this.yes = false; actions.push({ kind: 'ask' }); }
             if (this.item === 'back') actions.push({ kind: 'close' });

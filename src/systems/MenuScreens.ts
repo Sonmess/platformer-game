@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
-import { ANIM, ASSETS, GAME, HUD, SETTINGS, TITLE } from '../config/constants';
+import { ANIM, ASSETS, GAME, HUD, SETTINGS, TAP, TITLE } from '../config/constants';
 import type { ControlRow } from '../config/texts';
 import { EV, events } from '../core/events';
 import type { MenuKeys, SettingsMenu, SettingsRow } from '../core/menu';
 import { browserStore } from '../core/progress';
-import { playerSettings, saveSettings, stepTouchMode } from '../core/settings';
+import { playerSettings, saveSettings, stepDifficulty, stepTouchMode } from '../core/settings';
 import { music } from './Music';
 import { onTap } from './tap';
 
@@ -73,6 +73,17 @@ export function stepTouch (dir: 1 | -1): void
     events.emit(EV.MENU_MOVE, {});
 }
 
+/**
+ * The next difficulty (`dir`), saved. Nothing to draw again: the panel shows it on its next render, and the lives follow
+ * from the next new game or retry after the game was over (`state.enter()`).
+ */
+export function stepDifficultySetting (dir: 1 | -1): void
+{
+    playerSettings.difficulty = stepDifficulty(playerSettings.difficulty, dir);
+    saveSettings(browserStore(), SETTINGS.STORAGE_KEY, playerSettings);
+    events.emit(EV.MENU_MOVE, {});
+}
+
 type Icon = NonNullable<ControlRow['icon']>;
 
 /** The Controls rows on a screen: groups of keys, each move and ability with a little cat acting it out. */
@@ -131,17 +142,19 @@ export interface SettingsHost
     tap (keys: Partial<MenuKeys>): void;
 }
 
-/** Where a Settings panel's rows sit (game px): one y per row it has, and its hint line. */
+/** Where a Settings panel's rows sit (game px): one y per row it has, and its hint line; NOTE_Y: a line shown while the
+ *  difficulty is chosen, saying when it counts (the pause's). */
 export interface SettingsLayout
 {
     ROWS_Y: Partial<Record<SettingsRow, number>>;
     HINT_Y: number;
+    NOTE_Y?: number;
 }
 
 /**
- * The Settings rows of `menu` (its `rows`): Music and Sounds (a bar of steps and a percentage), Touch controls and
- * Language (between arrows), Clear progress (asks first), Back. Taps: a row is chosen (Touch, Language, Clear and Back act
- * at once); a bar sets the volume where it is tapped (its left edge = 0).
+ * The Settings rows of `menu` (its `rows`): Music and Sounds (a bar of steps and a percentage), Touch controls,
+ * Language and Difficulty (between arrows), Clear progress (asks first), Back. Taps: a row is chosen (Touch, Language,
+ * Difficulty, Clear and Back act at once); a bar sets the volume where it is tapped (its left edge = 0).
  */
 export class SettingsPanel
 {
@@ -155,6 +168,8 @@ export class SettingsPanel
     private yes?: Phaser.GameObjects.Text;
     private no?: Phaser.GameObjects.Text;
     private status?: Phaser.GameObjects.Text;
+    private difficulty?: Phaser.GameObjects.Text;
+    private note?: Phaser.GameObjects.Text;
     private readonly pointer: Phaser.GameObjects.Image;
 
     constructor (scene: Phaser.Scene, screen: Phaser.GameObjects.Container, private readonly menu: SettingsMenu,
@@ -167,7 +182,9 @@ export class SettingsPanel
             screen.add(t);
             return t;
         };
-        const labels: Record<SettingsRow, string> = { music: T.MUSIC_ROW, sfx: T.SFX_ROW, touch: T.TOUCH_ROW, language: T.LANGUAGE_ROW, clear: T.CLEAR_ROW, back: T.BACK_ROW };
+        const labels: Record<SettingsRow, string> = {
+            music: T.MUSIC_ROW, sfx: T.SFX_ROW, touch: T.TOUCH_ROW, language: T.LANGUAGE_ROW, difficulty: T.DIFFICULTY_ROW, clear: T.CLEAR_ROW, back: T.BACK_ROW
+        };
         for (const r of menu.rows) this.rows[r] = line(S.LABEL_X, y(r), labels[r]);
         const C = S.CELL;
         const bar = (by: number) => Array.from({ length: SETTINGS.STEPS }, (_, i) => {
@@ -179,7 +196,7 @@ export class SettingsPanel
         menu.rows.forEach((r, i) => onTap(scene, this.rows[r]!, `settings-${r}`, () => {
             if (!this.taking()) return;
             if (menu.row !== i) { menu.row = i; events.emit(EV.MENU_MOVE, {}); this.render(this.ms); }
-            if (r === 'touch' || r === 'language' || r === 'clear' || r === 'back') host.tap({ confirmPressed: true });
+            if (r !== 'music' && r !== 'sfx') host.tap({ confirmPressed: true });
         }));
         for (const which of ['music', 'sfx'] as const) {
             if (!has(which)) continue;
@@ -202,9 +219,12 @@ export class SettingsPanel
                 menu.select(row);
                 host.tap({ confirmPressed: true });
             });
+            return t;
         };
         if (has('touch')) value('touch', T.touchMode(playerSettings.touch), 'touch-mode');
         if (has('language')) value('language', `<  ${TITLE.LANGUAGE.NAMES[playerSettings.language]}  >`, 'language-value');
+        if (has('difficulty')) this.difficulty = value('difficulty', this.difficultyText(), 'difficulty-value');
+        if (has('difficulty') && layout.NOTE_Y !== undefined) this.note = line(cx, layout.NOTE_Y, T.DIFFICULTY_NOTE, 0.5);
         if (has('clear')) {
             this.ask.push(line(cx, S.ASK_Y, T.ASK, 0.5), line(cx, S.ASK_DETAIL_Y, T.ASK_DETAIL, 0.5));
             this.yes = line(cx - S.ANSWER_DX, S.ANSWERS_Y, T.YES, 0.5);
@@ -221,6 +241,12 @@ export class SettingsPanel
         line(cx, layout.HINT_Y, touch ? T.SETTINGS_HINT_TOUCH : T.SETTINGS_HINT, 0.5);
         this.pointer = scene.add.image(0, 0, ASSETS.CAT.head.key).setOrigin(1, 0.5);
         screen.add(this.pointer);
+    }
+
+    /** The difficulty in force between arrows. */
+    private difficultyText (): string
+    {
+        return `<  ${TITLE.TEXT.DIFFICULTIES[playerSettings.difficulty]}  >`;
     }
 
     /** Taps on rows and bars count: the screen is open and no question is asked. */
@@ -248,6 +274,13 @@ export class SettingsPanel
             this.no.setVisible(st.asking).setColor(st.yes ? M.COLOR : M.CHOSEN_COLOR).setAlpha(st.yes ? M.DIM_ALPHA : 1);
         }
         this.status?.setVisible(!st.asking && ms < this.statusUntil);
+        const d = this.difficulty;
+        if (d && d.text !== this.difficultyText()) {
+            // Another name, another width: the tap area follows it (onTap sized it to the text it had then).
+            d.setText(this.difficultyText());
+            (d.input?.hitArea as Phaser.Geom.Rectangle | undefined)?.setTo(-TAP.PAD, -TAP.PAD, d.width + 2 * TAP.PAD, d.height + 2 * TAP.PAD);
+        }
+        this.note?.setVisible(!st.asking && st.item === 'difficulty');
         const at = st.asking && this.yes && this.no ? (st.yes ? this.yes : this.no) : this.rows[st.item]!;
         const left = at.x - at.width * at.originX;
         this.pointer.setPosition(left - M.POINTER_GAP, at.y).setVisible(Math.floor(ms / TITLE.PROMPT_BLINK_MS) % 2 === 0);

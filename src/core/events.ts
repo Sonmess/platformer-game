@@ -92,6 +92,7 @@ export const EV = {
     OWL_GIVE_UP: 'owl:give-up',         // { x, y } (… the cat was under cover at the lock: it pulls up, screeching)
     MENU_MOVE: 'menu:move',             // {} (the title menu's selection moved, or the level choice changed)
     MENU_SELECT: 'menu:select',         // {} (an item was chosen: a screen opens or closes, the game starts)
+    LANGUAGE_CHANGE: 'language:change', // { language } (switched in Settings, the title's or the pause's: what is on screen re-texts itself)
     BOSS_START: 'boss:start',           // { hp } (the cat walked into the arena: the screen locks, the fight is on)
     BOSS_LOCK: 'boss:lock',             // { x, y } (it marks the spot it will dive at: a hoot)
     BOSS_DIVE: 'boss:dive',             // { x, y }

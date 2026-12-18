@@ -27,16 +27,24 @@ async function sticking (page: Page, where: string, panel = false): Promise<stri
     }).map(b => `${where}: "${b.text}" ${Math.round(b.left)}..${Math.round(b.right)} × ${Math.round(b.top)}..${Math.round(b.bottom)}`);
 }
 
-/** The title's logo (2026-12-15): the language's own, on screen, and clear of every text there (the menu, "SK | EN"). */
-async function logoClear (page: Page, language: string): Promise<string[]>
+/**
+ * The logo (2026-12-15) on the title, and over the ending's credits (2026-12-18), once the bird has landed on it: the
+ * language's own, on screen, and clear of every text of that scene (the menu, "SK | EN"; the credits, the hint).
+ */
+async function logoClear (page: Page, language: string, scene: 'Title' | 'Ending' = 'Title'): Promise<string[]>
 {
-    const logo = (await page.evaluate(() => window.__game!.getState())).title!.logo;
+    await page.waitForFunction(sc => {
+        const s = window.__game!.getState();
+        return (sc === 'Title' ? s.title?.logo : s.ending?.logo)?.birdPhase === 'perched';
+    }, scene);
+    const s = await page.evaluate(() => window.__game!.getState());
+    const logo = scene === 'Title' ? s.title!.logo : s.ending!.logo;
     const boxes: Box[] = await page.evaluate(() => window.__game!.texts());
     const out: string[] = [];
-    if (logo.key !== `logo-${language}` || !logo.visible) out.push(`logo: ${logo.key} shown ${logo.visible}`);
-    if (logo.x < 0 || logo.y < 0 || logo.x + logo.width > GAME.WIDTH || logo.y + logo.height > GAME.HEIGHT) out.push(`logo off the screen: ${JSON.stringify(logo)}`);
-    for (const b of boxes.filter(b => b.scene === 'Title')) {
-        if (b.left < logo.x + logo.width && logo.x < b.right && b.top < logo.y + logo.height && logo.y < b.bottom) out.push(`logo over "${b.text}"`);
+    if (logo.key !== `logo-${language}` || !logo.visible) out.push(`${scene} logo: ${logo.key} shown ${logo.visible}`);
+    if (logo.x < 0 || logo.y < 0 || logo.x + logo.width > GAME.WIDTH || logo.y + logo.height > GAME.HEIGHT) out.push(`${scene} logo off the screen: ${JSON.stringify(logo)}`);
+    for (const b of boxes.filter(b => b.scene === scene)) {
+        if (b.left < logo.x + logo.width && logo.x < b.right && b.top < logo.y + logo.height && logo.y < b.bottom) out.push(`${scene} logo over "${b.text}"`);
     }
     return out;
 }
@@ -78,6 +86,12 @@ for (const [language, locale] of [['sk', 'sk-SK'], ['en', 'en-US']] as const) fo
             await key(page, 'Enter');
             out.push(...await sticking(page, 'settings', true));
             for (let i = 0; i < 4; i++) await key(page, 'ArrowDown');
+            expect((await page.evaluate(() => window.__game!.getState().title))?.settings.row).toBe('difficulty');
+            for (let i = 0; i < 3; i++) {                                   // every difficulty's name (2026-12-18)
+                out.push(...await sticking(page, 'settings difficulty', true));
+                await key(page, 'ArrowRight');
+            }
+            await key(page, 'ArrowDown');
             await key(page, 'Enter');
             out.push(...await sticking(page, 'clear progress?', true));
 
@@ -96,6 +110,9 @@ for (const [language, locale] of [['sk', 'sk-SK'], ['en', 'en-US']] as const) fo
             await key(page, 'Enter');
             expect((await page.evaluate(() => window.__game!.getState().pause))?.screen).toBe('settings');
             out.push(...await sticking(page, 'pause settings', true));
+            for (let i = 0; i < 4; i++) await key(page, 'ArrowDown');       // the difficulty and its note (2026-12-18)
+            expect((await page.evaluate(() => window.__game!.getState().pause))?.settingsRow).toBe('difficulty');
+            out.push(...await sticking(page, 'pause settings difficulty', true));
             for (const level of [levelOf('river'), levelOf('bear'), levelOf('sled')]) {
                 await page.goto(`/?play=${level}`);
                 await page.waitForFunction(() => window.__game?.getState().hud != null);
@@ -115,6 +132,7 @@ for (const [language, locale] of [['sk', 'sk-SK'], ['en', 'en-US']] as const) fo
             out.push(...await sticking(page, 'ending'));
             await wait(page, ENDING.SUMMARY_MS + ENDING.CREDITS_RISE_MS);
             out.push(...await sticking(page, 'credits'));
+            out.push(...await logoClear(page, language, 'Ending'));
             expect(out).toEqual([]);
         });
 

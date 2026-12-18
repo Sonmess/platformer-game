@@ -1,8 +1,8 @@
 // Project-owned art for the bear's run (level 3, M13 step 5), drawn procedurally. Run: `node tools/chase.mjs [outDir]` →
 // PNGs in public/assets/own/chase/. Everything is seen from in front, as the eye in front of the running cat sees it:
 // the cat running toward the viewer (run ×2, jump, stumble, hurt; sneaking ×2 and looking back for the den, step 8), the
-// bear behind it (run ×2, a roaring lunge; lying asleep and awake in its den), a
-// boulder, a strip of pebbles and a root (both tile sideways), and a glowing cave crystal (small ones line the tunnel;
+// bear behind it (a scarred grizzly since 2026-12-18: run ×2, a roaring lunge; lying asleep and awake in its den), a
+// boulder, a strip of pebbles and roots of two looks (arches, a mossy one with glowing mushrooms; all tile sideways), and a glowing cave crystal (small ones line the tunnel;
 // a big one at each checkpoint lights up); the living cave of step 9: stalagmites, dripstone columns, little stalactites,
 // rubble along the walls and bats from the front. A 1px dark outline is added around everything. Deterministic.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -211,45 +211,167 @@ function catSlide ()
     return outline(c);
 }
 
-// ── The bear behind the cat (56×52 frames, feet on the bottom row) ─────────────────────────────────
-const BEAR_W = 56, BEAR_H = 52;
-const BEAR = { f: '#5a3a26', d: '#3e281a', l: '#7a5236', m: '#a8845e', n: '#1a1210', c: '#e8dcc0', r: '#6a1a1e', t: '#f4ecd8', e: '#ffd27a' };
+// ── The bear behind the cat: a grizzly (80×64 frames, feet on the bottom row; drawn × CHASE.ART.BEAR.DRAW_SCALE) ───────
+// Picked 2026-12-18 from three proposals: a huge brown grizzly with a shoulder hump, its head low between the shoulders,
+// small amber eyes under a heavy brow, three old claw scars over its left eye (from the cave giant proposal).
+const BEAR_W = 80, BEAR_H = 64;
+const BEAR = { hi: '#a87448', lit: '#865a36', mid: '#664228', dark: '#4a2e1c', deep: '#301e12', muzzle: '#b8946a', muzzleD: '#8e6c4c',
+    nose: '#18100c', claw: '#ece2c8', eye: '#ffb040', halo: '#ff9a30', glint: '#fff4c0', mouth: '#4a1014', tongue: '#a8343e',
+    teeth: '#f6eedc', pad: '#2a1c16', scar: '#d4a888', scarD: '#5a3020' };
 
-/** kind: run0 / run1 (the front paws take turns), roar (rearing a little, paws out, mouth wide open). */
+/**
+ * A shaggy blob: an ellipse whose edge breaks into tufts (`tuft` px out), shaded by how far it faces the light (upper left)
+ * plus fur strokes.
+ */
+function furBlob (c, cx, cy, rx, ry, P, { tuft = 1.5, seed = 0, light = [-0.35, -0.8] } = {})
+{
+    for (let y = Math.floor(cy - ry - tuft - 1); y <= Math.ceil(cy + ry + tuft + 1); y++) for (let x = Math.floor(cx - rx - tuft - 1); x <= Math.ceil(cx + rx + tuft + 1); x++) {
+        const dx = (x - cx) / rx, dy = (y - cy) / ry, d = Math.hypot(dx, dy);
+        const ang = Math.atan2(dy, dx), u = (ang + Math.PI) / (Math.PI * 2) * 28, k = Math.floor(u);
+        const edge = 1 + hash(k, seed, 1) * tuft / Math.max(rx, ry) * Math.cos((u - k - 0.5) * Math.PI) ** 2;
+        if (d > edge) continue;
+        const nz = Math.sqrt(Math.max(0, 1 - Math.min(d, 1) ** 2));
+        const l = dx * light[0] + dy * light[1] + nz * 0.5 - 0.35 + (hash(x, y >> 1, seed + 7) - 0.5) * 0.28;
+        c.put(x, y, l > 0.55 ? P.hi : l > 0.2 ? P.lit : l > -0.15 ? P.mid : l > -0.5 ? P.dark : P.deep);
+    }
+}
+
+/** A leg from (x, top) down to its paw at `bottom`, `w` wide; claws below the paw; a lifted paw (nearer the eye) shows its pad. */
+function bearLeg (c, x, top, bottom, w, { pawW = w + 2, claws = 4, clawLen = 2, lifted = false } = {})
+{
+    for (let y = top; y <= bottom; y++) {
+        const half = w / 2 * (1 - 0.12 * (y - top) / Math.max(1, bottom - top));
+        for (let xx = Math.round(x - half); xx <= Math.round(x + half); xx++) {
+            const l = (0.5 - (xx - (x - half)) / (2 * half)) * 0.9 + (hash(xx, y >> 1, 77) - 0.5) * 0.3;
+            c.put(xx, y, l > 0.3 ? BEAR.lit : l > -0.15 ? BEAR.mid : BEAR.dark);
+        }
+    }
+    ellipse(c, x, bottom, pawW / 2, lifted ? 3 : 2.4, BEAR.mid);
+    if (lifted) ellipse(c, x, bottom + 0.5, pawW / 4, 1.4, BEAR.pad);
+    for (let k = 0; k < claws; k++) {
+        const cx = Math.round(x - pawW / 2 + 1.5 + k * (pawW - 3) / (claws - 1));
+        for (let j = 1; j <= clawLen; j++) c.put(cx, bottom + 1 + j, BEAR.claw);
+    }
+}
+
+/** An eye that glints in the dark: a faint halo, the eye, a glint. */
+function bearEye (c, x, y)
+{
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 3; dx++) c.put(x + dx, y + dy, BEAR.halo, 0.28);
+    rect(c, x, y, x + 1, y + 1, BEAR.eye);
+    c.put(x, y, BEAR.glint);
+}
+
+/** A heavy brow over an eye, slanting down toward the nose (`dir` -1 on the left, 1 on the right). */
+function bearBrow (c, x, y, dir)
+{
+    for (let k = 0; k < 6; k++) for (let t = 0; t < 2; t++) c.put(x + dir * k, y + Math.round(k * 0.5) + t, BEAR.deep);
+}
+
+/** Three old claw scars down across its left eye (the viewer's left), head centred at (cx, hy); drawn before the eye. */
+function bearScars (c, cx, hy)
+{
+    for (let k = 0; k < 3; k++) for (let j = 0; j < 7 - (k === 1 ? 0 : 1); j++) {
+        const x = Math.round(cx - 15 + k * 3 + j * 0.8), y = Math.round(hy - 10 + k * 0.5 + j * 1.2);
+        c.put(x, y, BEAR.scar); c.put(x + 1, y, BEAR.scarD);
+    }
+}
+
+/** The face: ears, head, muzzle, nose, brows, eyes (or shut lids), scars. `eyes`: 'open' | 'shut' | 'wide'. */
+function bearHead (c, cx, hy, eyes, muzzleRy = 5.2)
+{
+    for (const ex of [cx - 13, cx + 13]) { furBlob(c, ex, hy - 12, 4.5, 4.2, BEAR, { tuft: 1, seed: 3 }); ellipse(c, ex, hy - 11.5, 2, 2, BEAR.deep); }
+    furBlob(c, cx, hy, 16, 13, BEAR, { tuft: 2.5, seed: 4 });
+    ellipse(c, cx, hy + 6, 8, muzzleRy + 1.3, BEAR.muzzleD);
+    ellipse(c, cx, hy + 5, 7, muzzleRy, BEAR.muzzle);
+    rect(c, cx - 3, hy + 1, cx + 3, hy + 3, BEAR.nose); c.put(cx - 2, hy + 1, '#4a3a34');
+    bearScars(c, cx, hy);
+    for (const s of [-1, 1]) {
+        const ex = Math.round(cx + s * 7) - (s < 0 ? 1 : 0);
+        if (eyes === 'shut') { for (let k = 0; k < 4; k++) c.put(ex - 1 + k, hy - 3 + (k === 0 || k === 3 ? 0 : 1), BEAR.deep); continue; }
+        if (eyes === 'wide') { rect(c, ex, hy - 5, ex + 1, hy - 2, BEAR.claw); c.put(ex + (s < 0 ? 1 : 0), hy - 4, BEAR.nose); c.put(ex + (s < 0 ? 1 : 0), hy - 3, BEAR.nose); continue; }
+        bearEye(c, ex, hy - 4);
+        bearBrow(c, Math.round(cx + s * 11), hy - 8, -s);
+    }
+}
+
+/** kind: run0 / run1 (the front paws take turns, the lifted one nearer the eye), roar (rearing a little, paws flung out). */
 function bearFront (kind)
 {
-    const c = canvas(BEAR_W, BEAR_H), cx = 27.5;
-    const roar = kind === 'roar', bob = kind === 'run1' ? -1 : roar ? -3 : 0;
-    // Back legs at the sides, then the big body with a lighter belly.
-    for (const [x, up] of [[12, kind === 'run1' ? 2 : 0], [40, kind === 'run0' ? 2 : 0]]) {
-        rect(c, x, 40 - up, x + 4, 49 - up, BEAR.d);
-        rect(c, x, 50 - up, x + 4, 50 - up, BEAR.c);
-    }
-    ellipse(c, cx, 33 + bob, 17, 14, BEAR.f);
-    ellipse(c, cx, 36 + bob, 9, 9, BEAR.l);
-    for (let i = 0; i < 26; i++) {                  // shaggy fur: darker tufts round the edge
-        const a = (i / 26) * Math.PI * 2, x = cx + Math.cos(a) * 16, y = 33 + bob + Math.sin(a) * 13;
-        if (hash(i, 7) < 0.6) c.put(x, y, BEAR.d);
-    }
-    // The front paws: taking turns, or flung out to the sides when it roars.
-    const paw = (x, top, bottom) => { rect(c, x, top, x + 6, bottom, BEAR.f); rect(c, x + 1, top, x + 1, bottom, BEAR.l); for (let k = 0; k < 3; k++) c.put(x + 1 + k * 2, bottom + 1, BEAR.c); };
-    if (roar) { paw(4, 24 + bob, 33 + bob); paw(45, 24 + bob, 33 + bob); }
-    else { paw(17, 36 + bob, kind === 'run0' ? 45 : 48); paw(32, 36 + bob, kind === 'run1' ? 45 : 48); }
-    // The head: round ears, a lighter muzzle, little eyes catching the light.
-    const hy = 15 + bob;
-    for (const ex of [16, 39]) { ellipse(c, ex, hy - 8, 4.5, 4.5, BEAR.f); ellipse(c, ex, hy - 8, 2.2, 2.2, BEAR.m); }
-    ellipse(c, cx, hy, 12, 10, BEAR.f);
-    ellipse(c, cx, hy + 5, 6, roar ? 5.5 : 4, BEAR.m);
-    rect(c, 26, hy + 1, 29, hy + 3, BEAR.n);                               // the nose
-    for (const ex of [21, 33]) { rect(c, ex, hy - 3, ex + 1, hy - 2, BEAR.n); c.put(ex + (ex < cx ? 1 : 0), hy - 3, BEAR.e); }
-    for (const ex of [19, 32]) for (let k = 0; k < 4; k++) c.put(ex + k, hy - 5 + (ex < cx ? k : 3 - k) * 0.5, BEAR.n);       // brows down: angry
+    const c = canvas(BEAR_W, BEAR_H), cx = 39.5;
+    const roar = kind === 'roar', bob = kind === 'run1' ? -1 : roar ? -4 : 0;
+    for (const [x, up] of [[10, kind === 'run1' ? 2 : 0], [69, kind === 'run0' ? 2 : 0]]) bearLeg(c, x, 36 - up, 59 - up, 8, { pawW: 9, claws: 3, clawLen: 1 });
+    // The massive body and the hump over the shoulders.
+    furBlob(c, cx, 36 + bob, 33, 21, BEAR, { tuft: 2.5, seed: 1 });
+    furBlob(c, cx, 20 + bob, 26, 15, BEAR, { tuft: 3, seed: 2 });
     if (roar) {
-        ellipse(c, cx, hy + 7, 4, 3, BEAR.r);
-        for (const x of [25, 30]) { c.put(x, hy + 5, BEAR.t); c.put(x, hy + 6, BEAR.t); c.put(x, hy + 9, BEAR.t); }
+        for (const [x, d] of [[9, -1], [70, 1]]) {
+            for (let k = 0; k < 9; k++) ellipse(c, x - d * (8 - k) * 0.9, 34 - k * 1.4 + bob, 5.5, 5, k > 6 ? BEAR.lit : BEAR.mid);
+            const px = x + d, py = 21 + bob;
+            ellipse(c, px, py, 6, 4.5, BEAR.mid); ellipse(c, px, py + 0.5, 3, 2, BEAR.pad);
+            for (let k = -2; k <= 2; k++) { c.put(px + k * 2 + d, py - 5, BEAR.claw); c.put(px + k * 2 + d, py - 6, BEAR.claw); c.put(px + k * 2 + d * 2, py - 7, BEAR.claw); }
+        }
     } else {
-        rect(c, 25, hy + 6, 30, hy + 7, BEAR.r);                       // panting, its fangs showing
-        for (const x of [25, 30]) c.put(x, hy + 6, BEAR.t);
+        bearLeg(c, 24, 38 + bob, kind === 'run0' ? 53 : 60, 12, { pawW: 14, lifted: kind === 'run0' });
+        bearLeg(c, 55, 38 + bob, kind === 'run1' ? 53 : 60, 12, { pawW: 14, lifted: kind === 'run1' });
     }
+    const hy = 30 + bob;
+    bearHead(c, cx, hy, 'open', roar ? 6.5 : 5.2);
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) c.put(Math.round(cx + s * (2 + k)), hy - 1 - (k % 2), BEAR.deep);    // a snarl
+    if (roar) {
+        ellipse(c, cx, hy + 10, 6, 5, BEAR.mouth);
+        ellipse(c, cx, hy + 12.5, 3.5, 2, BEAR.tongue);
+        for (const x of [cx - 4, cx + 3]) { rect(c, Math.round(x), hy + 5, Math.round(x), hy + 8, BEAR.teeth); rect(c, Math.round(x), hy + 13, Math.round(x), hy + 14, BEAR.teeth); }
+        for (const x of [cx - 1.5, cx + 0.5]) c.put(Math.round(x), hy + 5, BEAR.teeth);
+    } else {
+        rect(c, cx - 5, hy + 8, cx + 4, hy + 10, BEAR.mouth);              // panting, its fangs showing
+        for (const x of [cx - 5, cx + 4]) rect(c, Math.round(x), hy + 8, Math.round(x), hy + 10, BEAR.teeth);
+        for (const x of [cx - 2, cx + 1]) c.put(Math.round(x), hy + 8, BEAR.teeth);
+    }
+    return outline(c);
+}
+
+/**
+ * The den (M13 step 8): the bear lying on its belly, its head on its front paws: sleep (eyes shut, calm) and awake (the
+ * eyes open, glinting, brows down). Same frame size as the running bear, belly on the bottom row.
+ */
+function bearLying (kind)
+{
+    const c = canvas(BEAR_W, BEAR_H), cx = 39.5, awake = kind === 'awake';
+    for (const x of [6, 73]) bearLeg(c, x, 52, 59, 8, { pawW: 9, claws: 3, clawLen: 1 });     // the hind legs at the sides
+    furBlob(c, cx, 49, 36, 13, BEAR, { tuft: 2.5, seed: 5 });         // the body behind the head: a big low mound
+    furBlob(c, cx, 39, 24, 9, BEAR, { tuft: 3, seed: 6 });            // the hump
+    for (const x of [27, 52]) bearLeg(c, x, 52, 59, 11, { pawW: 13 });   // the front paws side by side under the chin
+    const hy = 46;
+    bearHead(c, cx, hy, awake ? 'open' : 'shut', 4.5);
+    if (!awake) rect(c, cx - 3, hy + 8, cx + 2, hy + 8, BEAR.deep);   // a calm mouth
+    else { rect(c, cx - 4, hy + 8, cx + 3, hy + 9, BEAR.mouth); c.put(cx - 4, hy + 8, BEAR.teeth); c.put(cx + 3, hy + 8, BEAR.teeth); }
+    return outline(c);
+}
+
+/**
+ * The bear sliding down the chute after the cat (M13 step 12): sat on its rump, its hind feet thrust forward (the pads
+ * toward the viewer), the front paws flung out to keep its balance, eyes wide, mouth open; spray off both sides.
+ */
+function bearSlide ()
+{
+    const c = canvas(BEAR_W, BEAR_H), cx = 39.5;
+    furBlob(c, cx, 42, 28, 17, BEAR, { tuft: 2.5, seed: 8 });
+    furBlob(c, cx, 28, 22, 11, BEAR, { tuft: 3, seed: 9 });
+    for (const fx of [25, 54]) {                                       // the hind feet toward the viewer: soles with toe pads
+        ellipse(c, fx, 55, 8, 6.5, BEAR.mid);
+        ellipse(c, fx, 56.5, 4.5, 3.4, BEAR.pad);
+        for (let k = -1; k <= 1; k++) { ellipse(c, fx + k * 3.4, 50.5, 1.4, 1.2, BEAR.pad); c.put(Math.round(fx + k * 3.4), 48, BEAR.claw); }
+    }
+    for (const [x0, d] of [[14, -1], [65, 1]]) {                       // the front paws out to the sides
+        for (let k = 0; k < 9; k++) ellipse(c, x0 + d * k, 31 + k * 0.4, 4.5, 4.5, k > 6 ? BEAR.lit : BEAR.mid);
+        for (let k = 0; k < 3; k++) { c.put(x0 + d * 14, 29 + k * 2.5, BEAR.claw); c.put(x0 + d * 15, 29 + k * 2.5, BEAR.claw); }
+    }
+    const hy = 22;
+    bearHead(c, cx, hy, 'wide', 6);
+    ellipse(c, cx, hy + 10, 3.5, 3, BEAR.mouth);
+    c.put(cx - 2, hy + 8, BEAR.teeth); c.put(cx + 1, hy + 8, BEAR.teeth);
+    spray(c, cx, 61, 31);
     return outline(c);
 }
 
@@ -270,29 +392,91 @@ function boulder ()
     return outline(c);
 }
 
-/** Pebbles (32×8, tiles sideways): small stones scattered on the floor. */
+/**
+ * Pebbles (40×10, tile sideways): loose round stones lying apart on the floor, each lit from above left with its own
+ * shadow, gaps between them (2026-12-18: the old close-packed strip looked like a grey root from afar).
+ */
 function pebbles ()
 {
-    const c = canvas(32, 8);
-    for (let i = 0; i < 14; i++) {
-        const x = 1 + Math.floor((i + hash(i, 1)) * 30 / 14), y = 3 + Math.floor(hash(i, 2) * 3), r = 1.5 + hash(i, 3) * 1.2;
-        ellipse(c, x, y, r + 0.5, r * 0.8, i % 3 ? ROCK.lit : ROCK.mid);
-        c.put(x - 1, y - 1, ROCK.hi);
+    const c = canvas(40, 10);
+    const stones = [[4, 6, 3.2, 2.4], [12, 7, 2.2, 1.7], [19, 5.5, 3.6, 2.8], [27, 7, 2.4, 1.8], [34, 6, 3, 2.3]];
+    for (const [x, y, rx, ry] of stones) ellipse(c, x + 0.5, y + ry - 0.2, rx + 0.6, 1, ROCK.crack);          // shadows first
+    for (const [x, y, rx, ry] of stones) {
+        for (let yy = Math.floor(y - ry); yy <= Math.ceil(y + ry); yy++) for (let xx = Math.floor(x - rx); xx <= Math.ceil(x + rx); xx++) {
+            if (!inEllipse(xx, yy, x, y, rx, ry)) continue;
+            const l = (x - xx) / rx * 0.55 + (y - yy) / ry * 0.75;
+            c.put(xx, yy, l > 0.75 ? ROCK.hi : l > 0.2 ? ROCK.lit : l > -0.45 ? ROCK.mid : ROCK.dark);
+        }
     }
     return outline(c, true);
 }
 
-/** A root (32×12, tiles sideways): a gnarled root breaking out of the floor, with knots. */
-function root ()
+/**
+ * Roots across the floor (40×15, tile sideways; picked 2026-12-18): a thick stroke along a curve: `pts` [x, y, r] (r = half
+ * thickness), each pixel's colour from `colorAt(x, y, nx, ny)` (nx, ny: where in the stroke, -1..1); wraps sideways.
+ */
+const BARK = { hi: '#b08458', lit: '#8e6440', mid: '#6e4a2e', dark: '#4e321f', deep: '#352114' };
+function stroke (c, pts, colorAt)
 {
-    const c = canvas(32, 12);
-    const W = { lit: '#9a7048', mid: '#6e4a2e', dark: '#4a3020' };
-    for (let x = 0; x < 32; x++) {
-        const y0 = 4 + Math.round(Math.sin(x / 32 * Math.PI * 2) * 1.5);
-        for (let y = y0; y < y0 + 5; y++) c.put(x, y, y === y0 ? W.lit : y >= y0 + 3 ? W.dark : W.mid);
+    for (const [x, y, r] of pts) {
+        for (let yy = Math.floor(y - r - 1); yy <= Math.ceil(y + r + 1); yy++) for (let xx = Math.floor(x - r - 1); xx <= Math.ceil(x + r + 1); xx++) {
+            const dx = xx - x, dy = yy - y;
+            if (dx * dx + dy * dy > r * r + 0.3) continue;
+            const px = (xx % c.w + c.w) % c.w, col = colorAt(px, yy, dx / Math.max(r, 0.5), dy / Math.max(r, 0.5));
+            if (col) c.put(px, yy, col);
+        }
     }
-    for (const kx of [7, 22]) { ellipse(c, kx, 6, 2.5, 3, W.mid); c.put(kx - 1, 4, W.lit); c.put(kx, 7, W.dark); }
-    for (let x = 0; x < 32; x++) c.put(x, 11, W.dark, 0.6);           // where it goes into the floor
+}
+/** Bark lit from above (`P` a palette like BARK), with grain. */
+const barkShade = P => (x, y, nx, ny) => {
+    const l = -ny * 0.9 - nx * 0.25 + (hash(x, y >> 1, 3) - 0.5) * 0.35;
+    return l > 0.55 ? P.hi : l > 0.1 ? P.lit : l > -0.35 ? P.mid : l > -0.75 ? P.dark : P.deep;
+};
+
+/** Arches: gnarled roots looping out of the floor and back in, the floor showing under them; knots and rootlets. */
+function rootArches ()
+{
+    const c = canvas(40, 15), base = 13.5;
+    const arch = (x0, x1, top, r0, seed) => {
+        const pts = [];
+        for (let t = 0; t <= 1.0001; t += 0.01) {
+            pts.push([x0 + (x1 - x0) * t, base - (base - top) * Math.sin(t * Math.PI) + Math.sin(t * 9 + seed) * 0.6,
+                r0 * (1 + 0.35 * Math.abs(Math.cos(t * Math.PI)))]);      // thicker where it goes into the floor
+        }
+        return pts;
+    };
+    stroke(c, arch(8, 34, 5.5, 1.5, 1), barkShade({ ...BARK, hi: BARK.lit, lit: BARK.mid, mid: BARK.dark }));     // the one behind, darker
+    stroke(c, arch(-6, 18, 3, 1.9, 2), barkShade(BARK));
+    stroke(c, arch(20, 42, 6, 1.7, 4), barkShade(BARK));
+    for (const [x, y] of [[6, 4], [27, 8]]) { ellipse(c, x, y, 1.6, 1.4, BARK.dark); c.put(x - 1, y - 1, BARK.hi); c.put(x, y, BARK.deep); }
+    for (const [x, y] of [[3, 6], [13, 7], [24, 11], [35, 9]]) c.put(x, y, BARK.deep);
+    for (const x of [1, 15, 19, 33, 38]) { c.put(x, 14, BARK.deep); c.put(x + 1, 14, BARK.dark); }
+    return outline(c, true);
+}
+
+/** Moss: a mossy root, moss on its back and little glowing cave mushrooms on it (they show it early in the dark). */
+function rootMoss ()
+{
+    const W = 40, c = canvas(W, 15), M = { hi: '#8ec060', lit: '#6a9a48', mid: '#4a7a36', dark: '#335a28' };
+    const yAt = x => 10 + Math.sin(x / W * Math.PI * 2) * 1.2;
+    const pts = [];
+    for (let x = 0; x < W; x += 0.25) pts.push([x, yAt(x), 3]);
+    stroke(c, pts, (x, y, nx, ny) => {
+        const l = -ny + (hash(x, y, 11) - 0.5) * 0.3;
+        if (ny < -0.15 && hash(x >> 1, 5) < 0.8) return l > 0.75 ? M.hi : l > 0.4 ? M.lit : l > 0.1 ? M.mid : M.dark;
+        return l > 0.4 ? BARK.lit : l > -0.3 ? BARK.mid : l > -0.75 ? BARK.dark : BARK.deep;
+    });
+    for (let x = 0; x < W; x++) if (hash(x, 6) < 0.3) c.put(x, Math.round(yAt(x)) - 4, M.lit);      // tufts sticking up
+    // Mushrooms: a stalk, a round cyan cap with a bright top, a faint halo.
+    const shroom = (x, h, big) => {
+        const y0 = Math.round(yAt(x)) - 3, cy = y0 - h - (big ? 1 : 0), r = big ? 2 : 1;
+        for (let y = y0 - h; y < y0; y++) c.put(x, y, '#d8e8e0');
+        for (let dx = -r; dx <= r; dx++) c.put(x + dx, cy, '#5ad8e8');
+        for (let dx = -(r - 1); dx <= r - 1; dx++) c.put(x + dx, cy - 1, '#a8f8ff');
+        if (big) { c.put(x - 1, cy - 1, '#a8f8ff'); c.put(x, cy - 2, '#e8ffff'); }
+        for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3], [-2, -2], [2, -2]]) if (c.get(x + dx, cy + dy) === 0) c.put(x + dx, cy + dy, '#5ad8e8', 0.3);
+    };
+    shroom(7, 3, true); shroom(10, 1, false); shroom(27, 2, true); shroom(31, 1, false);
     return outline(c, true);
 }
 
@@ -379,7 +563,8 @@ function rubble ()
 
 /**
  * A bat seen from the front (20×14 frames): hang (upside down, wings wrapped, from the ceiling), fly0 (wings up),
- * fly1 (wings down). Violet like the bats of the dusk forest, a shade lighter to show on the dark rock; yellow eyes.
+ * fly1 (wings down), perch0 / perch1 (sitting upright on a root in the bear's run, wings folded; eyes open / a blink;
+ * 2026-12-18). Violet like the bats of the dusk forest, a shade lighter to show on the dark rock; yellow eyes.
  */
 const BAT = { b: '#7a6496', w: '#4a3a5e', e: '#ffd85a', i: '#d18cab' };
 function batFront (kind)
@@ -392,6 +577,19 @@ function batFront (kind)
         ellipse(c, cx, 11, 2.4, 2, BAT.b);                                    // the head at the bottom, ears down
         c.put(7, 13, BAT.b); c.put(12, 13, BAT.b);
         c.put(8, 11, BAT.e); c.put(11, 11, BAT.e);
+        return outline(c);
+    }
+    if (kind.startsWith('perch')) {
+        ellipse(c, cx, 9, 3.6, 4.6, BAT.w);                                 // folded wings, a cloak
+        ellipse(c, cx, 9.5, 2.3, 3.4, BAT.b);                               // the belly
+        for (const s of [-1, 1]) { c.put(cx + s * 3.6, 5, BAT.w); c.put(cx + s * 4, 6, BAT.w); }   // wing elbows up by the head
+        ellipse(c, cx, 5, 2.6, 2.2, BAT.b);                                 // the head
+        for (const x of [7, 8, 11, 12]) c.put(x, x === 7 || x === 12 ? 2 : 1, BAT.b);   // big ears
+        c.put(8, 2, BAT.b); c.put(11, 2, BAT.b); c.put(8, 3, BAT.i); c.put(11, 3, BAT.i);
+        if (kind === 'perch0') { c.put(8, 5, BAT.e); c.put(11, 5, BAT.e); }
+        else { c.put(8, 5, BAT.w); c.put(11, 5, BAT.w); }
+        c.put(9, 7, BAT.i); c.put(10, 7, BAT.i);
+        for (const x of [8, 11]) c.put(x, 13, BAT.w);                        // feet on the root
         return outline(c);
     }
     const up = kind === 'fly0';
@@ -427,74 +625,6 @@ function png ({ data, w: W, h: H })
     return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
-/**
- * The den (M13 step 8): the bear lying on its belly, its head on its front paws: sleep (eyes shut, calm) and awake (the
- * eyes open, glinting, brows down). Same frame size as the running bear, feet (belly) on the bottom row.
- */
-function bearLying (kind)
-{
-    const c = canvas(BEAR_W, BEAR_H), cx = 27.5, awake = kind === 'awake';
-    // The body behind the head: a big low mound with darker tufts, its back legs at the sides.
-    ellipse(c, cx, 40, 24, 11, BEAR.f);
-    ellipse(c, cx, 36, 18, 6, BEAR.l);
-    for (let i = 0; i < 30; i++) {
-        const a = Math.PI + (i / 30) * Math.PI, x = cx + Math.cos(a) * 23, y = 40 + Math.sin(a) * 10;
-        if (hash(i, 9) < 0.6) c.put(x, y, BEAR.d);
-    }
-    for (const x of [4, 47]) { rect(c, x, 44, x + 5, 50, BEAR.d); for (let k = 0; k < 3; k++) c.put(x + 1 + k * 2, 50, BEAR.c); }
-    // The front paws, side by side under the chin.
-    for (const x of [16, 33]) { rect(c, x, 44, x + 7, 50, BEAR.f); rect(c, x + 1, 44, x + 1, 50, BEAR.l); for (let k = 0; k < 4; k++) c.put(x + 1 + k * 2, 51, BEAR.c); }
-    // The head resting on them.
-    const hy = 36;
-    for (const ex of [16, 39]) { ellipse(c, ex, hy - 8, 4.5, 4.5, BEAR.f); ellipse(c, ex, hy - 8, 2.2, 2.2, BEAR.m); }
-    ellipse(c, cx, hy, 12, 9, BEAR.f);
-    ellipse(c, cx, hy + 4, 6, 3.5, BEAR.m);
-    rect(c, 26, hy + 1, 29, hy + 3, BEAR.n);
-    if (awake) {
-        for (const ex of [21, 33]) { rect(c, ex, hy - 3, ex + 1, hy - 2, BEAR.n); c.put(ex + (ex < cx ? 1 : 0), hy - 3, BEAR.e); c.put(ex + (ex < cx ? 0 : 1), hy - 2, BEAR.e); }
-        for (const ex of [19, 32]) for (let k = 0; k < 4; k++) c.put(ex + k, hy - 5 + (ex < cx ? k : 3 - k) * 0.5, BEAR.n);
-    } else {
-        for (const ex of [20, 32]) for (let k = 0; k < 4; k++) c.put(ex + k, hy - 2 + (k === 0 || k === 3 ? 0 : 1), BEAR.n);   // shut: curved lids
-        rect(c, 26, hy + 5, 29, hy + 5, BEAR.d);                                                                          // a calm mouth
-    }
-    return outline(c);
-}
-
-/**
- * The bear sliding down the chute after the cat (M13 step 12): sat on its rump, its hind feet thrust forward (the pads
- * toward the viewer), the front paws flung out to keep its balance, eyes wide, mouth open; spray off both sides.
- */
-function bearSlide ()
-{
-    const c = canvas(BEAR_W, BEAR_H), cx = 27.5;
-    ellipse(c, cx, 36, 18, 12, BEAR.f);
-    ellipse(c, cx, 38, 10, 8, BEAR.l);
-    for (let i = 0; i < 26; i++) {
-        const a = (i / 26) * Math.PI * 2, x = cx + Math.cos(a) * 17, y = 36 + Math.sin(a) * 11;
-        if (hash(i, 8) < 0.6) c.put(x, y, BEAR.d);
-    }
-    // The hind feet toward the viewer: big round soles with toe pads.
-    for (const fx of [17, 38]) {
-        ellipse(c, fx, 45, 6, 5, BEAR.d);
-        ellipse(c, fx, 46, 3.5, 3, BEAR.m);
-        for (let k = -1; k <= 1; k++) c.put(fx + k * 2, 41, BEAR.m);
-    }
-    // The front paws out to the sides.
-    for (const [x0, dir] of [[10, -1], [45, 1]]) {
-        for (let k = 0; k < 7; k++) rect(c, x0 + dir * k, 27 + k * 0.3, x0 + dir * k + 1, 32 + k * 0.3, BEAR.f);
-        for (let k = 0; k < 3; k++) c.put(x0 + dir * 7 + (dir > 0 ? 0 : 1), 28 + k * 2, BEAR.c);
-    }
-    const hy = 16;
-    for (const ex of [16, 39]) { ellipse(c, ex, hy - 8, 4.5, 4.5, BEAR.f); ellipse(c, ex, hy - 8, 2.2, 2.2, BEAR.m); }
-    ellipse(c, cx, hy, 12, 10, BEAR.f);
-    ellipse(c, cx, hy + 5, 6, 5, BEAR.m);
-    rect(c, 26, hy + 1, 29, hy + 3, BEAR.n);
-    for (const ex of [21, 33]) { rect(c, ex, hy - 4, ex + 1, hy - 2, BEAR.c); c.put(ex + (ex < cx ? 1 : 0), hy - 3, BEAR.n); }   // eyes wide
-    ellipse(c, cx, hy + 7, 3, 2.5, BEAR.r);
-    spray(c, cx, 49, 21);
-    return outline(c);
-}
-
 /** A chunk of the ceiling coming down in the cave-in (M13 step 12, 18×16): broken rock, lit from above left. */
 function rockChunk ()
 {
@@ -524,13 +654,14 @@ const ART = {
     bear: sheet([...['run0', 'run1', 'roar'].map(bearFront), ...['sleep', 'awake'].map(bearLying), bearSlide()]),
     boulder: boulder(),
     pebbles: pebbles(),
-    root: root(),
+    root: rootArches(),
+    'root-moss': rootMoss(),
     crystal: sheet(['blue', 'lit', 'violet', 'teal'].map(crystal)),
     stalagmite: stalagmite(),
     column: column(),
     drips: drips(),
     rubble: rubble(),
-    bat: sheet(['hang', 'fly0', 'fly1'].map(batFront)),
+    bat: sheet(['hang', 'fly0', 'fly1', 'perch0', 'perch1'].map(batFront)),
     rock: rockChunk()
 };
 for (const [name, c] of Object.entries(ART)) {

@@ -28,7 +28,19 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   s uloženým odomknutím a výberom levelu (ADR 0010, 2026-11-20)
 - Doladenie jaskyne: východ s mesačným svetlom, tajná miestnosť so zlatou rybičkou, dvaja ježkovia pred východom,
   víťazná znelka ako mňaukanie; prvý checkpoint a prvé klbko odstránené (2026-11-20)
-- [ ] Korene v jaskyni s vlastným vzhľadom (zatiaľ vyzerajú ako zelené liany) (2026-11-20)
+- [x] Korene v jaskyni s vlastným vzhľadom (zatiaľ vyzerajú ako zelené liany) (2026-11-20; hotové 2026-12-18, pozri nižšie)
+- [x] L3 nový vzhľad koreňov a medveďa (2026-12-18): z návrhov (korene A–D, medveď A–C, makety v tuneli) vybraté korene
+  A „oblúky“ (zauzlené korene vyrastajú z dna v oblúkoch) a D „machový koreň so svietiacimi hubami“; striedajú sa
+  (vlastnosť `look` v trase, `tools/bear-route.mjs`). Medveď je mohutný hnedý grizly s hrbom, hlavou nízko medzi plecami
+  a tromi jazvami od pazúrov cez ľavé oko (z návrhu C); obrázky 80×64 (beh, rev, spánok, prebudenie, šmýkanie) kreslené
+  o tretinu väčšie (`CHASE.ART.BEAR.DRAW_SCALE`), v bežnom odstupe zaberá asi polovicu výšky tunela. V brlohu sa mačka
+  zakráda bližšie pri stene (x 92 namiesto 64), aby ju ležiaci medveď nezakryl.
+- [x] L3 kamienky prekreslené (2026-12-18): päť samostatných okrúhlych kameňov s medzerami a tieňom (sivý pás pôsobil ako
+  tretí druh koreňa).
+- [x] L3 netopiere na koreňoch a mňau v úteku (2026-12-18, nápad hráča): na 5 z 9 koreňov sedia netopiere; kým sedia,
+  koreň sa nedá preskočiť (skok do nich = zakopnutie). Mňau (X, tlačidlo s mačkou, pásik v HUD) ich na ~1 s dopredu
+  vyplaší, odletia ponad mačku a medveďa a koreň sa potom preskočí ako každý iný. Prvé korene úseku B ostali bez
+  netopierov (najprv sa naučí skok). Ladenie v `CHASE.ROOT_BATS`; overiť hraním, či je dosah a čas mňauknutia férový.
 - [x] L5-E hubová cesta (2026-12-12): nová sekcia s táborákom (st. 178), 36 nových stĺpcov (od st. 177): jama 183–208
   cez kamene s hubami (okraje svietia v tme) a dva páry padajúcich dosiek (bez okrajov, ukáže ich len svetlo). Keď mačka
   počká na kraji, svetluška preletí cestu a zapáli huby na kameňoch. Na konci druhý dutý strom so zlatou rybkou
@@ -145,19 +157,34 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   a pozerajú na seba; mačka žmurká, pri čvirikaní mykne chvostom a mňaukne naspäť, neskôr si olizuje labku; vtáčik
   žmurká a poskočí (slučka 9,6 s, 2026-12-16). Kreslí ho `node tools/logo.mjs`. Menu je o 10 px nižšie.
 - Nový názov aj inde (2026-12-15): po slovensky aj `NAME` v textoch, názov karty prehliadača (`pageTitle`) a prvý riadok
-  titulkov na konci. Kartička „Hraj na celú obrazovku“ na iPhone už nemenuje ikonu („z jej ikony na ploche“), lebo ikona
+  titulkov na konci (od 2026-12-18 je namiesto neho logo). Kartička „Hraj na celú obrazovku“ na iPhone už nemenuje ikonu („z jej ikony na ploche“), lebo ikona
   na ploche má meno z `index.html` (`apple-mobile-web-app-title`), a to je vo všetkých jazykoch Lost Cat.
-- [ ] Meno ikony na ploche podľa jazyka — dnes vždy „Lost Cat“ (`index.html`, manifest). Dalo by sa meniť
-  `apple-mobile-web-app-title` za behu v `syncPage()`, ale treba overiť na iPhone, či ho Safari pri „Pridať na plochu“
-  číta až vtedy; „Zatúlaná mačka“ (14 znakov) iOS pod ikonou asi skráti (2026-12-15)
-- [ ] README: úvod a popis hry stále hovoria „Lost Cat“ aj v slovenskom texte (2026-12-15)
+- Meno ikony na ploche ostáva vo všetkých jazykoch „Lost Cat“ (`index.html`, manifest; rozhodnutie 2026-12-18). Dalo by sa
+  meniť `apple-mobile-web-app-title` za behu v `syncPage()`, ale treba by bolo overiť na iPhone, či ho Safari pri
+  „Pridať na plochu“ číta až vtedy; „Zatúlaná mačka“ (14 znakov) iOS pod ikonou asi skráti.
+- README (2026-12-18): slovenské časti hovoria o hre „Zatúlaná mačka“ („Lost Cat“ ostáva v anglickej časti); opravené
+  počty obrazoviek a checkpointov levelov, pribudlo logo, menu pauzy, karta pre iPhone a výzva na inštaláciu na Androide
+  a nasadenie na Vercel.
 - Obrázok odkazu a propagačné obrázky s novým logom (2026-12-18): `og-image.png` a `promo/` ukazujú začiatok lesa
   za súmraku (level 4: ústie jaskyne, mesiac) s anglickým logom — písmená, mačka a vtáčik ako na úvode — nad podnadpisom; predtým koniec jaskyne s nápisom
   písmom (ten východ pod mesiacom už v hre nie je).
-- [ ] Ikona stránky (`favicon`, ikona na ploche) z nového loga namiesto hlávky mačky (2026-12-15)
-- [ ] Logo aj na konci hry („Mačka je doma!“) alebo v titulkoch; vtáčik na logu by mohol na úvode priletieť (2026-12-15)
-- [ ] Jazyk v nastaveniach pauzy — v pauze zatiaľ chýba: prepnutie uprostred levelu by muselo znova napísať texty
-  HUD-u, dialógového okna, pauzy aj pozastaveného levelu (názov levelu, nápovedy). (2026-12-12)
+- Ikona stránky (`favicon`, ikona na ploche) ostáva hlávka mačky na tmavomodrej dlaždici (rozhodnutie 2026-12-18):
+  meno hry v malej ikone netreba. Zvažované boli tri návrhy zo sveta loga (A: mačka z loga s vtáčikom na chrbte,
+  B: hlávka s vtáčikom na uchu, C: labka s modrým pierkom).
+- Vtáčik na logo priletí (2026-12-18): na prvej úvodnej obrazovke od načítania stránky ešte nesedí, po chvíli priletí
+  zľava zhora a pristane; slučka mačky a vtáčika začína až potom. Pri ďalšej úvodnej obrazovke (zmena jazyka, návrat
+  z levelu) už sedí.
+- Logo na konci hry (2026-12-18): keď sa na obrazovke „Mačka je doma!“ namiesto súhrnu ukážu titulky, nadpis zmizne,
+  na jeho miesto sa vynorí logo, priletí naň vtáčik a ožijú ako na úvode; titulky pod ním (meno hry v nich už nie je).
+- [x] Jazyk v nastaveniach pauzy (2026-12-12, hotové 2026-12-18): riadok „jazyk / language“ v Nastaveniach pauzy.
+  Pauza sa nakreslí znova na tom riadku a udalosť `language:change` prepíše HUD (nápis mňau) a tlačidlo „Preskočiť“;
+  level pod pauzou ostane, ako bol (poloha, životy, pierka, čas). Názov levelu ani nápovedy sa v leveli nezobrazujú
+  (len na výsledkoch, ktoré sa kreslia až potom). Replika scénky, ktorá sa práve píše, dobehne v starom jazyku, ďalšia
+  už je v novom (pauza uprostred scénky ide len otočením telefónu na výšku).
+- [x] Obtiažnosť (2026-12-18): Nastavenia na úvode aj v pauze, ľahká 5 životov · normálna 3 · ťažká 1. Platí pri novej
+  hre a pri opakovaní po prehre (v pauze teda od ďalšej z nich: životy rozohranej hry ostanú, pod riadkom to píše).
+  Životy navyše za pierka (každých 50 bodov, najviac 9) ako doteraz. Pri štarte hry sa nevyberá; ukáže sa len v závere
+  hry („Obtiažnosť: ľahká“ — najľahšia, na akú sa cesta hrala).
 
 ## Chyby
 
@@ -265,8 +292,8 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   (fyzika beží po 60 Hz krokoch bez interpolácie, kamera sa hýbe inak ako plošina) (2026-11-19)
 - [ ] Rieka so zákrutami a zmenou rýchlosti (plavba v M6 je zatiaľ rovná) (2026-11-24)
 - [ ] Dvojskok / wall jump — rozšírenie pohybu
-- [ ] Gamepad (dotykové ovládanie je v M9)
-- [ ] Obtiažnosť v nastaveniach (napríklad viac životov na začiatku) — menu z M8 ju ľahko pojme (2026-12-04)
+- ~~Gamepad (dotykové ovládanie je v M9)~~ — netreba (rozhodnutie 2026-12-18: ovládanie gamepadom nepotrebujeme)
+- [x] Obtiažnosť v nastaveniach (2026-12-04) — hotové 2026-12-18 (pozri „Obtiažnosť“ vyššie)
 - [ ] Adaptívna hudba
 - [ ] Nastavenia: reduce motion (hlasitosť a ukladanie nastavení sú hotové v M8)
 - [x] Verejné nasadenie — Vercel, https://lost-cat-game.vercel.app/ (M9); itch.io neskôr podľa návodu v README

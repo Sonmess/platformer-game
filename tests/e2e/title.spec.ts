@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { AUDIO, LEVELS, PLATFORM_LEVELS, PROGRESS, RESULTS, SETTINGS, TITLE } from '../../src/config/constants';
+import { AUDIO, LEVELS, LIVES, PLATFORM_LEVELS, PROGRESS, RESULTS, SETTINGS, TITLE } from '../../src/config/constants';
 import { GOAL } from './landmarks';
 import { TEXTS } from '../../src/config/texts';
 import { skipStory } from './flow';
@@ -137,13 +137,14 @@ test('Enter on Controls or Settings opens that screen; Esc goes back to the menu
 
 // ── Controls (M8 step 2) ────────────────────────────────────────────────────────────────────
 
-test('the Controls screen lists the keys in groups (on the boat too) and the goal; Esc goes back', async ({ page }) => {
+test('the Controls screen lists the keys in groups (on the boat too), no goal row (2026-12-18); Esc goes back', async ({ page }) => {
     await wait(page, TITLE.INPUT_DELAY_MS);
     await key(page, 'ArrowDown');
     await key(page, 'Enter');
     const lines = (await state(page)).title!.screenLines;
     expect(lines[0]).toBe(TITLE.TEXT.CONTROLS_ITEM);
-    for (const group of ['pohyb', 'schopnosti', 'na lodičke:', 'ostatné:', 'cieľ:']) expect(lines).toContain(group);
+    for (const group of ['pohyb', 'schopnosti', 'na lodičke:', 'ostatné:']) expect(lines).toContain(group);
+    expect(lines).not.toContain('cieľ:');                                       // not a control: dropped 2026-12-18
     for (const row of TITLE.TEXT.CONTROLS) if (row.text) expect(lines).toContain(row.text);
     expect(lines).toContain(TITLE.TEXT.BACK);
     await key(page, 'Escape');
@@ -184,7 +185,7 @@ test('Settings: left and right change the music and sound volume (heard at once)
     await page.reload();
     await waitForScene(page, 'Title');
     s = await state(page);
-    expect(s.settings).toEqual({ music: SETTINGS.DEFAULTS.music - 3, sfx: 1, touch: 'auto', language: 'sk' });
+    expect(s.settings).toEqual({ music: SETTINGS.DEFAULTS.music - 3, sfx: 1, touch: 'auto', language: 'sk', difficulty: 'normal' });
     expect(s.music.volume).toBeCloseTo(AUDIO.TITLE_MUSIC.volume * s.settings.music / SETTINGS.STEPS, 5);
 });
 
@@ -197,7 +198,7 @@ test('Settings: clearing the progress asks first; No keeps it, Yes clears the le
     await page.reload();
     await waitForScene(page, 'Title');
     await openSettings(page);
-    for (let i = 0; i < 4; i++) await key(page, 'ArrowDown');                // music, sounds, touch controls, language, clear
+    for (let i = 0; i < 5; i++) await key(page, 'ArrowDown');                // music, sounds, touch controls, language, difficulty, clear
     await key(page, 'Enter');
     let s = await state(page);
     expect(s.title!.settings).toEqual({ row: 'clear', asking: true, yes: false });
@@ -214,13 +215,54 @@ test('Settings: clearing the progress asks first; No keeps it, Yes clears the le
     expect(s.title!.unlocked).toBe(1);
     expect(s.title!.selected).toBe(1);
     expect(s.treasures.saved).toEqual([]);
-    expect(s.settings).toEqual({ music: 5, sfx: 6, touch: 'auto', language: 'sk' });
+    expect(s.settings).toEqual({ music: 5, sfx: 6, touch: 'auto', language: 'sk', difficulty: 'normal' });
     const stored = await page.evaluate(() => ({ ...localStorage }));
     // The level list's version stays (M13): without it the next visit would take a new unlock for an old save.
     expect(stored).toEqual({ [SETTINGS.STORAGE_KEY]: JSON.stringify({ music: 5, sfx: 6 }), [PROGRESS.ORDER_KEY]: String(PROGRESS.INSERTED.at(-1)!.version) });
 
     await key(page, 'Escape');                                                 // back in the menu: Play, level 1
     expect((await state(page)).title!.menu).toEqual({ screen: 'menu', item: 'settings' });
+});
+
+test('Settings rows: music, sounds, touch controls, language, difficulty, clear, back (2026-12-18)', async ({ page }) => {
+    await openSettings(page);
+    const rows: string[] = [];
+    for (let i = 0; i < 7; i++) {
+        rows.push((await state(page)).title!.settings.row);
+        await key(page, 'ArrowDown');
+    }
+    expect(rows).toEqual(['music', 'sfx', 'touch', 'language', 'difficulty', 'clear', 'back']);
+    expect((await state(page)).title!.settings.row).toBe('music');           // wrapped round
+    const T = TITLE.TEXT, lines = (await state(page)).title!.screenLines;
+    const order = [T.MUSIC_ROW, T.SFX_ROW, T.TOUCH_ROW, T.LANGUAGE_ROW, T.DIFFICULTY_ROW, T.CLEAR_ROW, T.BACK_ROW].map(r => lines.indexOf(r));
+    expect(order.every(i => i >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);                  // drawn top to bottom in that order
+});
+
+test('Settings: the difficulty steps normal → hard → easy (saved), and Play starts with its lives', async ({ page }) => {
+    await openSettings(page);
+    for (let i = 0; i < 4; i++) await key(page, 'ArrowDown');
+    let s = await state(page);
+    expect(s.title!.settings.row).toBe('difficulty');
+    expect(s.settings.difficulty).toBe('normal');
+    expect(s.title!.screenLines).toContain(`<  ${TITLE.TEXT.DIFFICULTIES.normal}  >`);
+    await key(page, 'ArrowRight');
+    s = await state(page);
+    expect(s.settings.difficulty).toBe('hard');
+    expect(s.title!.screenLines).toContain(`<  ${TITLE.TEXT.DIFFICULTIES.hard}  >`);
+    await key(page, 'Enter');                                                  // Enter steps on too
+    expect((await state(page)).settings.difficulty).toBe('easy');
+    await key(page, 'ArrowLeft');                                              // easy ← back to hard
+    expect((await state(page)).settings.difficulty).toBe('hard');
+    expect(await page.evaluate(k => JSON.parse(localStorage.getItem(k)!).difficulty, SETTINGS.STORAGE_KEY)).toBe('hard');
+
+    await key(page, 'Escape');
+    await key(page, 'ArrowDown');                                              // Settings → Play
+    await key(page, 'Enter');
+    await waitForPlaying(page);
+    s = await state(page);
+    expect(s.lives).toBe(LIVES.BY_DIFFICULTY.hard);
+    expect(s.hud!.livesShown).toBe(LIVES.BY_DIFFICULTY.hard);
 });
 
 test('Settings: Back (or Esc) returns to the menu; Esc while it asks only takes the question back', async ({ page }) => {
@@ -230,7 +272,7 @@ test('Settings: Back (or Esc) returns to the menu; Esc while it asks only takes 
     await key(page, 'Enter');
     expect((await state(page)).title!.menu).toEqual({ screen: 'menu', item: 'settings' });
     await key(page, 'Enter');
-    for (let i = 0; i < 3; i++) await key(page, 'ArrowDown');                // to clear the progress
+    for (let i = 0; i < 5; i++) await key(page, 'ArrowDown');                // to clear the progress
     await key(page, 'Enter');
     await key(page, 'Escape');
     const s = await state(page);
@@ -264,6 +306,8 @@ test('the logo: the Slovak letters over the menu, the cat and the bird come aliv
     const logo = async () => (await state(page)).title!.logo;
     let l = await logo();
     expect(l).toMatchObject({ key: 'logo-sk', visible: true });
+    await page.waitForFunction(() => window.__game!.getState().title?.logo.birdPhase === 'perched');
+    l = await logo();
     expect(l.y).toBeGreaterThanOrEqual(0);
     expect(l.y + l.height).toBeLessThan(TITLE.MENU.PLAY_Y - 10);             // over Play (24px text) with room to spare
     expect(Math.abs(l.x + l.width / 2 - 240)).toBeLessThan(l.width / 4);     // about the middle (the cat and the bird lean it)
@@ -285,7 +329,31 @@ test('the logo: the Slovak letters over the menu, the cat and the bird come aliv
 
     await clickTarget(page, 'Title', 'language-en');
     await page.waitForFunction(() => window.__game!.getState().title?.logo.key === 'logo-en');
-    expect((await logo()).visible).toBe(true);
+    expect(await logo()).toMatchObject({ visible: true, birdPhase: 'perched' });     // a restarted title: the bird is there
+});
+
+test('the first title: the bird is not on the logo yet, flies in from the top left and lands on its spot (2026-12-18)', async ({ page }) => {
+    const logo = async () => (await state(page)).title!.logo;
+    const A = TITLE.LOGO.ARRIVAL;
+    const first = await logo();
+    expect(['away', 'arriving']).toContain(first.birdPhase);
+    const seen: { phase: string; bird: string; x: number; y: number }[] = [];
+    for (let t = 0; t < A.DELAY_MS + A.FLIGHT_MS + 300; t += 80) {
+        const l = await logo();
+        seen.push({ phase: l.birdPhase, bird: l.bird, x: l.x, y: l.y });
+        if (l.birdPhase === 'perched') break;
+        await wait(page, 80);
+    }
+    const flying = seen.filter(s => s.phase === 'arriving');
+    expect(flying.length).toBeGreaterThan(3);
+    expect(flying.every(s => s.bird === 'wingUp' || s.bird === 'wingDown')).toBe(true);    // flapping
+    expect(flying[0].x).toBeLessThan(flying[flying.length - 1].x);                           // the box grows from the left
+    const landed = await logo();
+    expect(landed).toMatchObject({ birdPhase: 'perched', bird: 'sit', visible: true });
+    expect(landed.y).toBeGreaterThanOrEqual(0);
+    // The loops start when it lands: the bird sits a while before its first blink.
+    await wait(page, 300);
+    expect((await logo()).bird).toBe('sit');
 });
 
 test.describe('a first visit from an English browser', () => {

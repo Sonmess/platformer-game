@@ -286,7 +286,8 @@ function installBot ()
         /**
          * The bear's run: runs until the cat is `toZ` along the tunnel (or the level is done). Each step it picks the lane
          * clearest of boulders, stalactites about to fall and (less) pebbles and roots that do not span the tunnel, steers
-         * to it, and jumps cracks and the pebbles and roots in its lane just before them.
+         * to it, and jumps cracks and the pebbles and roots in its lane just before them. Bats on a root ahead: it meows as
+         * soon as they are in reach (2026-12-18), then jumps the root as any other.
          */
         async run (toZ, timeoutMs = 90000)
         {
@@ -309,6 +310,7 @@ function installBot ()
                     if (c.hurt) { steer(null); await g().wait(16); continue; }
                     // Distances below are for the base speed (200 px/s); faster (M13 step 12) they stretch with the speed.
                     const k = c.speed / 200, LOOK = 300 * k;
+                    if (s.meow.cooldownMs <= 0 && c.things.some(o => o.type === 'root' && o.batsPhase === 'perched' && o.z - c.z > 0 && o.z - c.z < 190)) g().press(['meow'], 60);
                     // Cracks, and pebbles and roots in the lane: jump ~50 px before (a hop carries the cat ~100 px at 200 px/s).
                     if (!c.airborne) for (const o of c.things) {
                         if (o.type !== 'crack' && o.type !== 'pebbles' && o.type !== 'root') continue;

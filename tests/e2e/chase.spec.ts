@@ -33,16 +33,18 @@ test.describe('the run', () => {
         expect((await chase(page)).x).toBe(0);                                   // no key: straight on
     });
 
-    test('seen from in front of the cat (step 2): the eye\'s distance gives the reaction time, the tunnel is drawn, no meow in the HUD', async ({ page }) => {
+    test('seen from in front of the cat (step 2): the eye\'s distance gives the reaction time, the tunnel is drawn, the meow in the HUD', async ({ page }) => {
         const s = await state(page);
         const V = CHASE.VIEW;
         // The floor at the bottom edge is SPEED × REACTION_S ahead of the cat (unit-tested in chase.test.ts).
         const bottomScale = (GAME.HEIGHT - V.HORIZON_Y) / (V.CAT_Y - V.HORIZON_Y);
         expect(s.chase!.camDist * (1 - 1 / bottomScale)).toBeCloseTo(CHASE.SPEED * V.REACTION_S, 3);
         expect(s.chase!.bands).toBeGreaterThan(V.DRAW_BEHIND / V.STRIPE_PX);       // from the far end to past the bottom edge
-        expect(s.hud).toMatchObject({ meowShown: false });
-        await page.evaluate(() => window.__game!.press(['meow'], 100));             // the meow key does nothing here
-        expect((await state(page)).meow.count).toBe(0);
+        expect(s.hud).toMatchObject({ meowShown: true });                          // since 2026-12-18: it sends bats off roots
+        await page.evaluate(() => window.__game!.press(['meow'], 100));
+        const after = await state(page);
+        expect(after.meow.count).toBe(1);
+        expect(after.meow.cooldownMs).toBeGreaterThan(0);
     });
 
     test('← → move the cat across; the tunnel\'s walls stop it', async ({ page }) => {
@@ -232,6 +234,18 @@ test.describe('obstacles (step 4)', () => {
         for (const k of ['boulder', 'pebbles', 'root', 'crack', 'stalactite', 'checkpoint', 'yarn']) expect(kinds.has(k as ChaseThing['type'])).toBe(true);
     });
 
+    test('roots come in two looks (arches, mossy) and the grizzly is drawn bigger than the perspective alone', async ({ page }) => {
+        const looks = new Set((await chase(page)).things.flatMap(t => t.type === 'root' ? [t.look] : []));
+        expect([...looks].sort()).toEqual(['arches', 'moss']);
+        await useThings(page, [{ type: 'root', x: 0, z: 300, width: CHASE.WIDTH }, { type: 'root', x: 0, z: 340, width: CHASE.WIDTH, look: 'moss' }]);
+        await page.waitForFunction(() => window.__game!.getState().chase!.art.things.length === 2);
+        expect((await chase(page)).art.things.map(t => t.key)).toEqual([CHASE.ART.ROOT.arches.key, CHASE.ART.ROOT.moss.key]);
+        // At its usual gap the bear stands at about 3/4 of the cat's scale; DRAW_SCALE brings it to 1:1.
+        await page.waitForFunction(gap => { const c = window.__game!.getState().chase!; return c.bear.gap === gap && !c.bear.lunging; }, CHASE.BEAR.GAP_PX);
+        const c = await chase(page);
+        expect(c.art.bearScale).toBeCloseTo(0.75 * CHASE.ART.BEAR.DRAW_SCALE, 2);
+    });
+
     test('a boulder is too tall to jump: running into it costs a life; beside it the cat runs past', async ({ page }) => {
         await useThings(page, [{ type: 'boulder', x: 0, z: 300 }]);
         await jumpFrom(page, 0, 240);
@@ -270,6 +284,46 @@ test.describe('obstacles (step 4)', () => {
         await page.evaluate(x => window.__game!.teleport(x, 250), CHASE.WIDTH / 2 - CHASE.CAT.WIDTH);
         await page.waitForFunction(() => window.__game!.getState().chase!.stumbling);
         expect((await chase(page)).things[0]).toMatchObject({ tripped: true });
+    });
+
+    test('bats on a root (2026-12-18): too tall to jump until a meow within reach sends them off; then a root to jump', async ({ page }) => {
+        const BATS: ChaseThing[] = [{ type: 'root', x: 0, z: 300, width: CHASE.WIDTH, bats: true }];
+        const R = CHASE.ROOT_BATS;
+        const meowAt = (z: number) => page.evaluate(m => { window.__game!.teleport(0, m); window.__game!.press(['meow'], 60); }, z);
+        // From too far the meow does not reach them.
+        await useThings(page, BATS);
+        await meowAt(300 - R.REACH_PX - 60);
+        await wait(page, 100);
+        let s = await state(page);
+        expect(s.meow.count).toBe(1);
+        expect(s.chase!.things[0]).toMatchObject({ batsPhase: 'perched' });
+        await useThings(page, []);
+        await page.waitForFunction(() => window.__game!.getState().meow.cooldownMs <= 0);
+        // Within reach they fly off (back over the cat); the root is then jumped as any other. (A teleport sits them back
+        // down, as a respawn does: the meow and the jump go from the same spot.)
+        await useThings(page, BATS);
+        await meowAt(300 - R.REACH_PX + 40);
+        await wait(page, 100);
+        s = await state(page);
+        expect(s.chase!.things[0]).toMatchObject({ batsPhase: 'flying' });
+        expect(s.chase!.art.things[0].visible).toBe(true);
+        await useThings(page, []);
+        await page.waitForFunction(() => window.__game!.getState().meow.cooldownMs <= 0);
+        await useThings(page, BATS);
+        await page.evaluate(() => { window.__game!.teleport(0, 262); window.__game!.press(['jump', 'meow'], 100); });
+        await pastZ(page, 330);
+        s = await state(page);
+        expect(s.chase!.things[0]).toMatchObject({ tripped: false });
+        expect(s.chase!.stumbling).toBe(false);
+        // Jumped with them still on it: the cat leaps into them (a stumble, no life) and they flee.
+        await useThings(page, BATS);
+        await jumpFrom(page, 0, 262);
+        await page.waitForFunction(() => window.__game!.getState().chase!.stumbling);
+        s = await state(page);
+        expect(s.chase!.things[0]).toMatchObject({ tripped: true, batsPhase: 'flying' });
+        expect(s).toMatchObject({ lives: 3, deaths: 0 });
+        await wait(page, R.FLIGHT.MS + R.FLIGHT.STAGGER_MS * 8 + 100);
+        expect((await chase(page)).things[0]).toMatchObject({ batsPhase: 'gone' });
     });
 
     test('a crack must be jumped: falling in costs a life even for a big cat; a jump clears it', async ({ page }) => {
@@ -381,11 +435,11 @@ test.describe('the look (step 5)', () => {
         await page.waitForFunction(() => window.__game!.getState().chase!.art.things[0].visible);
         let a = await art(page);
         expect(a.crystals).toBeGreaterThan(5);
-        expect(a.things[0]).toEqual({ visible: true, frame: CHASE.ART.CRYSTAL.frames.dim });
+        expect(a.things[0]).toMatchObject({ visible: true, frame: CHASE.ART.CRYSTAL.frames.dim });
         expect(a.things[1].visible).toBe(false);                                   // far ahead: not drawn yet
         expect(a.moon).toBe(0);
         await page.waitForFunction(() => window.__game!.getState().checkpoint.y === 300);
-        expect((await art(page)).things[0]).toEqual({ visible: true, frame: CHASE.ART.CRYSTAL.frames.lit });
+        expect((await art(page)).things[0]).toMatchObject({ visible: true, frame: CHASE.ART.CRYSTAL.frames.lit });
         await page.evaluate(() => window.__game!.teleport(0, window.__game!.getState().chase!.length - 100));
         a = await art(page);
         expect(a.moon).toBeGreaterThan(0.8);

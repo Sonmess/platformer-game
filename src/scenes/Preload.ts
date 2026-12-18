@@ -113,7 +113,7 @@ export class Preload extends Scene
         // The bear's run (tools/chase.mjs).
         const RUN = CHASE.ART;
         for (const sh of [RUN.CAT, RUN.BEAR, RUN.CRYSTAL, RUN.BAT]) this.load.spritesheet(sh.key, sh.url, { frameWidth: sh.frameWidth, frameHeight: sh.frameHeight });
-        for (const img of [RUN.BOULDER, RUN.PEBBLES, RUN.ROOT, RUN.STALAGMITE, RUN.COLUMN, RUN.DRIPS, RUN.RUBBLE, RUN.ROCK]) this.load.image(img.key, img.url);
+        for (const img of [RUN.BOULDER, RUN.PEBBLES, ...Object.values(RUN.ROOT), RUN.STALAGMITE, RUN.COLUMN, RUN.DRIPS, RUN.RUBBLE, RUN.ROCK]) this.load.image(img.key, img.url);
         // The night in the deep woods (tools/night.mjs, M14 step 9).
         for (const sh of [FIREFLY.LOOK.SPRITE, MOTHS.LOOK, GLOW.LOOK.SMALL, GLOW.LOOK.BIG, WEB.ART, ASSETS.PORTRAIT_FIREFLY, HOLLOW.ART]) this.load.spritesheet(sh.key, sh.url, { frameWidth: sh.frameWidth, frameHeight: sh.frameHeight });
         for (const key of [...Object.values(TOAD.LOOK.KEYS)]) this.load.image(key, TOAD.LOOK.URL + key + '.png');

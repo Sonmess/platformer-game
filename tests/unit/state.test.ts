@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COIN, LIVES } from '../../src/config/constants';
 import { state } from '../../src/core/state';
+import { playerSettings } from '../../src/core/settings';
 
 describe('state.reset', () => {
     it('clears per-run counters and sets the checkpoint to the spawn', () => {
@@ -132,5 +133,57 @@ describe('levels in a run', () => {
         state.enter('retry');
         state.reset(2);
         expect(state).toMatchObject({ lives: LIVES.START, runPoints: 12, points: 0, deaths: 0 });
+    });
+});
+
+describe('difficulty (2026-12-18)', () => {
+    it('gives 5 / 3 / 1 lives to a new run and to a retry, as Settings says at that moment', () => {
+        expect(LIVES.BY_DIFFICULTY).toEqual({ easy: 5, normal: 3, hard: 1 });
+        expect(LIVES.BY_DIFFICULTY.normal).toBe(LIVES.START);
+        for (const d of ['easy', 'normal', 'hard'] as const) {
+            playerSettings.difficulty = d;
+            state.enter('new');
+            state.reset(1);
+            expect(state.lives).toBe(LIVES.BY_DIFFICULTY[d]);
+            while (!state.gameOver) state.loseLife();
+            state.enter('retry');
+            state.reset(1);
+            expect(state.lives).toBe(LIVES.BY_DIFFICULTY[d]);
+        }
+        playerSettings.difficulty = 'normal';
+    });
+
+    it('a change keeps the lives of the run until the next new run or retry', () => {
+        state.enter('new', 'easy');
+        state.reset(1);
+        state.loseLife();
+        state.enter('next', 'hard');
+        state.reset(2);
+        expect(state.lives).toBe(4);
+        state.enter('replay', 'hard');
+        state.reset(2);
+        expect(state.lives).toBe(4);
+    });
+
+    it('extra lives still go up to the maximum on easy, and come on hard too', () => {
+        state.enter('new', 'easy');
+        state.reset(1);
+        for (let i = 0; i < 10; i++) state.collect(COIN.LIFE_EVERY);
+        expect(state.lives).toBe(LIVES.MAX);
+        state.enter('new', 'hard');
+        state.reset(1);
+        expect(state.collect(COIN.LIFE_EVERY)).toBe(true);
+        expect(state.lives).toBe(2);
+    });
+
+    it('remembers the easiest difficulty of the run (a retry on an easier one counts)', () => {
+        state.enter('new', 'hard');
+        expect(state.difficulty).toBe('hard');
+        state.enter('retry', 'easy');
+        expect(state.difficulty).toBe('easy');
+        state.enter('retry', 'hard');
+        expect(state.difficulty).toBe('easy');
+        state.enter('new', 'normal');
+        expect(state.difficulty).toBe('normal');
     });
 });

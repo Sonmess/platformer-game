@@ -795,6 +795,12 @@ export const ENDING = {
     SWAP_MS: 500,               // the summary fades out
     CREDITS_RISE_MS: 3500,
     CREDITS_SPACING: 6,         // px between credit lines
+    // The logo (2026-12-18) over the credits, in place of the title (which fades with the summary): centred on the
+    // column, TOP px down (lower if the bird would reach over BIRD_TOP), fading in over SWAP_MS; the bird flies onto it
+    // (as on the title, from the top left) and the cat and the bird come alive on the title's loops. The credits rise
+    // to CREDITS_Y, under it; their first line is no longer the game's name (the logo says it).
+    LOGO: { TOP: 12, BIRD_TOP: 4, ARRIVAL: { DELAY_MS: 900, FLIGHT_MS: 1700, FROM: { DX: -240, DY: -34 }, LIFT_PX: 6 } },
+    CREDITS_Y: 108,
     /** The texts in the language in force (src/config/texts.ts). */
     get TEXT () { return texts().ending; }
 } as const;
@@ -1099,8 +1105,11 @@ export const CRUMBLE = {
 // Three lives to start (nine took far too long to run out). At zero the game is over and the level starts again from
 // scratch. Feathers earn extra lives on top (every COIN.LIFE_EVERY points), up to a cat's proverbial nine.
 export const LIVES = {
-    START: 3,
-    MAX: 9
+    START: 3,           // the normal difficulty's (BY_DIFFICULTY.normal)
+    MAX: 9,
+    // Lives of a new game and of a retry after the game was over, by the difficulty in Settings (2026-12-18). Extra
+    // lives (every COIN.LIFE_EVERY points, up to MAX) come the same way on every difficulty.
+    BY_DIFFICULTY: { easy: 5, normal: 3, hard: 1 }
 } as const;
 
 // Yarn ball power-up (like Mario's mushroom): the cat puffs up; a hit then only shrinks it back, with a moment of
@@ -1647,8 +1656,9 @@ export const levelNumber = (n: number): number => Math.min(Math.max(Math.round(n
 export const levelDef = (n: number): LevelDef => LEVELS[levelNumber(n) - 1];
 /** The platformer levels (each has a Tiled map, tiles and parallax layers). */
 export const PLATFORM_LEVELS: readonly PlatformLevelDef[] = LEVELS.filter((l): l is PlatformLevelDef => l.kind === 'platform');
-/** Whether level `n` has the meow (HUD bar, touch button): not the bear's run, where nothing scares the bear (M13). */
-export const levelHasMeow = (n: number): boolean => levelDef(n).kind !== 'chase';
+/** Whether level `n` has the meow (HUD bar, touch button): every level since 2026-12-18 (in the bear's run it sends the
+ *  bats off the roots; until then the run had none, M13). */
+export const levelHasMeow = (_n: number): boolean => true;
 /** Whether level `n` is the sled ride (M16): a platform level whose cat rides a sled. */
 export const levelIsSled = (n: number): boolean => { const d = levelDef(n); return d.kind === 'platform' && d.sled === true; };
 /** Whether level `n` has the claw (touch button): a platform level on its paws (not the boat, the bear's run or the sled). */
@@ -1676,7 +1686,7 @@ export const CHASE = {
         LUNGE: { EVERY_MS: 4500, JITTER: 0.3, MS: 600, PX: 30 },    // the roar and reach now and then (looks only)
         RESPAWN_GAP_PX: 170,    // back at a checkpoint the bear is farther back and closes in to GAP_PX
         FOLLOW: 3,              // how fast it swings across after the cat (share of the distance a second)
-        WIDTH: 44, HEIGHT: 38   // greybox size
+        WIDTH: 100, HEIGHT: 80  // how much of the tunnel it fills as drawn (ART.BEAR × DRAW_SCALE): the den's cat passes beside it
     },
     // Sounds (step 6): the bear's paws every STEP_EVERY_PX it runs and its roar, louder the closer it is (MIN_VOLUME at
     // BEAR.RESPAWN_GAP_PX or farther, full at the catch).
@@ -1688,7 +1698,7 @@ export const CHASE = {
     // snores every SNORE_EVERY_MS, its zZz rising from ZZZ (shares of its drawn width right of its middle / height up).
     DEN: {
         EYE_Z: -50,
-        START: { x: 64, z: -330 },
+        START: { x: 92, z: -330 },      // out by the wall: the grizzly lies across most of the tunnel
         SNEAK_STEP_PX: 10,
         SNORE_EVERY_MS: 2200,
         ZZZ: { DX: 0.2, UP: 0.55 },
@@ -1706,6 +1716,18 @@ export const CHASE = {
     // Obstacles (step 4), px at scale 1: DEPTH along the tunnel, HEIGHT up. A boulder is taller than a jump (go round it,
     // a crash costs a life); pebbles and a root are lower (jump them or stumble).
     OBSTACLE: { BOULDER: { WIDTH: 44, DEPTH: 30, HEIGHT: 40 }, PEBBLES: { DEPTH: 14, HEIGHT: 6 }, ROOT: { DEPTH: 8, HEIGHT: 10 } },
+    // Bats sitting on a root (2026-12-18, src/core/rootBats.ts; a root with `bats: true`): while they sit there the root
+    // counts as BLOCK_HEIGHT tall, more than the jump (running or jumping into them = a stumble, and they flee). A meow (X,
+    // MEOW.COOLDOWN_MS between) reaches REACH_PX ahead of the cat (≈ 1 s at the base speed) and sends them off; then it
+    // is a root like any other, to jump. They take off from the middle out, STAGGER_MS apart, and fly back over the cat
+    // and the bear (SPEED px/s away from the eye, rising RISE_PX, spreading SWERVE_PX) for MS. PERCH_BLINK_MS: their idle
+    // blink (shut BLINK_MS of every PERCH_BLINK_MS); SEAT_PX: how high on the root they sit. MEOW_WAVE: the arcs drawn
+    // ahead of the cat's head (as on the river).
+    ROOT_BATS: {
+        EVERY_PX: 26, BLOCK_HEIGHT: 40, REACH_PX: 210, BEHIND_PX: 20, SEAT_PX: 9, PERCH_BLINK_MS: 1700, BLINK_MS: 140,
+        FLIGHT: { STAGGER_MS: 70, MS: 1300, SPEED: 330, RISE_PX: 70, SWERVE_PX: 50, FLAP_HZ: 8 },
+        MEOW_WAVE: { MS: 450, ARCS: 3, SPACING_PX: 9, RADIUS_PX: 10 }
+    },
     CRACK: { DEPTH: 40 },       // across the whole tunnel: jump it or fall in; clearable even mid-stumble (unit-tested)
     // A stalactite shakes SHAKE_MS (its shadow shows on the floor and grows from SHADOW_FROM), then falls from the ceiling
     // and lands just as a cat at full speed gets there (the trigger distance is derived). SIZE = its hitbox across and
@@ -1725,18 +1747,21 @@ export const CHASE = {
     ART: {
         CAT: { key: 'chase-cat', url: 'assets/own/chase/cat.png', frameWidth: 24, frameHeight: 26, STEP_PX: 16,
             frames: { run: [0, 1], jump: 2, stumble: 3, hurt: 4, sneak: [5, 6], back: 7, slide: 8 } },
-        BEAR: { key: 'chase-bear', url: 'assets/own/chase/bear.png', frameWidth: 56, frameHeight: 52, STEP_PX: 26,
+        // The bear (a scarred grizzly since 2026-12-18) is drawn DRAW_SCALE × the perspective's scale: at its usual gap
+        // (BEAR.GAP_PX) that is 1:1, so it fills about half the tunnel's height behind the cat.
+        BEAR: { key: 'chase-bear', url: 'assets/own/chase/bear.png', frameWidth: 80, frameHeight: 64, STEP_PX: 26, DRAW_SCALE: 4 / 3,
             frames: { run: [0, 1], roar: 2, sleep: 3, awake: 4, slide: 5 } },
         BOULDER: { key: 'chase-boulder', url: 'assets/own/chase/boulder.png' },
         PEBBLES: { key: 'chase-pebbles', url: 'assets/own/chase/pebbles.png' },
-        ROOT: { key: 'chase-root', url: 'assets/own/chase/root.png' },
+        // Roots of two looks (the route's `look`, default arches): gnarled arches, a mossy root with glowing mushrooms.
+        ROOT: { arches: { key: 'chase-root', url: 'assets/own/chase/root.png' }, moss: { key: 'chase-root-moss', url: 'assets/own/chase/root-moss.png' } },
         CRYSTAL: { key: 'chase-crystal', url: 'assets/own/chase/crystal.png', frameWidth: 14, frameHeight: 28, frames: { dim: 0, lit: 1, hues: [0, 2, 3] } },
         // The living cave (step 9): decoration along the walls and the bats (hanging, wings up, wings down).
         STALAGMITE: { key: 'chase-stalagmite', url: 'assets/own/chase/stalagmite.png' },
         COLUMN: { key: 'chase-column', url: 'assets/own/chase/column.png' },
         DRIPS: { key: 'chase-drips', url: 'assets/own/chase/drips.png' },
         RUBBLE: { key: 'chase-rubble', url: 'assets/own/chase/rubble.png' },
-        BAT: { key: 'chase-bat', url: 'assets/own/chase/bat.png', frameWidth: 20, frameHeight: 14, frames: { hang: 0, fly: [1, 2] } },
+        BAT: { key: 'chase-bat', url: 'assets/own/chase/bat.png', frameWidth: 20, frameHeight: 14, frames: { hang: 0, fly: [1, 2], perch: [3, 4] } },
         // The cave-in (step 12): a chunk of the ceiling.
         ROCK: { key: 'chase-rock', url: 'assets/own/chase/rock.png' },
         SCALE_STEPS: 8,
@@ -1748,7 +1773,7 @@ export const CHASE = {
         GOAL: 0x5c6488,                             // the rock past the chasm at the route's end, lit by the moon (M13 step 10)
         CRACK: 0x040308, CRACK_RIM: 0x5a5874, CRACK_RIM_PX: 3,
         SHADOW: 0x000000, SHADOW_ALPHA: 0.35, DROP_SHADOW_ALPHA: 0.5, SHAKE_PX: 2,
-        BEAR_SHADOW_PX: 44, HURT_TINT: 0xff8070,
+        BEAR_SHADOW_PX: 80, HURT_TINT: 0xff8070,
         // Glowing crystals line the walls (a slot every CRYSTAL_EVERY px on each side, CRYSTAL_SHARE of them filled), each
         // with a blue pool of light on the floor; a checkpoint has a big one on each side that lights up once passed.
         CRYSTAL_EVERY: 90, CRYSTAL_SHARE: 0.5, CRYSTAL_POOL: 48, CRYSTAL_INSET: 7, CRYSTAL_SCALE: 0.6, CHECKPOINT_SCALE: 1.3,
@@ -2129,8 +2154,9 @@ export const PAUSE = {
     BUTTONS: { TITLE_Y: 40, FIRST_Y: 90, STEP: 48 },
     // Controls and Settings: the title's panel, its "back" moved left of the touch pause button (top right, still shown).
     SCREEN: { TOP: 4, BOTTOM: 268, WIDTH: 456, HEADING_Y: 8, BACK_INSET: 40, BACK_Y: 14 },
-    // The pause's Settings rows (`PAUSE_SETTINGS_ROWS`), at the title's x positions (`TITLE.SETTINGS`).
-    SETTINGS: { ROWS_Y: { music: 44, sfx: 66, touch: 88, back: 114 }, HINT_Y: 250 },
+    // The pause's Settings rows (`PAUSE_SETTINGS_ROWS`), at the title's x positions (`TITLE.SETTINGS`); NOTE_Y: the line
+    // "counts from a new game …" while the difficulty is chosen (2026-12-18).
+    SETTINGS: { ROWS_Y: { music: 44, sfx: 64, touch: 84, language: 104, difficulty: 124, back: 150 }, NOTE_Y: 184, HINT_Y: 250 },
     /** The texts in the language in force (src/config/texts.ts). */
     get TEXT () { return texts().pause; }
 } as const;
@@ -2149,8 +2175,12 @@ export const TITLE = {
     // lower), the cat and the bird on it at the spots logoArt.ts gives. They come alive on a loop of CYCLE_MS
     // (`logoPose()` in src/core/logo.ts): keys [ms, pose] (the bird's with a dy in px) — the cat blinks, the bird hops,
     // chirps, and the cat flicks its tail at the chirp.
+    // The first title since the page loaded (2026-12-18): the bird is not there yet; DELAY_MS after the title shows it
+    // flies in from FROM (px from its spot: off the screen, top left) along a curve lifting LIFT_PX, FLIGHT_MS long, and
+    // lands; the loops start then (`logoArrival()`). A restarted title (a language switch, back from a level) has it sitting.
     LOGO: {
         TOP: 14, BIRD_TOP: 6,   // BIRD_TOP: room for the hop (a pixel of the frame and the key's dy)
+        ARRIVAL: { DELAY_MS: 700, FLIGHT_MS: 1600, FROM: { DX: -260, DY: -34 }, LIFT_PX: 6 },
         CYCLE_MS: 9600,
         // The bird chirps, the cat flicks its tail and meows back; later the cat licks a paw while the bird hops again.
         CAT: [[0, 'sit'], [1200, 'blink'], [1330, 'sit'], [3760, 'tailOut'], [3880, 'tailUp'], [4000, 'tailOut'], [4120, 'sit'],
@@ -2180,16 +2210,17 @@ export const TITLE = {
         POSE: { CYCLE_MS: 1500, SHOW_MS: 450 },     // meow and claw: the pose shows this long each cycle
         CLAW_DELAY_MS: 700                          // the claw a little after the meow, so they do not move together
     },
-    // The Settings screen: two volume rows (a label, a bar of STEPS cells, the percentage), Clear progress, Back; the
-    // question before clearing (Yes on the left, No on the right) and a short "done" under the rows.
+    // The Settings screen: two volume rows (a label, a bar of STEPS cells, the percentage), the touch controls, the
+    // language, the difficulty (2026-12-18), Clear progress, Back; the question before clearing (Yes on the left, No on
+    // the right) and a short "done" under the rows.
     SETTINGS: {
         LABEL_X: 112, BAR_X: 196, PERCENT_X: 352,
-        VALUE_X: 290,           // the touch controls' mode and the language, between arrows (right of their long labels)
-        ROWS_Y: { music: 44, sfx: 66, touch: 88, language: 110, clear: 136, back: 158 },
+        VALUE_X: 290,           // the touch controls' mode, the language and the difficulty, between arrows (right of their labels)
+        ROWS_Y: { music: 44, sfx: 64, touch: 84, language: 104, difficulty: 124, clear: 148, back: 168 },
         CELL: { W: 12, H: 10, GAP: 2, ON: 0xffe27a, OFF: 0x3a4a3e, EDGE: 0x000000 },
-        ASK_Y: 186, ASK_DETAIL_Y: 204, ANSWERS_Y: 226, ANSWER_DX: 44,
-        STATUS_Y: 192, STATUS_MS: 2500,
-        HINT_Y: 250
+        ASK_Y: 192, ASK_DETAIL_Y: 210, ANSWERS_Y: 230, ANSWER_DX: 44,
+        STATUS_Y: 196, STATUS_MS: 2500,
+        HINT_Y: 252
     },
     PANEL: { COLOR: 0x0d1410, ALPHA: 0.7, PADDING: 8 },
     // The language shortcut (M10) in the main menu's top right corner: "SK | EN", the one in force highlighted; a tap or
@@ -2291,7 +2322,7 @@ export const HOME_HINT = {
 export const SETTINGS = {
     STORAGE_KEY: 'lost-cat:settings',
     STEPS: 10,
-    DEFAULTS: { music: 10, sfx: 10, touch: 'auto', language: 'sk' } as Settings     // language: when the browser says nothing
+    DEFAULTS: { music: 10, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal' } as Settings     // language: when the browser says nothing
 } as const;
 
 // Secret rooms (src/entities/Secret.ts): a Tiled rectangle of type "secret" marks rock that is not really there. Its
@@ -2781,9 +2812,9 @@ export const CUTSCENES: Readonly<Record<string, readonly ScriptStep[]>> = {
     // roars; the cat turns and darts to where the run starts (the run begins as the scene ends).
     'bear-den': [
         { do: 'pose', anim: CHASE.DEN.POSE.SNEAK, ms: 700 },
-        { do: 'move', x: 64, z: -190, ms: 2600 },
+        { do: 'move', x: 92, z: -190, ms: 2600 },
         { do: 'say', text: 'denHush' },
-        { do: 'move', x: 56, z: -40, ms: 2800 },
+        { do: 'move', x: 80, z: -40, ms: 2800 },
         { do: 'cue', cue: CHASE.DEN.CUE.PEBBLE },
         { do: 'wait', ms: 800 },
         { do: 'cue', cue: CHASE.DEN.CUE.WAKE },

@@ -44,7 +44,7 @@ export class Hud extends Scene
         // Meow readiness: the label dims and the bar under it refills during the cooldown.
         const bar = HUD.MEOW_BAR;
         this.meowReady = true;
-        this.meowLabel = this.add.text(HUD.MARGIN, HUD.MARGIN + icon.height + HUD.ICON_GAP, touchControls() ? HUD.MEOW_LABEL_TOUCH : HUD.MEOW_LABEL, style);
+        this.meowLabel = this.add.text(HUD.MARGIN, HUD.MARGIN + icon.height + HUD.ICON_GAP, this.meowText(), style);
         this.meowBar = this.add.rectangle(HUD.MARGIN, this.meowLabel.y + this.meowLabel.height + bar.GAP, bar.WIDTH, bar.HEIGHT, bar.COLOR)
             .setOrigin(0);
         // The bear's run has no meow (M13): no label, no bar.
@@ -79,7 +79,9 @@ export class Hud extends Scene
         this.cameras.main.setAlpha(state.inCutscene ? 0 : 1);
         events.on(EV.CUTSCENE_START, this.onCutsceneStart, this);
         events.on(EV.CUTSCENE_END, this.onCutsceneEnd, this);
+        events.on(EV.LANGUAGE_CHANGE, this.onLanguage, this);
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+            events.off(EV.LANGUAGE_CHANGE, this.onLanguage, this);
             events.off(EV.COIN_COLLECT, this.onCoin, this);
             events.off(EV.BOSS_START, this.onBossLives, this);
             events.off(EV.BOSS_HIT, this.onBossLives, this);
@@ -90,6 +92,24 @@ export class Hud extends Scene
             events.off(EV.CUTSCENE_START, this.onCutsceneStart, this);
             events.off(EV.CUTSCENE_END, this.onCutsceneEnd, this);
         });
+    }
+
+    /** The meow's label in the language in force (with the touch controls on, it names the button). */
+    private meowText (): string
+    {
+        return touchControls() ? HUD.MEOW_LABEL_TOUCH : HUD.MEOW_LABEL;
+    }
+
+    /** The language was switched in the pause (2026-12-18): the label in the new one; the rest of the HUD has no words. */
+    private onLanguage (): void
+    {
+        this.meowLabel.setText(this.meowText());
+    }
+
+    /** The meow's label as shown (for the test API). */
+    get meowLabelText (): string
+    {
+        return this.meowLabel?.text ?? '';
     }
 
     private onCutsceneStart (): void

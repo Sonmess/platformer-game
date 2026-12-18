@@ -1,11 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AUDIO, GAME, PAUSE, SETTINGS, TITLE, TOUCH, levelOf } from '../../src/config/constants';
 import { PAUSE_SETTINGS_ROWS } from '../../src/core/menu';
+import { TEXTS } from '../../src/config/texts';
 import { skipStory } from './flow';
 
 // The pause menu (2026-12-12): Pokračovať · Ovládanie · Nastavenia · Úvodná obrazovka. Up/down + Enter, Esc/P resume
-// (and go back from a screen), Q leaves; Settings = music, sounds, touch controls (the title's panel, applied at once and
-// saved); Controls = the keys of the kind of level paused. On a phone every item is a button.
+// (and go back from a screen), Q leaves; Settings = music, sounds, touch controls, language, difficulty (the title's panel,
+// applied at once and saved; 2026-12-18 the language and the difficulty); Controls = the keys of the kind of level paused.
+// On a phone every item is a button.
 
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
 const wait = (page: Page, ms: number) => page.evaluate(m => window.__game!.wait(m), ms);
@@ -51,14 +53,16 @@ test.describe('in a platform level', () => {
         expect((await state(page)).scene).toBe('Game');
     });
 
-    test('Settings: the volumes and the touch controls only; the music changes at once (still ducked) and is saved', async ({ page }) => {
+    test('Settings: the volumes, touch controls, language and difficulty, no clearing; the music changes at once (still ducked) and is saved', async ({ page }) => {
         await openPause(page);
         await openItem(page, 2);
         let s = await state(page);
         expect(s.pause).toMatchObject({ screen: 'settings', item: 'settings', settingsRow: 'music' });
-        expect(s.pause!.screenLines).toEqual(expect.arrayContaining([T.title.MUSIC_ROW, T.title.SFX_ROW, T.title.TOUCH_ROW, T.title.BACK_ROW, T.title.SETTINGS_HINT]));
+        expect(s.pause!.screenLines).toEqual(expect.arrayContaining([T.title.MUSIC_ROW, T.title.SFX_ROW, T.title.TOUCH_ROW, T.title.LANGUAGE_ROW,
+            T.title.DIFFICULTY_ROW, T.title.BACK_ROW, T.title.SETTINGS_HINT]));
         expect(s.pause!.screenLines).not.toContain(T.title.CLEAR_ROW);
-        expect(s.pause!.screenLines).not.toContain(T.title.LANGUAGE_ROW);
+        const shown = () => page.evaluate(() => window.__game!.texts().filter(t => t.scene === 'Pause').map(t => t.text));
+        expect(await shown()).not.toContain(T.title.DIFFICULTY_NOTE);       // only while the difficulty is chosen
         expect(s.music).toMatchObject({ ducked: true, volume: AUDIO.MUSIC.pausedVolume });
 
         for (let i = 0; i < 3; i++) await key(page, 'ArrowLeft');
@@ -73,7 +77,7 @@ test.describe('in a platform level', () => {
         await key(page, 'ArrowLeft');
         expect((await state(page)).settings.sfx).toBe(SETTINGS.DEFAULTS.sfx - 1);
         for (let i = 0; i < PAUSE_SETTINGS_ROWS.length; i++) await key(page, 'ArrowDown');
-        expect((await state(page)).pause!.settingsRow).toBe('sfx');        // wrapped round the four rows
+        expect((await state(page)).pause!.settingsRow).toBe('sfx');        // wrapped round the six rows
 
         await key(page, 'Escape');                                          // back to the menu, on Settings
         expect((await state(page)).pause).toMatchObject({ screen: 'menu', item: 'settings' });
@@ -117,6 +121,60 @@ test.describe('in a platform level', () => {
         await key(page, 'Enter');
         await page.waitForFunction(() => window.__game!.getState().scene === 'Title');
         expect((await state(page)).paused).toBe(false);
+    });
+
+    test('switching the language in the pause re-texts the pause, the HUD and the skip button; the level stays as it was', async ({ page }) => {
+        // Something to keep: a few steps right (where the cat stands, the time gone by).
+        await page.evaluate(() => window.__game!.hold(['right']));
+        await wait(page, 500);
+        await page.evaluate(() => window.__game!.release(['right']));
+        await wait(page, 300);
+        let s = await state(page);
+        expect(s.hud!.meowLabel).toBe(TEXTS.sk.hud.MEOW_LABEL);
+        expect(s.touch.skipText).toBe(TEXTS.sk.skip);
+        await openPause(page);
+        const before = await state(page);
+        await openItem(page, 2);
+        for (let i = 0; i < 3; i++) await key(page, 'ArrowDown');
+        expect((await state(page)).pause!.settingsRow).toBe('language');
+        await key(page, 'ArrowRight');                                      // slovenčina → English
+        await page.waitForFunction(() => window.__game!.getState().settings.language === 'en' && window.__game!.getState().pause?.settingsRow === 'language');
+        s = await state(page);
+        const en = TEXTS.en;
+        expect(s.pause).toMatchObject({ screen: 'settings', item: 'settings', settingsRow: 'language' });
+        expect(s.pause!.screenLines).toEqual(expect.arrayContaining([en.title.SETTINGS_ITEM, en.title.MUSIC_ROW, en.title.DIFFICULTY_ROW, en.title.SETTINGS_HINT,
+            `<  ${TITLE.LANGUAGE.NAMES.en}  >`]));
+        expect(s.pause!.screenLines).not.toContain(TEXTS.sk.title.MUSIC_ROW);
+        expect(s.hud!.meowLabel).toBe(en.hud.MEOW_LABEL);                  // the HUD, paused underneath
+        expect(s.touch.skipText).toBe(en.skip);
+        expect(await page.evaluate(() => [document.documentElement.lang, document.title])).toEqual(['en', en.pageTitle]);
+        expect(await page.evaluate(k => JSON.parse(localStorage.getItem(k)!).language, SETTINGS.STORAGE_KEY)).toBe('en');
+        // The level underneath was not touched: the same cat, lives, points, time, and still paused.
+        expect(s).toMatchObject({ scene: 'Pause', paused: true, levelNumber: before.levelNumber, lives: before.lives, deaths: before.deaths,
+            points: before.points, timeMs: before.timeMs, checkpoint: before.checkpoint });
+        expect(s.player).toMatchObject({ x: before.player!.x, y: before.player!.y });
+        expect(s.music).toMatchObject({ ducked: true, track: before.music.track });
+
+        await key(page, 'Escape');                                          // the menu in English
+        const shown = await page.evaluate(() => window.__game!.texts().filter(t => t.scene === 'Pause').map(t => t.text));
+        expect(shown).toEqual(expect.arrayContaining([en.pause.TITLE, en.pause.RESUME_BUTTON, en.title.CONTROLS_ITEM, en.pause.KEYS]));
+        await key(page, 'Escape');
+        await page.waitForFunction(() => !window.__game!.getState().paused);
+        await wait(page, 200);
+        s = await state(page);
+        expect(s.scene).toBe('Game');
+        expect(s.timeMs).toBeGreaterThan(before.timeMs);                    // goes on from where it was, not from the start
+        expect(s.player!.x).toBeCloseTo(before.player!.x, 0);
+        expect(s.hud!.meowLabel).toBe(en.hud.MEOW_LABEL);
+
+        await openPause(page);                                              // and back: Enter steps the language on too
+        await openItem(page, 2);
+        for (let i = 0; i < 3; i++) await key(page, 'ArrowDown');
+        await key(page, 'Enter');
+        await page.waitForFunction(() => window.__game!.getState().settings.language === 'sk');
+        s = await state(page);
+        expect(s.hud!.meowLabel).toBe(TEXTS.sk.hud.MEOW_LABEL);
+        expect(s.touch.skipText).toBe(TEXTS.sk.skip);
     });
 
     test('switching the touch controls in the pause redraws it on that row, and the level shows the buttons after', async ({ page }) => {
@@ -258,5 +316,36 @@ test.describe('on a phone', () => {
         await tap(page, 'resume');
         await page.waitForFunction(() => !window.__game!.getState().paused);
         expect((await state(page)).settings.music).toBe(4);
+    });
+
+    test('the language and the difficulty by taps: a tap on the row steps them on; the HUD\'s button label follows', async ({ page }) => {
+        await page.goto('/?play');
+        await page.waitForFunction(() => window.__game?.getState().player?.onGround === true && window.__game!.getState().hud !== null);
+        expect((await state(page)).hud!.meowLabel).toBe(TEXTS.sk.hud.MEOW_LABEL_TOUCH);
+        const B = TOUCH.LAYOUT.buttons;
+        await tapAt(page, B.pause.x, B.pause.y);
+        await page.waitForFunction(() => window.__game!.getState().pause?.screen === 'menu');
+        await tap(page, 'settings');
+        await page.waitForFunction(() => window.__game!.getState().pause?.screen === 'settings');
+
+        await tap(page, 'settings-difficulty');
+        let s = await state(page);
+        expect(s.settings.difficulty).toBe('hard');
+        expect(s.pause!.settingsRow).toBe('difficulty');
+        expect(s.lives).toBe(3);                                            // this run's lives stay
+        await tap(page, 'difficulty-value');
+        expect((await state(page)).settings.difficulty).toBe('easy');
+
+        await tap(page, 'settings-language');
+        await page.waitForFunction(() => window.__game!.getState().settings.language === 'en' && window.__game!.getState().pause?.settingsRow === 'language');
+        s = await state(page);
+        expect(s.pause!.screenLines).toEqual(expect.arrayContaining([TEXTS.en.title.SETTINGS_HINT_TOUCH, TEXTS.en.title.BACK_TOUCH]));
+        expect(s.hud!.meowLabel).toBe(TEXTS.en.hud.MEOW_LABEL_TOUCH);
+        expect(s.touch.skipText).toBe(TEXTS.en.skip);
+        await tap(page, `back-${TEXTS.en.title.SETTINGS_ITEM}`);
+        await page.waitForFunction(() => window.__game!.getState().pause?.screen === 'menu');
+        await tap(page, 'resume');
+        await page.waitForFunction(() => !window.__game!.getState().paused);
+        expect(await state(page)).toMatchObject({ scene: 'Game', lives: 3 });
     });
 });

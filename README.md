@@ -1,16 +1,18 @@
-# platformer-game
+# platformer-game — Zatúlaná mačka
 
-2D plošinovka do webového prehliadača s parallax scrollovacím pozadím. Cieľom je hra, ktorá sa hrá plynulo a vyzerá profesionálne.
+**Zatúlaná mačka** (po anglicky **Lost Cat**) je 2D plošinovka do webového prehliadača, na počítači aj na telefóne,
+s parallax scrollovacím pozadím. Cieľom je hra, ktorá sa hrá plynulo a vyzerá profesionálne. Hrá sa na
+[lost-cat-game.vercel.app](https://lost-cat-game.vercel.app/).
 
-**Stav:** Milestone 8 je hotový (úvodná obrazovka s menu, ovládaním a nastaveniami), M9 je hotový (hra na mobile s dotykovým ovládaním, nasadená na [lost-cat-game.vercel.app](https://lost-cat-game.vercel.app/)), M10 je hotový (slovenčina aj angličtina), M11 (ľahšia hra: zvuky v OGG a MP3), M12 (príbeh s modrým vtáčikom: scény medzi levelmi a scénky v leveloch), M13 (útek pred medveďom), M14 (noc v hustom lese so svetluškou), M15 (výstup do kopca za prvého svetla) a M16 (zjazd na saniach) sú hotové a hra je dohraná od začiatku do konca — **Lost Cat** má deväť levelov: dlhý **les** (~8 obrazoviek, 6 checkpointov)
+**Stav:** Milestone 8 je hotový (úvodná obrazovka s menu, ovládaním a nastaveniami), M9 je hotový (hra na mobile s dotykovým ovládaním, nasadená na [lost-cat-game.vercel.app](https://lost-cat-game.vercel.app/)), M10 je hotový (slovenčina aj angličtina), M11 (ľahšia hra: zvuky v OGG a MP3), M12 (príbeh s modrým vtáčikom: scény medzi levelmi a scénky v leveloch), M13 (útek pred medveďom), M14 (noc v hustom lese so svetluškou), M15 (výstup do kopca za prvého svetla) a M16 (zjazd na saniach) sú hotové a hra je dohraná od začiatku do konca — **Zatúlaná mačka** má deväť levelov: dlhý **les** (~12 obrazoviek, 6 checkpointov)
 s ježkami, vranami a hadíkmi, pohyblivými a prepadávacími plošinami, lianami a stromami na šplhanie, **jaskyňu**
-(~7 obrazoviek, 4 checkpointy) s vlastným terénom, pozadím a hudbou, padajúcimi stalaktitmi, tajnou miestnosťou so zlatou
+(~10 obrazoviek, 6 checkpointov) s vlastným terénom, pozadím a hudbou, padajúcimi stalaktitmi, tajnou miestnosťou so zlatou
 rybičkou a tmavým ústím hlbšie do jaskyne, **útek pred medveďom** (~2 minúty, 3 checkpointy) — iný typ hry: pohľad
 spredu, mačka beží chodbou k hráčovi a za ňou dupe medveď, ktorého zobudila; vyhýba sa balvanom a stalaktitom,
 preskakuje kamienky, korene a pukliny, po tretine sa zošmykne žľabom do hlbín, po dvoch tretinách sa za ňou zrúti strop
-a beží stále rýchlejšie, až skokom cez priepasť vybehne z jaskyne, potom **les za súmraku** (~7 obrazoviek,
-5 checkpointov) s mesiacom a hviezdami, večernou hudbou a netopiermi, ktorý sa končí na okraji hustého lesa, **noc v hustom
-lese** (~7 obrazoviek, 5 checkpointov): pod korunami je tma, mačka vidí len kúsok okolo seba a cestu jej svieti svetluška,
+a beží stále rýchlejšie, až skokom cez priepasť vybehne z jaskyne, potom **les za súmraku** (~11 obrazoviek,
+3 checkpointy) s mesiacom a hviezdami, večernou hudbou a netopiermi, ktorý sa končí na okraji hustého lesa, **noc v hustom
+lese** (~11 obrazoviek, 7 checkpointov): pod korunami je tma, mačka vidí len kúsok okolo seba a cestu jej svieti svetluška,
 ktorú vyslobodí z pavučiny; svetluška rozsvecuje huby, ropuchy ju jazykom zhasínajú, mory jej svetlo tlmia a pavúky sa
 spúšťajú z tmy, na kopci nad jazerom príde jej roj, noc sa rozplynie a dole čaká lodička, **plavbu po
 rieke** (~100 s, 5 bójí): pohľad zozadu za lodičkou, kormidlovanie medzi kameňmi, kmeňmi, bobrami, prúdmi a vírmi,
@@ -21,14 +23,22 @@ na vrchu sane a zjazdí kopec snehom, ktorý sa dolu topí a mení na les — pr
 konármi, brzdí pred snehom padajúcim zo smrekov a mňauknutím plaší zajaca a srnku, na rozdvojení vedie skok na
 hornú cestu k zlatej rybičke v záveji, a nakoniec **svitanie** (~8 obrazoviek, 5 checkpointov): od úpätia kopca
 lesom, ktorý sa postupne rozjasňuje do ranného slnka, s balvanom, za ktorým je zlatá rybička, výťahom na útes a súbojom
-so sovou pred chalúpkou, kde mačka býva. Hra končí obrazovkou „Mačka je doma!“ so súhrnom celej cesty. Úvodná obrazovka má menu **Hrať / Pokračovať** (s výberom odomknutého levelu), **Ovládanie** (klávesy v skupinách
-s malými animovanými mačkami) a **Nastavenia** (hlasitosť hudby a zvukov zvlášť, vymazanie postupu); v pozadí sa
-prelínajú lesy a jaskyňa zo všetkých plošinových levelov. Hra si pamätá odomknuté levely a nastavenia. Mačka začína
-s 3 životmi (pierkami si môže nazbierať až 9), má mňaukanie, pazúriky a klbko vlny ako power-up; životy a body sa
+so sovou pred chalúpkou, kde mačka býva. Po krátkom epilógu (mačka pri miske, vtáčik na parapete) hra končí obrazovkou
+„Mačka je doma!“ so súhrnom celej cesty; potom sa pod logom hry, na ktoré priletí vtáčik, ukážu titulky.
+
+Úvodná obrazovka má namiesto nadpisu **logo** — „Zatúlaná mačka“ po slovensky, „Lost Cat“ po anglicky — na ktorom sedí
+mačka a na ktoré pri prvom zobrazení priletí modrý vtáčik; potom ožijú (žmurkajú, vtáčik čviriká, mačka švihá chvostom).
+Pod logom je menu **Hrať / Pokračovať** (s výberom odomknutého levelu), **Ovládanie** (klávesy v skupinách s malými
+animovanými mačkami) a **Nastavenia** (hlasitosť hudby a zvukov zvlášť, dotykové ovládanie, jazyk, obtiažnosť, vymazanie postupu);
+v pozadí sa prelínajú lesy a jaskyňa zo všetkých plošinových levelov. Pauza (Esc alebo P) má vlastné menu
+**Pokračovať / Ovládanie / Nastavenia / Úvodná obrazovka**: ovládanie práve hraného druhu levelu (plošinovka, lodička,
+útek, sane) a nastavenia bez vymazania postupu (hlasitosť, dotykové ovládanie a jazyk platia hneď, obtiažnosť od novej hry
+alebo opakovania po prehre). Hra si pamätá odomknuté levely a nastavenia. Mačka začína podľa obtiažnosti s 5 (ľahká),
+3 (normálna) alebo 1 (ťažká) životmi (pierkami si môže nazbierať až 9), má mňaukanie, pazúriky a klbko vlny ako power-up; životy a body sa
 prenášajú do ďalšieho levelu. Postup a rozhodnutia: [`docs/gameplan.md`](docs/gameplan.md).
 
 Hra je po slovensky aj po anglicky (M10): pri prvej návšteve si jazyk vyberie podľa prehliadača (slovenčina a čeština →
-slovensky, inak anglicky), zmeniť sa dá v **Nastaveniach** alebo skratkou „SK | EN“ na úvodnej obrazovke. Stránka hry
+slovensky, inak anglicky), zmeniť sa dá v **Nastaveniach** (aj v pauze uprostred levelu) alebo skratkou „SK | EN“ na úvodnej obrazovke. Stránka hry
 (názov, popis, karta odkazu) je po anglicky.
 
 ## In English
@@ -63,12 +73,12 @@ Krátky anglický popis, napríklad pre itch.io alebo pri zdieľaní hry:
 | Medzerník pri šplhaní | so smerom = odraz do strany, bez smeru = pustiť sa |
 | X | mňau (vystraší nepriateľov pred mačkou; potom ~2 s nabíjanie) |
 | C | útok pazúrikmi (zasiahnutý nepriateľ utečie z levelu) |
-| Esc alebo P | pauza (v pauze Q = úvodná obrazovka) |
+| Esc alebo P | pauza s menu Pokračovať / Ovládanie / Nastavenia / Úvodná obrazovka (v pauze Esc / P = pokračovať, Q = úvodná obrazovka) |
 | M | hudba zapnúť / vypnúť |
 | ↑ ↓ (W S) | výber položky v menu úvodnej obrazovky a v nastaveniach |
 | Enter | potvrdiť: hrať / pokračovať, otvoriť Ovládanie alebo Nastavenia (na úvodnej obrazovke) |
 | ← → | výber z odomknutých levelov (na riadku Hrať), hlasitosť a Áno / Nie (v nastaveniach) |
-| Esc | späť z Ovládania a Nastavení do menu |
+| Esc | späť z Ovládania a Nastavení do menu (na úvodnej obrazovke aj v pauze) |
 | Enter / R / Esc | ďalší level / ten istý level znova / úvodná obrazovka (na obrazovke s výsledkami) |
 | Enter alebo Esc | úvodná obrazovka (na záverečnej obrazovke „Mačka je doma!“) |
 
@@ -217,6 +227,13 @@ Veľkosť hry (M11): hudba a zvuky sú v OGG a MP3 namiesto WAV a prehliadač si
 | z toho pred úvodnou obrazovkou | ~13 MB | ~2,3 MB (hudba levelov ~1,1 MB sa dotiahne na pozadí) |
 | cez sieť pred úvodom (JS zbalené gzipom: ~0,4 MB namiesto 1,7 MB) | ~11,7 MB | ~1,2 MB |
 
+### Vercel (tu beží hra)
+
+Hra je nasadená na [lost-cat-game.vercel.app](https://lost-cat-game.vercel.app/). Nový projekt na Verceli: **Add New →
+Project**, importuj repozitár z GitHubu; Vercel rozpozná Vite sám (*Build Command* `npm run build`, *Output Directory*
+`dist`), netreba žiadny `vercel.json`. Projekt prepojený s GitHubom nasadí každý push na `main`. Pri inej adrese treba
+v `index.html` prepísať plnú adresu v značkách karty odkazu (pozri nižšie).
+
 ### GitHub Pages (cez GitHub Actions)
 
 1. Na GitHube v repozitári: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
@@ -293,9 +310,17 @@ node tools/promo.mjs   # v druhom: prekreslí og-image.png a promo/
 ### Na telefóne
 
 Na dotykovom zariadení sa samé zobrazia dotykové tlačidlá (v Nastaveniach sa dá zvoliť *vždy / nikdy*). Hra sa hrá na
-šírku; prvé ťuknutie na úvodnej obrazovke požiada o celú obrazovku (iPhone v Safari celú obrazovku nedovolí — tam
-pomôže **Zdieľať → Pridať na plochu**, hra sa potom otvára bez lišty prehliadača a s ikonou mačky). Zvuk sa v
-prehliadačoch zapne až po prvom ťuknutí alebo stlačení klávesu.
+šírku; prvé ťuknutie na úvodnej obrazovke požiada o celú obrazovku. Zvuk sa v prehliadačoch zapne až po prvom ťuknutí
+alebo stlačení klávesu.
+
+- **iPhone:** žiadny prehliadač na iPhone celú obrazovku nedovolí. Hra preto v prehliadači na iPhone ukáže na úvodnej
+  obrazovke kartu „Hraj na celú obrazovku“ s postupom **Zdieľať → Pridať na plochu**; hra spustená z ikony na ploche
+  sa otvára bez lišty prehliadača, na celú obrazovku a na šírku. Karta sa zavrie tlačidlom „Rozumiem“ (alebo Enter /
+  Esc) a už sa neukáže. Hra z plochy má na iPhone vlastné úložisko — postup z prehliadača sa do nej neprenesie.
+  Kontrolný zoznam pre skúšku na skutočnom iPhone: [`docs/test-iphone.md`](docs/test-iphone.md).
+- **Android:** v Chrome, Edge a Samsung Internet sa hra dá nainštalovať ako aplikácia. Keď to prehliadač ponúkne,
+  úvodná obrazovka ukáže kartu „Nainštaluj si hru“ — „Inštalovať“ otvorí inštaláciu prehliadača, „Teraz nie“ kartu
+  zavrie natrvalo. Nainštalovaná hra sa spúšťa rovno na celú obrazovku a na šírku. (Firefox inštaláciu neponúka.)
 
 ## Štruktúra repozitára
 

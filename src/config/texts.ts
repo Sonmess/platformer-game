@@ -18,7 +18,7 @@ export interface ControlRow
     text?: string;
     /** The boat's row: the pause in a platform level leaves it out. */
     boat?: boolean;
-    /** Holds in every kind of level (other keys, the goal): the pause on the boat and in the bear's run shows it too. */
+    /** Holds in every kind of level (other keys): the pause on the boat and in the bear's run shows it too. */
     common?: boolean;
 }
 
@@ -114,12 +114,12 @@ const sk = {
         TREASURES: 'Zlaté rybičky',
         LIVES: 'Životy',
         TIME: 'Čas cesty',
+        DIFFICULTY: 'Obtiažnosť',       // + the title's difficulty name (the easiest the run was played on)
         BACK: 'Enter = úvodná obrazovka',
         BACK_TOUCH: 'ťukni = úvodná obrazovka',
-        // Matches public/assets/CREDITS.md. The first line is the game's name (24px); the rest 16px, so no capitals with
+        // Matches public/assets/CREDITS.md. Under the logo (the game's name, since 2026-12-18); 16px, so no capitals with
         // carons, and "cc0" in lowercase. Each fits the column on one line.
         CREDITS: [
-            'Zatúlaná mačka',
             'grafika, zvuky a hudba: vlastné',
             'les a bodáky: Luis Zuno, cc0',
             'písmo: Stefie Justprince, OFL',
@@ -159,7 +159,7 @@ const sk = {
         QUIT_BUTTON: 'Úvodná obrazovka',
         KEYS: 'Esc alebo P = pokračovať, Q = úvod, M = hudba',
         // Its Controls screen on the boat and in the bear's run (a platform level shows the title's rows, the boat's
-        // left out); the title's "ostatné" and "cieľ" rows follow at the bottom. Same rows in both languages.
+        // left out); the title's "ostatné" row follows at the bottom. Same rows in both languages.
         CONTROLS_BOAT: [
             { y: 38, label: 'na lodičke' },
             { y: 58, icon: 'run', text: 'kormidlovanie: šípky alebo A, D' },
@@ -182,19 +182,19 @@ const sk = {
             { y: 38, label: 'útek pred medveďom' },
             { y: 58, icon: 'run', text: 'do strán: šípky alebo A, D' },
             { y: 86, icon: 'jump', text: 'skok: medzerník, W alebo Z' },
-            { y: 116, label: 'rady' },
-            { y: 136, text: 'mňau tu nepomôže, medveď sa nebojí' },
-            { y: 156, text: 'kamienky a korene preskoč, inak mačka zakopne' },
-            { y: 176, text: 'balvan obehni, cez trhlinu skoč' }
+            { y: 112, icon: 'meow', text: 'mňau: X, netopiere z koreňa odletia' },
+            { y: 138, label: 'rady' },
+            { y: 158, text: 'kamienky a korene preskoč, inak mačka zakopne' },
+            { y: 178, text: 'balvan obehni, cez trhlinu skoč' }
         ] as readonly ControlRow[],
         CONTROLS_RUN_TOUCH: [
             { y: 38, label: 'útek pred medveďom' },
             { y: 58, icon: 'run', text: 'do strán: kríž' },
             { y: 86, icon: 'jump', text: 'skok: veľké tlačidlo vpravo' },
-            { y: 116, label: 'rady' },
-            { y: 136, text: 'mňau tu nepomôže, medveď sa nebojí' },
-            { y: 156, text: 'kamienky a korene preskoč, inak mačka zakopne' },
-            { y: 176, text: 'balvan obehni, cez trhlinu skoč' }
+            { y: 112, icon: 'meow', text: 'mňau: tlačidlo s mačkou, netopiere odletia' },
+            { y: 138, label: 'rady' },
+            { y: 158, text: 'kamienky a korene preskoč, inak mačka zakopne' },
+            { y: 178, text: 'balvan obehni, cez trhlinu skoč' }
         ] as readonly ControlRow[],
         CONTROLS_SLED: [
             { y: 38, label: 'na saniach' },
@@ -236,8 +236,7 @@ const sk = {
             { y: 158, icon: 'meow', text: 'mňau: X, na chvíľu vyplaší nepriateľov' },
             { y: 184, icon: 'claw', text: 'pazúriky: c, vyženú nepriateľa z levelu' },
             { y: 210, boat: true, label: 'na lodičke:', text: 'šípky kormidlujú, medzerník skok, X mňau' },
-            { y: 229, common: true, label: 'ostatné:', text: 'pauza Esc alebo P, hudba M' },
-            { y: 248, common: true, label: 'cieľ:', text: 'priveď mačku domov a zbieraj pierka' }
+            { y: 229, common: true, label: 'ostatné:', text: 'pauza Esc alebo P, hudba M' }
         ] as readonly ControlRow[],
         // The same screen on a touch screen: the buttons instead of the keys.
         CONTROLS_TOUCH: [
@@ -249,8 +248,7 @@ const sk = {
             { y: 158, icon: 'meow', text: 'mňau: tlačidlo s mačkou' },
             { y: 184, icon: 'claw', text: 'pazúriky: tlačidlo s tromi čiarkami' },
             { y: 210, boat: true, label: 'na lodičke:', text: 'kríž kormidluje, skok, mňau' },
-            { y: 229, common: true, label: 'ostatné:', text: 'pauza vpravo hore, hudba v nastaveniach' },
-            { y: 248, common: true, label: 'cieľ:', text: 'priveď mačku domov a zbieraj pierka' }
+            { y: 229, common: true, label: 'ostatné:', text: 'pauza vpravo hore, hudba v nastaveniach' }
         ] as readonly ControlRow[],
         // The Settings screen.
         MUSIC_ROW: 'hudba',              // lowercase like the Controls rows
@@ -258,6 +256,11 @@ const sk = {
         TOUCH_ROW: 'dotykové ovládanie',
         LANGUAGE_ROW: 'jazyk / language',     // both words: a foreign player finds it too
         touchMode: (mode: 'auto' | 'always' | 'never') => `<  ${({ auto: 'automaticky', always: 'vždy', never: 'nikdy' })[mode]}  >`,
+        // The difficulty (2026-12-18): the lives of a new game and of a retry after the game was over (5 / 3 / 1).
+        DIFFICULTY_ROW: 'obtiažnosť',
+        DIFFICULTIES: { easy: 'ľahká', normal: 'normálna', hard: 'ťažká' } as Record<'easy' | 'normal' | 'hard', string>,
+        // Under the pause's rows while the difficulty is chosen: this run's lives stay.
+        DIFFICULTY_NOTE: 'platí od novej hry alebo opakovania po prehre',
         CLEAR_ROW: 'vymazať postup',
         BACK_ROW: 'späť',
         ASK: 'Naozaj vymazať postup?',
@@ -358,10 +361,10 @@ const en: Texts = {
         TREASURES: 'Golden fish',
         LIVES: 'Lives',
         TIME: 'Journey time',
+        DIFFICULTY: 'Difficulty',
         BACK: 'Enter = title screen',
         BACK_TOUCH: 'tap = title screen',
         CREDITS: [
-            'Lost Cat',
             'art, sounds and music: our own',
             'forest and spikes: Luis Zuno, cc0',
             'font: Stefie Justprince, OFL',
@@ -421,19 +424,19 @@ const en: Texts = {
             { y: 38, label: 'running from the bear' },
             { y: 58, icon: 'run', text: 'sideways: arrows or A, D' },
             { y: 86, icon: 'jump', text: 'jump: space, W or Z' },
-            { y: 116, label: 'tips' },
-            { y: 136, text: 'meowing will not help, the bear is not afraid' },
-            { y: 156, text: 'jump pebbles and roots, or the cat stumbles' },
-            { y: 176, text: 'run around boulders, jump over cracks' }
+            { y: 112, icon: 'meow', text: 'meow: X, bats fly off a root' },
+            { y: 138, label: 'tips' },
+            { y: 158, text: 'jump pebbles and roots, or the cat stumbles' },
+            { y: 178, text: 'run around boulders, jump over cracks' }
         ],
         CONTROLS_RUN_TOUCH: [
             { y: 38, label: 'running from the bear' },
             { y: 58, icon: 'run', text: 'sideways: left and right on the cross' },
             { y: 86, icon: 'jump', text: 'jump: big button on the right' },
-            { y: 116, label: 'tips' },
-            { y: 136, text: 'meowing will not help, the bear is not afraid' },
-            { y: 156, text: 'jump pebbles and roots, or the cat stumbles' },
-            { y: 176, text: 'run around boulders, jump over cracks' }
+            { y: 112, icon: 'meow', text: 'meow: the cat head button, bats fly off' },
+            { y: 138, label: 'tips' },
+            { y: 158, text: 'jump pebbles and roots, or the cat stumbles' },
+            { y: 178, text: 'run around boulders, jump over cracks' }
         ],
         CONTROLS_SLED: [
             { y: 38, label: 'on the sled' },
@@ -473,8 +476,7 @@ const en: Texts = {
             { y: 158, icon: 'meow', text: 'meow: X, scares enemies for a moment' },
             { y: 184, icon: 'claw', text: 'claws: c, chase an enemy out of the level' },
             { y: 210, boat: true, label: 'on the boat:', text: 'arrows steer, space hops, X meows' },
-            { y: 229, common: true, label: 'other:', text: 'pause Esc or P, music M' },
-            { y: 248, common: true, label: 'goal:', text: 'bring the cat home, collect feathers' }
+            { y: 229, common: true, label: 'other:', text: 'pause Esc or P, music M' }
         ],
         CONTROLS_TOUCH: [
             { y: 38, label: 'movement' },
@@ -485,14 +487,16 @@ const en: Texts = {
             { y: 158, icon: 'meow', text: 'meow: the button with the cat head' },
             { y: 184, icon: 'claw', text: 'claws: the button with three stripes' },
             { y: 210, boat: true, label: 'on the boat:', text: 'the cross steers, jump hops, meow' },
-            { y: 229, common: true, label: 'other:', text: 'pause top right, music in settings' },
-            { y: 248, common: true, label: 'goal:', text: 'bring the cat home, collect feathers' }
+            { y: 229, common: true, label: 'other:', text: 'pause top right, music in settings' }
         ],
         MUSIC_ROW: 'music',
         SFX_ROW: 'sounds',
         TOUCH_ROW: 'touch controls',
         LANGUAGE_ROW: 'language / jazyk',
         touchMode: mode => `<  ${({ auto: 'automatic', always: 'always', never: 'never' })[mode]}  >`,
+        DIFFICULTY_ROW: 'difficulty',
+        DIFFICULTIES: { easy: 'easy', normal: 'normal', hard: 'hard' },
+        DIFFICULTY_NOTE: 'counts from a new game or a retry after game over',
         CLEAR_ROW: 'clear progress',
         BACK_ROW: 'back',
         ASK: 'Really clear progress?',

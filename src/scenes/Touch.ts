@@ -1,6 +1,7 @@
 import Phaser, { Scene } from 'phaser';
 import { ASSETS, DIALOGUE, TAP, TOUCH, levelIsSled } from '../config/constants';
 import { state } from '../core/state';
+import { EV, events } from '../core/events';
 import { buttonAt, keysForMode, landsOnDpad, touchKeys, type TouchButton, type TouchKey, type TouchMode } from '../core/touch';
 import { touchHeld, type VirtualKey } from '../systems/Input';
 import { skipButton, touchControls } from '../systems/tap';
@@ -48,12 +49,34 @@ export class Touch extends Scene
         this.gfx = this.add.graphics();
         const m = TOUCH.LAYOUT.buttons.meow;
         this.meowIcon = this.add.image(m.x, m.y, ASSETS.CAT.head.key).setAlpha(TOUCH.ICON_ALPHA).setVisible(false);
-        this.skip = skipButton(this, TAP.SKIP.LEVEL_TOP, () => this.sceneKeys.add('back'), DIALOGUE.DEPTH).setVisible(false);
+        this.skip = this.makeSkip();
+        // A language switch (in the pause, or on the title: this scene runs all along) labels the button anew.
+        events.on(EV.LANGUAGE_CHANGE, this.onLanguage, this);
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => events.off(EV.LANGUAGE_CHANGE, this.onLanguage, this));
         this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => { if (this.mode === 'scene') this.sceneFingers.add(p.id); });
         this.input.on(Phaser.Input.Events.POINTER_UP, (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
             if (this.mode === 'scene' && this.sceneFingers.has(p.id) && over.length === 0) this.sceneKeys.add('confirm');
             this.sceneFingers.delete(p.id);
         });
+    }
+
+    /** "Preskočiť" (= Esc) under the dialogue box, hidden until a little scene plays. */
+    private makeSkip (): Phaser.GameObjects.Container
+    {
+        return skipButton(this, TAP.SKIP.LEVEL_TOP, () => this.sceneKeys.add('back'), DIALOGUE.DEPTH).setVisible(false);
+    }
+
+    private onLanguage (): void
+    {
+        const shown = this.skip.visible;
+        this.skip.destroy();
+        this.skip = this.makeSkip().setVisible(shown);
+    }
+
+    /** The skip button's label (for the test API). */
+    get skipText (): string
+    {
+        return (this.skip?.list[1] as Phaser.GameObjects.Text | undefined)?.text ?? '';
     }
 
     update ()
@@ -101,7 +124,7 @@ export class Touch extends Scene
         if (state === this.drawn) return;
         this.drawn = state;
         const g = this.gfx.clear(), T = TOUCH, L = T.LAYOUT;
-        this.meowIcon.setVisible(show && !paused && this.mode !== 'scene' && this.mode !== 'run');
+        this.meowIcon.setVisible(show && !paused && this.mode !== 'scene');
         if (!show || this.mode === 'scene') return;
         const disc = (x: number, y: number, r: number, on: boolean) => {
             g.fillStyle(T.FILL, on ? T.PRESSED_ALPHA : T.ALPHA).fillCircle(x, y, r);
@@ -132,7 +155,7 @@ export class Touch extends Scene
         if (!boat) { tri(d.x, d.y - reach + 8, 0, -1); tri(d.x, d.y + reach - 8, 0, 1); }
         // Jump: an upward chevron. Meow: the cat's head (an image). Claw: three slashes.
         for (const [name, b] of Object.entries(L.buttons) as [TouchButton, { x: number; y: number; r: number }][]) {
-            if (name === 'pause' || (noClaw && name === 'claw') || (run && name === 'meow')) continue;
+            if (name === 'pause' || (noClaw && name === 'claw')) continue;
             disc(b.x, b.y, b.r, keys.has(name));
         }
         icon();

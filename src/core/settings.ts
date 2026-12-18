@@ -1,4 +1,4 @@
-// The player's settings (M8; touch controls M9, language M10): music and sound volume, kept in the browser like the progress. Phaser-free; unit-tested
+// The player's settings (M8; touch controls M9, language M10, difficulty 2026-12-18): music and sound volume, kept in the browser like the progress. Phaser-free; unit-tested
 // in tests/unit/settings.test.ts.
 import type { KeyValueStore } from './progress';
 
@@ -10,13 +10,18 @@ export const TOUCH_MODES: readonly TouchMode[] = ['auto', 'always', 'never'];
 export type Language = 'sk' | 'en';
 export const LANGUAGES: readonly Language[] = ['sk', 'en'];
 
-/** Volumes in steps (0 = silent … `steps` = full, the game's own mix), the touch controls and the language. */
+/** How hard the game is (2026-12-18): it decides the lives of a new game and of a retry after the game was over. */
+export type Difficulty = 'easy' | 'normal' | 'hard';
+export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard'];
+
+/** Volumes in steps (0 = silent … `steps` = full, the game's own mix), the touch controls, the language and the difficulty. */
 export interface Settings
 {
     music: number;
     sfx: number;
     touch: TouchMode;
     language: Language;
+    difficulty: Difficulty;
 }
 
 /**
@@ -46,7 +51,8 @@ export function loadSettings (store: KeyValueStore | null, key: string, steps: n
     const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof Settings, unknown>>;
     const touch = TOUCH_MODES.includes(r.touch as TouchMode) ? r.touch as TouchMode : defaults.touch;
     const language = LANGUAGES.includes(r.language as Language) ? r.language as Language : preferred.length ? languageFor(preferred) : defaults.language;
-    return { music: read(r.music, defaults.music), sfx: read(r.sfx, defaults.sfx), touch, language };
+    const difficulty = DIFFICULTIES.includes(r.difficulty as Difficulty) ? r.difficulty as Difficulty : defaults.difficulty;
+    return { music: read(r.music, defaults.music), sfx: read(r.sfx, defaults.sfx), touch, language, difficulty };
 }
 
 /** Stores the settings; a store that cannot be written changes nothing (they last for this visit only). */
@@ -70,6 +76,13 @@ export const stepTouchMode = (mode: TouchMode, dir: number): TouchMode =>
 export const stepLanguage = (language: Language, dir: number): Language =>
     LANGUAGES[(LANGUAGES.indexOf(language) + dir + LANGUAGES.length) % LANGUAGES.length];
 
+/** The next difficulty after `difficulty` going `dir` (round and round, for the Settings arrows and Enter). */
+export const stepDifficulty = (difficulty: Difficulty, dir: number): Difficulty =>
+    DIFFICULTIES[(DIFFICULTIES.indexOf(difficulty) + dir + DIFFICULTIES.length) % DIFFICULTIES.length];
+
+/** The easier of two difficulties (the ending names the easiest one the run was played on). */
+export const easierOf = (a: Difficulty, b: Difficulty): Difficulty => DIFFICULTIES[Math.min(DIFFICULTIES.indexOf(a), DIFFICULTIES.indexOf(b))];
+
 /** Are the touch controls on: the setting, and for 'auto' whether this is a touch screen. */
 export const touchControlsOn = (mode: TouchMode, touchScreen: boolean): boolean => mode === 'always' || (mode === 'auto' && touchScreen);
 
@@ -90,4 +103,4 @@ export function clearProgress (store: KeyValueStore | null, keys: readonly strin
 }
 
 /** The settings in force (read once at the start, changed on the Settings screen); Music and Audio read them. */
-export const playerSettings: Settings = { music: 10, sfx: 10, touch: 'auto', language: 'sk' };
+export const playerSettings: Settings = { music: 10, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal' };

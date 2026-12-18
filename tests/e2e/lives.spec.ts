@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { AUDIO, GAME_OVER, LIVES, TILE } from '../../src/config/constants';
+import { AUDIO, GAME_OVER, LIVES, SETTINGS, TILE, TITLE } from '../../src/config/constants';
 
 // Landmark in src/levels/level1.json: the first pit, cols 50-53 (before the first checkpoint, so a death
 // there always respawns at the spawn).
@@ -67,4 +67,79 @@ test('Esc on the "game over" screen goes back to the title', async ({ page }) =>
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => window.__game!.getState().scene === 'Title');
     expect((await state(page)).music.playing).toBe(true);     // the title starts the music again
+});
+
+// ── Difficulty (2026-12-18): Settings decides the lives of a new game and of a retry after the game was over ──────────
+
+/** Saves `difficulty` with the settings and starts level 1 again (Preload reads the settings on every load). */
+async function startWith (page: Page, difficulty: string)
+{
+    await page.evaluate(([k, d]) => localStorage.setItem(k, JSON.stringify({ difficulty: d })), [SETTINGS.STORAGE_KEY, difficulty]);
+    await page.goto('/?play');
+    await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
+}
+
+/** On the "game over" screen: Enter once it takes keys, then the level again. */
+async function retry (page: Page)
+{
+    await wait(page, GAME_OVER.INPUT_DELAY_MS);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.__game!.getState().scene === 'Game' && window.__game!.getState().player?.onGround === true);
+}
+
+test('easy gives 5 lives, normal 3, hard 1 on a new game; the HUD shows them', async ({ page }) => {
+    for (const d of ['easy', 'normal', 'hard'] as const) {
+        await startWith(page, d);
+        const s = await state(page);
+        expect(s.settings.difficulty).toBe(d);
+        expect(s.lives).toBe(LIVES.BY_DIFFICULTY[d]);
+        expect(s.hud!.livesShown).toBe(LIVES.BY_DIFFICULTY[d]);
+    }
+});
+
+test('on hard one death is game over, and the retry gives one life again; on easy five deaths, then five lives', async ({ page }) => {
+    test.setTimeout(120_000);
+    await startWith(page, 'hard');
+    await dieOnce(page);
+    expect((await state(page)).scene).toBe('GameOver');
+    await retry(page);
+    expect((await state(page)).lives).toBe(1);
+
+    await startWith(page, 'easy');
+    for (let i = 0; i < 4; i++) await dieOnce(page);
+    expect(await state(page)).toMatchObject({ scene: 'Game', lives: 1 });
+    await dieOnce(page);
+    expect((await state(page)).scene).toBe('GameOver');
+    await retry(page);
+    expect((await state(page)).lives).toBe(5);
+});
+
+test('a difficulty changed in the pause keeps this run\'s lives; the retry after game over gets the new ones', async ({ page }) => {
+    test.setTimeout(90_000);
+    const key = async (k: string) => { await page.keyboard.press(k); await wait(page, 60); };
+    await dieOnce(page);                                            // normal: 2 left
+    await key('Escape');
+    await page.waitForFunction(() => window.__game!.getState().pause?.screen === 'menu');
+    for (const k of ['ArrowDown', 'ArrowDown', 'Enter']) await key(k);        // Settings
+    for (let i = 0; i < 4; i++) await key('ArrowDown');
+    let s = await state(page);
+    expect(s.pause!.settingsRow).toBe('difficulty');
+    const shown = await page.evaluate(() => window.__game!.texts().filter(t => t.scene === 'Pause').map(t => t.text));
+    expect(shown).toContain(TITLE.TEXT.DIFFICULTY_NOTE);                      // says when it counts (shown only on this row)
+    await key('ArrowLeft');                                                    // normal → easy
+    s = await state(page);
+    expect(s.settings.difficulty).toBe('easy');
+    expect(s.pause!.screenLines).toContain(`<  ${TITLE.TEXT.DIFFICULTIES.easy}  >`);
+    await key('Escape');
+    await key('Escape');
+    await page.waitForFunction(() => !window.__game!.getState().paused);
+    s = await state(page);
+    expect(s).toMatchObject({ lives: 2, deaths: 1 });
+    expect(s.hud!.livesShown).toBe(2);
+
+    await dieOnce(page);
+    await dieOnce(page);
+    expect((await state(page)).scene).toBe('GameOver');
+    await retry(page);
+    expect((await state(page)).lives).toBe(LIVES.BY_DIFFICULTY.easy);
 });

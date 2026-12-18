@@ -1,5 +1,5 @@
 import Phaser, { Scene } from 'phaser';
-import { ASSETS, CHASE, FEATHERS, featherKind, CUTSCENE, CUTSCENES, DIALOGUE, GAME, LEVELS, POWER, PROGRESS, STORY, TITLE, levelDef, levelNumber, type ChaseLevelDef } from '../config/constants';
+import { ASSETS, CHASE, FEATHERS, featherKind, CUTSCENE, CUTSCENES, DIALOGUE, GAME, LEVELS, MEOW, POWER, PROGRESS, STORY, TITLE, levelDef, levelNumber, type ChaseLevelDef } from '../config/constants';
 import { EV, events } from '../core/events';
 import { BearChase } from '../core/bear';
 import { ChaseFinale, hopDistance } from '../core/finale';
@@ -9,6 +9,8 @@ import { chuteEnd, floorAt, headroomAt, inChute, rockFall, rocksOf, speedAt, tra
 import { aheadAtRow, camDistFor, chaseObstacle, featherReach, chaseProject, fallTimeS, fogKeep, hits, lastCheckpoint, mix, moonLight, overCrack, runProgress, shade,
     stalactiteTrigger, under, wallCrystal, type CatBox, type ChaseRoute, type ChaseThing, type ChaseView, type TripKind } from '../core/chase';
 import { StalactiteLife } from '../core/stalactite';
+import { Cooldown } from '../core/meow';
+import { RootBats, batsOnRoot, meowReachesBats } from '../core/rootBats';
 import { browserStore, unlockLevel } from '../core/progress';
 import { Hop, hash01, keepOnRiver, pixelScale, steer } from '../core/river';
 import { state, type LevelEntry } from '../core/state';
@@ -114,6 +116,13 @@ export class Chase extends Scene
     readonly collected = new Map<number, number>();
     /** Route indices of the pebbles and roots the cat has tripped on this life (one stumble each). */
     readonly tripped = new Set<number>();
+    /** The meow (X, 2026-12-18): it sends the bats off a root; the time left of its wave drawn ahead of the cat. */
+    readonly meowCooldown = new Cooldown(MEOW.COOLDOWN_MS);
+    meowFxMs = 0;
+    /** The bats sitting on roots by route index, and where each sits across (they sit there again when the cat comes back). */
+    readonly rootBats = new Map<number, RootBats>();
+    readonly batSeats = new Map<number, number[]>();
+    private meowGfx: Phaser.GameObjects.Graphics;
     /** The stalactites by route index (they hang again whenever the cat comes back). */
     readonly drops = new Map<number, StalactiteLife>();
     /** How far a stalactite's tip falls (from the ceiling to the floor), and how far ahead of the cat it starts shaking. */
@@ -184,6 +193,8 @@ export class Chase extends Scene
         this.thingArt = [];
         this.denBats = [];
         this.caveMs = 0;
+        this.meowCooldown.reset();
+        this.meowFxMs = 0;
         this.setThings(this.route.things);
     }
 
@@ -193,6 +204,13 @@ export class Chase extends Scene
         this.route = { ...this.route, things: [...things] };
         this.drops.clear();
         this.route.things.forEach((t, i) => { if (t.type === 'stalactite') this.drops.set(i, new StalactiteLife(CHASE.STALACTITE, this.dropPx)); });
+        this.rootBats.clear();
+        this.batSeats.clear();
+        this.route.things.forEach((t, i) => {
+            if (t.type !== 'root' || !t.bats) return;
+            this.rootBats.set(i, new RootBats(CHASE.ROOT_BATS));
+            this.batSeats.set(i, batsOnRoot(t.width, CHASE.ROOT_BATS.EVERY_PX, i));
+        });
         this.collected.clear();
         if (this.created) this.countFeathers();
         this.freshLife();
@@ -212,6 +230,7 @@ export class Chase extends Scene
     {
         this.tripped.clear();
         for (const d of this.drops.values()) d.reset();
+        for (const b of this.rootBats.values()) b.reset();
         this.caveBats.clear();
         this.flocks = [];
         this.flockSlot = Math.floor(this.cat.z / CHASE.CAVE.FLOCK.EVERY);
@@ -283,6 +302,7 @@ export class Chase extends Scene
         const K = CHASE.CAVE;
         this.decor = Array.from({ length: K.DECOR.POOL }, () => this.add.image(0, 0, A.STALAGMITE.key).setVisible(false));
         this.batSprites = Array.from({ length: K.BATS.POOL }, () => this.add.sprite(0, 0, A.BAT.key, A.BAT.frames.hang).setVisible(false));
+        this.meowGfx = this.add.graphics().setDepth(K.VIGNETTE.DEPTH - 1);
         this.rockImages = Array.from({ length: CHASE.DESCENT.ROCKS.POOL }, () => this.add.image(0, 0, A.ROCK.key).setOrigin(0.5, 1).setVisible(false));
         this.vignette = this.add.image(0, 0, this.vignetteTexture()).setOrigin(0, 0).setScrollFactor(0).setDepth(K.VIGNETTE.DEPTH);
         this.buildThingArt();
@@ -358,6 +378,8 @@ export class Chase extends Scene
         }
         this.invulnerableMs = Math.max(0, this.invulnerableMs - delta);
         const fin = this.finale, ending = fin.ending(this.cat.z), sliding = this.sliding;
+        this.meowCooldown.update(delta);
+        if (input.meowPressed && !ending && this.meowCooldown.trigger()) this.meow();
         const dir = fin.phase === 'escape' || fin.phase === 'done' ? 0 : (input.right ? 1 : 0) - (input.left ? 1 : 0);
         const vx = steer(this.cat.vx, dir, dt, CHASE.STEER);
         const kept = keepOnRiver(this.cat.x + vx * dt, vx, CHASE.WIDTH, CHASE.CAT.WIDTH);
@@ -396,6 +418,8 @@ export class Chase extends Scene
         this.pickFeathers(delta);
         this.updateBats(delta, true);
         this.hearDrops(delta);
+        this.meowFxMs = Math.max(0, this.meowFxMs - delta);
+        for (const b of this.rootBats.values()) b.update(delta);
         this.draw();
         if (end.done) this.completeLevel();
     }
@@ -664,14 +688,34 @@ export class Chase extends Scene
                 const low = (drop.phase === 'falling' && tip <= head) || phase === 'shattered';
                 if (low && under(box, t.x, t.z, S.SIZE)) this.hurt('stalactite');
             } else {
-                const o = chaseObstacle(t, CHASE.OBSTACLE);
+                const o = chaseObstacle(t, CHASE.OBSTACLE), bats = this.rootBats.get(i);
+                if (o && bats?.blocks) o.height = CHASE.ROOT_BATS.BLOCK_HEIGHT;     // sitting on it: too tall to jump
                 if (!o || !hits(box, o)) continue;
                 if (t.type === 'boulder') this.hurt('boulder');
                 else if ((t.type === 'pebbles' || t.type === 'root') && !this.tripped.has(i)) {
                     this.tripped.add(i);
-                    this.stumble(t.type);
+                    const startled = bats?.scare() ?? false;
+                    if (startled) events.emit(EV.CAVE_BATS, { x: t.x, z: t.z, count: this.batSeats.get(i)!.length });
+                    this.stumble(startled ? 'bats' : t.type);
                 }
             }
+        }
+    }
+
+    /**
+     * Meow (X, 2026-12-18): the bats on every root within reach ahead fly off (the bear is not afraid). The HUD's meow bar
+     * refills as in the platformer levels.
+     */
+    private meow (): void
+    {
+        const R = CHASE.ROOT_BATS;
+        this.meowFxMs = R.MEOW_WAVE.MS;
+        events.emit(EV.PLAYER_MEOW, { x: this.cat.x, y: this.cat.z, dir: 1, range: R.REACH_PX, halfHeight: 0, behind: R.BEHIND_PX, cooldownMs: MEOW.COOLDOWN_MS });
+        for (const [i, bats] of this.rootBats) {
+            const t = this.route.things[i];
+            if (t.type !== 'root') continue;
+            if (!meowReachesBats(this.cat.z, t.z, R.REACH_PX, R.BEHIND_PX) || !bats.scare()) continue;
+            events.emit(EV.CAVE_BATS, { x: t.x, z: t.z, count: this.batSeats.get(i)!.length });
         }
     }
 
@@ -794,11 +838,16 @@ export class Chase extends Scene
     {
         for (const list of this.thingArt) for (const o of list) o.destroy();
         const A = CHASE.ART;
-        this.thingArt = this.route.things.map(t => {
+        this.thingArt = this.route.things.map((t, i) => {
             switch (t.type) {
                 case 'boulder': return [this.add.image(0, 0, A.BOULDER.key).setOrigin(0.5, 1)];
                 case 'pebbles': return [this.add.tileSprite(0, 0, t.width, this.textures.get(A.PEBBLES.key).getSourceImage().height, A.PEBBLES.key).setOrigin(0.5, 1)];
-                case 'root': return [this.add.tileSprite(0, 0, t.width, this.textures.get(A.ROOT.key).getSourceImage().height, A.ROOT.key).setOrigin(0.5, 1)];
+                case 'root': {
+                    // The root, then the bats sitting on it (if any).
+                    const key = A.ROOT[t.look ?? 'arches'].key, seats = this.batSeats.get(i) ?? [];
+                    return [this.add.tileSprite(0, 0, t.width, this.textures.get(key).getSourceImage().height, key).setOrigin(0.5, 1),
+                        ...seats.map(() => this.add.sprite(0, 0, A.BAT.key, A.BAT.frames.perch[0]).setOrigin(0.5, 1))];
+                }
                 case 'stalactite': return [this.add.image(0, 0, ASSETS.STALACTITE.key).setOrigin(0.5, 0)];
                 case 'yarn': return [this.add.image(0, 0, ASSETS.YARN.key).setOrigin(0.5, 1)];
                 case 'feather': { const k = FEATHERS[featherKind(t.value)]; return [this.add.sprite(0, 0, k.key, 0).setOrigin(0.5, 1).play(k.anim)]; }
@@ -1005,8 +1054,12 @@ export class Chase extends Scene
                 case 'boulder':
                     if (this.place(art[0], t.x, t.z, 0)) ellipseAt(t.x, t.z, O.BOULDER.WIDTH, L.SHADOW, L.SHADOW_ALPHA);
                     break;
-                case 'pebbles': case 'root':
+                case 'pebbles':
                     this.place(art[0], t.x, t.z, 0);
+                    break;
+                case 'root':
+                    this.place(art[0], t.x, t.z, 0);
+                    this.drawRootBats(i, t.x, t.z, art);
                     break;
                 case 'yarn':
                     if (this.taken.has(i)) art[0].setVisible(false);
@@ -1040,7 +1093,7 @@ export class Chase extends Scene
         const bearX = den ? 0 : this.bearX;
         this.bearSprite.setFrame(den === 'sleep' ? BF.sleep : den === 'awake' ? BF.awake : den === 'roar' || atEdge || this.roarMs > 0 || this.bear.lunging || caught ? BF.roar
             : inChute(bearZ, this.route.descent, CHASE.DESCENT) ? BF.slide : BF.run[alt(Math.floor(Math.max(bearZ, 0) / A.BEAR.STEP_PX))]);
-        if (this.place(this.bearSprite, bearX, bearZ, 0)) ellipseAt(bearX, bearZ, L.BEAR_SHADOW_PX, L.SHADOW, L.SHADOW_ALPHA);
+        if (this.place(this.bearSprite, bearX, bearZ, 0, A.BEAR.DRAW_SCALE)) ellipseAt(bearX, bearZ, L.BEAR_SHADOW_PX, L.SHADOW, L.SHADOW_ALPHA);
         const sb = this.bearSprite, Z = CHASE.DEN.ZZZ;
         this.snore.update(this.game.loop.delta, den === 'sleep' && sb.visible
             ? { x: sb.x + sb.displayWidth * Z.DX, y: sb.y - sb.displayHeight * Z.UP, flip: false } : null);
@@ -1057,6 +1110,7 @@ export class Chase extends Scene
             if (hurt) this.catSprite.setTint(L.HURT_TINT);
             if (this.cat.z < this.finale.end || this.cat.z > this.finale.chasmTo) ellipseAt(this.cat.x, this.cat.z, C.WIDTH * grow, L.SHADOW, L.SHADOW_ALPHA);   // no shadow over the chasm
         }
+        this.drawMeow();
     }
 
     /**
@@ -1156,6 +1210,36 @@ export class Chase extends Scene
         }
         for (let k = n; k < this.rockImages.length; k++) this.rockImages[k].setVisible(false);
         this.rocksShown = n;
+    }
+
+    /** The bats on a root: sitting on it (blinking now and then), flying off back over the cat once scared, then gone. */
+    private drawRootBats (i: number, x: number, z: number, art: Art[]): void
+    {
+        const bats = this.rootBats.get(i), seats = this.batSeats.get(i);
+        if (!bats || !seats) return;
+        const R = CHASE.ROOT_BATS, F = CHASE.ART.BAT.frames;
+        seats.forEach((dx, j) => {
+            const o = art[1 + j] as Phaser.GameObjects.Sprite, fly = bats.flight(j, seats.length, i);
+            if (bats.phase === 'gone' || (bats.phase === 'flying' && !fly)) { o.setVisible(false); return; }
+            const blink = (this.caveMs + hash01(i, j, 95) * R.PERCH_BLINK_MS) % R.PERCH_BLINK_MS < R.BLINK_MS ? 1 : 0;
+            const sitting = !fly || (fly.dz === 0 && fly.dh === 0);
+            o.setFrame(sitting ? F.perch[blink] : F.fly[fly.wing]);
+            if (this.place(o, x + dx + (fly?.dx ?? 0), z + (fly?.dz ?? 0), R.SEAT_PX + (fly?.dh ?? 0), CHASE.CAVE.BATS.DRAW_SCALE)) o.setDepth(o.depth + 0.5);
+        });
+    }
+
+    /** The meow: arcs rolling out ahead of the cat's head toward the eye (down the screen), fading. */
+    private drawMeow (): void
+    {
+        const g = this.meowGfx.clear();
+        const o = this.catSprite;
+        if (this.meowFxMs <= 0 || !o.visible) return;
+        const W = CHASE.ROOT_BATS.MEOW_WAVE, t = 1 - this.meowFxMs / W.MS, cx = o.x, cy = o.y - o.displayHeight * 0.6;
+        for (let k = 0; k < W.ARCS; k++) {
+            const r = W.RADIUS_PX + k * W.SPACING_PX + t * 18;
+            g.lineStyle(MEOW.WAVE.LINE, MEOW.WAVE.COLOR, (1 - t) * (1 - k * 0.25)).beginPath()
+                .arc(cx, cy, r, Phaser.Math.DegToRad(90 - MEOW.WAVE.ANGLE_DEG), Phaser.Math.DegToRad(90 + MEOW.WAVE.ANGLE_DEG)).strokePath();
+        }
     }
 
     /** The bats: hanging ones by their feet under the ceiling, flying ones beating their wings, the flocks. */

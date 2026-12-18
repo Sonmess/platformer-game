@@ -1,9 +1,11 @@
 import { COIN, LIVES } from '../config/constants';
+import { easierOf, playerSettings, type Difficulty } from './settings';
 
 /**
  * How a level is entered: a new run (title, final screen), the next level after a finished one (lives and points carry
  * over), the same level again from its results (as it was when the level started), or again after the game was over
- * (3 lives, the points of the earlier levels kept).
+ * (the points of the earlier levels kept). A new run and a retry get the lives of the difficulty in Settings
+ * (`LIVES.BY_DIFFICULTY`: 5 / 3 / 1).
  */
 export type LevelEntry = 'new' | 'next' | 'replay' | 'retry';
 
@@ -35,6 +37,8 @@ export const state = {
     runTimeMs: 0,
     /** Respawn point at the player's feet. */
     checkpoint: { x: 0, y: 0 },
+    /** The easiest difficulty this run has been given lives by (a new run, a retry); the ending names it. */
+    difficulty: 'normal' as Difficulty,
     /** Lives and run points as the current level started (a replay goes back to them). */
     levelStart: { lives: LIVES.START as number, runPoints: 0, runTimeMs: 0 },
 
@@ -50,12 +54,16 @@ export const state = {
         return this.runTimeMs + this.timeMs;
     },
 
-    /** Called before a level starts: what carries over depends on how it is entered. */
-    enter (how: LevelEntry): void
+    /**
+     * Called before a level starts: what carries over depends on how it is entered. A new run and a retry start with
+     * the lives of `difficulty` (the one in Settings, read now: a change in the pause counts from the next of these).
+     */
+    enter (how: LevelEntry, difficulty: Difficulty = playerSettings.difficulty): void
     {
         switch (how) {
         case 'new':
-            this.lives = LIVES.START;
+            this.lives = LIVES.BY_DIFFICULTY[difficulty];
+            this.difficulty = difficulty;
             this.runPoints = 0;
             this.runTimeMs = 0;
             break;
@@ -69,7 +77,8 @@ export const state = {
             this.runTimeMs = this.levelStart.runTimeMs;
             break;
         case 'retry':
-            this.lives = LIVES.START;
+            this.lives = LIVES.BY_DIFFICULTY[difficulty];
+            this.difficulty = easierOf(this.difficulty, difficulty);
             this.runPoints = this.levelStart.runPoints;
             this.runTimeMs = this.levelStart.runTimeMs;
             break;

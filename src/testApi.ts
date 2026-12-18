@@ -31,6 +31,7 @@ import { slopeAt, surfaceAt } from './core/slope';
 import type { MeowWave } from './core/meow';
 import { virtualKeys, type VirtualKey } from './systems/Input';
 import { audioLoad } from './systems/audioTrim';
+import type { LogoState } from './systems/Logo';
 import { devOverlay, type DevOverlayState } from './scenes/DevOverlay';
 
 // Dev-only contract between the game and automated checks (see references/qa.md).
@@ -99,7 +100,8 @@ export interface GameState {
     yarnsLeft: number;
     /** `livesShown`: cat heads in the top-right corner (one per life). */
     /** `shown`: not faded out (it steps aside during a little scene in the level). */
-    hud: { coinsText: string; meowReady: boolean; meowShown: boolean; livesShown: number; bossShown: number; shown: boolean } | null;
+    /** `meowLabel`: the meow's label as shown (re-texted by a language switch in the pause, 2026-12-18). */
+    hud: { coinsText: string; meowReady: boolean; meowShown: boolean; meowLabel: string; livesShown: number; bossShown: number; shown: boolean } | null;
     /** Meow: cooldown left (ms), how many meows this page has seen, and the last one's reach. */
     meow: { cooldownMs: number; count: number; last: MeowWave | null };
     /** Claw (C): cooldown left (ms), how many swipes this page has seen, and the last one's reach. */
@@ -205,16 +207,18 @@ export interface GameState {
         /** The background (M8): the level shown, the next one, and how far it has faded in (0..1). */
         backdrop: { level: number; next: number; t: number };
         /** The logo (2026-12-15): its texture (logo-sk / logo-en), the box round the letters, the cat and the bird on them
-         *  (game px), shown (only with the main menu), and the cat's and the bird's poses now. */
-        logo: { key: string; x: number; y: number; width: number; height: number; visible: boolean; cat: string; bird: string } } | null;
+         *  (game px; the bird wherever it flies), shown (only with the main menu), the cat's and the bird's poses now, and the
+         *  bird's flight (2026-12-18: the first title has it fly in, `birdPhase` away → arriving → perched). */
+        logo: LogoState } | null;
     /** Touch controls (M9): shown now (a touch screen, a level playing), and the keys the fingers hold. */
-    touch: { visible: boolean; held: string[]; mode: string };
+    /** `skipText`: the "Preskočiť" button's label (re-texted on `language:change`). */
+    touch: { visible: boolean; held: string[]; mode: string; skipText: string };
     /** Everything that can be tapped now (M9), by scene and name: its centre in game pixels. */
     taps: Record<string, Record<string, { x: number; y: number }>>;
     /** Sideways only (M9): upright with the touch controls on (the "turn the phone" overlay shows), full screen asked. */
     orientation: { portrait: boolean; fullscreenRequests: number };
-    /** The player's settings (M8): music and sound volume in steps (0..SETTINGS.STEPS), touch controls (M9), language (M10). */
-    settings: { music: number; sfx: number; touch: string; language: string };
+    /** The player's settings (M8): music and sound volume in steps (0..SETTINGS.STEPS), touch controls (M9), language (M10), difficulty (2026-12-18). */
+    settings: { music: number; sfx: number; touch: string; language: string; difficulty: string };
     /**
      * The level-tuning overlay (dev tools, 2026-12-09; G or `?grid`): shown or not; where the cat is (`label` "L1-C · st.
      * 152 · r. 12", the section letter, column and row of its feet; on the river / in the tunnel `along` = z, no column);
@@ -266,8 +270,9 @@ export interface GameState {
     /** Glowing mushrooms (M14 step 5), level order; `strength` 0..1. `checkpointGlow`: per checkpoint, its mushrooms glow. */
     glows: { x: number; y: number; phase: string; strength: number }[];
     checkpointGlow: boolean[];
-    /** "Mačka je doma!" (the Ending scene) while shown: the journey's summary lines, and whether the credits replaced it. */
-    ending: { lines: string[]; credits: boolean } | null;
+    /** "Mačka je doma!" (the Ending scene) while shown: the journey's summary lines, and whether the credits replaced it;
+     *  the logo over the credits (2026-12-18; `visible` once it fades in, the bird flying onto it as on the title). */
+    ending: { lines: string[]; credits: boolean; logo: LogoState } | null;
     /**
      * The story scene between levels (M12) while shown: its id, sentences, the one shown (`line`) and how many letters of
      * it (`shown`, of the wrapped text), whether it is fully typed, and whether the scene is over (`done`, `skipped` = by Esc).
@@ -301,7 +306,7 @@ export interface GameState {
         /** Obstacles (step 4): what stopped the run now (null = running); the route's things with each stalactite's phase and
          *  whether the cat tripped on it this life; how far ahead of the cat a stalactite starts shaking. */
         hurt: 'bear' | 'boulder' | 'stalactite' | 'crack' | null;
-        things: (ChaseThing & { phase?: string; tripped?: boolean; collected?: boolean })[]; dropTrigger: number;
+        things: (ChaseThing & { phase?: string; tripped?: boolean; collected?: boolean; batsPhase?: 'perched' | 'flying' | 'gone' })[]; dropTrigger: number;
         /** Deeper and faster (step 12): the speed now (px/s), the floor's height under the cat and the one the eye looks
          *  from; the route's chute (slide → chuteEnd) and cave-in, whether the cat slides now / is past the cave-in, the
          *  cave-in's rocks (all, falling or raising dust now, sprites shown), the bear roaring at the cave-in. */
@@ -309,7 +314,7 @@ export interface GameState {
         descent: { slide: number; collapse: number; chuteEnd: number; sliding: boolean; collapsed: boolean; rocks: number; falling: number; rocksShown: number; roaring: boolean } | null;
         /** The look (step 5): the cat's and the bear's frames (CHASE.ART.*.frames), whether shown, the cat's scale; whether each
          *  route thing's sprite is shown (and its frame: a checkpoint's crystal lit); wall crystals drawn; how much moonlight (0..1 of the run's end stretch). */
-        art: { catFrame: number; catVisible: boolean; catScale: number; bearFrame: number; bearVisible: boolean; things: { visible: boolean; frame: number }[]; crystals: number; moon: number };
+        art: { catFrame: number; catVisible: boolean; catScale: number; bearFrame: number; bearVisible: boolean; bearScale: number; things: { visible: boolean; frame: number; key: string }[]; crystals: number; moon: number };
         /** The living cave (step 9): the decoration drawn this frame (its kinds), puddles and drops of water drawn, bat
          *  sprites shown; the hanging bats near the cat and the den's (phase, where), the flocks flying by; the vignette. */
         cave: { decor: string[]; puddles: number; drops: number; batsShown: number;
@@ -505,8 +510,8 @@ export function installTestApi (game: Phaser.Game): void
                 totalPoints: state.totalPoints,
                 coinsLeft: g?.coins.countActive() ?? (r ? r.route.things.filter((t, i) => t.type === 'feather' && !r.collected.has(i)).length : 0),
                 yarnsLeft: g?.yarns.countActive() ?? (r ? r.route.things.filter((t, i) => t.type === 'yarn' && !r.collected.has(i)).length : 0),
-                hud: hud?.sys.isActive() || hud?.sys.isPaused() ? { coinsText: hud.coinsLabel, meowReady: hud.meowReady, meowShown: hud.meowShown, livesShown: hud.livesShown, bossShown: hud.bossShown, shown: hud.shownNow } : null,
-                meow: { cooldownMs: p?.meowCooldown.remainingMs ?? r?.meowCooldown.remainingMs ?? 0, count: meowLog.count, last: meowLog.last },
+                hud: hud?.sys.isActive() || hud?.sys.isPaused() ? { coinsText: hud.coinsLabel, meowReady: hud.meowReady, meowShown: hud.meowShown, meowLabel: hud.meowLabelText, livesShown: hud.livesShown, bossShown: hud.bossShown, shown: hud.shownNow } : null,
+                meow: { cooldownMs: p?.meowCooldown.remainingMs ?? r?.meowCooldown.remainingMs ?? c?.meowCooldown.remainingMs ?? 0, count: meowLog.count, last: meowLog.last },
                 claw: { cooldownMs: p?.clawCooldown.remainingMs ?? 0, count: clawLog.count, last: clawLog.last },
                 checkpoint: { ...state.checkpoint },
                 enemies: g?.enemies.map(e => ({ kind: e.kind, x: e.x, y: e.y, dir: e.dir, scared: e.scared, scaredMs: e.scaredMs, harmful: e.harmful, anim: e.sprite.texture.key, gone: e.gone, spriteAlpha: e.sprite.alpha, phase: e instanceof Snake || e instanceof Bat || e instanceof Toad || e instanceof Spider ? e.phase : null, cloud: e instanceof Snake ? e.cloud : null })) ?? [],
@@ -561,7 +566,7 @@ export function installTestApi (game: Phaser.Game): void
                     settings: { row: title.menu.settings.item, asking: title.menu.settings.asking, yes: title.menu.settings.yes }, backdrop: { ...title.backdrop }, logo: title.logoState } : null,
                 settings: { ...playerSettings },
                 devOverlay: { ...devOverlay, cursor: devOverlay.cursor && { ...devOverlay.cursor } },
-                touch: { visible: touch?.visible ?? false, held: touch?.held ?? [], mode: touch?.mode ?? 'level' },
+                touch: { visible: touch?.visible ?? false, held: touch?.held ?? [], mode: touch?.mode ?? 'level', skipText: touch?.skipText ?? '' },
                 taps: shownTapTargets(),
                 orientation: { portrait: isPortrait(), fullscreenRequests: fullscreenRequests() },
                 results: results?.sys.isActive() ? [...results.lines] : null,
@@ -594,7 +599,7 @@ export function installTestApi (game: Phaser.Game): void
                 hilltopOwl: g?.hilltopOwl ? { phase: g.hilltopOwl.logic.phase, x: g.hilltopOwl.logic.x, y: g.hilltopOwl.logic.y, frame: g.hilltopOwl.frame, facing: g.hilltopOwl.facing, visible: g.hilltopOwl.sprite.visible } : null,
                 caveSnore: g?.tunnelSnore ? { count: g.tunnelSnore.count, last: g.tunnelSnore.last } : null,
                 smoke: g?.smoke ? { on: g.smoke.on, particles: g.smoke.emitter.getAliveParticleCount(), depth: g.smoke.emitter.depth, scrollFactorX: g.smoke.emitter.scrollFactorX } : null,
-                ending: ending?.sys.isActive() ? { lines: [...ending.lines], credits: ending.creditsShown } : null,
+                ending: ending?.sys.isActive() ? { lines: [...ending.lines], credits: ending.creditsShown, logo: ending.logoState } : null,
                 story: story?.sys.isActive() ? story.info : null,
                 totalTimeMs: state.totalTimeMs,
                 listeners: Object.fromEntries(Object.values(EV).map(e => [e, events.listenerCount(e)])),
@@ -607,9 +612,10 @@ export function installTestApi (game: Phaser.Game): void
                         rocks: c.rocks.length, falling: c.rockMs.size, rocksShown: c.rocksShown, roaring: c.roarMs > 0 } : null,
                     things: c.route.things.map((t, i) => ({ ...t, ...(c.drops.has(i) ? { phase: c.drops.get(i)!.phase } : {}),
                         ...(t.type === 'pebbles' || t.type === 'root' ? { tripped: c.tripped.has(i) } : {}),
+                        ...(c.rootBats.has(i) ? { batsPhase: c.rootBats.get(i)!.phase } : {}),
                         ...(t.type === 'feather' ? { collected: c.collected.has(i) } : {}) })),
                     art: { catFrame: Number(c.catSprite.frame.name), catVisible: c.catSprite.visible, catScale: c.catSprite.scaleX, bearFrame: Number(c.bearSprite.frame.name),
-                        bearVisible: c.bearSprite.visible, things: c.thingArt.map(a => ({ visible: a.some(o => o.visible), frame: Number(a[0]?.frame.name) || 0 })), crystals: c.crystalsShown, moon: moonLight(c.progress, CHASE.LOOK.MOON.FROM) },
+                        bearVisible: c.bearSprite.visible, bearScale: c.bearSprite.scaleX, things: c.thingArt.map(a => ({ visible: a.some(o => o.visible), frame: Number(a[0]?.frame.name) || 0, key: a[0]?.texture.key ?? '' })), crystals: c.crystalsShown, moon: moonLight(c.progress, CHASE.LOOK.MOON.FROM) },
                     cave: { decor: [...c.caveShown.decor], puddles: c.caveShown.puddles, drops: c.caveShown.drops, batsShown: c.caveShown.bats,
                         bats: [...c.caveBats.values()].map(b => ({ x: b.x, z: b.z, h: b.h, phase: b.phase })),
                         denBats: c.denBats.map(b => ({ x: b.x, z: b.z, h: b.h, phase: b.phase })),

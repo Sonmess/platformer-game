@@ -14,14 +14,17 @@ export type ChaseThing =
     | { type: 'yarn'; x: number; z: number }
     | { type: 'boulder'; x: number; z: number }
     | { type: 'pebbles'; x: number; z: number; width: number }
-    | { type: 'root'; x: number; z: number; width: number }
+    | { type: 'root'; x: number; z: number; width: number; look?: RootLook; bats?: boolean }   // bats: sitting on it (rootBats.ts)
     | { type: 'crack'; z: number }
     | { type: 'stalactite'; x: number; z: number }
     // A feather (M13 step 11): `value` 1 / 5 / 10 as in every level; `h` = how high it floats (high ones need a jump).
     | { type: 'feather'; x: number; z: number; value: number; h?: number };
 
+/** How a root looks (CHASE.ART.ROOT; 2026-12-18): gnarled arches out of the floor, or a mossy root with glowing mushrooms. */
+export type RootLook = 'arches' | 'moss';
+
 /** The obstacle kinds the cat trips on. */
-export type TripKind = 'pebbles' | 'root';
+export type TripKind = 'pebbles' | 'root' | 'bats';
 
 /** A run's route (src/levels/<route>.json): how long the tunnel is and what lies in it, by distance. */
 export interface ChaseRoute

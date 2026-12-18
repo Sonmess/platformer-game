@@ -98,10 +98,21 @@ test('"Mačka je doma!" sums up the journey, then shows the credits; Enter = the
     expect(Number(fish.split('/')[1])).toBeGreaterThanOrEqual(3);     // the cave, the dusk forest, the dawn
     expect(lives).toBe('Životy: 3');
     expect(time).toMatch(/^Čas cesty: \d+:\d\d\.\d$/);
+    expect(s.ending!.lines[4]).toBe('Obtiažnosť: normálna');          // the easiest the run was played on (2026-12-18)
     expect(s.music.track).toBe(AUDIO.ENDING_MUSIC.key);                       // its own, warm and relieved
 
+    expect(s.ending!.logo).toMatchObject({ key: 'logo-sk', visible: false, birdPhase: 'away' });   // no logo over the summary
+
+    // The credits: the logo fades in over them, the bird flies onto it and the two come alive (2026-12-18).
     await page.evaluate(d => window.__game!.wait(d), ENDING.SUMMARY_MS);
     expect((await state(page)).ending!.credits).toBe(true);
+    await page.waitForFunction(() => window.__game!.getState().ending?.logo.birdPhase === 'arriving');
+    await page.waitForFunction(() => window.__game!.getState().ending?.logo.birdPhase === 'perched');
+    const logo = (await state(page)).ending!.logo;
+    expect(logo).toMatchObject({ visible: true, bird: 'sit' });
+    expect(Math.abs(logo.x + logo.width / 2 - ENDING.COLUMN_X)).toBeLessThan(logo.width / 4);   // over the credits' column
+    expect(logo.y).toBeGreaterThanOrEqual(0);
+    expect(logo.y + logo.height).toBeLessThanOrEqual(ENDING.CREDITS_Y);                          // the credits under it
 
     await page.evaluate(() => window.__game!.press(['confirm'], 100));
     await page.waitForFunction(() => window.__game!.getState().scene === 'Title');

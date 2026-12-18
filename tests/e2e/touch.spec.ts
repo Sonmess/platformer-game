@@ -28,7 +28,7 @@ test.describe('on a phone', () => {
     });
 
     test('the buttons show while a level is played; the cross runs the cat both ways', async ({ page }) => {
-        expect((await state(page)).touch).toEqual({ visible: true, held: [], mode: 'level' });
+        expect((await state(page)).touch).toMatchObject({ visible: true, held: [], mode: 'level' });
         const x0 = (await state(page)).player!.x;
         await fingers(page, cdp, [{ x: D.x + 28, y: D.y }], 'touchStart');
         await wait(page, 400);
@@ -167,14 +167,14 @@ test.describe('on a phone, on the boat (M9 step 2)', () => {
 test.describe('on a phone, on the bear\'s run (M13 step 2)', () => {
     test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
-    test('the cross moves the cat sideways, the jump button jumps; no meow, no claws, no up and down', async ({ page }) => {
+    test('the cross moves the cat sideways, the jump button jumps, the meow button meows (2026-12-18); no claws, no up and down', async ({ page }) => {
         const cdp = await page.context().newCDPSession(page);
         await page.goto('/?play=bear');
         await page.waitForFunction(() => window.__game?.getState().chase != null && window.__game!.getState().hud !== null);
         await wait(page, 200);
         let s = await state(page);
         expect(s.touch).toMatchObject({ visible: true, mode: 'run', held: [] });
-        expect(s.hud!.meowShown).toBe(false);
+        expect(s.hud!.meowShown).toBe(true);
         await fingers(page, cdp, [{ x: D.x - 28, y: D.y }], 'touchStart');
         await wait(page, 400);
         s = await state(page);
@@ -189,12 +189,13 @@ test.describe('on a phone, on the bear\'s run (M13 step 2)', () => {
         await page.waitForFunction(() => window.__game!.getState().chase!.airborne);
         await fingers(page, cdp, [], 'touchEnd');
 
-        for (const b of [B.meow, B.claw]) {                                    // where those buttons are elsewhere
-            await fingers(page, cdp, [{ x: b.x, y: b.y }], 'touchStart');
-            await wait(page, 80);
-            expect((await state(page)).touch.held).toEqual([]);
-            await fingers(page, cdp, [], 'touchEnd');
-        }
+        await fingers(page, cdp, [{ x: B.meow.x, y: B.meow.y }], 'touchStart');   // the bats on roots fly off from a meow
+        await page.waitForFunction(() => window.__game!.getState().meow.count === 1);
+        await fingers(page, cdp, [], 'touchEnd');
+        await fingers(page, cdp, [{ x: B.claw.x, y: B.claw.y }], 'touchStart');   // where the claw button is elsewhere
+        await wait(page, 80);
+        expect((await state(page)).touch.held).toEqual([]);
+        await fingers(page, cdp, [], 'touchEnd');
     });
 });
 
