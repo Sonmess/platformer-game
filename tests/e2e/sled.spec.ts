@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import { AUDIO, CROSSER, LEVEL, SLED, SLOPE, TILE, levelOf } from '../../src/config/constants';
-import { landmarks } from './landmarks';
+import { landmarks, SLED_ANIMAL_LEAD } from './landmarks';
 
 // M16 step 3 (ADR 0022): the sled ride. The cat sits on a sled from the start (src/core/sled.ts); ← brakes, → pushes,
 // the slopes pull it, it flies off edges and kickers and lands; the camera leads by its speed.
@@ -15,15 +15,19 @@ const ground = MAP.layers.find(l => l.name === LEVEL.GROUND_LAYER)!.data!;
 /** The row of a column's top tile (where the fork's upper path runs over the lower one: the upper's), null over a gap. */
 const topRow = (col: number) => { for (let r = 0; r < MAP.height; r++) if (ground[r * MAP.width + col]) return r; return null; };
 /** Columns of the map's pieces, read from the tiles (M16 step 11: the real map): the first kicker's gap (the first run of
- *  columns with no ground), the first long 1:2 slope (eight columns or more), the foot's flat. */
+ *  columns with no ground), the first long 1:2 slope (eight columns or more). */
 const gapCols = Array.from({ length: MAP.width }, (_, c) => c).filter(c => topRow(c) === null);
 const KICK_GAP = { from: gapCols[0], to: gapCols.find((c, i) => gapCols[i + 1] !== c + 1)! };
 const halfSlope = (col: number) => { const p = SLOPE.PROFILES[ground[topRow(col)! * MAP.width + col]]; return p !== undefined && p[1] - p[0] === TILE / 2; };
 const LONG_SLOPE = Array.from({ length: MAP.width }, (_, c) => c).find(c => Array.from({ length: 8 }, (_, i) => c + i).every(halfSlope))!;
-/** Seven columns into the foot's flat (the last flat before the goal, read from the tiles: the goal and the leaf pile by it
- *  may move, the specs' spots on the foot stay). */
-const FOOT_FLAT = Array.from({ length: Math.floor(L.GOAL.x / TILE) }, (_, c) => c).filter(c => topRow(c) !== topRow(c - 1)).at(-1)!;
-const FOOT = FOOT_FLAT + 7;
+/** Seven columns into the fifth checkpoint's flat (after a short 1:1 drop; read from the tiles and the checkpoint, so the
+ *  spot follows the map). Since 2026-12-19 the foot by the leaves is too short for the specs that coast and stop, and the
+ *  sixth checkpoint's flat has the yarn ball (a big cat would not lose a life). */
+const lastCp = Math.floor(L.CHECKPOINTS[4].x / TILE);
+let FLAT = lastCp;
+while (topRow(FLAT - 1) === topRow(lastCp)) FLAT--;
+const FOOT = FLAT + 7;
+
 
 let problems: string[] = [];
 test.beforeEach(({ page }) => {
@@ -42,11 +46,12 @@ async function riding (page: Page)
  * A small rider in the page (every frame): jumps when a rock, stump or log or a pit's edge is close ahead, holds ↓ while a branch is close
  * ahead or overhead; with `snow`, brakes (←) while a snow cap ahead is shaking, falling or lies on the track, and pushes
  * (→) while slower than a push goes; meows (X) at an animal on the track within most of its hearing (`meow` false: not).
- * Each can be left off. Runs until the level ends or the page goes.
+ * With `jump` it also jumps an animal running along the track (2026-12-19), timed by how fast they close in
+ * (`SLED_ANIMAL_LEAD`). Each can be left off. Runs until the level ends or the page goes.
  */
 async function rider (page: Page, opts: { jump: boolean; duck: boolean; snow?: boolean; meow?: boolean; pits?: boolean })
 {
-    await page.evaluate(({ jump, duck, snow, meow, pits, pushSpeed, hearPx }) => {
+    await page.evaluate(({ jump, duck, snow, meow, pits, pushSpeed, hearPx, lead }) => {
         const api = window.__game!;
         let ducking = false, braking = false, pushing = false;
         const tick = () => {
@@ -58,9 +63,14 @@ async function rider (page: Page, opts: { jump: boolean; duck: boolean; snow?: b
                 const near = (t: { x: number; width: number }, ahead: number) => t.x - front < ahead && t.x + t.width > back;
                 if (jump && sl.onGround && sl.things.some(t => ['rock', 'stump', 'log'].includes(t.kind) && t.x > front && near(t, v * 0.1 + 4))) api.press(['jump'], 50);
                 if (jump && pits && sl.onGround && api.surfaceAt(front + v * 0.12) === null) api.press(['jump'], 50);      // the edge of a pit
+                if (jump && sl.onGround && sl.crossers.some(c => {
+                    if (c.phase !== 'entering' && c.phase !== 'running') return false;
+                    const gap = c.x - c.width / 2 - front;
+                    return gap > 0 && gap < (sl.vx - c.vx) * lead[c.kind as 'hare'] + 4 && Math.abs(c.y - sl.y) < 48;
+                })) api.press(['jump'], 50);
                 const wantDuck = duck && sl.things.some(t => t.kind === 'branch' && near(t, v * 0.25 + 4));
                 if (wantDuck !== ducking) { if (wantDuck) api.hold(['down']); else api.release(['down']); ducking = wantDuck; }
-                if (meow && s.meow.cooldownMs === 0 && sl.crossers.some(c => ['entering', 'standing'].includes(c.phase) && c.x - front > 0 && c.x - front < hearPx)) api.press(['meow'], 50);
+                if (meow && s.meow.cooldownMs === 0 && sl.crossers.some(c => ['entering', 'running'].includes(c.phase) && c.x - front > 0 && c.x - front < hearPx)) api.press(['meow'], 50);
                 if (snow) {
                     const wantBrake = sl.snowCaps.some(c => c.x > back && c.x - front < 240 && ['shaking', 'falling', 'pile'].includes(c.phase));
                     // Held again every frame (another press of the same key, e.g. the test's push-off, lets it go when it ends).
@@ -74,7 +84,7 @@ async function rider (page: Page, opts: { jump: boolean; duck: boolean; snow?: b
             requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
-    }, { snow: false, meow: true, pits: true, ...opts, pushSpeed: SLED.PUSH_SPEED - 4, hearPx: CROSSER.HEAR_PX * 0.8 });
+    }, { snow: false, meow: false, pits: true, ...opts, pushSpeed: SLED.PUSH_SPEED - 4, hearPx: CROSSER.HEAR_PX * 0.8, lead: SLED_ANIMAL_LEAD });
 }
 /** From the summit: pushed off for a second, then it rides. */
 const pushOff = (page: Page) => page.evaluate(() => window.__game!.press(['right'], 1000));
@@ -130,7 +140,7 @@ test('down the long slope it speeds up; ← brakes it; on the flat it coasts to 
     expect(braked.speed).toBeLessThan(fast.speed);
     expect(braked.log.brakes).toBe(1);
     await page.evaluate(() => window.__game!.release(['left']));
-    // The foot: pushed a little, it stops by itself.
+    // A flat: pushed a little, it stops by itself.
     await placeAt(page, FOOT);
     await page.evaluate(() => window.__game!.press(['right'], 600));
     expect((await sled(page)).speed).toBeGreaterThan(SLED.PUSH_SPEED / 2);
@@ -182,11 +192,11 @@ test('into the gap: a life, and the cat is back on the sled at rest at the check
     expect(s.lives).toBe(2);
 });
 
-test('the whole ride: pushed off the summit, jumping, ducking, braking for snow and meowing at animals, it reaches the goal (a bump trips it on the way)', async ({ page }) => {
+test('the whole ride: pushed off the summit, jumping (the animals too), ducking, braking for snow, it reaches the goal (a bump trips it on the way)', async ({ page }) => {
     test.setTimeout(180_000);
     await riding(page);
     expect((await sled(page)).things.map(t => t.kind).sort()).toEqual(L.SLED_THINGS.map(t => t.kind).sort());
-    await rider(page, { jump: true, duck: true, snow: true, meow: true });
+    await rider(page, { jump: true, duck: true, snow: true });
     await pushOff(page);
     // Until the results show (keeping the sled's log as it rides: there is no sled once the level is done; and every sound
     // heard on the way, step 9: the sfx log keeps only the last few).
@@ -208,7 +218,8 @@ test('the whole ride: pushed off the summit, jumping, ducking, braking for snow 
     expect(log.capShakes).toBe(L.SNOW_CAPS.length);
     expect(log.snowHits).toBe(0);
     expect(log.crosserEnters).toBe(L.CROSSERS.length);
-    expect(log.crosserScared).toBe(L.CROSSERS.length);
+    expect(log.crosserScared).toBe(0);                                 // all jumped
+    expect(log.crosserBumped).toBe(0);
     expect(log.crashes).toBe(0);
     expect(log.surfaces.filter(k => k !== null)).toEqual(L.SLED_SURFACES.map(z => z.kind));            // in map order, left to right
     // Its sounds (step 9): the runners on snow and on the forest floor, jumps and landings in snow, the brake (for the snow
@@ -348,9 +359,9 @@ test('surfaces: the map has them; down the long slope ice is faster than snow an
     expect(s.log.surfaces.slice(before)).toEqual(['ice', null]);
 });
 
-test('a snow cap over the foot: riding on, the snow hits (a stumble, no life); braking at the shake, it lands ahead and is gone before the sled gets there', async ({ page }) => {
+test('a snow cap over a flat: riding on, the snow hits (a stumble, no life); braking at the shake, it lands ahead and is gone before the sled gets there', async ({ page }) => {
     await riding(page);
-    // Down the steep drop before the foot (columns of a 1:1 slope just before FOOT's flat), then coasting at a steady
+    // Down the 1:1 drop before the last checkpoint's flat, then coasting at a steady
     // speed: the cap is set off where the sled already coasts, so it lands as the sled gets there.
     const drop = Array.from({ length: 12 }, (_, i) => Math.floor(FOOT) - 12 + i).find(c => topRow(c) !== topRow(c + 1))!;
     const capX = (Math.floor(FOOT) + 7) * TILE + 8;
@@ -370,6 +381,10 @@ test('a snow cap over the foot: riding on, the snow hits (a stumble, no life); b
     expect(s.log.snowHits).toBe(hits + 1);
     expect(s.stumbleMs).toBeGreaterThan(0);
     expect((await state(page)).deaths).toBe(0);
+    // Braked to a stop (past the flat the track goes on down: rolling on, the sled would reach the last pit).
+    await page.evaluate(() => window.__game!.hold(['left']));
+    await page.waitForFunction(() => window.__game!.getState().sled!.speed === 0, null, { timeout: 10_000 });
+    await page.evaluate(() => window.__game!.release(['left']));
     // Braking as soon as the branch shakes, until the snow has scattered: no hit; then pushed on past it.
     await cap();
     const shakes = (await sled(page)).log.capShakes;
@@ -405,12 +420,12 @@ test('a snow cap hangs again after a respawn', async ({ page }) => {
 
 // Step 7: animals crossing the track.
 
-test('an animal on the foot: ridden into, a crash (a life; it leaps off unhurt and is back after the respawn); a meow in time sends it off', async ({ page }) => {
+test('an animal on a flat: ridden into, a crash (a life; it leaps off unhurt and is back after the respawn); a meow in time sends it off', async ({ page }) => {
     await riding(page);
     const kinds = L.CROSSERS.map(c => c.kind);
     expect(kinds).toEqual(expect.arrayContaining(['hare', 'deer']));
     expect((await sled(page)).crossers.map(c => c.kind)).toEqual(kinds);
-    // Down the steep drop before the foot, then coasting: the hare runs out well ahead and stands.
+    // Down the 1:1 drop before the last checkpoint's flat, then coasting: the hare runs out well ahead and runs along the track.
     const drop = Array.from({ length: 12 }, (_, i) => Math.floor(FOOT) - 12 + i).find(c => topRow(c) !== topRow(c + 1))!;
     const hareX = (Math.floor(FOOT) + 6) * TILE + 8;
     const setUp = async () => {
@@ -421,8 +436,8 @@ test('an animal on the foot: ridden into, a crash (a life; it leaps off unhurt a
     let s = await sled(page);
     expect(s.crossers[0]).toMatchObject({ phase: 'waiting', scared: null });
     expect(s.crossers[0].y).toBeCloseTo((await page.evaluate(x => window.__game!.surfaceAt(x), hareX))!.y, 0);
-    await page.waitForFunction(() => window.__game!.getState().sled!.crossers[0].phase === 'standing', null, { timeout: 10_000 });
-    expect((await sled(page)).x).toBeLessThan(hareX - 6 * TILE);           // it stood up well ahead of the sled
+    await page.waitForFunction(() => window.__game!.getState().sled!.crossers[0].phase === 'running', null, { timeout: 10_000 });
+    expect((await sled(page)).x).toBeLessThan(hareX - 6 * TILE);           // it came out well ahead of the sled
     await page.waitForFunction(() => window.__game!.getState().deaths === 1, null, { timeout: 10_000 });
     await page.waitForFunction(() => !window.__game!.getState().player!.dying && window.__game!.getState().sled !== null);
     s = await sled(page);
@@ -433,10 +448,10 @@ test('an animal on the foot: ridden into, a crash (a life; it leaps off unhurt a
     await setUp();
     await page.waitForFunction(([x, hear]) => {
         const s = window.__game!.getState();
-        return s.sled!.crossers[0].phase === 'standing' && s.meow.cooldownMs === 0 && x - (s.sled!.x + 9) < hear;
+        return s.sled!.crossers[0].phase === 'running' && s.meow.cooldownMs === 0 && x - (s.sled!.x + 9) < hear;
     }, [hareX, CROSSER.HEAR_PX * 0.7], { timeout: 10_000 });
     await page.evaluate(() => window.__game!.press(['meow'], 50));
-    await page.waitForFunction(() => window.__game!.getState().sled!.crossers[0].phase !== 'standing');
+    await page.waitForFunction(() => window.__game!.getState().sled!.crossers[0].phase !== 'running');
     await page.waitForFunction(x => window.__game!.getState().sled!.x > x + 16, hareX, { timeout: 10_000 });
     s = await sled(page);
     expect(s.crossers[0].scared).toBe(true);

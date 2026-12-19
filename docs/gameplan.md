@@ -2865,6 +2865,216 @@ Dohodnuté 2026-12-12 (všetky otvorené otázky podľa návrhu):
 - Vietor, sova a vrana v tomto leveli nie sú; ježko ani hadík tiež nie (na sánkach sa nedá škriabať).
 - Úvodná obrazovka berie zo začiatku mapy pás snehu a pozadie.
 
+## Milestone 17 — „Štatistiky“
+
+> Stav: **SCHVÁLENÝ** (2026-12-19), všetky otvorené otázky rozhodnuté (nižšie), čaká na implementáciu. Rozsah,
+> porovnanie služieb a súkromie: [ADR 0023](decisions/0023-rozsah-m17-analytika.md). Vychádza z odloženého návrhu
+> v `docs/backlog.md` („Herná analytika“, 2026-12-11).
+
+Zadanie od používateľa (2026-12-19): „Napíš plán, ako by sme mohli pridať meranie herných udalostí, napr. spustenie
+hry, zatvorenie hry, začiatok levelu X, dokončenie levelu X a samozrejme ďalšie.“
+
+Cieľ: anonymne vidieť, ako hru hrajú iní. Koľko ľudí ju spustí, kam sa dostanú (lievik L1 → L9), v ktorom leveli
+a úseku odchádzajú, kde a na čo umierajú, ako dlho trvá level, aká obťažnosť, jazyk hry a či sa hrá na počítači
+alebo mobile. Bez účtov, bez ID hráča, bez cookies, bez lišty a len z produkčnej hry.
+
+Dohodnuté 2026-12-19:
+- **Súhlas:** štatistiky sú **zapnuté predvolene** a v Nastaveniach (na úvode aj v pauze) sa dajú vypnúť. Žiadna
+  lišta ani otázka, aby nič nekazilo zážitok z hry. Používateľ vie, že podľa prísneho výkladu to nie je platný súhlas,
+  a malé riziko vedome prijíma (ADR 0023, „Rozhodnutie používateľa o súhlase“).
+- **Čo najčistejšie údaje:** žiadne ID hráča, žiadne údaje o hráčovi, o zariadení len `device` desktop | mobile.
+  Žiadny OS, prehliadač, jazyk prehliadača, rozlíšenie, FPS, krajina z IP, nainštalovanie hry ani čítanie uloženého
+  postupu kvôli štatistikám. Návratnosť hráčov sa nemeria. Len to, čo sa deje v hre.
+- **Ďalšie odpovede (2026-12-19, otázky 1–8 v časti „Rozhodnuté otázky M17“):** PostHog Cloud EU; náhodné ID relácie
+  len v pamäti áno; vo vývoji sa nič neposiela; smrť so stĺpcom aj riadkom (mapa smrtí); posielanie cez `/ingest` na
+  Verceli; signál „nesledovať“ sa rešpektuje; v O hre len „autor hry“ s odkazom na Kontakt; len nutné udalosti
+  a k nim nájdenie zlatej rybičky.
+
+Návrh v skratke (zdôvodnenie v ADR 0023):
+- **Služba:** PostHog Cloud EU (1 mil. udalostí mesačne zadarmo, vlastnosti sa neúčtujú zvlášť, lievik, SQL), bez
+  ich knižnice, cez malý vlastný adaptér. Záloha: Umami Cloud.
+- **Architektúra:** systém `Analytics` len počúva zbernicu (ako zvuk a efekty), čistá logika v `src/core/analytics.ts`
+  (unit testy), adaptér `posthog` / `memory` (vývoj a testy) / `none`. Posiela sa len v produkcii s kľúčom a len keď
+  hráč štatistiky nevypol.
+
+### Katalóg udalostí
+
+Priorita: **N** = nutné, merajú sa v M17. **D** = doplnkové, rozhodnutím z 2026-12-19 sa v M17 nemerajú (ostávajú
+v tabuľke ako návrh na neskôr, pozri „Mimo rozsahu M17“). Nájdenie zlatej rybičky (`treasure`) používateľ pridal
+k nutným.
+Zdroj: existujúca udalosť zbernice, alebo **nová** udalosť zbernice (scéna ju len pošle, hrateľnosť sa nemení), alebo
+udalosť stránky (DOM), ktorú počúva samotný `Analytics`.
+
+Spoločné vlastnosti každého záznamu (pridá ich `core/analytics.ts`): `sid` (náhodné ID relácie, len v pamäti, pri
+ďalšom načítaní stránky nové), `v` (verzia hry = `GAME_VERSION` z `src/config/changelog.ts`), `t` (ms od začiatku
+relácie; čas z hodín hráča sa neposiela, čas záznamu dá server), `lang` (jazyk hry sk | en), `diff` (easy | normal |
+hard), `device` (desktop | mobile: `matchMedia('(pointer: coarse)')`, tablet = mobile).
+
+| Udalosť | Kedy | Vlastnosti navyše | Zdroj | Pr. |
+|---|---|---|---|---|
+| `game_start` | hra sa načítala (po Preload) a štatistiky nie sú vypnuté | `music`, `sfx` (kroky hlasitosti v hre) | **nová** `game:ready` (Preload) | N |
+| `game_leave` | stránka sa skryla alebo zatvára (zatvorenie karty, prepnutie aplikácie, zamknutý telefón) | `playMs` (čas, keď bola hra viditeľná), `scene`, `level`, `section`, `reason` (hidden / pagehide). Môže prísť viackrát, platí posledný v relácii | DOM `visibilitychange`, `pagehide` | N |
+| `level_start` | level naozaj začal (po scéne príbehu) | `level` (id), `n` (číslo), `entry` (new / next / replay / retry), `lives`, `runPoints` | **nová** `level:start` (create v Game / River / Chase, po `state.enter`) | N |
+| `level_complete` | cieľ levelu | `level`, `timeMs`, `deaths`, `feathers` / `feathersTotal`, `points`, `treasures` / `treasuresTotal` (v leveli), `lives`, `livesStart` | `level:complete` + `state` | N |
+| `death` | mačka prišla o život | `level`, `section` (A, B, …), `col`, `row` (plošinové levely) alebo `z` (rieka, útek), `cause` (`DeathCause`), `lives` (zostali), `levelMs` | `player:die` + **nové polia** `section`, `col`, `row` | N |
+| `game_over` | posledný život | `level`, `section`, `timeMs`, `deaths` | `game:over` | N |
+| `game_over_choice` | voľba na obrazovke Koniec hry | `level`, `choice` (retry / title) | **nová** `gameover:choice` (GameOver) | N |
+| `checkpoint` | mačka dosiahla kontrolný bod (bójka, kontrolný bod v úteku) | `level`, `section` (nový úsek), `levelMs`, `deaths` (doteraz) | `checkpoint:reach`, `buoy:pass`, `chase:checkpoint` | N |
+| `level_quit` | „ukončiť“ v pauze (späť na úvod) | `level`, `section`, `levelMs`, `deaths` | **nová** `level:quit` (Pause) | N |
+| `ending` | mačka je doma (záverečná scéna) | `runTimeMs`, `runDiff` (najľahšia obťažnosť behu, `state.difficulty`), `runPoints`, `lives` | `home:door-shut` + `state` | N |
+| `pause_open` | pauza otvorená | `level`, `section` | **nová** `pause:open` | D |
+| `story_skip` | scéna príbehu preskočená (Esc / „Preskočiť“) | `story` (id), `line` / `lines` (pri ktorej vete) | **nová** `story:skip` (Story) | D |
+| `cutscene_skip` | scénka v leveli preskočená | `id`, `level` | `cutscene:skip` | D |
+| `setting_change` | zmena v Nastaveniach (úvod aj pauza) | `key` (music / sfx / touch / language / difficulty / clear / stats), `value`, `where` (title / pause) | **nová** `settings:change` (MenuScreens), `language:change` | D |
+| `menu_screen` | otvorené Ovládanie / Nastavenia / O hre | `screen`, `where` | **nová** `menu:screen` (Title, Pause) | D |
+| `about_page` / `about_link` | stránka O hre, ťuk na odkaz | `page` / `id` (facebook / instagram / github / repo) | **nové** `about:page`, `about:link` | D |
+| `boss_reset` / `boss_defeat` | súboj so sovou: mačka zomrela v aréne / sova porazená | `hp` (koľko sove ostalo), `attempts`, `levelMs` | `boss:reset`, `boss:defeat` | D |
+| `treasure` | zlatá rybička nájdená | `level`, `id` (`<map>:<n>`), `firstTime`, `levelMs` | `treasure:collect` | N |
+| `secret` | tajná miestnosť objavená | `level`, `col` | `secret:reveal` | D |
+
+Zámerne sa nemerajú: skoky, mňau, pazúr, pierka po jednom (príliš veľa udalostí, súčty sú v `level_complete`),
+voľný text, nič o zariadení okrem desktop / mobile (OS, prehliadač, rozlíšenie, FPS, krajina, kartičky inštalácie
+a či je hra nainštalovaná), uložený postup (odomknuté levely, či hráč hral už predtým). Vypnutie štatistík sa
+neposiela, takže podiel hráčov, ktorí ich vypli, sa zmerať nedá.
+
+### Architektúra
+
+- **`src/core/analytics.ts` (čistá, bez Phasera):** `AnalyticsQueue` (pridaj záznam, dávka pri 20 záznamoch alebo po
+  `ANALYTICS.FLUSH_MS` ~30 s, okamžite pri skrytí stránky, najviac `ANALYTICS.MAX_QUEUE` ~200 záznamov, najstaršie
+  vypadnú), `toRecord(busEvent, payload, snapshot)` (mapovanie udalosti zbernice na záznam a vlastnosti podľa
+  katalógu), spoločné vlastnosti, orezanie reťazcov, `sessionId()` (náhodné, `crypto.getRandomValues`), hodiny relácie
+  (súčet viditeľného času). Konštanty v `ANALYTICS` v `constants.ts`. Unit testy: mapovanie každej udalosti, dávky,
+  limit radu, opätovné pokusy, veľkosť dávky.
+- **`src/systems/Analytics.ts`:** jedna inštancia na celú hru (vytvorí ju `main.ts`, nie scéna), počúva globálnu
+  zbernicu `events` a DOM (`visibilitychange`, `pagehide`, `online`). Snímku stavu (`state.level`, úsek, životy…) číta
+  pri udalosti. Ak hráč štatistiky vypne (`playerSettings.stats` = false), prestane počúvať a rad zahodí.
+  Ak má prehliadač zapnutý signál „nesledovať“ (Global Privacy Control / Do Not Track), predvolená hodnota je
+  vypnuté.
+- **Adaptér** (`AnalyticsSink`: `send(batch, { beacon })`):
+  - `posthog`: `POST /ingest/batch/` s `{ api_key, batch: [{ event, properties }] }` (bez `timestamp`, čas dá
+    server), `distinct_id` = `sid`, `$process_person_profile: false`, `$geoip_disable: true`. Bežne `fetch`
+    (`keepalive: true`), pri skrytí stránky `navigator.sendBeacon`. Presný formát a `sendBeacon` overiť v kroku 5.
+  - `memory`: vo vývoji a testoch, záznamy idú do test API `window.__game.analytics` (`{ enabled, queue,
+    sent: [{ event, props }] }`). E2e kontroluje poradie a vlastnosti udalostí.
+  - `none`: produkcia bez kľúča alebo s vypnutými štatistikami.
+- **Len produkcia:** `import.meta.env.PROD && VITE_ANALYTICS_KEY && playerSettings.stats`. Kľúč je verejný projektový kľúč PostHogu
+  (smie byť v prehliadači), nastavený len v prostredí Production na Verceli. Lokálny `npm run build`, náhľady na
+  Verceli aj `npm run test:prod` posielajú `none`. Prod test podstrčí kľúč a zachytí `/ingest` cez `page.route`.
+- **Vlastná adresa:** `vercel.json` prepíše `/ingest/:path*` na `https://eu.i.posthog.com/:path*`. Ide to z tej istej
+  domény (bez CORS a predbežných dotazov pri `sendBeacon`) a blokovače reklám to blokujú menej.
+- **Bez siete:** neúspešná dávka sa vráti do radu (s limitom), ďalší pokus pri `online` alebo pri ďalšom odoslaní. Na
+  disk sa nič neukladá: čo sa nestihne pred zatvorením, prepadne.
+- **Veľkosť:** záznam ~250 B (krátke kľúče, len id a čísla), dávka 20 záznamov ~5 KB (limit `sendBeacon` 64 KB).
+  Celé prejdenie hry ~100 záznamov ≈ 25 KB za hodinu hrania. Kód adaptéra a fronty niekoľko KB, bez závislosti.
+- **Herný kód sa nemení:** nové udalosti zbernice (`game:ready`, `level:start`, `level:quit`, `gameover:choice`) len
+  opisujú, čo sa stalo. `player:die` dostane polia `section`, `col`, `row` (každá scéna levelu má `sectionStarts`).
+
+### Prehľady (čo budeš pozerať)
+
+V PostHogu jeden prehľad (dashboard) „Zatúlaná mačka“ s uloženými grafmi:
+1. **Kam sa hráči dostanú:** počet relácií s `level_start` a `level_complete` pre každý level (stĺpce L1 … L9) a lievik
+   `game_start` → `level_complete` L1 → … → `ending` v rámci relácie. Bez ID sa hra rozdelená na viac dní ráta ako
+   viac relácií, preto sú obidva pohľady: lievik relácie a celkové počty dokončení levelov.
+2. **Kde odchádzajú:** posledný `game_leave` / `level_quit` relácie podľa levelu a úseku (SQL) a úspešnosť levelu
+   (`level_complete` / `level_start` podľa `entry`).
+3. **Smrti podľa úseku:** `death` podľa `level` × `section`, rozpad podľa `cause`. Game over podľa levelu a úseku.
+4. **Čas a smrti na level:** medián a priemer `timeMs` a `deaths` z `level_complete` podľa levelu a obťažnosti.
+5. **Obťažnosť:** rozdelenie `diff` v `game_start`, `level_complete` a `death`.
+6. **Jazyk a zariadenie:** `lang` (jazyk hry) a `device` (desktop / mobile), napr. či sa na mobile umiera viac.
+7. **Verzie:** všetko sa dá filtrovať podľa `v`, takže po úprave levelu je vidieť, či sa v ňom umiera menej.
+8. **Zlaté rybičky:** ktoré rybičky sa nachádzajú a ktoré skoro nikto (`treasure` podľa `id`, `firstTime`).
+
+**Mapa smrtí v `tools/level-maps.mjs`: áno.** Skript `tools/analytics-export.mjs` stiahne cez PostHog Query API
+(osobný kľúč v `.env.local`, ktorý je v `.gitignore` pod `.env.*`) záznamy `death` jedného levelu od zvolenej verzie
+do `tools/out/analytics/deaths-<id>.json`. `node tools/level-maps.mjs <id> --deaths <súbor>` potom kreslí do pásov
+úsekov červené body (`col`, `row`) a pod pás tepelný prúžok podľa stĺpcov. Pri rieke a úteku (schéma zhora) sú to
+značky podľa `z`. Pozície patria k verzii mapy, preto export filtruje `v` od poslednej zmeny levelu.
+
+### Fáza A — udalosti bez odosielania
+
+- [ ] **1. Čistá logika štatistík** — `src/core/analytics.ts` (rad, dávky, mapovanie udalostí podľa katalógu,
+  spoločné vlastnosti, ID relácie, viditeľný čas), `ANALYTICS` v `constants.ts`. Test: unit `analytics.test.ts`
+  (každá udalosť katalógu → záznam s vlastnosťami, dávka pri 20 a po čase, limit radu, vrátenie neúspešnej dávky,
+  dĺžka reťazcov, veľkosť dávky < 64 KB).
+- [ ] **2. Systém `Analytics` a nutné udalosti** — `src/systems/Analytics.ts` z `main.ts`, adaptér `memory` vo
+  vývoji, test API `analytics`. Nové udalosti zbernice `game:ready`, `level:start`, `level:quit`, `gameover:choice`,
+  polia `section` / `col` / `row` v `player:die` vo všetkých troch scénach levelov. Zatiaľ bez vypínača (vo vývoji
+  zapnuté natvrdo). Test: e2e `analytics.spec.ts`: `?play` → `level_start` (entry new) → smrť v známom úseku
+  (`landmarks`) → `death` so správnym `section` / `col` / `cause` → `checkpoint` → cieľ → `level_complete` (čas,
+  smrti, pierka); game over → `game_over` + voľba; pauza → ukončiť → `level_quit`; rieka a útek → `death` so `z`;
+  skrytie stránky (`visibilitychange` cez CDP / `document.dispatchEvent`) → `game_leave` s `playMs`. Ostatné testy
+  ostávajú zelené (hrateľnosť sa nezmenila).
+- [ ] **3. Zlaté rybičky a záver hry** — `treasure` (z `treasure:collect`) a `ending` (z `home:door-shut` + `state`).
+  Test: e2e: rybička v leveli s pokladom (`landmarks`) → `treasure` s `id` a `firstTime` (druhýkrát `false`), záver
+  hry → `ending` s `runTimeMs`.
+
+### Fáza B — vypínač a priehľadnosť
+
+- [ ] **4. Vypínač štatistík** — nastavenie `playerSettings.stats` (predvolene `true`, `false` pri signáli Global
+  Privacy Control / Do Not Track; ukladá sa s nastaveniami, „vymazať postup“ ho nemení). Riadok `stats` v
+  `SETTINGS_ROWS` aj `PAUSE_SETTINGS_ROWS`, zmena platí hneď (vypnutie zahodí rad). Odsek o štatistikách v O hre
+  (stránka „ako hra vznikla“ alebo „kontakt“; ako prevádzkovateľ len „autor hry“ s odkazom na stránku Kontakt).
+  Žiadna otázka ani lišta. Texty sk + en (návrhy nižšie). Test: unit `settings.test` / `menu.test` (nový riadok,
+  poradie, predvolená hodnota, GPC), e2e (vypnutie na úvode aj v pauze → žiadne ďalšie záznamy; po načítaní ostane
+  vypnuté), `language.spec` (riadok a odsek sa zmestia v sk / en, počítač aj telefón),
+  `tap.spec` (riadok ťuknutím).
+
+### Fáza C — odosielanie
+
+- [ ] **5. Adaptér PostHog a vlastná adresa** — adaptér `posthog` (fetch + `sendBeacon` pri skrytí), výber adaptéra
+  podľa `PROD` / kľúča / vypínača, `vercel.json` s prepisom `/ingest`, opätovné pokusy a `online`. Test: unit adaptéra
+  (formát dávky, beacon vs fetch, chyba siete → späť do radu), `tests/prod/analytics.spec.ts` (build s podstrčeným
+  kľúčom, `page.route('**/ingest/**')` zachytí a overí dávku, v nej len vlastnosti z katalógu; bez kľúča alebo
+  s vypnutými štatistikami ani jedna požiadavka;
+  offline → po `online` sa pošle), `build.spec` (veľkosť sťahovania pod limitom).
+- [ ] **6. Nasadenie** — projekt PostHog v EU Cloud (zakladá ho používateľ), kľúč do premennej Production na
+  Verceli, overenie v „Live events“ z počítača a z telefónu (aj z ikony na ploche), s blokovačom reklám aj bez neho.
+  Postup do `docs/nasadenie.md`. Test: ručne, zápis výsledku sem.
+
+### Fáza D — prehľady a mapa smrtí
+
+- [ ] **7. Prehľad v PostHogu** — grafy 1–8 zo zoznamu vyššie, SQL dotazy (úsek odchodu, úspešnosť levelu) uložené
+  v `docs/vyvoj.md` („Štatistiky“), aby sa dali znovu vytvoriť. Test: grafy ukazujú dáta z kroku 6.
+- [ ] **8. Mapa smrtí** — `tools/analytics-export.mjs` + prepínač `--deaths` v `tools/level-maps.mjs` (body
+  a tepelný prúžok, rieka a útek podľa `z`). Test: unit na prevod záznamov na stĺpce (čistá funkcia v `tools/`),
+  vzorový súbor s vymyslenými smrťami → obrázok `tools/out/maps/L1-forest-deaths.png` skontrolovať okom.
+- [ ] **9. Dokumentácia** — `docs/reference/systems/analytics.md` (katalóg, test API, adaptéry), riadok v
+  `CLAUDE.md`, ochrana súkromia v `docs/hra.md`, krátka zmienka v README (Privacy). Záznam do changelogu len na
+  požiadanie. Test: celá sada `npm test` + `npm run test:prod`.
+
+### Návrhy textov (sk / en)
+
+- Riadok v Nastaveniach (malými písmenami): „štatistiky: posielať | neposielať“ / „statistics: send | don't send“.
+- Odsek v O hre: „## Štatistiky — Aby som vedel, kde je hra priťažká, posiela anonymné štatistiky o hraní: levely,
+  smrti, čas v hre, jazyk hry a či hráš na počítači alebo mobile. Idú do služby PostHog v EÚ. Hra neposiela nič
+  o tebe ani o tvojom zariadení, nemá žiadne ID a neukladá cookies. Ak nechceš, vypni si ich v Nastaveniach. Otázky
+  pošli autorovi hry (stránka Kontakt).“ / „## Statistics — To see where the game is too hard, it sends anonymous
+  play statistics: levels, deaths, time in the game, the game's language and whether you play on a computer or a
+  phone. They go to PostHog in the EU. The game sends nothing about you or your device, has no ID and stores no
+  cookies. If you'd rather not, turn them off in Settings. Questions go to the game's author (the Contact page).“
+
+### Rozhodnuté otázky M17 (2026-12-19)
+
+1. **Služba:** PostHog Cloud EU bez ich knižnice.
+2. **ID relácie:** áno, náhodné ID len v pamäti, nové pri každom načítaní stránky, nikde neuložené (lievik v rámci
+   jedného hrania, kde relácia skončila).
+3. **Meranie vo vývoji:** nie. Vo vývoji len adaptér `memory` a test API.
+4. **Presnosť smrtí:** stĺpec aj riadok (mapa smrtí).
+5. **Vlastná adresa `/ingest` na Verceli:** áno.
+6. **Signál „nesledovať“ (Global Privacy Control / Do Not Track):** rešpektuje sa, takým hráčom sú štatistiky
+   predvolene vypnuté.
+7. **Prevádzkovateľ v texte O hre:** len „autor hry“ s odkazom na stránku Kontakt, bez mena.
+8. **Udalosti:** len nutné (N v katalógu) a k nim nájdenie zlatej rybičky (`treasure`). Doplnkové (D) sa nemerajú.
+
+Skôr v ten istý deň: súhlas = zapnuté predvolene + vypínač, bez otázky a lišty; vracajúci sa hráči sa nemerajú
+(žiadne ID hráča ani čítanie postupu); krajina z IP vypnutá; o zariadení len desktop / mobile.
+
+### Mimo rozsahu M17
+
+Doplnkové udalosti z katalógu (pauza, preskočené scény a scénky, zmeny nastavení, otvorenie menu a O hre, odkazy,
+súboj so sovou, tajné miestnosti), ID hráča a návratnosť, údaje o zariadení okrem desktop / mobile, lišta alebo otázka
+so súhlasom, meranie vo vývoji, nahrávanie relácií, hlásenie chýb.
+
 ## Rozhodnutia
 
 | # | Téma | Rozhodnutie | ADR |
@@ -2896,6 +3106,7 @@ Dohodnuté 2026-12-12 (všetky otvorené otázky podľa návrhu):
 | 25 | Rozsah M14 | Nový level 5 „Noc v hustom lese“ medzi lesom za súmraku a plavbou (ďalšie sa posunú na 6–7): tma od hustého lesa, svetluška bez mena svieti mačke na cestu, mňau = zablikanie, svetlo neslabne; svietiace huby, ropucha, pavúk, mory; lodička sa presunie z konca súmraku na koniec nového levelu | [0020](decisions/0020-rozsah-m14.md) |
 | 26 | Rozsah M15 | Nový level 7 „Výstup do kopca“ medzi plavbou a svitaním (svitanie bude 8): vysoká mapa šikmo hore (~150 × 64), kamera a pozadie aj zvislo, úsvit podľa výšky; sova útočí z diaľky (varovanie, mieri s predstihom, úkryty pod rímsami, mňau ju na chvíľu odplaší), nebojuje sa s ňou; vietor na hrebeni; mólo a skok z lodičky sa presunú zo svitania na začiatok nového levelu, svetluška sa tam rozlúči | [0021](decisions/0021-rozsah-m15.md) |
 | 27 | Rozsah M16 | Nový level 8 „Zjazd na saniach“ medzi kopcom a svitaním (svitanie bude 9): bočný pohľad, kamera bez zmeny, `PlatformLevelDef` s režimom sánok v `Game`, svahy z dlaždíc s profilom výšky, rýchlosť zo sklonu, skok / prikrčenie / brzda, prekážky a zvieratá na trati; sneh hore, les dole | [0022](decisions/0022-rozsah-m16.md) |
+| 28 | Rozsah M17 | Anonymné štatistiky: systém `Analytics` len počúva zbernicu, len nutné udalosti (spustenie, odchod, level začal / dokončený / ukončený, smrť s úsekom, stĺpcom a riadkom, game over a voľba po ňom, kontrolné body, zlatá rybička, záver hry), náhodné ID relácie len v pamäti, rešpektuje „nesledovať“, PostHog Cloud EU bez knižnice cez `/ingest` na Verceli, len produkcia; zapnuté predvolene, vypínač v Nastaveniach, bez lišty a otázky (rozhodnuté 2026-12-19, vedome prijaté riziko); bez ID hráča, o zariadení len desktop / mobile; mapa smrtí v `tools/level-maps.mjs` | [0023](decisions/0023-rozsah-m17-analytika.md) |
 
 ## Mimo rozsahu M1
 

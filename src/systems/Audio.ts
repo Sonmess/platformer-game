@@ -150,7 +150,9 @@ export class SoundEffects
             [EV.SLED_STOP, () => { this.play(AUDIO.SFX.RUSTLE); this.play(AUDIO.SFX.PUFF); }],
             [EV.SNOWCAP_DROP, (p: { x: number; y: number }) => this.playNear(AUDIO.SFX.SNOW_FALL, p)],
             [EV.SNOWCAP_LAND, (p: { x: number; y: number }) => this.playNear(AUDIO.SFX.PUFF, p)],
-            [EV.CROSSER_ENTER, (p: { x: number; y: number; kind: string }) => this.playNear(p.kind === 'deer' ? AUDIO.SFX.HOOVES : AUDIO.SFX.HARE, p)],
+            // Always heard (2026-12-19): an animal runs out ahead of the sled (CROSSER.TRIGGER_S), at speed still off the
+            // screen, and its sound warns of it.
+            [EV.CROSSER_ENTER, (p: { kind: string }) => this.play(p.kind === 'deer' ? AUDIO.SFX.HOOVES : AUDIO.SFX.HARE)],
             [EV.CROSSER_FLEE, (p: { x: number; y: number; kind: string }) => this.playNear(p.kind === 'deer' ? AUDIO.SFX.HOOVES : AUDIO.SFX.HARE, p)],
             [EV.GLOW_KINDLE, (p: { x: number; y: number; checkpoint: boolean }) => { if (!p.checkpoint) this.playNear(AUDIO.SFX.KINDLE, p); }]
         ];

@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { AUDIO, CHASE, CLAW, LEVELS, PLAYER, RESULTS, TILE, levelOf } from '../../src/config/constants';
 import { travelS } from '../../src/core/descent';
 import { skipEpilogue, skipStory } from './flow';
-import { CROWS, PLATFORMS, SNAKES, TRUNKS, VINES, landmarks, snakeIndex } from './landmarks';
+import { CROWS, PLATFORMS, SLED_ANIMAL_LEAD, SNAKES, TRUNKS, VINES, landmarks, snakeIndex } from './landmarks';
 
 // The whole of src/levels/level1.json played through section by section, like a player: hold right, jump at the
 // edges, meow at enemies in reach, claw snakes in the calm between their sprays, climb trunks and vines for the
@@ -25,7 +25,7 @@ declare global {
             clawSnake (index: number): Promise<void>;
             sail (toZ: number, timeoutMs?: number): Promise<void>;
             run (toZ: number, timeoutMs?: number): Promise<void>;
-            ride (toX: number, opts?: { fork?: [number, number]; hearPx?: number; pushSpeed?: number; timeoutMs?: number }): Promise<void>;
+            ride (toX: number, opts?: { fork?: [number, number]; lead?: Record<string, number>; meow?: boolean; hearPx?: number; pushSpeed?: number; timeoutMs?: number }): Promise<void>;
             guard (on: boolean): void;
             guarding: boolean;
         };
@@ -240,13 +240,14 @@ function installBot ()
         /**
          * The sled ride (M16): rides until the sled is at `toX` (or a scene starts, or the level is done). Every frame:
          * jumps a rock, stump or log close ahead and the edge of a pit (no ground at all a little ahead), ducks under a
-         * branch close ahead, brakes while a snow cap ahead is shaking, falling or lies on the track, meows at an animal
-         * on the track within most of its hearing, pushes while slower than a push goes. `fork`: [from, to] x where it
-         * jumps once (off the fork's kicker: the upper path).
+         * branch close ahead, brakes while a snow cap ahead is shaking, falling or lies on the track, jumps an animal
+         * running along the track (`lead`: s of closing in, by kind; with `meow` it meows at one within most of its
+         * hearing instead), pushes while slower than a push goes. `fork`: [from, to] x where it jumps once (off a fork's
+         * kicker: the upper path).
          */
         async ride (toX, opts = {})
         {
-            const { fork, hearPx = 100, pushSpeed = 60, timeoutMs = 60000 } = opts;
+            const { fork, lead = {}, meow = false, hearPx = 100, pushSpeed = 60, timeoutMs = 60000 } = opts;
             const start = g().getState().deaths;
             const held = new Set<'left' | 'right' | 'down'>();
             const want = (k: 'left' | 'right' | 'down', on: boolean) => {
@@ -271,9 +272,14 @@ function installBot ()
                     if (sl.onGround && sl.things.some(o => ['rock', 'stump', 'log'].includes(o.kind) && o.x > front && near(o, v * 0.1 + 4))) jump = true;
                     if (sl.onGround && g().surfaceAt(front + v * 0.12) === null) jump = true;
                     if (fork && !forked && sl.onGround && sl.x >= fork[0] && sl.x < fork[1]) { jump = true; forked = true; }
+                    if (!meow && sl.onGround && sl.crossers.some(c => {
+                        if (c.phase !== 'entering' && c.phase !== 'running') return false;
+                        const gap = c.x - c.width / 2 - front;
+                        return gap > 0 && gap < (sl.vx - c.vx) * (lead[c.kind] ?? 0.12) + 4 && Math.abs(c.y - sl.y) < 48;
+                    })) jump = true;
                     if (jump) g().press(['jump'], 50);
                     want('down', sl.things.some(o => o.kind === 'branch' && near(o, v * 0.25 + 4)));
-                    if (s.meow.cooldownMs === 0 && sl.crossers.some(c => ['entering', 'standing'].includes(c.phase) && c.x - front > 0 && c.x - front < hearPx)) g().press(['meow'], 50);
+                    if (meow && s.meow.cooldownMs === 0 && sl.crossers.some(c => ['entering', 'running'].includes(c.phase) && c.x - front > 0 && c.x - front < hearPx)) g().press(['meow'], 50);
                     const brake = sl.snowCaps.some(c => c.x > back && c.x - front < 240 && ['shaking', 'falling', 'pile'].includes(c.phase));
                     want('left', brake);
                     want('right', !brake && sl.onGround && sl.speed < pushSpeed);
@@ -1423,7 +1429,7 @@ test.describe('level 8 (the sled)', () => {
     const LS = landmarks(SLEDN);
     const cps = LS.CHECKPOINTS.map(c => c.x + c.width / 2);
     const ride = (page: Page, toX: number, opts?: Parameters<Window['__bot']['ride']>[1]) =>
-        page.evaluate(([x, o]) => window.__bot.ride(x, o), [toX, opts] as const);
+        page.evaluate(([x, o]) => window.__bot.ride(x, o), [toX, { lead: SLED_ANIMAL_LEAD, ...opts }] as const);
     /** From a section's start (`?play=sled&at=`) on the sled at rest, to the next checkpoint, without a crash. */
     const section = async (page: Page, at: string | null, to: number, opts?: Parameters<Window['__bot']['ride']>[1]) => {
         await page.goto(at ? `/?play=sled&at=${at}` : '/?play=sled');
@@ -1434,33 +1440,79 @@ test.describe('level 8 (the sled)', () => {
         expect(s.checkpoint.x).toBeCloseTo(to, -1);
     };
 
-    test('A: the first slopes: a bump, the first rock, a stump, the hump', async ({ page }) => {
-        await section(page, null, cps[0]);
+    /** Rides a section jumping every animal (no meow): none bumped, none scared. */
+    const jumpingAnimals = async (page: Page) => {
+        const log = (await state(page)).sled!.log;
+        expect(log.crosserBumped).toBe(0);
+        expect(log.crosserScared).toBe(0);
+    };
+    /** Rides the section of fork `n` (0-based) by its upper path: on the ledges (no fall to the lower path), back down. */
+    const upperPath = async (page: Page, at: string, to: number, n: number) => {
+        const kicker = LS.SLED_FORKS[n];
+        await section(page, at, to, { fork: [kicker.from, kicker.to] });
+    };
+
+    test('three forks, eight animals, six checkpoints, a yarn ball before the last', () => {
+        expect(LS.SLED_FORKS).toHaveLength(3);
+        expect(LS.CHECKPOINTS).toHaveLength(6);
+        expect(LS.CROSSERS.map(c => c.kind).sort()).toEqual(['deer', 'deer', 'deer', 'hare', 'hare', 'hare', 'hare', 'hare']);
+        const yarns = LS.YARNS.map(y => y.x).sort((a, b) => a - b);
+        expect(yarns.filter(x => x > cps[4] && x < cps[5])).toHaveLength(1);
     });
 
-    test('B: steep snow: two kickers over pits, ice and a branch, a low branch, a log, powder', async ({ page }) => {
+    test('A: the first slopes: a bump, the first rock, a stump, an even slope, a hare (jumped)', async ({ page }) => {
+        await section(page, null, cps[0]);
+        await jumpingAnimals(page);
+    });
+
+    test('A: the hare scared off by a meow instead', async ({ page }) => {
+        await section(page, null, cps[0], { meow: true, hearPx: 120 });
+        expect((await state(page)).sled!.log.crosserScared).toBe(1);
+    });
+
+    test('B: steep snow: two kickers over pits, ice, a low branch, a log, powder, a spruce past the landing', async ({ page }) => {
         await section(page, 'B', cps[1]);
     });
 
-    test('C: the fork, the lower path (no jump off the kicker): safe', async ({ page }) => {
+    test('C: the first fork, the lower path (no jump off the kicker): safe', async ({ page }) => {
         await section(page, 'C', cps[2]);
         expect((await state(page)).treasures.found).toBe(0);
     });
 
-    test('C: the fork, the upper path (a jump off the kicker): over the ledges, through the drift, the golden fish', async ({ page }) => {
-        const kicker = LS.SLED_FORK!;
-        await section(page, 'C', cps[2], { fork: [kicker.from, kicker.to] });
+    test('C: the first fork, the upper path (a jump off the kicker): over the ledges, through the drift, the golden fish', async ({ page }) => {
+        await upperPath(page, 'C', cps[2], 0);
         expect((await state(page)).treasures.found).toBe(1);
     });
 
-    test('D: melting snow: grass and mud, snow caps, the yarn ball, the hare, a rock', async ({ page }) => {
+    test('D: melting snow: grass and mud, snow caps, the yarn ball, a deer (jumped), a rock', async ({ page }) => {
         await section(page, 'D', cps[3]);
         expect((await state(page)).player!.big).toBe(true);
+        await jumpingAnimals(page);
     });
 
-    test('E: the forest: roots, the creek, a log, the deer; the leaf pile, the goal', async ({ page }) => {
+    test('E: the second fork (lower: a hare), the forest: roots, the creek, a log, a deer', async ({ page }) => {
+        test.setTimeout(60_000);
+        await section(page, 'E', cps[4]);
+        await jumpingAnimals(page);
+    });
+
+    test('E: the second fork, the upper path: ducking under a bowed spruce', async ({ page }) => {
+        test.setTimeout(60_000);
+        await upperPath(page, 'E', cps[4], 1);
+        expect((await state(page)).sled!.log.ducks).toBeGreaterThan(0);
+        await jumpingAnimals(page);
+    });
+
+    test('F: the third fork (lower: a hare), the gauntlet down a slope (duck, a rock, a hare, duck), the yarn ball', async ({ page }) => {
+        test.setTimeout(60_000);
+        await section(page, 'F', cps[5]);
+        expect((await state(page)).player!.big).toBe(true);
+        await jumpingAnimals(page);
+    });
+
+    test('G: two gauntlets of four (duck, a stump, a deer, a log; a pit; a rock, duck, a hare, a log), the last jump by the leaves, the goal', async ({ page }) => {
         test.setTimeout(90_000);
-        await page.goto('/?play=sled&at=E');
+        await page.goto('/?play=sled&at=G');
         await page.waitForFunction(() => window.__game?.getState().sled?.onGround === true);
         await ride(page, LS.GOAL.x);
         await until(page, "s.cutscene !== null && s.cutscene.id === 'sled-end'");
@@ -1468,6 +1520,12 @@ test.describe('level 8 (the sled)', () => {
         const s = await state(page);
         expect(s.deaths).toBe(0);
         expect(s.finalScreen).toBe(false);                                         // the dawn comes next
+    });
+
+    test('F: the third fork, the upper path, then the gauntlet', async ({ page }) => {
+        test.setTimeout(60_000);
+        await upperPath(page, 'F', cps[5], 2);
+        await jumpingAnimals(page);
     });
 });
 

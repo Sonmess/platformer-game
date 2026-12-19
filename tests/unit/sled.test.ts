@@ -311,6 +311,22 @@ describe('jump, duck and things on the track (step 4)', () => {
         expect(sledMeets(sled.box(SLED.BOX), things, 2, t => t.done).map(t => t.kind)).toEqual(['rock']);
     });
 
+    it('a ledge assist (2026-12-19): in the air into a face just under its top, onto the top; deeper under it, a wall', () => {
+        const g = course([['flat', 20], ['gap', 2], ['flat', 20]]);               // off an edge: falling short of the far side
+        const fly = (t: typeof SLED, v: number) => {
+            const s = new Sled(g, t, 18 * T, 20 * T, { left: 9, right: g.cols * T - 9 });
+            s.speed = v;
+            let walled = false;
+            for (let i = 0; i < 120; i++) { s.update(1 / 60, NONE); if (s.wallImpact > 0) walled = true; }
+            return { walled, y: s.y };
+        };
+        const speeds = Array.from({ length: 201 }, (_, i) => 100 + i * 2);
+        const rescued = speeds.filter(v => fly({ ...SLED, LEDGE_ASSIST_PX: 0 }, v).walled && !fly(SLED, v).walled);
+        expect(rescued.length).toBeGreaterThan(0);
+        for (const v of rescued) expect(fly(SLED, v).y, `${v} px/s`).toBe(20 * T);   // on the far side's top
+        expect(speeds.some(v => fly(SLED, v).walled)).toBe(true);                    // slower, far under the top: a wall
+    });
+
     it('a wall records how fast it was hit', () => {
         const g = course([['flat', 20], ['wall', 10, 3]]);
         const sled = sledOn(g, 18);

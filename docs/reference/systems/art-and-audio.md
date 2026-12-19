@@ -6,7 +6,13 @@
 - Font: `HUD.FONT_FAMILY` = 'LostCatDigits, PixelifySans' — the digits 0–9 come from our own `fonts/LostCatDigits.otf`
   (`node tools/digits.mjs`, dev dependency opentype.js; loaded in Preload with `unicodeRange`), everything else from
   Pixelify Sans, whose 5/0/2 read as S/O/Z. The capitals Z and Ž are ours too (Pixelify's Z looked like a 2; fixed
-  2026-12-05, `unicodeRange` U+0030-0039, U+005A, U+017D), so words with a capital Z are fine. A capital C still reads as 0.
+  2026-12-05), and so are C and Č (Pixelify's C is an O missing one pixel; since 2026-12-19 ours is open on the right
+  with flat arms); `unicodeRange` U+0030-0039, U+0043, U+005A, U+010C, U+017D.
+
+- Audio session (2026-12-19): an iPhone mutes Web Audio with the silent switch on. `main.ts` calls
+  `setAudioSession(navigator, AUDIO.SESSION_TYPE)` (`src/core/audioSession.ts`, pure) before the game starts: 'playback'
+  (Safari 17+) plays like a video, switch or not, and pauses another app's music; browsers without `audioSession` are left
+  alone. `tests/unit/audioSession.test.ts`, `tests/e2e/audiosession.spec.ts` (fakes Safari's object on `Navigator.prototype`).
 
 - Project-owned pixel art (cat, campfire) is text in `tools/sprites.mjs`; `node tools/sprites.mjs` writes the PNGs to
   `public/assets/own/` (outline is added automatically). The repo is public: never add assets whose license forbids

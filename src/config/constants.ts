@@ -6,7 +6,7 @@ import type { ScriptStep } from '../core/cutscene';
 import type { LevelEntry } from '../core/state';
 import { deriveSled, type SledCamera, type SledFeel, type SledSurfaceKind, type SledThingKind } from '../core/sled';
 import type { SnowCapTuning } from '../core/snowcap';
-import type { CrosserKind, CrosserSize, CrosserTuning } from '../core/crosser';
+import type { CrosserKind, CrosserGait, CrosserSize, CrosserTuning } from '../core/crosser';
 import { texts } from './texts';
 import type { LogoKey } from '../core/logo';
 import { LOGO_ART } from './logoArt';
@@ -244,6 +244,10 @@ export const AUDIO = {
     FORMATS: ['ogg', 'mp3'],
     /** A decoded MP3 this close to its sound's length (+ wrap) counts as already trimmed by the decoder (src/core/audioTrim.ts). */
     TRIM_TOLERANCE_SAMPLES: 64,
+    /** The page's audio session (Safari 17+, `navigator.audioSession`; src/core/audioSession.ts). 'playback' = the game
+     *  plays like a video even with an iPhone's silent switch on (the default 'auto' mutes Web Audio there); it also
+     *  pauses music another app is playing, as video does. */
+    SESSION_TYPE: 'playback',
     SFX: {
         JUMP: { key: 'sfx-jump', url: 'assets/own/sfx/jump', volume: 0.35, detune: 60 },
         LAND: { key: 'sfx-land', url: 'assets/own/sfx/land', volume: 0.5, detune: 80 },    // × impact strength
@@ -517,17 +521,22 @@ export const HILL_PARALLAX = {
 // the cottage's smoke, snowy hills with spruces, drifts close by (tools/parallax.mjs `sled-*`); toward the foot the dawn
 // level's forest layers (its first-light tints, so the two levels join) fade in over them and the snowy ones fade out.
 // `fade` is the share of the ride (the camera's scroll right) over which a layer fades: the forest from where the forest
-// floor starts (section E, col 443 of 564) until a little past the creek.
+// floor starts (section E, col 534 of 1086; tuned 2026-12-19, keep the columns when the map's width changes) until a
+// little past the creek. The forest layers do not sink
+// as the camera is higher (no `factorY`, 2026-12-19): the forest now starts screens above the world's bottom, and sunk, the
+// solid canopy at the top of their images showed as a band across the screen. The snowy layers' `factorY` (first 0.02 / 0.08 /
+// 0.15 / 0.25) is scaled by 2114 / 4594 (the first map's vertical scroll range / this one's, 304 rows), so they sink as
+// far as before at the summit: scale it again when the map's height changes.
 export const SLED_PARALLAX = {
     SKY_COLOR: '#121a3a',       // = hill-sky-dawn's top = the dawn level's sky colour
     LAYERS: [
-        { key: 'hill-sky-dawn', url: 'assets/own/parallax/hill-sky-dawn.png', factor: 0.05, factorY: 0.02 },
-        { key: 'sled-far', url: 'assets/own/parallax/sled-far.png', factor: 0.25, factorY: 0.08 },
-        { key: 'bg-far', url: 'assets/tall-forest/far.png', factor: 0.3, factorY: 0.1, fillBelow: 0x1c2238, tint: 0x56628c, fade: { from: 0.76, to: 0.9 } },
-        { key: 'sled-mid', url: 'assets/own/parallax/sled-mid.png', factor: 0.5, factorY: 0.15, fade: { from: 0.8, to: 0.93, out: true } },
-        { key: 'bg-middle', url: 'assets/tall-forest/middle.png', factor: 0.5, factorY: 0.15, gap: 128, tint: 0x46527e, fade: { from: 0.78, to: 0.92 } },
-        { key: 'sled-near', url: 'assets/own/parallax/sled-near.png', factor: 0.75, factorY: 0.25, fade: { from: 0.82, to: 0.95, out: true } },
-        { key: 'bg-near', url: 'assets/tall-forest/middle.png', factor: 0.75, factorY: 0.25, gap: 352, flip: true, tint: 0x2c3658, fade: { from: 0.78, to: 0.92 } }
+        { key: 'hill-sky-dawn', url: 'assets/own/parallax/hill-sky-dawn.png', factor: 0.05, factorY: 0.0092 },
+        { key: 'sled-far', url: 'assets/own/parallax/sled-far.png', factor: 0.25, factorY: 0.0368 },
+        { key: 'bg-far', url: 'assets/tall-forest/far.png', factor: 0.3, fillBelow: 0x1c2238, tint: 0x56628c, fade: { from: 0.468, to: 0.542 } },
+        { key: 'sled-mid', url: 'assets/own/parallax/sled-mid.png', factor: 0.5, factorY: 0.069, fade: { from: 0.49, to: 0.556, out: true } },
+        { key: 'bg-middle', url: 'assets/tall-forest/middle.png', factor: 0.5, gap: 128, tint: 0x46527e, fade: { from: 0.483, to: 0.549 } },
+        { key: 'sled-near', url: 'assets/own/parallax/sled-near.png', factor: 0.75, factorY: 0.115, fade: { from: 0.498, to: 0.564, out: true } },
+        { key: 'bg-near', url: 'assets/tall-forest/middle.png', factor: 0.75, gap: 352, flip: true, tint: 0x2c3658, fade: { from: 0.483, to: 0.549 } }
     ] as readonly ParallaxLayerDef[]
 } as const;
 
@@ -1207,6 +1216,7 @@ export const SLED_FEEL: SledFeel = {
     jumpTiles: 2,               // a jump with the sled (step 4): lower than on its paws (3.5)
     jumpBufferS: 0.12,          // s a jump pressed before landing is kept …
     coyoteS: 0.1,               // … and after rolling off an edge it still jumps
+    ledgeAssistPx: 10,          // in the air into a face at most this far (px) under its top: onto it, no crash (2026-12-19)
     stumbleKeep: 0.6,           // a bump keeps this share of the speed …
     stumbleMs: 500,             // … and the cat wobbles this long
     tiltRateDeg: 360,           // °/s the drawing turns to the slope or its flight …
@@ -1238,8 +1248,9 @@ export const SLED = {
     // Into a wall (ground steeper than 1:1 in front) faster than this (px/s) is a crash; slower it just stops.
     CRASH_SPEED: 60,
     // The camera (CameraRig): ahead by the speed, so what comes is in view ~1 s before the sled is there; down while
-    // going down. px of the view's centre ahead of / above the cat.
-    CAMERA: { LEAD_S: 0.5, MAX_LEAD_PX: 180, REST_UP_PX: 16, DOWN_S: 0.3, MAX_DOWN_PX: 60, RATE: 0.05 } satisfies SledCamera,
+    // going down. px of the view's centre ahead of / above the cat. LEAD_S 0.6 (was 0.5, 2026-12-19): the lead trails its
+    // aim (RATE), and on B's steep slope (to ~300 px/s in a few tenths of a second) 0.5 s showed less than a second ahead.
+    CAMERA: { LEAD_S: 0.6, MAX_LEAD_PX: 180, REST_UP_PX: 16, DOWN_S: 0.3, MAX_DOWN_PX: 60, RATE: 0.05 } satisfies SledCamera,
     // Surfaces (step 6): Tiled rectangles `surface` (string property `kind`), drawn along the ground (step 8): each column
     // UP px above the surface (up to; ragged: SPARSE = share of columns that rise at all) and DOWN px into it, the top pixel
     // LIGHT in GLINT of the columns. Ice a glossy skin, powder soft mounds, grass blades, needle litter, mud.
@@ -1321,7 +1332,9 @@ export const CROSSER = {
     HEAR_PX: 10 * TILE,
     HEAR_BEHIND_PX: 8,
     HEAR_HALF_HEIGHT_PX: 3 * TILE,
-    SIZE: { hare: { WIDTH: 12, HEIGHT: 10 }, deer: { WIDTH: 18, HEIGHT: 22 } } as Record<CrosserKind, CrosserSize>,
+    SIZE: { hare: { WIDTH: 12, HEIGHT: 10 }, deer: { WIDTH: 18, HEIGHT: 20 } } as Record<CrosserKind, CrosserSize>,
+    // Out on the track it runs along it (2026-12-19: a moving obstacle to jump): toward the sled SPAN px and back, SPEED px/s.
+    GAIT: { hare: { SPEED: 45, SPAN: 3 * TILE }, deer: { SPEED: 60, SPAN: 4 * TILE } } as Record<CrosserKind, CrosserGait>,
     // Drawn (step 8, SLED_ART.ANIMALS): it runs in from behind the track (from small and faint), stands facing the sled, and
     // leaps off up and away (LEAP_PX high, BACK_PX on), fading.
     LOOK: { FROM_SCALE: 0.4, LEAP_PX: 28, BACK_PX: 24 }
@@ -2349,7 +2362,7 @@ export const HOME_HINT = {
     TITLE_COLOR: '#ffe27a',
     COLOR: '#f4ecd6',
     DIM_COLOR: '#b9b29a',
-    FONT: 'LostCatDigits, PixelifySans, sans-serif',     // as HUD.FONT_FAMILY: our capital Z (Pixelify's reads as 2)
+    FONT: 'LostCatDigits, PixelifySans, sans-serif',     // as HUD.FONT_FAMILY: our capitals Z (Pixelify's reads as 2) and C (reads as 0)
     FONT_PX: 17,                    // the steps; the heading is TITLE_PX
     TITLE_PX: 22,
     MAX_WIDTH_PX: 440,
@@ -2494,8 +2507,8 @@ export const ASSETS = {
     },
     FONT: { key: 'PixelifySans', url: 'assets/fonts/PixelifySans.ttf' },
     // Project-owned digits 0–9 on Pixelify's grid (node tools/digits.mjs), used for the digits only.
-    // Digits 0–9 and the capitals Z, Ž (tools/digits.mjs): the font is used only for these characters.
-    DIGITS: { key: 'LostCatDigits', url: 'assets/fonts/LostCatDigits.otf', unicodeRange: 'U+0030-0039, U+005A, U+017D' }
+    // Digits 0–9 and the capitals C, Č, Z, Ž (tools/digits.mjs): the font is used only for these characters.
+    DIGITS: { key: 'LostCatDigits', url: 'assets/fonts/LostCatDigits.otf', unicodeRange: 'U+0030-0039, U+0043, U+005A, U+010C, U+017D' }
 } as const;
 
 /** Animation keys created in Preload. */

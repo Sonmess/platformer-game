@@ -1214,12 +1214,15 @@ export class Game extends Scene
         return tile !== null && Math.floor((tile.index - 1) / TILE_BANDS.TILES) < SLED_FX.SNOW_BANDS;
     }
 
-    /** Animals crossing the track instead of the map's (specs put their own): each stands on the ground under its point. */
+    /** Animals on the track instead of the map's (specs put their own): each comes out on the ground under its point and
+     *  runs along the ground near it (the surface found from a tile above where it came out). */
     setCrossers (crossers: { kind: CrosserKind; x: number; y: number }[]): void
     {
         this.crossers.forEach(c => c.destroy());
-        this.crossers = crossers.map(c => new CrosserEntity(this, c.kind, c.x,
-            this.slopeGrid ? surfaceAt(this.slopeGrid, c.x, c.y - TILE) ?? c.y : c.y));
+        this.crossers = crossers.map(c => {
+            const grid = this.slopeGrid, y = grid ? surfaceAt(grid, c.x, c.y - TILE) ?? c.y : c.y;
+            return new CrosserEntity(this, c.kind, c.x, y, x => grid ? surfaceAt(grid, x, y - 2 * TILE) ?? y : y);
+        });
     }
 
     /** The other surfaces (SLED.SURFACE_LOOK): a ragged band along the ground, column by column (the same every start). */

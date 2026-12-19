@@ -77,7 +77,7 @@
   null), link, scroll, maxScroll, lines (texts of the page in view, bullets left out), version }, null while the screen is
   closed). Specs: `title.spec` (pages, link by Enter and by the test API's confirm with `window.open` stubbed, scroll),
   `tap.spec` (page names, a link, arrows, a CDP touch swipe), `language.spec` (every page at the top and the end, footer
-  clear). Font: a capital C reads like "0" ("Claude Code" on the making page), so new 16px lines avoid it where they can.
+  clear). Font: the capital C is our own since 2026-12-19 (Pixelify's read like "0"), so "Claude Code" reads right.
 
 - Pause: `Game` launches the `Pause` overlay and pauses itself (physics, timers, tweens, anims and particles
   freeze; the camera follow still runs in `preRender`). Any scene that opens on a key press calls

@@ -6,27 +6,34 @@ import { LEVEL as LEVEL_NAMES, LEVELS, SLOPE, TILE, type PlatformLevelDef } from
 
 interface TiledObject { type: string; name?: string; x: number; y: number; width: number; height: number; polyline?: { x: number; y: number }[]; properties?: { name: string; value: unknown }[] }
 
+/** How early (s of closing in) the sled bots jump an animal running along the track (2026-12-19): the deer is taller. From
+ *  the simulation: 0.08–0.2 s clears the deer, 0.04–0.28 s the hare. */
+export const SLED_ANIMAL_LEAD = { hare: 0.12, deer: 0.14 };
+
 /**
- * The sled ride's fork (M16 step 11), read from the ground tiles: the up-slope (a kicker) on the main path right before the
- * first column with a second surface over it (the upper path). A jump while the sled is between `from` and `to` (x px)
- * lands on the upper path. Null on a map without one.
+ * The sled ride's forks (M16 step 11; three since 2026-12-19), read from the ground tiles: for each upper path (a run of
+ * columns with a second surface over the lower one; its own gaps do not split it), the up-slope (a kicker) on the main
+ * path right before it. A jump while the sled is between `from` and `to` (x px) lands on the upper path. In map order.
  */
-function sledFork (width: number, height: number, data: readonly number[] | undefined): { from: number; to: number } | null
+function sledForks (width: number, height: number, data: readonly number[] | undefined): { from: number; to: number }[]
 {
-    if (!data) return null;
+    if (!data) return [];
     const at = (c: number, r: number) => r >= 0 && data[r * width + c] !== 0;
     const tops = (c: number) => Array.from({ length: height }, (_, r) => r).filter(r => at(c, r) && !at(c, r - 1));
     const rising = (c: number) => {
         const p = SLOPE.PROFILES[data[tops(c).at(-1)! * width + c]];
         return p !== undefined && p[0] > p[1];
     };
-    const split = Array.from({ length: width }, (_, c) => c).find(c => tops(c).length >= 2);
-    if (split === undefined) return null;
-    let c = split - 1;
-    while (c > 0 && !rising(c)) c--;
-    const last = c;
-    while (c > 0 && rising(c - 1)) c--;
-    return { from: (c + 0.4) * TILE, to: (last + 0.4) * TILE };
+    const SAME_PATH = 30;           // columns: an upper path's own gap is shorter
+    const splits = Array.from({ length: width }, (_, c) => c).filter(c => tops(c).length >= 2);
+    const starts = splits.filter((c, i) => i === 0 || c - splits[i - 1] > SAME_PATH);
+    return starts.map(split => {
+        let c = split - 1;
+        while (c > 0 && !rising(c)) c--;
+        const last = c;
+        while (c > 0 && rising(c - 1)) c--;
+        return { from: (c + 0.4) * TILE, to: (last + 0.4) * TILE };
+    });
 }
 
 const box = (o: TiledObject) => ({ x: o.x, y: o.y, width: o.width, height: o.height, col: o.x / TILE, row: o.y / TILE });
@@ -113,7 +120,7 @@ export function landmarks (n = 1)
         PLACES: Object.fromEntries(ofType('place').map(o => [o.name ?? '', { x: o.x, y: o.y }])) as Record<string, { x: number; y: number }>,
         SPAWN: ofType('spawn').map(o => ({ x: o.x, y: o.y }))[0] ?? null,
         /** The sled ride's things on the track (M16 step 4), in map order as Game keeps them (by kind, then position). */
-        SLED_FORK: sledFork(level.width, level.height, level.layers.find(l => l.name === LEVEL_NAMES.GROUND_LAYER)?.data),
+        SLED_FORKS: sledForks(level.width, level.height, level.layers.find(l => l.name === LEVEL_NAMES.GROUND_LAYER)?.data),
         SLED_THINGS: (Object.entries(LEVEL_NAMES.SLED_THING_TYPES) as [string, string][]).flatMap(([kind, type]) => ofType(type).map(o => ({ kind, ...box(o) }))),
         /** Its other surfaces (`kind`) and snow caps (the bottom of the snow on the branch), M16 step 6. */
         SLED_SURFACES: ofType(LEVEL_NAMES.SURFACE_TYPE).map(o => ({ kind: o.properties?.find(p => p.name === LEVEL_NAMES.SURFACE_KIND_PROPERTY)?.value as string, ...box(o) })),

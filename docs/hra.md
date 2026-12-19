@@ -23,10 +23,11 @@ spúšťajú z tmy, na kopci nad jazerom príde jej roj, noc sa rozplynie a dole
 rieke** (~100 s, 5 bójí): pohľad zozadu za lodičkou, kormidlovanie medzi kameňmi, kmeňmi, bobrami, prúdmi a vírmi,
 vodopád v polovici a živé brehy so zvieratkami, **výstup do kopca** (~5 obrazoviek na šírku a 4 na výšku,
 5 checkpointov): od móla, kde lodička pristála, hore lesom, skalnou stenou, suťou a hrebeňom, sova útočí z diaľky
-a na hrebeni fúka vietor, **zjazd na saniach** (~1 minúta, 4 checkpointy): pohľad z boku, mačka nájde
-na vrchu sane a zjazdí kopec snehom, ktorý sa dolu topí a mení na les — preskakuje kamene, pne a potok, krčí sa pod
-konármi, brzdí pred snehom padajúcim zo smrekov a mňauknutím plaší zajaca a srnku, na rozdvojení vedie skok na
-hornú cestu k zlatej rybičke v záveji, a nakoniec **svitanie** (~8 obrazoviek, 5 checkpointov): od úpätia kopca
+a na hrebeni fúka vietor, **zjazd na saniach** (~1 minúta, 6 checkpointov): pohľad z boku, mačka nájde
+na vrchu sane a zjazdí kopec snehom, ktorý sa dolu topí a mení na les — preskakuje kamene, pne, potok a zajace a srnky,
+čo behajú po dráhe, krčí sa pod ohnutými smrekmi, brzdí pred snehom padajúcim zo smrekov, na troch rozdvojeniach vedie
+skok na hornú cestu (v prvej záveji zlatá rybička), na konci prejde tromi kombinovanými úsekmi prekážok (pred posledným je
+klbko) a posledným skokom cez jamu dopadne kúsok pred lístie, a nakoniec **svitanie** (~8 obrazoviek, 5 checkpointov): od úpätia kopca
 lesom, ktorý sa postupne rozjasňuje do ranného slnka, s balvanom, za ktorým je zlatá rybička, výťahom na útes a súbojom
 so sovou pred chalúpkou, kde mačka býva. Po krátkom epilógu (mačka pri miske, vtáčik na parapete) hra končí obrazovkou
 „Mačka je doma!“ so súhrnom celej cesty; potom sa pod logom hry, na ktoré priletí vtáčik, ukážu titulky.
@@ -147,9 +148,13 @@ Na vrchu kopca nájde mačka pri drevenej tabuli staré sane, odtlačí ich a **
 Sane idú samy, strmším svahom rýchlejšie; šípka doprava ich rozbehne, doľava brzdí. Kameň, peň a kmeň treba preskočiť,
 pod nízkym konárom sa prikrčiť — náraz stojí život (veľká mačka s klbkom sa len zmenší). Hrčka iba spomalí. Na ľade sa
 ide rýchlejšie, v prašane a neskôr v blate a tráve pomalšie. Zo smrekov padá sneh: keď sa konár zatrasie, treba pribrzdiť.
-Zajac a srnka vybehnú na dráhu — mňauknutie ich vyplaší. Z mostíkov sane preletia cez jamy samy; potok v lese treba preskočiť. Na
-rozdvojení vynesie skok z dlhého mostíka sane na hornú cestu po snehových rímsach — v záveji na nej je skrýša so zlatou
-rybičkou. Dolu sa sneh topí a mení na les. Na úpätí sane zastanú v kope lístia a mačka ďalej ide pešo.
+Zajace a srnky vybehnú na dráhu a behajú po nej proti saniam a späť — treba ich preskočiť (srnka je vyššia, skok musí
+prísť presnejšie), alebo ich mňauknutie vyplaší. Z mostíkov sane preletia cez jamy samy; potok v lese treba preskočiť.
+Na troch rozdvojeniach vynesie skok z mostíka sane na hornú cestu po snehových rímsach s perami navyše — v záveji na
+prvej je skrýša so zlatou rybičkou. Dolu sa sneh topí a mení na les. Na konci sú dolu kopcom tri kombinované úseky so štyrmi rôznymi prekážkami (napr.
+prikrčiť sa, preskočiť kameň, preskočiť zajaca, prikrčiť sa); pred posledným checkpointom je klbko a medzi poslednými
+dvoma úsekmi jama. Potom strmý zjazd a posledný skok cez jamu; sane dopadnú kúsok pred kopu lístia, v
+ktorej zastanú, a mačka ďalej ide pešo.
 
 Za svitania mačka zíde z kopca a lesom, ktorý sa s každým krokom rozjasňuje, ide domov. Cestou je balvan s puklinou —
 tri údery pazúrikmi ho rozbijú a za ním je zlatá rybička. Pred chalúpkou čaká **sova**: keď mačka vojde na jej

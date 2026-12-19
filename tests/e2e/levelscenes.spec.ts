@@ -303,8 +303,8 @@ test.describe('the sled ride', () => {
         expect(Math.abs(s.sled!.x - s.checkpoint.x)).toBeLessThan(2);
     });
 
-    /** Sled at rest on the ground `tiles` past the last pit before `x` (the creek), the track cleared. */
-    const pastTheCreek = (page: Page, x: number, tiles: number) => page.evaluate(([to, n]) => {
+    /** Sled at rest on the ground `tiles` past the last pit before `x` (the last jump's, by the leaves), the track cleared. */
+    const pastTheLastPit = (page: Page, x: number, tiles: number) => page.evaluate(([to, n]) => {
         const g = window.__game!;
         g.setSledThings([]); g.setCrossers([]); g.setSnowCaps([]);
         let at = to;
@@ -312,11 +312,11 @@ test.describe('the sled ride', () => {
         at += n * 16;
         g.teleport(at, g.surfaceAt(at)!.y - 7);
     }, [x, tiles] as const);
-    /** On the last stretch of the forest (past the creek), pushing on into the scene at the leaves. */
+    /** On the foot (past the last pit), pushing on into the scene at the leaves. */
     const rideToTheLeaves = async (page: Page) => {
-        await page.goto('/?play=sled&at=E');
+        await page.goto('/?play=sled&at=G');
         await page.waitForFunction(() => window.__game?.getState().sled?.onGround === true);
-        await pastTheCreek(page, L.PROPS.find(p => p.name === 'leaves')!.x, 3);
+        await pastTheLastPit(page, L.PROPS.find(p => p.name === 'leaves')!.x, 3);
         await page.waitForFunction(() => window.__game!.getState().sled?.onGround === true);
         await page.evaluate(() => window.__game!.hold(['right']));
         await page.waitForFunction(() => window.__game!.getState().cutscene !== null, null, { timeout: 30_000 });

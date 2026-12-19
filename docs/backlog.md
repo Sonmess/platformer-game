@@ -266,10 +266,10 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   alebo medveď; uhýbanie doľava a doprava, preskakovanie prekážok (2026-12-04) — ako M13 (medveď, ADR 0019)
 - Rozhodnutie: boss iba jeden, na konci hry (sova) — viac bossov by ho znehodnotilo (2026-12-04)
 - [ ] Ďalšie levely; terén môže použiť pripravený štýl „kamenné murivo“ z `tools/tiles.mjs` a prepadávacie plošiny
-  „popraskaná tráva“ (2026-11-05, upravené 2026-11-20; „vrstvenú skalu“ a „červenkastú skalu“ použil kopec v M15)
-- [ ] Prvky „vietor“ a „gejzír“ pre ďalšie levely („svetlušky a tma“ → nočný level vyššie) (2026-11-20) — vietor je
-  hotový v M15 (hrebeň kopca), gejzír ostáva
-- [ ] Zlaté rybičky aj v leveli 1 a 2 (2026-11-20)
+  „popraskaná tráva“ (2026-11-05, upravené 2026-11-20; „vrstvenú skalu“ a „červenkastú skalu“ použil kopec v M15) —
+  zatiaľ deväť levelov stačí (2026-12-19)
+- ~~Prvky „vietor“ a „gejzír“ pre ďalšie levely (2026-11-20)~~ — vietor je hotový v M15 (hrebeň kopca), gejzír nie je
+  v pláne (rozhodnutie 2026-12-19)
 
 ## Neskôr
 
@@ -309,16 +309,38 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
     jed; ježko (st. 182–187, strieborné nad ním); kmeň pri stene (st. 192), do ktorého sa dá skočiť (chytí sa ho) a vyliezť
     späť na útes, kde je zlaté pierko a nový checkpoint (st. 197). Úseky sú teraz A–G: D háj, E most a finále, F liany,
     G čistinka. Klbko ostalo na st. 136 (veľká mačka z úseku C zažije zmenšenie pri ježkovi v háji). Level 1 má 126 bodov.
-  - [ ] Ďalšie nápady na level 1 (návrh 2026-12-11): vtáčik ako sprievodca k novým veciam, voliteľné horné cesty pre
-    skúsenejších, nápovedy s klávesmi v hre (tabuľky; texty sk/en, dotyk).
+  - ~~Ďalšie nápady na level 1 (návrh 2026-12-11): vtáčik ako sprievodca k novým veciam, voliteľné horné cesty pre
+    skúsenejších, nápovedy s klávesmi v hre (tabuľky; texty sk/en, dotyk).~~ — nie je v pláne (rozhodnutie 2026-12-19)
+  - [x] L2 doladený (2026-12-11): netopiere v úseku C, kvapľová sieň v D, zával a druhý balvan, medvedie stopy, vtáčik
+    na konci. Podrobnosti v časti „Hotové v M4“.
   - [x] L5 doladený (2026-12-18): nový portrét svetlušky (variant C), dve pierka v úseku C posunuté (st. 134 a 137),
     text príbehu pred L6 („Aj keď sa mačka vody bála…“). Podrobnosti v časti „Hotové po M15“.
   - [x] L7 doladený (2026-12-18): nový koniec úvodného dialógu; sova čaká na strome (st. 50) a od tých miest mačku
     prenasleduje (aj v úseku C); level je dvakrát dlhší (250 stĺpcov, checkpointy 85, 122, 157, 210); vrany, vietor na
     štyroch miestach, bodce na hrebeni, roklina s lianou vo vetre; na vrchole namiesto sovy vtáčik na tabuli
     „Tadiaľto domov.“ (prepojenie s L8). Podrobnosti v časti „Hotové po M15“.
+  - [x] L6 doladený (plavba po rieke; potvrdené 2026-12-19).
+  - [x] L8 doladený (zjazd na saniach; potvrdené 2026-12-19). Prvé úpravy (2026-12-19): vyrovnaný svah pri st. 80–86
+    (zasekávali sa tam), zvieratá (dnes 5 zajacov, 3 srnky) behajú po dráhe a treba ich preskočiť, tri rozdvojenia s hornou
+    cestou (úseky C, E, F), 5 checkpointov (úseky A–F; s úsekom G dnes 6), na konci kombinovaný úsek (prikrčiť, kameň, zajac, prikrčiť) a
+    posledný skok cez jamu dopadne 1–11 dlaždíc za ňou, lístie stojí 13 za jamou (bez dlhej rovinky). Po playteste
+    (2026-12-19): bez hrčky pri st. 77; za každým veľkým skokom má hráč aspoň ~0,7 s na reakciu pred ďalšou prekážkou
+    (presunuté prekážky v B, za potokom, na rozdvojeniach a v kombinovanom úseku, ktorý je teraz jeden dlhší mierny svah
+    — na rovine sane príliš spomalili);
+    sane pri skoku vo vzduchu „vyskočia“ na hranu, ktorú minuli o pár px (ledge assist); horné rímsy rozdvojení sú
+    o riadok vyššie, takže mostík bez skoku už nikdy nenarazí do ich čela. Kombinovaný úsek F je na miernom svahu; nový
+    úsek G (6. checkpoint, pred ním klbko): dve kombinácie štyroch rôznych prekážok dolu kopcom, medzi nimi jama, potom
+    koniec s lístím. Kamera pri saniach ukazuje o kúsok viac dopredu (0,6 s rýchlosti namiesto 0,5 s): na strmom svahu
+    v B sane zrýchlili rýchlejšie, než ju kamera stihla dobehnúť.
+  - [ ] L9 (svitanie, súboj so sovou) ešte čaká.
 
-- [ ] **Herná analytika (návrh, odložené, 2026-12-11)** — anonymne merať, ako hru hrajú iní: lievik (koľko ľudí spustilo
+- [ ] **Herná analytika (návrh, odložené, 2026-12-11)** — **2026-12-19: rozpracované do plánu Milestone 17
+  „Štatistiky“** v `docs/gameplan.md` (katalóg udalostí, kroky, rozhodnuté otázky) a [ADR 0023](decisions/0023-rozsah-m17-analytika.md)
+  (porovnanie služieb, súhlas podľa § 109 ods. 8 zákona č. 452/2021, architektúra), schválené 2026-12-19, všetky
+  otázky rozhodnuté (PostHog EU, len nutné udalosti + zlatá rybička), čaká na implementáciu. Podľa stanoviska
+  slovenského úradu (11/2025) a EDPB potrebuje súhlas aj analytika bez cookies. Používateľ 2026-12-19 rozhodol:
+  štatistiky zapnuté predvolene, vypínač v Nastaveniach, bez lišty a otázky (malé riziko vedome prijaté), bez ID
+  hráča, o zariadení len desktop / mobile. Pôvodný návrh: anonymne merať, ako hru hrajú iní: lievik (koľko ľudí spustilo
   hru a prešlo L1, L2, … a kde najviac odchádzajú), mapa smrtí po úsekoch a stĺpcoch (kreslená do prehľadových máp z
   `tools/level-maps.mjs`), čas a smrti na level, otvorenie Ovládania a Nastavení, jazyk a dotyk. Odložené, kým hra nemá
   hráčov okrem autora (zatiaľ nie je jasné, ako ju propagovať). Ak sa k tomu vrátime, ako samostatný míľnik s ADR:
@@ -340,7 +362,6 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 
 - [ ] Doladiť plynulosť vodorovnej pohyblivej plošiny — po oprave v kroku 7 M2 ostalo jemné chvenie
   (fyzika beží po 60 Hz krokoch bez interpolácie, kamera sa hýbe inak ako plošina) (2026-11-19)
-- [ ] Rieka so zákrutami a zmenou rýchlosti (plavba v M6 je zatiaľ rovná) (2026-11-24)
 - [ ] Dvojskok / wall jump — rozšírenie pohybu
 - ~~Gamepad (dotykové ovládanie je v M9)~~ — netreba (rozhodnutie 2026-12-18: ovládanie gamepadom nepotrebujeme)
 - [x] Obtiažnosť v nastaveniach (2026-12-04) — hotové 2026-12-18 (pozri „Obtiažnosť“ vyššie)
@@ -350,8 +371,10 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - [ ] Playtest M9 na skutočnom telefóne (veľkosť a poloha tlačidiel, celá obrazovka, iPhone „Pridať na plochu“ —
   postup v `docs/test-iphone.md`; iPhone z plochy a Android cez Chrome → Inštalovať fungujú, 2026-12-18; ešte vyskúšať
   kartičku „Nainštaluj si hru“ na Androide po nasadení)
-- [ ] iPhone: zvuk pri stíšenom telefóne — Web Audio na iPhone stlmí prepínač tichého režimu (hra potom nehrá vôbec);
-  `navigator.audioSession.type = 'playback'` (Safari 17+) by hral aj vtedy, ako video; rozhodnúť po teste (2026-12-13)
+- [x] iPhone: zvuk pri stíšenom telefóne — Web Audio na iPhone stlmí prepínač tichého režimu (hra potom nehrá vôbec)
+  (2026-12-13; hotové 2026-12-19): hra pri štarte nastaví `navigator.audioSession.type = 'playback'` (Safari 17+,
+  `AUDIO.SESSION_TYPE`, `src/core/audioSession.ts`), takže hrá aj v tichom režime, ako video. Rovnako ako video
+  pritom zastaví hudbu, ktorá hrá v inej aplikácii. Na skutočnom iPhone ešte overiť (`docs/test-iphone.md`).
 - [ ] iPhone: na široký displej (19,5 : 9) ostávajú pri hre 16 : 9 po stranách čierne pruhy (~18 % šírky z každej
   strany) — širší výhľad v leveli by ich zaplnil, ale mení dizajn levelov (2026-12-13)
 - [ ] iPhone: ak sa ukáže, že spodný okraj podľa bezpečnej oblasti (~21 px kvôli domovskej lište) zbytočne zmenšuje hru,
@@ -362,7 +385,10 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - [x] *(hotové 2026-12-05)* Vlastné veľké „Z“ do písma `LostCatDigits` (ako číslice, nakreslené v `tools/digits.mjs` a pridané do `unicodeRange`): v Pixelify vyzerá ako 2 — napr. „Luis Zuno“ v titulkoch číta ako „2uno“; potom by sa dali vrátiť aj slová ako „Znova“ a veľké Z v menu (teraz sú riadky malými písmenami). (pripomenuté 2026-12-04)
 - [ ] Zjazd na saniach (M16): potok v lese je zatiaľ len jama (cez ňu vidno pozadie) — voda na dne a brehy; záveja na hornej
   ceste s rybičkou má zatiaľ vzhľad bežných dlaždíc (snehový kopček by ju odlíšil) (2026-12-13)
-- [ ] Vlastné veľké „C“ do písma `LostCatDigits` (ako „Z“ v `tools/digits.mjs`): v Pixelify vyzerá ako 0 — na obrazovke
-  O hre → ako hra vznikla sa „Claude Code“ číta ako „0laude 0ode“; potom by aj pazúriky v Ovládaní mohli byť veľké C (2026-12-18)
+- [x] Vlastné veľké „C“ do písma `LostCatDigits` (ako „Z“ v `tools/digits.mjs`): v Pixelify vyzerá ako 0 — na obrazovke
+  O hre → ako hra vznikla sa „Claude Code“ čítalo ako „0laude 0ode“ (2026-12-18; hotové 2026-12-19: C a Č otvorené
+  sprava s rovnými ramenami). Pazúriky v Ovládaní ostali malé „c“ (klávesy sú tam písané malými písmenami).
+- [ ] Písmo: v slove „firmy“ (O hre → ako hra vznikla) vyzerá „fi“ ako jedno zvláštne písmeno — Pixelify má ligatúry
+  (`liga`) a canvas ich kreslí; overiť a prípadne vypnúť (2026-12-19)
 - [ ] Obrazovka O hre: vlastný text o autorovi (teraz ukážka, `PLACEHOLDER` v `src/config/texts.ts`) a fotka Luny
   (`TITLE.ABOUT.PHOTO.URL`, zapísať do `public/assets/CREDITS.md`) (2026-12-18)

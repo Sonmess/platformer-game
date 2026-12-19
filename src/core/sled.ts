@@ -42,6 +42,9 @@ export interface SledFeel
     jumpTiles: number;
     jumpBufferS: number;
     coyoteS: number;
+    /** In the air into a face whose top is at most this far (px) above the runners: onto its top, not a crash (a ledge
+     *  assist: a jump that only just falls short of a ledge or a pit's far side still makes it). */
+    ledgeAssistPx: number;
     /** A bump keeps this share of the speed; the cat wobbles this long. */
     stumbleKeep: number;
     stumbleMs: number;
@@ -81,6 +84,7 @@ export interface SledTuning
     JUMP_SPEED: number;
     JUMP_BUFFER_S: number;
     COYOTE_S: number;
+    LEDGE_ASSIST_PX: number;
     STUMBLE_KEEP: number;
     STUMBLE_MS: number;
     /** rad/s and rad */
@@ -114,6 +118,7 @@ export function deriveSled (feel: SledFeel, tile: number, airGravity: number, ma
         JUMP_SPEED: Math.sqrt(2 * airGravity * feel.jumpTiles * tile),
         JUMP_BUFFER_S: feel.jumpBufferS,
         COYOTE_S: feel.coyoteS,
+        LEDGE_ASSIST_PX: feel.ledgeAssistPx,
         STUMBLE_KEEP: feel.stumbleKeep,
         STUMBLE_MS: feel.stumbleMs,
         TILT_RATE: feel.tiltRateDeg * DEG,
@@ -342,8 +347,9 @@ export class Sled
         if (nx !== this.x + this.airVx * h) this.airVx = 0;
         const ny = this.y + this.airVy * h;
         if (solidAt(this.grid, nx, ny)) {
-            // Into the ground: onto its surface if that is no higher than a slope could be (it came down onto it), else a wall.
-            const reach = Math.abs(nx - this.x) + LOOK_UP_PX;
+            // Into the ground: onto its surface if that is no higher than a slope could be (it came down onto it) or a
+            // ledge assist above the runners, else a wall.
+            const reach = Math.abs(nx - this.x) + LOOK_UP_PX + t.LEDGE_ASSIST_PX;
             const top = surfaceAt(this.grid, nx, Math.min(this.y, ny) - reach);
             if (top === null || top > ny || top < Math.min(this.y, ny) - reach) {
                 this.walled = true;

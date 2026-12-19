@@ -1,4 +1,4 @@
-// Project-owned digits (and a capital Z) for the game's font. Run: `node tools/digits.mjs [outFile] [variant]`
+// Project-owned digits (and the capitals C, Č, Z, Ž) for the game's font. Run: `node tools/digits.mjs [outFile] [variant]`
 // → public/assets/fonts/LostCatDigits.otf
 //
 // Pixelify Sans (the game's font, public/assets/fonts) draws "5" almost like "S", "0" exactly like "O" and "2" much like
@@ -6,7 +6,9 @@
 // spacing and baseline), listed before Pixelify in the font family, so the browser takes the digits from here and every
 // other character from Pixelify. Digits Pixelify draws well are copied as they are; the confusable ones are redrawn.
 // Pixelify's capital Z is a "2" with a corner (it read "Luis Zuno" as "2uno"), so Z and Ž are drawn here too: a straight
-// top, sharp corners and a clean diagonal, never mistaken for our flat-footed 2 with its round top.
+// top, sharp corners and a clean diagonal, never mistaken for our flat-footed 2 with its round top. Pixelify's capital C
+// is an O missing one pixel on the right (it read "Claude Code" as "0laude 0ode"), so C and Č are drawn here as well:
+// wide open on the right, with flat arms.
 // Needs the dev dependency opentype.js (MIT) to write the font file.
 import { writeFileSync } from 'node:fs';
 import opentype from 'opentype.js';
@@ -35,10 +37,11 @@ const OWN = {
     zeroDot: ['.###.', '#...#', '#...#', '#.#.#', '#...#', '#...#', '.###.'],
     zeroSlash: ['.###.', '#...#', '#..##', '#.#.#', '##..#', '#...#', '.###.']
 };
-// Capital letters drawn here (the same grid). Ž = the Z under a caron of half-size pixels, placed as Pixelify places its
-// carons (Š, Č), so it sits like the other accented capitals.
+// Capital letters drawn here (the same grid). Ž and Č = the letter under a caron of half-size pixels, placed as Pixelify
+// places its carons (Š), so they sit like the other accented capitals.
 const LETTERS = {
-    Z: ['#####', '....#', '...#.', '..#..', '.#...', '#....', '#####']
+    Z: ['#####', '....#', '...#.', '..#..', '.#...', '#....', '#####'],
+    C: ['.####', '#....', '#....', '#....', '#....', '#....', '.####']
 };
 const CARON = [[220, 751, 275, 806], [311, 751, 366, 806], [265, 705, 321, 760]];      // x1, y1, x2, y2 in font units
 // Variants (for choosing): which digits are redrawn.
@@ -85,6 +88,7 @@ const notdef = new opentype.Glyph({ name: '.notdef', advanceWidth: ADVANCE, path
 const font = new opentype.Font({
     familyName: 'LostCatDigits', styleName: 'Regular', unitsPerEm: UPEM, ascender: ASCENDER, descender: DESCENDER,
     glyphs: [notdef, ...'0123456789'.split('').map(d => glyphOf(d, shapes[d])),
+        glyphOf('C', LETTERS.C, 'C'), glyphOf('Č', LETTERS.C, 'Ccaron', CARON),
         glyphOf('Z', LETTERS.Z, 'Z'), glyphOf('Ž', LETTERS.Z, 'Zcaron', CARON)]
 });
 writeFileSync(out, Buffer.from(font.toArrayBuffer()));

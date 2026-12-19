@@ -18,6 +18,19 @@ export interface ChangelogEntry
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
     {
+        version: '1.11.1', date: '2026-12-19',
+        sk: [
+            'zjazd na saniach je dlhší: tri rozdvojenia a nový záverečný úsek',
+            'na saniach treba preskakovať zajace a srnky, ktoré behajú po dráhe',
+            'po veľkých skokoch na saniach je viac času na reakciu'
+        ],
+        en: [
+            'the sled ride is longer: three forks and a new final stretch',
+            'jump the hares and deer that run along the sled track',
+            'more time to react after big jumps on the sled'
+        ]
+    },
+    {
         version: '1.11.0', date: '2026-12-18',
         sk: [
             'nová obrazovka o hre: autor, kontakt, ako hra vznikla a zmeny',

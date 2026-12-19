@@ -37,6 +37,8 @@ keď sa hra pridá na plochu ako aplikácia — potom sa otvára bez lišty preh
 - [ ] Otoč telefón na výšku a späť: ukáže sa „Otoč telefón na šírku“, hra sa pozastaví a po otočení späť sa dá pokračovať?
   Nie je potom niekde biely alebo prázdny pruh?
 - [ ] Ide zvuk a hudba?
+- [ ] Prepni prepínač na boku do tichého režimu: hra má hrať ďalej, ako video (od 2026-12-19). Ak ti popri tom hrala
+  hudba z inej aplikácie, hra ju zastaví — napíš nám, či to prekáža.
 - [ ] Postup zo Safari sa do aplikácie z plochy neprenáša (iPhone ich má oddelené) — začať od prvého levelu je v poriadku.
 - [ ] Urob 2–3 screenshoty: úvod, level s tlačidlami, prípadne čokoľvek divné.
 

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CHASE, CUTSCENES, DEPTH, GAME, NIGHT, PROGRESS, RIVER, TILE, levelDef } from './config/constants';
+import { CHASE, CROSSER, CUTSCENES, DEPTH, GAME, NIGHT, PROGRESS, RIVER, TILE, levelDef } from './config/constants';
 import { browserStore, loadFound } from './core/progress';
 import { state } from './core/state';
 import type { Game } from './scenes/Game';
@@ -75,7 +75,7 @@ export interface GameState {
         surfaceKind: string | null; surfaces: { kind: string; left: number; right: number; top: number; bottom: number }[];
         snowCaps: { x: number; y: number; phase: string; dropPx: number; fallPx: number; landsAfterS: number }[];
         /** Step 7: animals crossing the track (`y` = the ground under it; `scared` = sent off by a meow, false = bumped). */
-        crossers: { kind: string; x: number; y: number; phase: string; scared: boolean | null }[];
+        crossers: { kind: string; x: number; y: number; home: number; vx: number; width: number; height: number; phase: string; scared: boolean | null }[];
         /** Step 8: the look — the cat's animation, snow under the sled, the track's points (`stretches` = runs without a
          *  gap), live snow particles (spray, bursts, glints). */
         look: { anim: string | null; snow: boolean; trail: number; stretches: number; particles: number };
@@ -498,7 +498,7 @@ export function installTestApi (game: Phaser.Game): void
                     surface: surfaceAt(p.sled.grid, p.sled.x, p.sled.y - TILE), ducking: p.sled.ducking, stumbleMs: p.sled.stumbleMs,
                     things: g!.sledThings.map(t => ({ kind: t.kind, x: t.x, y: t.y, width: t.width, height: t.height, tripped: t.tripped })),
                     surfaceKind: p.sled.surface, surfaces: p.sled.surfaces.map(z => ({ ...z })),
-                    crossers: g!.crossers.map(c => ({ kind: c.life.kind, x: c.life.x, y: c.life.y, phase: c.phase, scared: c.life.scared })),
+                    crossers: g!.crossers.map(c => ({ kind: c.life.kind, x: c.life.x, y: c.life.y, home: c.life.home, vx: c.life.vx, width: CROSSER.SIZE[c.life.kind].WIDTH, height: CROSSER.SIZE[c.life.kind].HEIGHT, phase: c.phase, scared: c.life.scared })),
                     look: {
                         anim: p.sprite.anims.currentAnim?.key ?? null, snow: g!.snowAt(p.sled.x, p.sled.y),
                         trail: g!.sledFx?.trail.points.length ?? 0, stretches: g!.sledFx?.trail.points.filter(t => t.gap).length ?? 0,
