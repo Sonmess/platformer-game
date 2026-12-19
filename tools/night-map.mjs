@@ -126,7 +126,7 @@ rect('vine', px(124), floorY(5), T, 5 * T, 'vine');
 spider(124.5, 1);
 glow(127, 5); glow(130, 5);
 feather(128.5, 3.5, 5);
-feather(133.5, 7.5); feather(136.5, 10.5);
+feather(134.5, 7.5); feather(137.5, 10.5);
 checkpoint(144);
 
 // D — the toad of the scene, the dark stretch, the light back.

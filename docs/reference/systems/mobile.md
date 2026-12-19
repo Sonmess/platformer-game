@@ -50,7 +50,7 @@
   `npm test`) builds and serves `dist/` from the sub-folder `/lost-cat/` via `vite preview --base`; no test API there, so
   it checks the page (title, icons, no errors / 404s) and plays by touch. Page icons (`public/favicon.png`,
   `public/apple-touch-icon.png`, and for the manifest `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`: Android
-  installs the game as an app only with 192 and 512 px icons; build.spec checks the sizes) are drawn by `tools/sprites.mjs`. Deployment guide: README "Nasadenie" (the game goes to Vercel,
+  installs the game as an app only with 192 and 512 px icons; build.spec checks the sizes) are drawn by `tools/sprites.mjs`. Deployment guide: `docs/nasadenie.md` (moved out of README 2026-12-18) (the game goes to Vercel,
   https://lost-cat-game.vercel.app/). Link card: Open Graph tags in `index.html` (absolute URLs to that host) + `public/og-image.png`;
   promo images in `promo/` (not deployed); both drawn from the running dev game by `node tools/promo.mjs` (since 2026-12-18:
   the dusk forest's start — cave mouth, moon — with the English logo, as the title draws it, over a tagline; per image

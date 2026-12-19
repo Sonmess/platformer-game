@@ -73,9 +73,10 @@ const sk = {
         // The hill's foot (M15 step 3): the firefly's goodbye, the hill and a far owl.
         fireflyBye: 'Tu sa rozlúčime. Musím letieť späť k svojmu roju.',
         catThanksFirefly: 'Ďakujem, že si mi svietila na cestu!',
-        hillHigh: 'Taký vysoký kopec… a niekde tam húka sova.',
-        owlNotOver: 'Húhú… dnes si mi ušla. Ale v lese za kopcom sa ešte stretneme!',
-        chimneySmoke: 'Dym z komína! Tam dole niekto býva…',
+        hillHigh: 'Taký vysoký kopec… to neveští nič dobré.',
+        hillGuard: 'Musím sa mať na pozore.',
+        owlAgain: 'To si zase ty? Teraz mi už neujdeš!',
+        hillSign: 'Na tabuli je napísané: „Tadiaľto domov.“',
         // The sled ride (M16 step 10): looking down from the summit, the old sled, out of the leaves at the foot.
         sledFar: 'Až tam dole… To mi potrvá do večera.',
         sledFound: 'Staré sánky! Tie ma zvezú až dolu.',
@@ -95,7 +96,7 @@ const sk = {
             'Bola tam taká tma, že mačka nevidela ani na krok.'
         ] as readonly string[],
         river: [
-            'Pri jazere čakala lodička. Vtáčik si na ňu sadol, akoby ju volal.'
+            'Aj keď sa mačka vody bála, vydala sa na cestu po rieke.'
         ] as readonly string[],
         hill: [
             'Rieka sa upokojila a lodička tíško narazila na breh.',
@@ -226,6 +227,47 @@ const sk = {
         HINT_TOUCH: 'ťukni na položku',
         BACK: 'Esc = späť',
         BACK_TOUCH: '< späť',
+        ABOUT_ITEM: 'O hre',
+        // The About screen (2026-12-18): four pages, ← → between them. A page's text is a list of paragraphs, each wrapped
+        // to the page's width; one starting with "## " is a subheading (highlighted). Add paragraphs freely: a long page
+        // scrolls. 16px: no capitals with carons, a capital C reads as "0" (so "cc0").
+        ABOUT: {
+            PAGES: { author: 'autor', contact: 'kontakt', making: 'ako hra vznikla', changes: 'zmeny' },
+            // PLACEHOLDER (2026-12-18): a sample of how the author's page could look; the author's own words come here.
+            AUTHOR: [
+                '## Ing. Matej Boháč',
+                'prezývka Sonmess, webový vývojár v Ringier Media Slovakia s.r.o.',
+                'Ahoj! Toto je moja hra o mačke, ktorá sa stratila a hľadá cestu domov.',
+                'Doma so mnou býva mačka Luna – tu na fotke.',
+                'Ďakujem, že hráš!'
+            ] as readonly string[],
+            PHOTO_LABEL: 'Luna',            // in the empty photo frame, until the photo is there
+            CONTACT_INTRO: 'Kde ma nájdeš:',
+            // The links' names (their addresses are in TITLE.ABOUT.LINKS).
+            LINKS: { facebook: 'Facebook', instagram: 'Instagram', github: 'GitHub', repo: 'zdrojový kód hry' } as Record<'facebook' | 'instagram' | 'github' | 'repo', string>,
+            MAKING: [
+                'Zatúlaná mačka je 2D plošinovka do prehliadača o mačke, ktorá sa stratila a hľadá cestu domov. Vzniká od novembra 2026.',
+                'Je napísaná v TypeScripte s hernou knižnicou Phaser\u00a04 a nástrojom Vite. Hrá sa na počítači aj na telefóne.',
+                'Pixelovú grafiku, hudbu aj zvuky robia vlastné skripty projektu: obrázky sú v nich nakreslené ako text, melódie a zvuky poskladané tón po tóne.',
+                'Hra vzniká s pomocou Claude Code, AI asistenta od firmy Anthropic: podľa zadaní píše kód, kreslí v skriptoch a hru testuje.',
+                '## Ako rástla',
+                'Najprv les, v ktorom mačka beží, skáče, mňauká a škriabe. Potom jaskyňa, les za súmraku, plavba po rieke a svitanie so sovou: začiatkom decembra sa hra dala dohrať.',
+                'Pribudli úvodná obrazovka, hra na mobile, angličtina, príbeh s modrým vtáčikom a nové levely: útek pred medveďom, noc v hustom lese, výstup do kopca a zjazd na saniach.',
+                '## Cudzie diela',
+                'písmo Pixelify Sans: Stefie Justprince, SIL OFL 1.1',
+                'vrstvy lesa a bodáky: Luis Zuno (ansimuz), cc0',
+                'herná knižnica Phaser: Phaser Studio, licencia MIT'
+            ] as readonly string[],
+            HINT: 'šípky = strana',
+            HINT_SCROLL: 'šípky = strana a posun',
+            HINT_LINKS: 'šípky = výber, Enter = otvoriť',
+            HINT_TOUCH: 'ťukni na názov strany',
+            HINT_SCROLL_TOUCH: 'potiahni prstom = posun',
+            HINT_LINKS_TOUCH: 'ťukni na odkaz',
+            version: (v: string) => `verzia ${v}`,
+            // A changelog entry's heading: the version and the date (ISO yyyy-mm-dd in the data).
+            entry: (v: string, iso: string) => { const [y, m, d] = iso.split('-').map(Number); return `${v} · ${d}. ${m}. ${y}`; }
+        },
         // The Controls screen, top to bottom. A capital C reads as "0" in this font (so the claw key is a lowercase c).
         CONTROLS: [
             { y: 38, label: 'pohyb' },
@@ -322,9 +364,10 @@ const en: Texts = {
         fireflyLantern: "I'll light your way down the river.",
         fireflyBye: 'This is where we part. I must fly back to my swarm.',
         catThanksFirefly: 'Thank you for lighting my way!',
-        hillHigh: 'Such a high hill… and an owl is hooting up there.',
-        owlNotOver: 'Hoo-hoo… you got away today. We will meet again in the woods!',
-        chimneySmoke: 'Smoke from a chimney! Someone lives down there…',
+        hillHigh: 'Such a high hill… this bodes no good.',
+        hillGuard: 'I must be on my guard.',
+        owlAgain: "You again? This time you won't get away!",
+        hillSign: 'The sign says: "This way home."',
         sledFar: 'All the way down there… That will take me till evening.',
         sledFound: 'An old sled! That will take me all the way down.',
         sledLeaves: 'Brr! Leaves right up to my ears.'
@@ -343,7 +386,7 @@ const en: Texts = {
             'It was so dark in there that the cat could not see a step ahead.'
         ],
         river: [
-            'A little boat waited by the lake. The blue bird sat on it, as if calling.'
+            'Though the cat was afraid of water, it set off down the river.'
         ],
         hill: [
             'The river grew calm. The little boat bumped softly into the shore.',
@@ -467,6 +510,41 @@ const en: Texts = {
         HINT_TOUCH: 'tap an item',
         BACK: 'Esc = back',
         BACK_TOUCH: '< back',
+        ABOUT_ITEM: 'About',
+        ABOUT: {
+            PAGES: { author: 'author', contact: 'contact', making: 'how it was made', changes: 'changes' },
+            AUTHOR: [
+                '## Ing. Matej Boháč',
+                'nickname Sonmess, web developer at Ringier Media Slovakia s.r.o.',
+                'Hi! This is my game about a cat who got lost and is looking for her way home.',
+                'My cat Luna lives with me – that is her in the photo.',
+                'Thanks for playing!'
+            ],
+            PHOTO_LABEL: 'Luna',
+            CONTACT_INTRO: 'Where to find me:',
+            LINKS: { facebook: 'Facebook', instagram: 'Instagram', github: 'GitHub', repo: "the game's source code" },
+            MAKING: [
+                'Lost Cat is a 2D browser platformer about a cat who got lost and is looking for her way home. It has been in the making since November 2026.',
+                'It is written in TypeScript with the Phaser\u00a04 game framework and the Vite build tool. It plays on a computer and on a phone.',
+                "The pixel art, the music and the sounds all come from the project's own scripts: the pictures are drawn in them as text, the tunes and sounds put together note by note.",
+                'The game is made with the help of Claude Code, an AI assistant by Anthropic: from the briefs it writes the code, draws in the scripts and tests the game.',
+                '## How it grew',
+                'First the forest, where the cat runs, jumps, meows and scratches. Then the cave, the forest at dusk, the boat ride and the dawn with the owl: in early December the game could be finished.',
+                'Then came the title screen, phones, English, the story with the blue bird and new levels: the bear chase, the night in the deep woods, the hill climb and the sled ride.',
+                '## Third-party works',
+                'font Pixelify Sans: Stefie Justprince, SIL OFL 1.1',
+                'forest layers and spikes: Luis Zuno (ansimuz), cc0',
+                'Phaser game framework: Phaser Studio, MIT license'
+            ],
+            HINT: 'arrows = page',
+            HINT_SCROLL: 'arrows = page and scroll',
+            HINT_LINKS: 'arrows = choose, Enter = open',
+            HINT_TOUCH: 'tap a page name',
+            HINT_SCROLL_TOUCH: 'swipe = scroll',
+            HINT_LINKS_TOUCH: 'tap a link',
+            version: v => `version ${v}`,
+            entry: (v, iso) => `${v} · ${iso}`
+        },
         CONTROLS: [
             { y: 38, label: 'movement' },
             { y: 58, icon: 'run', text: 'run: arrows or A, D' },

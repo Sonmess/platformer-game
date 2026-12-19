@@ -1,5 +1,5 @@
 import Phaser, { Scene } from 'phaser';
-import { ANIM, ASSETS, AUDIO, BIRD_PROP, BOULDER, CAVE_SIGNS, COIN, CUTSCENE, CUTSCENES, DEATH, DIALOGUE, OWL_CHASE, STORY, DEPTH, GLOW, GROUND_TILES, HAZARD, HOME, LEVEL, LEVELS, NIGHT, OWL_BOSS, PLATFORM, PLAYER, PROGRESS, SECRET, SPIDER, STALACTITE, TILE, TITLE, levelDef, levelNumber, groundVariants, type PlatformLevelDef, WEB, NIGHT_CUES, TOAD, OWL_STRIKE, WIND, SLOPE, SLED, SLED_ART, SLED_FX, SLED_STORY, TILE_BANDS, sledArtKey } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, BIRD_PROP, BOULDER, CAVE_SIGNS, COIN, CUTSCENE, CUTSCENES, DEATH, DIALOGUE, OWL_CHASE, STORY, DEPTH, GLOW, GROUND_TILES, HAZARD, HILL, HOME, LEVEL, LEVELS, NIGHT, OWL_BOSS, PLATFORM, PLAYER, PROGRESS, SECRET, SPIDER, STALACTITE, TILE, TITLE, levelDef, levelNumber, groundVariants, type PlatformLevelDef, WEB, NIGHT_CUES, TOAD, OWL_STRIKE, WIND, SLOPE, SLED, SLED_ART, SLED_FX, SLED_STORY, TILE_BANDS, sledArtKey } from '../config/constants';
 import { EV, events, type DeathCause } from '../core/events';
 import { bearLoudness } from '../core/bear';
 import { sectionStart } from '../core/sections';
@@ -59,7 +59,7 @@ import { aimPoint, lineClear } from '../core/owlStrike';
 import { OwlStrikeEntity } from '../entities/OwlStrike';
 import { WindZone, type WindZoneDef } from '../entities/Wind';
 import { Cover, placeProp } from '../entities/Props';
-import { windDir, windPush } from '../core/wind';
+import { blowsOffVine, windDir, windPush } from '../core/wind';
 import { profileOf, surfaceAt, type SlopeGrid } from '../core/slope';
 import { SLED_THING_KINDS, sledMeets, sledOutcome, surfaceKindAt, type SledSurface, type SledSurfaceKind, type SledThing } from '../core/sled';
 import { SnowCapEntity } from '../entities/SnowCap';
@@ -132,7 +132,10 @@ export class Game extends Scene
     perchOwl: PerchOwl | null = null;
     /** The blue bird(s) of the level's little scenes (Tiled `bird` points). */
     perchBirds: PerchBird[] = [];
-    hilltopOwl: HilltopOwl | null = null;
+    /** The owls on the hill's dry trees (M15 step 9; the one waiting at the slope's foot since 2026-12-18). */
+    hillOwls: HilltopOwl[] = [];
+    /** The hilltop's owl (its perch named 'owl'). */
+    get hilltopOwl (): HilltopOwl | null { return this.hillOwls.find(o => o.name === 'owl') ?? null; }
     smoke: ChimneySmoke | null = null;
     /** Level 2's sleeping bear deep in the tunnel (a Tiled point `snore`, 2026-12-11): heard, never seen. */
     tunnelSnore: { x: number; y: number; timerMs: number; count: number; last: number | null } | null = null;
@@ -339,8 +342,8 @@ export class Game extends Scene
             return new PerchBird(this, o.name, { x: o.x!, y: o.y! }, { present, waits: flag(BIRD_PROP.WAITS_PROPERTY), leaveTo });
         });
         for (const bird of this.perchBirds) bird.next = this.perchBirds.find(b => b.id === propOf(birdObjects.find(o => o.name === bird.id)!, BIRD_PROP.NEXT_PROPERTY)) ?? null;
-        const owlPerch = this.objectsOfType(LEVEL.OWL_PERCH_TYPE)[0];
-        this.hilltopOwl = owlPerch ? new HilltopOwl(this, { x: owlPerch.x!, y: owlPerch.y! }) : null;
+        this.hillOwls = this.objectsOfType(LEVEL.OWL_PERCH_TYPE).map(o =>
+            new HilltopOwl(this, o.name, { x: o.x!, y: o.y! }, propOf(o, HILL.OWL.PERCHED_PROPERTY) === true));
         const snore = this.objectsOfType(LEVEL.SNORE_TYPE)[0];
         this.tunnelSnore = snore ? { x: snore.x!, y: snore.y!, timerMs: 0, count: 0, last: null } : null;
         const smoke = this.objectsOfType(LEVEL.SMOKE_TYPE)[0];
@@ -581,7 +584,7 @@ export class Game extends Scene
         this.perchOwl?.update(delta);
         const catFeet = !this.player.dying && !this.cutscene && !this.completed ? { x: this.player.body.center.x, y: this.player.body.bottom } : null;
         for (const bird of this.perchBirds) bird.update(delta, catFeet);
-        this.hilltopOwl?.update(delta, this.player.body.center.x);
+        for (const owl of this.hillOwls) owl.update(delta, this.player.body.center.x);
         this.updateFirefly(delta);
         for (const g of this.glows) g.update(delta);
         for (const c of this.checkpoints) c.update(delta);
@@ -625,6 +628,7 @@ export class Game extends Scene
         for (const w of this.winds) w.update(delta, view);
         const c = p.body.center;
         const zone = p.dying || this.cutscene || this.completed ? undefined : this.winds.find(w => w.contains(c.x, c.y));
+        if (zone && blowsOffVine(p.climbingOn?.kind ?? null, zone.gust.strength, WIND.VINE.BLOW_OFF)) p.blowOff(zone.dir);    // off the vine
         p.wind = zone ? windPush(zone.power, zone.dir, zone.gust.strength, { airborne: !p.onGround, climbing: p.climbing }, WIND.AIR_MULT) : 0;
     }
 
@@ -1170,18 +1174,20 @@ export class Game extends Scene
     }
 
     /**
-     * A thing on the track (SLED_ART): standing on its rectangle's bottom, centred, behind the cat; a branch is a bough in
-     * front of the cat at the rectangle's bottom, its spruce behind the track.
+     * A thing on the track (SLED_ART): standing on its rectangle's bottom, centred, behind the cat; a branch is a bowed
+     * spruce: its crown in front of the cat over the rectangle, its trunk behind the track.
      */
     private drawSledThing (t: SledThing): Phaser.GameObjects.Image[]
     {
         const cx = t.x + t.width / 2, bottom = t.y + t.height;
         if (t.kind !== 'branch') return [this.add.image(cx, bottom, sledArtKey(SLED_ART.THINGS[t.kind])).setOrigin(0.5, 1).setDepth(DEPTH.PLATFORMS)];
         const ground = this.slopeGrid ? surfaceAt(this.slopeGrid, cx, bottom) ?? bottom : bottom;
-        return [
-            this.add.image(cx + SLED_ART.BRANCH_TREE_DX, ground, sledArtKey(SLED_ART.BRANCH_TREE)).setOrigin(0.5, 1).setDepth(DEPTH.TREASURE),
-            this.add.image(cx, bottom + SLED_ART.BRANCH_DROP_PX, sledArtKey(SLED_ART.THINGS.branch)).setOrigin(0.5, 1).setDepth(DEPTH.FOREGROUND)
-        ];
+        const { BRANCH } = SLED_ART;
+        const trunk = this.add.image(cx, ground, sledArtKey(BRANCH.TRUNK)).setDepth(DEPTH.TREASURE);
+        const crown = this.add.image(cx, bottom + BRANCH.CROWN_DROP_PX, sledArtKey(SLED_ART.THINGS.branch)).setDepth(DEPTH.FOREGROUND);
+        trunk.setOrigin(BRANCH.TRUNK_ANCHOR_X / trunk.width, 1);
+        crown.setOrigin(BRANCH.CROWN_ANCHOR_X / crown.width, 1);
+        return [trunk, crown];
     }
 
     /** Surfaces instead of the map's (specs put their own; drawn only for the map's). */

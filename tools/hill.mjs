@@ -1,6 +1,7 @@
 // Project-owned props for the hill (level 7, M15 step 8), drawn procedurally. Run: `node tools/hill.mjs [outDir]` → PNGs
 // in public/assets/own/hill/: the dry tree on the hilltop (the owl lands on it), boulders big and small, a heather bush,
-// a tuft of dry grass and the spruce whose low branches hide the cat from the owl (a Tiled `cover`, 7 × 3 tiles). Colours
+// a tuft of dry grass and the spruce whose low branches hide the cat from the owl (a Tiled `cover`, 7 × 3 tiles); at
+// the summit's far side the old signpost (as in tools/sled.mjs) and patches of snow (2026-12-18). Colours
 // of the first light, a 1px dark outline like the other props. Deterministic.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
@@ -163,6 +164,38 @@ function spruce ()
     return outline(c);
 }
 
+// ── The summit's far side (2026-12-18): what links the hill to the sled ride ─────────────────────────────────────
+// The old wooden signpost at the summit (22 × 30, its foot on the bottom row): the same one the sled ride starts by
+// (tools/sled.mjs, its colours): a post, two boards pointing down the far side (right) and back (left), snow on top.
+const SIGN_WOOD = { fill: '#8a5e3a', light: '#b8865a', dark: '#5a3a26' };
+const SNOW = { fill: '#dfe8f6', light: '#f8fbff', dark: '#a8b8d6' };
+function signpost ()
+{
+    const c = canvas(22, 30);
+    for (let y = 4; y < 30; y++) for (let x = 10; x <= 11; x++) c.put(x, y, x === 10 ? SIGN_WOOD.light : SIGN_WOOD.dark);
+    const board = (y, from, to, tip) => {
+        for (let yy = y; yy < y + 5; yy++) for (let x = from; x <= to; x++) c.put(x, yy, yy === y ? SIGN_WOOD.light : yy === y + 4 ? SIGN_WOOD.dark : (x + yy) % 6 === 0 ? SIGN_WOOD.dark : SIGN_WOOD.fill);
+        for (let k = 1; k <= 2; k++) for (let yy = y + k; yy < y + 5 - k; yy++) c.put(tip + (tip > to ? k - 1 : 1 - k), yy, SIGN_WOOD.fill);
+        for (let x = from; x <= to; x++) c.put(x, y - 1, x % 3 === 0 ? SNOW.light : SNOW.fill);
+    };
+    board(6, 4, 18, 19);                    // down the far side (right)
+    board(14, 3, 16, 2);                    // back down the way the cat came (left)
+    for (let x = 9; x <= 12; x++) c.put(x, 3, SNOW.fill);
+    for (let x = 6; x <= 15; x++) c.put(x, 29, SNOW.dark);
+    return outline(c);
+}
+/** A patch of old snow on the ground (`w` × `h`, its bottom on the bottom row): the far side's snowfield begins. */
+function snowPatch (w, h, seed)
+{
+    const c = canvas(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const dx = (x - (w - 1) / 2) / ((w - 1) / 2), top = h - 1 - (h - 1) * (1 - dx * dx) * (0.75 + hash(x, seed) * 0.25);
+        if (y < top) continue;
+        c.put(x, y, y >= h - 1 ? SNOW.dark : y - top < 1 ? SNOW.light : (x + y + seed) % 7 === 0 ? SNOW.dark : SNOW.fill);
+    }
+    return outline(c);
+}
+
 // ── PNG ──────────────────────────────────────────────────────────────────────────────────────
 function png ({ data, w: W, h: H })
 {
@@ -183,7 +216,8 @@ function png ({ data, w: W, h: H })
 
 const OUT = process.argv[2] ?? 'public/assets/own/hill';
 mkdirSync(OUT, { recursive: true });
-const ART = { 'dead-tree': deadTree(), rock: boulder(30, 20, 1), 'rock-small': boulder(16, 10, 2), bush: bush(), grass: grass(), spruce: spruce() };
+const ART = { 'dead-tree': deadTree(), rock: boulder(30, 20, 1), 'rock-small': boulder(16, 10, 2), bush: bush(), grass: grass(), spruce: spruce(),
+    sign: signpost(), snow: snowPatch(28, 7, 1), 'snow-small': snowPatch(14, 4, 2) };
 for (const [name, c] of Object.entries(ART)) {
     writeFileSync(`${OUT}/${name}.png`, png(c));
     console.log(`${OUT}/${name}.png  ${c.w}×${c.h}`);

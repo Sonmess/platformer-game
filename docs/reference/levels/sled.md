@@ -33,7 +33,9 @@ clear the track for their own set-up call `setCrossers([])` too. The look (step 
 melting snow, forest floor), each a whole 7 × 13 set (`TILE_BANDS.TILES` = 91 gids apart; `banded()` shifts `SLOPE.PROFILES`
 and `groundVariants(def)` by `PlatformLevelDef.tileBands`; sled-map.mjs picks the band by column); `cat-sled.png` (6 frames,
 anims `CAT_SLED*`) + the sled image (`SLED_ART`, art of the track / caps / animals from `node tools/sled.mjs`, keys
-`sledArtKey()`); `SLED_PARALLAX`: a layer's `fade` { from, to, out? } (`fadeAlpha()` in dawn.ts) blends the forest in over
+`sledArtKey()`; the `branch` to duck under is a spruce bowed over the track by snow since 2026-12-18 — crown `bowed` in front
+of the cat over the rectangle, as tall as it (higher than a jump), its bottom at the rectangle's bottom; trunk `bowed-trunk`
+behind the track on the ground; anchors `SLED_ART.BRANCH`; the thin bough before it looked jumpable); `SLED_PARALLAX`: a layer's `fade` { from, to, out? } (`fadeAlpha()` in dawn.ts) blends the forest in over
 the snow at the foot, the sled's progress follows x; `src/systems/SledFx.ts` (`SLED_FX`: brake spray, landing / crash
 puffs, the track = pure `Trail` in src/core/trail.ts, glints; `Game.snowAt()`); test API `sled.look`;
 `tests/e2e/sledlook.spec.ts`. Sound (step 9): music `AUDIO.SLED_MUSIC` (sleigh bells); Game emits `sled:swish` { speed,

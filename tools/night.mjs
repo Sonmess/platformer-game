@@ -55,12 +55,11 @@ function sheet (frames)
 
 const ellipse = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
 
-// The firefly's colours, shared by its sprite and its portrait (below).
+// The firefly's colours: its sprite (the first two rows) and its portrait (below).
 const PORTRAIT = {
-    halo: '#e8ff9a', wingA: '#ffffff', wingB: '#cfe8ff',
-    body: '#e0f08a', bodyShade: '#bcd468', tailCore: '#ffffe8', tail: '#f4ff9a',
-    face: '#eef8b0', faceLight: '#fdffe0', faceShade: '#c8dc78',
-    antenna: '#7a8a3a', tip: '#ffffd8', eye: '#22203a', glint: '#ffffff', cheek: '#ff9a9a', lip: '#4a3a2a', tongue: '#ff7a8a'
+    bodyShade: '#bcd468', face: '#eef8b0', faceLight: '#fdffe0', faceShade: '#c8dc78', antenna: '#7a8a3a', eye: '#22203a',
+    halo: '#e8ff9a', wing: '#bcd6f0', wingRim: '#f6fcff', wingLow: '#d4e6f8', ray: '#d8ec8a', spark: '#fbffd6',
+    core: '#ffffff', inner: '#fbffd8', light: '#eaf8a4', edge: '#cde67a', head: '#bcd270', headLight: '#d6e88e', eyes: '#1e2c22'
 };
 
 // ── The firefly (7×6, two frames: wings up / down): the portrait's little glowing spirit — pale yellow-green, a dark eye,
@@ -201,43 +200,52 @@ function web (torn)
     return c;
 }
 
-// ── The firefly's portrait for the dialogues (40×40, two frames: mouth shut / open): a little glowing spirit — the whole
-// face shines pale yellow-green in a soft halo, big dark eyes with glints, rosy cheeks, glowing balls on the antennae, clear
-// wings, its tail brightest of all. (Chosen of three designs after the first, brown one looked like something else.) ───
-function fireflyPortrait (open)
+// ── The firefly's portrait for the dialogues (40×40, two frames: quiet / talking): a spirit of light — no mouth, no cheeks,
+// only two small dark eyes; long narrow see-through wings, the antennae thin rays fading out, the light gathered low in its
+// body (the lantern), a soft glow round it. Talking, the glow swells and a few sparks show. (Chosen 2026-12-18 of three
+// designs after the face with big eyes, cheeks and a mouth looked too childish.) ────────────────────────────────────────
+function fireflyPortrait (talking)
 {
-    const P = PORTRAIT, c = canvas(40, 40);
+    const P = PORTRAIT, c = canvas(40, 40), cx = 20, t = talking ? 1 : 0;
     const fill = (test, col) => {
         for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) {
             const k = test(x, y);
             if (k) c.put(x, y, typeof col === 'function' ? col(x, y) : col, typeof k === 'number' ? k : 1);
         }
     };
-    const halo = (cx, cy, r, col, a) => fill((x, y) => { const d = Math.hypot(x - cx, y - cy) / r; return d < 1 && (x + y) % 2 === 0 ? a * (1 - d) : 0; }, col);
-    halo(20, 22, 20, P.halo, 0.35);                                                       // the glow round it, dithered
-    fill((x, y) => y >= 25 && (ellipse(x, y, 9, 30, 6, 5) || ellipse(x, y, 31, 30, 6, 5)) ? 0.55 : 0,      // wings, see-through
-        (x, y) => (x + y) % 3 === 0 ? P.wingA : P.wingB);
-    fill((x, y) => ellipse(x, y, 20, 31, 7.5, 6), x => x < 17 ? P.body : P.bodyShade);    // the body…
-    fill((x, y) => ellipse(x, y, 20, 37.5, 7, 3.5), (x, y) => ellipse(x, y, 19, 37, 4.5, 2) ? P.tailCore : P.tail);     // … its tail
-    fill((x, y) => ellipse(x, y, 20, 18, 10.5, 9.5), (x, y) => (x < 15 && y < 15) ? P.faceLight : (x > 26 || y > 24) ? P.faceShade : P.face);
-    for (const side of [-1, 1]) {                                                         // antennae, curling up and out
-        for (let k = 0; k < 9; k++) c.put(20 + side * (3 + k * 0.9 + (k > 5 ? (k - 5) * 0.6 : 0)), 7 - k * 0.7, P.antenna);
-        const tx = 20 + side * 12;
-        halo(tx, 2, 4, P.tail, 0.5);
-        fill((x, y) => ellipse(x, y, tx, 1.5, 1.4, 1.4), P.tip);
+    /** An ellipse turned by `deg`: ≤ 1 inside. */
+    const turned = (x, y, ex, ey, rx, ry, deg) => {
+        const a = deg * Math.PI / 180, dx = x - ex, dy = y - ey;
+        return ((dx * Math.cos(a) + dy * Math.sin(a)) / rx) ** 2 + ((-dx * Math.sin(a) + dy * Math.cos(a)) / ry) ** 2;
+    };
+    // The glow round it: four rings, brighter inward, the outermost dithered.
+    const glowR = 19 + t * 2, glowA = 0.28 + t * 0.08;
+    fill((x, y) => {
+        const d = Math.hypot(x - cx, y - 25) / glowR, ring = Math.floor((1 - d) * 4);
+        return d >= 1 || (ring === 0 && (x + y) % 2) ? 0 : glowA * (ring + 1) / 4;
+    }, P.halo);
+    for (const side of [-1, 1]) {                                                         // the wings, a bright rim
+        const wx = cx + side * 9.5, deg = side * 28;
+        fill((x, y) => turned(x, y, wx, 16, 3.2, 10, deg) <= 1 ? 0.5 : 0, (x, y) => turned(x, y, wx, 16, 3.2, 10, deg) > 0.55 ? P.wingRim : P.wing);
+        fill((x, y) => turned(x, y, cx + side * 12, 28, 2.2, 5.5, -side * 40) <= 1 ? 0.4 : 0, P.wingLow);
     }
-    for (const side of [-1, 1]) {                                                         // the eyes, a 2×2 glint in each
-        const ex = 20 + side * 5;
-        fill((x, y) => ellipse(x, y, ex, 18, 2.7, 3), P.eye);
-        for (const [x, y, a] of [[ex - 1, 16, 1], [ex - 2, 16, 1], [ex - 1, 17, 1], [ex - 2, 17, 1], [ex + 1, 19, 0.7]]) c.put(x, y, P.glint, a);
-        c.put(20 + side * 7.5, 22, P.cheek, 0.9);
-        c.put(20 + side * 8.5, 22, P.cheek, 0.6);
+    for (const side of [-1, 1]) for (let k = 0; k < 11; k++) {                            // the antennae: rays fading out
+        c.put(cx + side * (2 + k * 0.75), 12 - k + k * k * 0.03, P.ray, 1 - k * 0.07);
     }
-    const L = P.lip, T = P.tongue;
-    const mouth = open ? [[19, 23, L], [20, 23, L], [21, 23, L], [19, 24, T], [20, 24, T], [21, 24, L], [20, 25, L]]
-        : [[18, 23, L], [19, 24, L], [20, 24, L], [21, 24, L], [22, 23, L]];
-    for (const [x, y, col] of mouth) c.put(x, y, col);
-    return outline(c);
+    // The body: a teardrop, dimmer at the head, brightest low down.
+    fill((x, y) => ellipse(x, y, cx, 20, 6.5, 8) || ellipse(x, y, cx, 27, 7.5 + t * 0.5, 7 + t * 0.5), (x, y) => {
+        const low = Math.hypot((x - cx) / 7.5, (y - 28) / 7);
+        if (low < 0.35 + t * 0.15) return P.core;
+        if (low < 0.65 + t * 0.1) return P.inner;
+        if (y < 18) return x < cx - 2 ? P.headLight : P.head;
+        return low < 0.95 ? P.light : P.edge;
+    });
+    for (const side of [-1, 1]) {                                                         // the eyes: small dark almonds
+        const ex = cx + side * 3;
+        for (const [dx, dy, a] of [[0, 0, 1], [side, 0, 0.85], [0, 1, 0.9], [-side, 0, 0.55], [side, 1, 0.5]]) c.put(ex + dx, 17 + dy, P.eyes, a);
+    }
+    if (talking) for (const [x, y] of [[8, 33], [32, 34], [13, 38], [26, 38]]) c.put(x, y, P.spark, 0.8);
+    return c;                                                                             // no outline: it glows
 }
 
 // ── The hollow tree (40×96, its foot at the bottom centre; M14 step 11): an old thick trunk, broken off at the top, roots

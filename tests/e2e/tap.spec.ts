@@ -218,3 +218,53 @@ test('"Mačka je doma!": a tap anywhere goes to the title; the hint says so', as
     await tapAt(page, GAME.WIDTH / 2, GAME.HEIGHT / 2);
     await page.waitForFunction(() => window.__game!.getState().scene === 'Title');
 });
+
+
+test('About by tapping: the page names turn the pages, a link opens, the arrows and a swipe scroll the changes; back', async ({ page }) => {
+    await page.evaluate(() => {
+        const w = window as unknown as { __opened: string[] };
+        w.__opened = [];
+        window.open = ((url?: string | URL) => { w.__opened.push(String(url)); return null; }) as typeof window.open;
+    });
+    expect(Object.keys((await state(page)).taps.Title)).toContain('about');
+    await tap(page, 'Title', 'about');
+    let s = await state(page);
+    expect(s.title!.menu).toEqual({ screen: 'about', item: 'about' });
+    expect(s.title!.screenLines).toContain(TITLE.TEXT.BACK_TOUCH);
+    expect(s.title!.screenLines).toContain(TITLE.TEXT.ABOUT.HINT_TOUCH);
+    expect(s.title!.about!.lines).toContain(TITLE.TEXT.ABOUT.PHOTO_LABEL);      // the empty photo frame, until there is a photo
+
+    await tap(page, 'Title', 'about-contact');
+    s = await state(page);
+    expect(s.title!.about!.page).toBe('contact');
+    expect(s.title!.screenLines).toContain(TITLE.TEXT.ABOUT.HINT_LINKS_TOUCH);
+    await tap(page, 'Title', 'link-github');
+    expect((await state(page)).title!.about!.item).toBe('github');
+    expect(await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened)).toEqual(['https://github.com/Sonmess']);
+
+    await tap(page, 'Title', 'about-changes');
+    s = await state(page);
+    expect(s.title!.about!.page).toBe('changes');
+    expect(s.title!.screenLines).toContain(TITLE.TEXT.ABOUT.HINT_SCROLL_TOUCH);
+    expect(s.taps.Title['scroll-up']).toBeUndefined();                         // at the top: only the arrow down
+    await tap(page, 'Title', 'scroll-down');
+    expect((await state(page)).title!.about!.scroll).toBe(TITLE.ABOUT.SCROLL_STEP);
+    await tap(page, 'Title', 'scroll-up');
+    expect((await state(page)).title!.about!.scroll).toBe(0);
+
+    // A swipe up over the list scrolls it down by as much as the finger moved (game px).
+    const r = await page.evaluate(() => { const b = document.querySelector('canvas')!.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; });
+    const B = TITLE.ABOUT.BODY, k = r.h / GAME.HEIGHT, x = r.x + (B.LEFT + 100) * k;
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: r.y + y * k }] });
+    await touch('touchStart', B.BOTTOM - 20);
+    for (let i = 1; i <= 5; i++) { await touch('touchMove', B.BOTTOM - 20 - i * 16); await wait(page, 30); }
+    await touch('touchEnd', 0);
+    await wait(page, 80);
+    const scroll = (await state(page)).title!.about!.scroll;
+    expect(scroll).toBeGreaterThanOrEqual(70);
+    expect(scroll).toBeLessThanOrEqual(90);
+
+    await tap(page, 'Title', `back-${TITLE.TEXT.ABOUT_ITEM}`);
+    expect((await state(page)).title!.menu).toEqual({ screen: 'menu', item: 'about' });
+});

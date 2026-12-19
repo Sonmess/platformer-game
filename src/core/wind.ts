@@ -79,8 +79,17 @@ export interface WindCat
 {
     /** No ground under the paws. */
     airborne: boolean;
-    /** Holding on to a vine or trunk: the wind does not tear it off. */
+    /** Holding on to a vine or trunk: the wind does not push it (a strong gust tears it off a vine: `blowsOffVine`). */
     climbing: boolean;
+}
+
+/**
+ * Does the gust tear a climbing cat off what it holds (2026-12-18)? Only a vine (it swings in the wind; a trunk stands),
+ * and only once the gust is at least `threshold` strong (0..1).
+ */
+export function blowsOffVine (kind: string | null, strength: number, threshold: number): boolean
+{
+    return kind === 'vine' && strength >= threshold;
 }
 
 /** The push on the cat (px/s, + = right) from a zone blowing `dir` at `power` px/s with this strength. */

@@ -703,6 +703,9 @@ export const WIND = {
     GUST_MS: 1700,          // the rise included
     FADE_MS: 600,
     AIR_MULT: 1.6,          // a jump against a gust falls short: time it in the calm
+    // A gust this strong (0..1) tears a cat off a vine (2026-12-18; a trunk holds): off it, flung KICK_SPEED px/s along
+    // the wind, then the gust's air push carries it on. Climb a vine in the wind in the calm.
+    VINE: { BLOW_OFF: 0.6, KICK_SPEED: 70 },
     POWER: 50,              // px/s on the ground when the zone has no `power`; running against it still gets on (130 - 50)
     /** The leading edge is checked for solid tiles every this many px down the cat's side (walls stop the push). */
     BLOCK_STEP_PX: 6,
@@ -720,24 +723,26 @@ export const WIND = {
 
 /**
  * The hill's props (M15 step 8, `node tools/hill.mjs` → public/assets/own/hill/): Tiled points `prop` (name = one of PROPS:
- * the dry tree on the top, boulders, heather, dry grass; feet at the point; bool property `front` = in front of the cat) and
+ * the dry trees, boulders, heather, dry grass, the old signpost and old snow at the summit; feet at the point; bool property `front` = in front of the cat) and
  * the spruce over each Tiled `cover` (art for a 7 × 3-tile zone at its foot: in front of the cat, see-through while the cat
  * is inside, so it still shows).
  */
 export const HILL = {
     URL: 'assets/own/hill/',
     KEY_PREFIX: 'hill-',
-    PROPS: ['dead-tree', 'rock', 'rock-small', 'bush', 'grass'] as readonly string[],
+    PROPS: ['dead-tree', 'rock', 'rock-small', 'bush', 'grass', 'sign', 'snow', 'snow-small'] as readonly string[],     // the signpost and snow at the summit's far side: 2026-12-18
     FRONT_PROPERTY: 'front',
     COVER: { ART: 'spruce', DROP_PX: 1, INSIDE_ALPHA: 0.55, FADE_RATE: 0.15 },     // rate per frame at 60 FPS
-    // The hilltop scene (step 9, script `hill-top`): the owl (the boss's side-owl sheet, ASSETS.OWL) flies in from behind the
-    // cat (left, high), lands on the dry tree's branch (Tiled `owl-perch`), faces the cat, hoots, says its line and flies off
-    // toward the woods beyond the hill (right). Cues `owl-land` / `owl-hoot` / `owl-off`; a skipped cue = where it would be.
+    // An owl on a dry tree's branch (Tiled `owl-perch`, the boss's side-owl sheet, ASSETS.OWL): it flies in from behind the
+    // cat (left, high), lands, faces the cat, hoots and flies off (right). Cues `<perch name>-land|hoot|off`; a skipped cue =
+    // where it would be. Since 2026-12-18 only the one waiting at the slope's foot (`owl-wake`, perched from the start);
+    // the hilltop's (step 9) is gone.
     OWL: {
         ARRIVE_MS: 1800, LEAVE_MS: 2200, LIFT_PX: 26,
         ARRIVE_FROM: { DX: -300, DY: -150 }, LEAVE_TO: { DX: 480, DY: -110 },
         SCALE: 2, FLAP_MS: 110, HOOT_MS: 700,       // the hoot: the `spot` frame (eyes wide) this long
-        CUE: { LAND: 'owl-land', HOOT: 'owl-hoot', OFF: 'owl-off' }
+        CUE_SUFFIX: { LAND: 'land', HOOT: 'hoot', OFF: 'off' },         // any owl's cues: `<its perch's name>-<suffix>`
+        PERCHED_PROPERTY: 'perched'     // bool on an `owl-perch`: the owl sits there from the start (the slope's foot)
     },
     // Smoke from a chimney in the valley beyond the hill (Tiled point `smoke`, below the ridge's top: the rock hides where it
     // starts, the plume rises over the ridge line). It rises on the scene's `smoke` cue, behind the terrain among the far
@@ -1249,8 +1254,10 @@ export const SLED = {
 
 /**
  * The sled ride's look (M16 step 8): art from `node tools/sled.mjs` (→ public/assets/own/sled/, keys `sled-<name>`). A
- * thing on the track stands on its rectangle's bottom, centred; the branch is a bough in front of the cat at the
- * rectangle's bottom with a small spruce behind it (BRANCH_TREE_DX from the bough's centre, toward the track's far side).
+ * thing on the track stands on its rectangle's bottom, centred; the branch (to duck under) is a spruce bowed over the
+ * track by snow (2026-12-18; a thin bough before, which looked jumpable): its crown in front of the cat, as tall as the
+ * rectangle, its bottom CROWN_DROP_PX under the rectangle's bottom, and its trunk behind the track, standing on the ground;
+ * each image's column ANCHOR_X (px from its left edge) is the rectangle's centre.
  * The snow cap hangs from a bough of a tall spruce. The animals are frame sheets (0 = standing, 1–2 = running).
  */
 /**
@@ -1270,12 +1277,12 @@ export const SLED_STORY = {
 export const SLED_ART = {
     URL: 'assets/own/sled/',
     KEY_PREFIX: 'sled-',
-    IMAGES: ['sled', 'rock', 'stump', 'log', 'bump', 'bough', 'cap-bough', 'spruce-small', 'spruce-tall', 'lump', 'pile', 'signpost', 'leaves'] as readonly string[],
+    IMAGES: ['sled', 'rock', 'stump', 'log', 'bump', 'bowed', 'bowed-trunk', 'cap-bough', 'spruce-tall', 'lump', 'pile', 'signpost', 'leaves'] as readonly string[],
     // The story's props (step 10): Tiled points `prop` with these names (placeProp() in src/entities/Props.ts).
     PROPS: ['signpost', 'leaves'] as readonly string[],
     SLED: 'sled',
-    THINGS: { rock: 'rock', stump: 'stump', log: 'log', bump: 'bump', branch: 'bough' } as Record<SledThingKind, string>,
-    BRANCH_TREE: 'spruce-small', BRANCH_TREE_DX: 12, BRANCH_DROP_PX: 3,
+    THINGS: { rock: 'rock', stump: 'stump', log: 'log', bump: 'bump', branch: 'bowed' } as Record<SledThingKind, string>,
+    BRANCH: { TRUNK: 'bowed-trunk', CROWN_ANCHOR_X: 22, TRUNK_ANCHOR_X: 40, CROWN_DROP_PX: 1 },
     CAP: { BOUGH: 'cap-bough', TREE: 'spruce-tall', TREE_DX: 12, LUMP: 'lump', PILE: 'pile' },
     ANIMALS: {
         hare: { key: 'hare', frameWidth: 18, frameHeight: 14, frameRate: 10 },
@@ -1356,7 +1363,7 @@ export const LEVEL = {
     COVER_TYPE: 'cover',            // rectangle = a tree crown: the owl cannot attack through it (M15 step 5)
     WIND_TYPE: 'wind',              // rectangle = a stretch where gusts blow (M15 step 7, WIND; props dir, power, offset)
     PROP_TYPE: 'prop',              // point = a prop's feet (name = HILL.PROPS; bool property front), M15 step 8
-    OWL_PERCH_TYPE: 'owl-perch',    // point = where the owl lands on the hilltop (its feet), M15 step 9 (HILL.OWL)
+    OWL_PERCH_TYPE: 'owl-perch',    // point = an owl's feet on a dry tree, M15 step 9 (HILL.OWL; name = its cues' prefix)
     SNORE_TYPE: 'snore',            // point = the sleeping bear deep in level 2's tunnel (CAVE_SIGNS.SNORE), 2026-12-11
     SMOKE_TYPE: 'smoke',            // point = where the chimney smoke rises from, seen from the level's end, M15 step 9 (HILL.SMOKE)
     VINE_TYPE: 'vine',              // rectangle = the climbable vine (drawn centred, hanging from its top)
@@ -2195,9 +2202,9 @@ export const TITLE = {
             [3300, 'chirp'], [3420, 'sit'], [3540, 'chirp'], [3660, 'sit'], [6000, 'blink'], [6120, 'sit'],
             [7300, 'crouch'], [7390, 'hop', -3], [7570, 'crouch'], [7660, 'sit'], [8200, 'blink'], [8320, 'sit']] as readonly LogoKey<'sit' | 'blink' | 'crouch' | 'hop' | 'chirp'>[]
     },
-    // The main menu (M8): items centred under the logo; the level choice sits under Play.
+    // The main menu (M8): items centred under the logo; the level choice sits under Play. About since 2026-12-18.
     MENU: {
-        PLAY_Y: 114, LEVEL_Y: 136, CONTROLS_Y: 164, SETTINGS_Y: 190,
+        PLAY_Y: 114, LEVEL_Y: 136, CONTROLS_Y: 164, SETTINGS_Y: 190, ABOUT_Y: 216,
         COLOR: '#ffffff', CHOSEN_COLOR: '#ffe27a', DIM_ALPHA: 0.75,
         POINTER_GAP: 10,        // px between the pointer (a cat head) and the chosen item
         TAP_W: 200, TAP_H: 26,  // tap zones over the items (the level line: its left and right halves choose)
@@ -2225,6 +2232,34 @@ export const TITLE = {
         ASK_Y: 192, ASK_DETAIL_Y: 210, ANSWERS_Y: 230, ANSWER_DX: 44,
         STATUS_Y: 196, STATUS_MS: 2500,
         HINT_Y: 252
+    },
+    // The About screen (2026-12-18; src/systems/AboutPanel.ts): the page names in a row under the heading (TAB_GAP px
+    // apart), the open page's body between BODY's edges, the footer (hint left, version right) at FOOTER_Y. Text is laid
+    // out in lines LINE_H apart (PARA_GAP more between paragraphs, HEAD_GAP above a subheading or a changelog version;
+    // bullets hang by BULLET_INDENT); up/down scroll SCROLL_STEP px, arrows at the body's right edge show there is more.
+    ABOUT: {
+        TABS_Y: 48, TAB_GAP: 16,
+        BODY: { LEFT: 28, RIGHT: 444, TOP: 62, BOTTOM: 240 },
+        LINE_H: 18, PARA_GAP: 6, HEAD_GAP: 10, BULLET: '•', BULLET_INDENT: 12,
+        SCROLL_STEP: 72,
+        ARROW: { DX: 12, INSET: 4, SIZE: 5, COLOR: 0xffe27a, TAP_PAD: 10 },
+        // The author's photo (Luna): a frame left of the text. Drawn only once URL names a file in public/ (e.g.
+        // 'assets/about/luna.png', loaded in Preload); until then the frame holds the cat head and her name.
+        PHOTO: {
+            KEY: 'about-photo', URL: null as string | null,
+            X: 28, Y: 66, W: 96, H: 96, GAP: 14, FILL: 0x000000, FILL_ALPHA: 0.35, EDGE: 0xffe27a, EDGE_WIDTH: 2,
+            HEAD_SCALE: 2, LABEL_DY: 14
+        },
+        // The Contact page: a line on top, then each link's name and its address under it (the row is one tap target).
+        CONTACT: { INTRO_Y: 72, FIRST_Y: 100, STEP: 36, URL_DY: 16, LABEL_X: 60, TAP_W: 300, TAP_H: 18 },
+        // Opened in a new tab (from the installed app, in the browser); their names are in texts.ts (title.ABOUT.LINKS).
+        LINKS: [
+            { id: 'facebook', url: 'https://www.facebook.com/Messkun' },
+            { id: 'instagram', url: 'https://www.instagram.com/sonmess90/' },
+            { id: 'github', url: 'https://github.com/Sonmess' },
+            { id: 'repo', url: 'https://github.com/Sonmess/platformer-game' }
+        ] as readonly { id: 'facebook' | 'instagram' | 'github' | 'repo'; url: string }[],
+        FOOTER_Y: 252
     },
     PANEL: { COLOR: 0x0d1410, ALPHA: 0.7, PADDING: 8 },
     // The language shortcut (M10) in the main menu's top right corner: "SK | EN", the one in force highlighted; a tap or
@@ -2662,33 +2697,36 @@ export const CUTSCENES: Readonly<Record<string, readonly ScriptStep[]>> = {
     ],
     // The hill's opening (M15 step 3): out of the boat (Tiled `place` boat) onto the jetty; the firefly comes off the
     // lantern, says goodbye and flies home to its swarm; the bird chirps and flies up the hill; an owl hoots far off.
-    // The hilltop (M15 step 9; Tiled `scene` over the ridge past the last gap, `landing`): the cat goes to the top (place
-    // summit), the owl lands on the dry tree, hoots, says it is not over (the dawn's fight), flies off toward the woods
-    // beyond the hill; smoke rises from a chimney in the valley; the bird (waiting by the edge since its last flight, or
-    // coming now) chirps and flies down; the cat follows it into the goal (the level is over).
-    'hill-top': [
-        { do: 'walk', x: 'summit' },
+    // The hilltop (M15 step 9; Tiled `scene` on the summit past the ravine's vine, `landing`; since 2026-12-18 no owl, it
+    // leads into the sled ride): the cat walks to the old signpost (place `signpost`; the same one the sled ride starts
+    // by), smoke rises from a chimney in the valley, the bird flies in onto the sign and chirps, the cat reads the sign,
+    // the bird flies off down the far side and the cat follows it into the goal (the level is over).
+    // The slope's foot (2026-12-18): the cat lands on the slope (Tiled `scene` cols 44–46, `landing`); the owl waiting on
+    // the dry tree (`owl-perch` 'owl-wake', `perched`) hoots, says its line and flies off up the hill; from here on it
+    // hunts the cat (its `owl-sky` stretches).
+    'owl-wake': [
         { do: 'face', dir: 1 },
-        { do: 'wait', ms: 300 },
-        { do: 'cue', cue: 'owl-land' },
-        { do: 'wait', ms: 700 },
-        { do: 'face', dir: -1 },
-        { do: 'wait', ms: 700 },
-        { do: 'face', dir: 1 },
-        { do: 'wait', ms: 600 },
-        { do: 'cue', cue: 'owl-hoot' },
+        { do: 'wait', ms: 400 },
+        { do: 'cue', cue: 'owl-wake-hoot' },
         { do: 'wait', ms: 800 },
-        { do: 'say', text: 'owlNotOver', who: 'owl', mood: 'sly' },
-        { do: 'cue', cue: 'owl-off' },
-        { do: 'wait', ms: 1600 },
+        { do: 'say', text: 'owlAgain', who: 'owl', mood: 'sly' },
+        { do: 'cue', cue: 'owl-wake-off' },
+        { do: 'wait', ms: 1400 }
+    ],
+    'hill-top': [
+        { do: 'walk', x: 'signpost' },
+        { do: 'face', dir: 1 },
         { do: 'cue', cue: 'smoke' },
+        { do: 'wait', ms: 300 },
         { do: 'cue', cue: 'hill-top:in' },
-        { do: 'wait', ms: 1600 },
-        { do: 'say', text: 'chimneySmoke', mood: 'happy' },
+        { do: 'wait', ms: 1500 },
         { do: 'cue', cue: 'hill-top:chirp' },
         { do: 'wait', ms: 600 },
+        { do: 'say', text: 'hillSign', mood: 'happy' },
+        { do: 'cue', cue: 'hill-top:chirp' },
+        { do: 'wait', ms: 400 },
         { do: 'cue', cue: 'hill-top:off' },
-        { do: 'wait', ms: 500 },
+        { do: 'wait', ms: 700 },
         { do: 'walk', x: 'goal' }
     ],
     'hill-landing': [
@@ -2712,7 +2750,8 @@ export const CUTSCENES: Readonly<Record<string, readonly ScriptStep[]>> = {
         { do: 'wait', ms: 1200 },
         { do: 'cue', cue: 'owl-far' },
         { do: 'wait', ms: 900 },
-        { do: 'say', text: 'hillHigh', mood: 'sad' }
+        { do: 'say', text: 'hillHigh', mood: 'sad' },
+        { do: 'say', text: 'hillGuard', mood: 'sad' }
     ],
     // The sled ride's opening (M16 step 10): on foot on the summit by the old sled (Tiled `place` sled-find, just behind it);
     // to the edge by the signpost (summit-edge), the view glides down the hill to the chimney smoke far off, the line; the

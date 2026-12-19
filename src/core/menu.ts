@@ -1,11 +1,12 @@
 /**
- * The title screen's menu (M8): pure logic, no Phaser. The main menu lists Play (or Continue), Controls and Settings;
+ * The title screen's menu (M8): pure logic, no Phaser. The main menu lists Play (or Continue), Controls, Settings and
+ * About (2026-12-18);
  * up/down moves the selection (wrapping around), confirm on Play starts the chosen level and on the others opens that
  * screen; back closes a screen (the main menu stays where it was). Left/right choose the level only on the Play row.
  */
-export const MENU_ITEMS = ['play', 'controls', 'settings'] as const;
+export const MENU_ITEMS = ['play', 'controls', 'settings', 'about'] as const;
 export type MenuItem = typeof MENU_ITEMS[number];
-export type TitleScreen = 'menu' | 'controls' | 'settings';
+export type TitleScreen = 'menu' | 'controls' | 'settings' | 'about';
 
 export interface MenuKeys
 {
@@ -46,7 +47,11 @@ export type MenuAction =
     | { kind: 'difficulty'; dir: 1 | -1 }
     | { kind: 'ask' }
     | { kind: 'clear' }
-    | { kind: 'cancel' };
+    | { kind: 'cancel' }
+    // The About screen (2026-12-18): turned the page, scrolled it, opened the link of that index.
+    | { kind: 'page' }
+    | { kind: 'scroll' }
+    | { kind: 'link'; index: number };
 
 /** What the pause menu's keys did: the same as the title's, plus going on and leaving to the title. */
 export type PauseAction = MenuAction | { kind: 'resume' } | { kind: 'quit' };
@@ -124,12 +129,110 @@ export class SettingsMenu
     }
 }
 
+/** The About screen's pages (2026-12-18), in the order ← → go through them. */
+export const ABOUT_PAGES = ['author', 'contact', 'making', 'changes'] as const;
+export type AboutPage = typeof ABOUT_PAGES[number];
+
+/**
+ * The About screen (2026-12-18, pure): left/right turn the page (wrapping around), back closes the screen. On the Contact
+ * page up/down choose a link (wrapping) and confirm opens it; on the other pages up/down scroll a page longer than the
+ * screen by `step` px, kept between 0 and how far the scene says it can go (`setMaxScroll`). Every page keeps its scroll
+ * until the screen is opened again.
+ */
+export class AboutMenu
+{
+    /** Index into ABOUT_PAGES. */
+    page = 0;
+    /** The chosen link on the Contact page (index into its links). */
+    link = 0;
+    private readonly scrolls: number[] = ABOUT_PAGES.map(() => 0);
+    private readonly maxScrolls: number[] = ABOUT_PAGES.map(() => 0);
+
+    /** `links`: how many links the Contact page has; `step`: px one up/down press scrolls. */
+    constructor (readonly links: number, readonly step: number) {}
+
+    get item (): AboutPage
+    {
+        return ABOUT_PAGES[this.page];
+    }
+
+    /** How far the open page is scrolled (px). */
+    get scroll (): number
+    {
+        return this.scrolls[this.page];
+    }
+
+    /** How far the open page can scroll (px; 0 = it fits). */
+    get maxScroll (): number
+    {
+        return this.maxScrolls[this.page];
+    }
+
+    /** Back to the start: the first page, the first link, nothing scrolled. */
+    reset (): void
+    {
+        this.page = 0;
+        this.link = 0;
+        this.scrolls.fill(0);
+    }
+
+    /** How far `page` can scroll (its text's height less the view's), from the scene's layout. */
+    setMaxScroll (page: AboutPage, px: number): void
+    {
+        const i = ABOUT_PAGES.indexOf(page);
+        this.maxScrolls[i] = Math.max(0, px);
+        this.scrolls[i] = Math.min(this.scrolls[i], this.maxScrolls[i]);
+    }
+
+    /** Opens `page` (a tap on its name); false when it is open already. */
+    turnTo (page: AboutPage): boolean
+    {
+        const i = ABOUT_PAGES.indexOf(page);
+        if (i < 0 || i === this.page) return false;
+        this.page = i;
+        return true;
+    }
+
+    /** Scrolls the open page by `px` (kept in its range); false when it did not move. */
+    scrollBy (px: number): boolean
+    {
+        const before = this.scroll;
+        this.scrolls[this.page] = Math.min(this.maxScroll, Math.max(0, before + px));
+        return this.scroll !== before;
+    }
+
+    handle (keys: MenuKeys): MenuAction[]
+    {
+        if (keys.backPressed) return [{ kind: 'close' }];
+        const actions: MenuAction[] = [];
+        const dir = (keys.rightPressed ? 1 : 0) - (keys.leftPressed ? 1 : 0);
+        if (dir !== 0) {
+            this.page = (this.page + dir + ABOUT_PAGES.length) % ABOUT_PAGES.length;
+            actions.push({ kind: 'page' });
+        }
+        const step = (keys.downPressed ? 1 : 0) - (keys.upPressed ? 1 : 0);
+        if (this.item === 'contact') {
+            if (step !== 0 && this.links > 0) {
+                this.link = (this.link + step + this.links) % this.links;
+                actions.push({ kind: 'move' });
+            }
+            if (keys.confirmPressed && this.links > 0) actions.push({ kind: 'link', index: this.link });
+        } else if (step !== 0 && this.scrollBy(step * this.step)) {
+            actions.push({ kind: 'scroll' });
+        }
+        return actions;
+    }
+}
+
 export class TitleMenu
 {
     screen: TitleScreen = 'menu';
     /** Index into MENU_ITEMS. */
     selected = 0;
     readonly settings = new SettingsMenu();
+
+    /** `about`: the About screen's pages (the scene gives it its number of links and its scroll step). */
+    constructor (readonly about: AboutMenu = new AboutMenu(0, 0)) {}
 
     get item (): MenuItem
     {
@@ -144,6 +247,11 @@ export class TitleMenu
     {
         if (this.screen === 'settings') {
             const actions = this.settings.handle(keys);
+            if (actions.some(a => a.kind === 'close')) this.screen = 'menu';
+            return actions;
+        }
+        if (this.screen === 'about') {
+            const actions = this.about.handle(keys);
             if (actions.some(a => a.kind === 'close')) this.screen = 'menu';
             return actions;
         }
@@ -165,6 +273,7 @@ export class TitleMenu
             else {
                 this.screen = this.item;
                 if (this.item === 'settings') this.settings.reset();
+                if (this.item === 'about') this.about.reset();
                 actions.push({ kind: 'open', screen: this.item });
             }
         }

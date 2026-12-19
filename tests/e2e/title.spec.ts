@@ -3,6 +3,7 @@ import { AUDIO, LEVELS, LIVES, PLATFORM_LEVELS, PROGRESS, RESULTS, SETTINGS, TIT
 import { GOAL } from './landmarks';
 import { TEXTS } from '../../src/config/texts';
 import { skipStory } from './flow';
+import { CHANGELOG, GAME_VERSION } from '../../src/config/changelog';
 
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
 const wait = (page: Page, ms: number) => page.evaluate(m => window.__game!.wait(m), ms);
@@ -83,7 +84,7 @@ const menu = async (page: Page) => (await state(page)).title!.menu;
 /** A real key press, then a moment for the menu to read it (one menu action per frame). */
 const key = async (page: Page, k: string) => { await page.keyboard.press(k); await wait(page, 60); };
 
-test('the menu starts on Play; up and down move through Play, Controls and Settings (wrapping), with a click', async ({ page }) => {
+test('the menu starts on Play; up and down move through Play, Controls, Settings and About (wrapping), with a click', async ({ page }) => {
     await wait(page, TITLE.INPUT_DELAY_MS);
     expect(await menu(page)).toEqual({ screen: 'menu', item: 'play' });
     await key(page, 'ArrowDown');
@@ -92,9 +93,11 @@ test('the menu starts on Play; up and down move through Play, Controls and Setti
     await key(page, 'ArrowDown');
     expect((await menu(page)).item).toBe('settings');
     await key(page, 'ArrowDown');
+    expect((await menu(page)).item).toBe('about');
+    await key(page, 'ArrowDown');
     expect((await menu(page)).item).toBe('play');
     await key(page, 'ArrowUp');
-    expect((await menu(page)).item).toBe('settings');
+    expect((await menu(page)).item).toBe('about');
 });
 
 test('left and right choose the level only on the Play row', async ({ page }) => {
@@ -159,6 +162,7 @@ async function openSettings (page: Page)
 {
     await wait(page, TITLE.INPUT_DELAY_MS);
     await key(page, 'ArrowUp');
+    await key(page, 'ArrowUp');                                                // About is the last item (2026-12-18)
     await key(page, 'Enter');
     expect((await state(page)).title!.menu.screen).toBe('settings');
 }
@@ -257,7 +261,8 @@ test('Settings: the difficulty steps normal → hard → easy (saved), and Play 
     expect(await page.evaluate(k => JSON.parse(localStorage.getItem(k)!).difficulty, SETTINGS.STORAGE_KEY)).toBe('hard');
 
     await key(page, 'Escape');
-    await key(page, 'ArrowDown');                                              // Settings → Play
+    await key(page, 'ArrowDown');                                              // Settings → About → Play
+    await key(page, 'ArrowDown');
     await key(page, 'Enter');
     await waitForPlaying(page);
     s = await state(page);
@@ -447,7 +452,8 @@ for (const row of ['language', 'touch'] as const) {
         expect((await menu(page)).screen).toBe('settings');                         // redrawn on that row, as before
         await key(page, 'Escape');
         expect((await menu(page)).screen).toBe('menu');
-        await key(page, 'ArrowDown');                                               // from Settings round to Play
+        await key(page, 'ArrowDown');                                               // from Settings over About round to Play
+        await key(page, 'ArrowDown');
         expect((await menu(page)).item).toBe('play');
         await key(page, 'Enter');
         await waitForPlaying(page);
@@ -471,3 +477,93 @@ for (const row of ['language', 'touch'] as const) {
         expect(await menu(page), 'after the results').toEqual({ screen: 'menu', item: 'play' });
     });
 }
+
+
+// ── About (2026-12-18) ──────────────────────────────────────────────────────────────────────
+
+const about = async (page: Page) => (await state(page)).title!.about!;
+type Opened = { url: string; target?: string; features?: string };
+/** window.open replaced by a recorder: a link "opens" without a tab, and the spec sees what was opened. */
+const stubOpen = (page: Page) => page.evaluate(() => {
+    const w = window as unknown as { __opened: Opened[] };
+    w.__opened = [];
+    window.open = ((url?: string | URL, target?: string, features?: string) => { w.__opened.push({ url: String(url), target, features }); return null; }) as typeof window.open;
+});
+const opened = (page: Page) => page.evaluate(() => (window as unknown as { __opened: Opened[] }).__opened);
+
+/** From the main menu (Play chosen) to the About screen by keys. */
+async function openAbout (page: Page)
+{
+    await wait(page, TITLE.INPUT_DELAY_MS);
+    await key(page, 'ArrowUp');                                                // wraps to the last item
+    await key(page, 'Enter');
+    expect(await menu(page)).toEqual({ screen: 'about', item: 'about' });
+}
+
+test('About: Enter opens it on the author page; left and right turn the pages (wrapping); Esc goes back on About', async ({ page }) => {
+    await openAbout(page);
+    let a = await about(page);
+    expect(a.page).toBe('author');
+    expect(a.version).toBe(GAME_VERSION);
+    expect(a.lines).toContain(TITLE.TEXT.ABOUT.AUTHOR[0].replace(/^## /, ''));
+    expect((await state(page)).title!.screenLines).toContain(TITLE.TEXT.ABOUT.version(GAME_VERSION));
+    expect((await state(page)).title!.logo.visible).toBe(false);              // the screen hides the logo and the menu
+    const pages: string[] = [];
+    for (let i = 0; i < 4; i++) { await key(page, 'ArrowRight'); pages.push((await about(page)).page); }
+    expect(pages).toEqual(['contact', 'making', 'changes', 'author']);
+    await key(page, 'ArrowLeft');
+    a = await about(page);
+    expect(a.page).toBe('changes');
+    expect(a.lines[0]).toBe(TITLE.TEXT.ABOUT.entry(CHANGELOG[0].version, CHANGELOG[0].date));
+    expect(a.lines.join(' ')).toContain(CHANGELOG[0].sk[0]);                 // wrapped into lines, in Slovak
+    expect((await state(page)).sfx).toContain('sfx-menu-move');
+    await key(page, 'Escape');
+    expect(await menu(page)).toEqual({ screen: 'menu', item: 'about' });
+    expect((await state(page)).title!.about).toBeNull();
+    await key(page, 'Enter');                                                  // opened again: from the first page
+    expect((await about(page)).page).toBe('author');
+});
+
+test('About, contact: up and down choose a link; Enter opens it in a new tab, once per press', async ({ page }) => {
+    await stubOpen(page);
+    await openAbout(page);
+    await key(page, 'ArrowRight');
+    let a = await about(page);
+    expect(a).toMatchObject({ page: 'contact', item: 'facebook', link: 0 });
+    expect(a.lines).toEqual(expect.arrayContaining(TITLE.ABOUT.LINKS.map(l => TITLE.TEXT.ABOUT.LINKS[l.id])));
+    expect(a.lines).toContain('facebook.com/Messkun');
+    await key(page, 'Enter');                                                  // a real key: opened in the key's own event
+    await wait(page, 100);
+    expect(await opened(page)).toEqual([{ url: 'https://www.facebook.com/Messkun', target: '_blank', features: 'noopener,noreferrer' }]);
+    expect((await state(page)).sfx).toContain('sfx-menu-select');
+    await key(page, 'ArrowUp');                                                // wraps to the game's repository
+    a = await about(page);
+    expect(a.item).toBe('repo');
+    await page.evaluate(() => window.__game!.press(['confirm'], 100));         // the test API's confirm (read in the frame)
+    await wait(page, 100);
+    expect((await opened(page)).map(o => o.url)).toEqual(['https://www.facebook.com/Messkun', 'https://github.com/Sonmess/platformer-game']);
+    expect(await menu(page)).toEqual({ screen: 'about', item: 'about' });     // the screen stays
+});
+
+test('About, changes: up and down scroll the list to its end and back; a page that fits does not move', async ({ page }) => {
+    await openAbout(page);
+    await key(page, 'ArrowDown');
+    expect((await about(page)).scroll).toBe(0);                               // the author page fits
+    await key(page, 'ArrowLeft');
+    let a = await about(page);
+    expect(a.page).toBe('changes');
+    expect(a.maxScroll).toBeGreaterThan(0);
+    const first = a.lines[0];
+    await key(page, 'ArrowDown');
+    a = await about(page);
+    expect(a.scroll).toBe(TITLE.ABOUT.SCROLL_STEP);
+    expect(a.lines[0]).not.toBe(first);
+    const presses = Math.ceil(a.maxScroll / TITLE.ABOUT.SCROLL_STEP);
+    for (let i = 0; i < presses; i++) await key(page, 'ArrowDown');
+    a = await about(page);
+    expect(a.scroll).toBe(a.maxScroll);
+    const oldest = CHANGELOG[CHANGELOG.length - 1];
+    expect(a.lines.join(' ')).toContain(oldest.sk[oldest.sk.length - 1]);    // the oldest entry's last line is in view
+    for (let i = 0; i < presses; i++) await key(page, 'ArrowUp');
+    expect((await about(page)).scroll).toBe(0);
+});

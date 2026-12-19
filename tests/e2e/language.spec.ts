@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { DIALOGUE, ENDING, GAME, PAUSE, STORY, TITLE, levelOf } from '../../src/config/constants';
 import { TEXTS } from '../../src/config/texts';
+import { ABOUT_PAGES } from '../../src/core/menu';
 
 // Every screen in both languages, on a computer and a phone (M10 step 3): no text sticks out of the screen, and on the
 // title's Controls and Settings screens none sticks out of their panel. The texts are found through the test API, with
@@ -133,6 +134,36 @@ for (const [language, locale] of [['sk', 'sk-SK'], ['en', 'en-US']] as const) fo
             await wait(page, ENDING.SUMMARY_MS + ENDING.CREDITS_RISE_MS);
             out.push(...await sticking(page, 'credits'));
             out.push(...await logoClear(page, language, 'Ending'));
+            expect(out).toEqual([]);
+        });
+
+        test('every About page fits, scrolled to the top and to the end; the footer stays clear (2026-12-18)', async ({ page }) => {
+            const out: string[] = [];
+            const A = TITLE.ABOUT;
+            await page.goto('/');
+            await page.waitForFunction(() => window.__game?.getState().scene === 'Title');
+            await wait(page, TITLE.INPUT_DELAY_MS);
+            await key(page, 'ArrowUp');                                         // About, the last item
+            await key(page, 'Enter');
+            for (let i = 0; i < ABOUT_PAGES.length; i++) {
+                const a = (await page.evaluate(() => window.__game!.getState().title))!.about!;
+                expect(a.page).toBe(ABOUT_PAGES[i]);
+                const views = ['top'];
+                if (a.maxScroll > 0) views.push('end');
+                for (const view of views) {
+                    if (view === 'end') for (let n = 0; n < Math.ceil(a.maxScroll / A.SCROLL_STEP); n++) await key(page, 'ArrowDown');
+                    const where = `about ${a.page} (${view})`;
+                    out.push(...await sticking(page, where, true));
+                    const boxes: Box[] = (await page.evaluate(() => window.__game!.texts())).filter(b => b.scene === 'Title');
+                    // The footer (the hint left, the version right) apart; the page's text above it, under the page names.
+                    const footer = boxes.filter(b => b.top > A.BODY.BOTTOM - 4).sort((p, q) => p.left - q.left);
+                    for (let j = 1; j < footer.length; j++) if (footer[j].left < footer[j - 1].right) out.push(`${where}: "${footer[j - 1].text}" meets "${footer[j].text}"`);
+                    for (const b of boxes.filter(b => b.top > A.TABS_Y && b.top <= A.BODY.BOTTOM - 4)) {
+                        if (b.bottom > A.FOOTER_Y - 6) out.push(`${where}: "${b.text}" reaches the footer`);
+                    }
+                }
+                await key(page, 'ArrowRight');
+            }
             expect(out).toEqual([]);
         });
 

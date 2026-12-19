@@ -1,6 +1,6 @@
 // Project-owned art for the sled ride down the hill (level 8, M16 step 8), drawn procedurally. Run: `node tools/sled.mjs
 // [outDir]` → PNGs in public/assets/own/sled/: the sled, the things on the track (a snowy rock, a stump, a log, a snow
-// bump, a low spruce bough to duck under), two snowy spruces (one behind each bough and snow cap), the snow cap's lump and
+// bump, a spruce bowed over the track by snow to duck under), a tall snowy spruce (behind each snow cap), the snow cap's lump and
 // pile, and the animals crossing the track as frame sheets (a white winter hare, a deer); for the story (step 10) the
 // signpost on the summit and the leaf pile at the foot. The hill top's first light: cold
 // blue snow, dark greens; a 1px dark outline like the other props. Deterministic.
@@ -147,7 +147,7 @@ function bump ()
     for (let x = 3; x < 12; x += 4) c.put(x, 3, '#ffffff');
     return outline(c);
 }
-/** A low spruce bough reaching over the track from the side (30 × 10): drawn in front of the cat, at a ducking height. */
+/** A low spruce bough (30 × 10): the one the snow cap falls from. */
 function bough (w = 30)
 {
     const c = canvas(w, 10);
@@ -159,6 +159,38 @@ function bough (w = 30)
     }
     snowOn(c, 3, 5);
     return outline(c);
+}
+/**
+ * The thing to duck under (2026-12-18, it was a low bough, which looked jumpable): a young spruce bowed over the track by
+ * its load of snow. Two images on the same anchor column (SLED_ART.BRANCH in constants.ts): the trunk (`bowed-trunk`, behind the track,
+ * dimmed; its bottom row on the ground) and the crown (`bowed`, in front of the cat; its bottom row = the clearance line):
+ * the crown is as tall as the obstacle reaches (higher than a jump), its hanging branches ragged at the bottom.
+ */
+function bowedCrown ()
+{
+    const W = 46, H = 50, B = H - 1;
+    const c = canvas(W, H);
+    // The bottom edge rises toward the uphill (left) side, where the tiers hang short: the track runs down to the right.
+    const bottomAt = x => B - Math.round(Math.max(0, 22 - x) * 0.55) - Math.round(Math.max(0, x - 40) * 1.2);
+    // Tiers hanging one over the next, wider and a little further right going down; drawn lowest first, so each upper
+    // tier's shaded lower edge lies over the one below and the snow shows on the tips sticking out.
+    const TIERS = [[17, 9, 10, 6], [19, 17, 14, 7], [21, 26, 17, 8], [23, 35, 19, 8], [24, 43, 20, 6]];
+    for (let k = TIERS.length - 1; k >= 0; k--) { const [x, y, rx, ry] = TIERS[k]; ellipse(c, x, y, rx, ry, NEEDLES, 60 + k, 0.55); }
+    for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (y > bottomAt(x) || (y === bottomAt(x) && hash(x, 52) < 0.4)) c.data[(y * W + x) * 4 + 3] = 0;   // clear gap, ragged tips
+    snowOn(c, 5, 53);
+    for (let y = 3; y < H; y++) for (let x = 0; x < W; x++) if (c.get(x, y) > 200 && c.get(x, y - 2) === 0 && hash(x, y, 54) < 0.8) { c.put(x, y - 1, SNOW.fill); c.put(x, y - 2, SNOW.light); }
+    for (const x of [9, 15, 22, 29, 35, 41]) { const y = bottomAt(x); if (c.get(x, y - 1) > 200) for (let k = 0; k < 1 + (x % 3); k++) c.put(x, y - k, SNOW.dark); }   // clumps hanging off
+    return outline(c);
+}
+function bowedTrunk ()
+{
+    const c = canvas(64, 66), G = 65;
+    limb(c, 8, G, 11, 40, 6, 5, BARK); limb(c, 11, 40, 19, 21, 5, 4, BARK); limb(c, 19, 21, 32, 12, 4, 3, BARK); limb(c, 32, 12, 42, 16, 3, 2, BARK);
+    for (const [x, y, dx, dy] of [[10, 48, -6, 4], [11, 38, -5, 3], [14, 30, -5, 1]]) limb(c, x, y, x + dx, y + dy, 2, 1, NEEDLES);   // a few bare-ish sprigs
+    snowOn(c, 3, 56);
+    outline(c);
+    for (let i = 0; i < c.data.length; i += 4) { c.data[i] *= 0.62; c.data[i + 1] *= 0.62; c.data[i + 2] *= 0.67; }   // behind the track
+    return c;
 }
 /** A snowy spruce, `h` tall: a straight trunk, tiers of drooping branches loaded with snow, the left edges lit. */
 function spruce (w, h, seed)
@@ -300,8 +332,8 @@ function leaves ()
 const OUT = process.argv[2] ?? 'public/assets/own/sled';
 mkdirSync(OUT, { recursive: true });
 const ART = {
-    sled: sled(), rock: rock(), stump: stump(), log: log(), bump: bump(), bough: bough(), 'cap-bough': bough(26),
-    'spruce-small': spruce(40, 64, 11), 'spruce-tall': spruce(56, 112, 12), lump: lump(), pile: pile(),
+    sled: sled(), rock: rock(), stump: stump(), log: log(), bump: bump(), bowed: bowedCrown(), 'bowed-trunk': bowedTrunk(), 'cap-bough': bough(26),
+    'spruce-tall': spruce(56, 112, 12), lump: lump(), pile: pile(),
     hare: sheet([hare(0), hare(1), hare(2)]), deer: sheet([deer(0), deer(1), deer(2)]),
     signpost: signpost(), leaves: leaves()
 };

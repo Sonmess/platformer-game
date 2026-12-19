@@ -72,6 +72,7 @@ test('on a computer: the Settings switch steps auto → always → never; "alway
     await wait(page, TITLE.INPUT_DELAY_MS);
     const key = async (k: string) => { await page.keyboard.press(k); await wait(page, 60); };
     await key('ArrowUp');
+    await key('ArrowUp');                                                          // About is the last item (2026-12-18)
     await key('Enter');                                                            // Settings
     await key('ArrowDown');
     await key('ArrowDown');                                                        // the touch controls row

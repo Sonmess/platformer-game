@@ -39,15 +39,14 @@ test.beforeEach(async ({ page }) => {
 test('the map has its open stretches away from the foot and the checkpoints; outside them the owl never comes', async ({ page }) => {
     const s = await state(page);
     expect(s.owlStrike!.zones).toEqual(L.OWL_SKY.map(({ x, y, width, height }) => ({ x, y, width, height })));
-    expect(L.OWL_SKY.length).toBe(4);           // the clearing, the wall, the steps to the ridge, the ridge (step 10)
+    expect(L.OWL_SKY.length).toBe(5);           // the clearing and the run on, on to the wall and up it, the scree, the meadow and the steps, the ridge (2026-12-18)
     const inside = (x: number, y: number) => L.OWL_SKY.some(z => x >= z.x && x <= z.x + z.width && y >= z.y && y <= z.y + z.height);
     expect(inside(L.SPAWN!.x, L.SPAWN!.y - 1)).toBe(false);
     for (const c of L.CHECKPOINTS) expect(inside(c.x + TILE / 2, c.y + c.height - 1)).toBe(false);
     await wait(page, OWL_STRIKE.PAUSE_MS + OWL_STRIKE.WARN_MS + 500);
     expect(await owl(page)).toMatchObject({ phase: 'away', shown: false, markVisible: false });
     // In one of the map's stretches it comes: circling high above the cat.
-    const a = L.OWL_SKY[0];
-    await standAt(page, a.col + 1, a.row + a.height / TILE);            // the clearing's floor
+    await standAt(page, 56, 50);                                        // the clearing's floor
     await phase(page, 'circling');
     await wait(page, 1200);                                             // the camera catches up after the teleport up
     const o = await owl(page), p = (await state(page)).player!;
@@ -101,7 +100,7 @@ test('a cat running on is hit; stopping at the lock gets it out, and so does tur
 });
 
 test('a climbing cat is aimed at further up the vine; stopping on it gets it out', async ({ page }) => {
-    const sky = L.OWL_SKY[0], vine = L.VINES[0];                   // the vine up from the clearing (step 10; the greybox had a trunk)
+    const sky = L.OWL_SKY[1], vine = L.VINES[0];                   // the vine up the rock wall (2026-12-18; the clearing's is gone)
     expect(vine.col).toBeGreaterThanOrEqual(sky.col);
     expect(vine.col).toBeLessThan(sky.col + sky.width / TILE);
     await standAt(page, vine.col + 0.5, vine.row + vine.height / TILE);
@@ -159,9 +158,8 @@ test('restarting the hill 10× from its results leaves no owl behind: away, the 
     };
     await wait(page, 300);
     const first = await snapshot();
-    const a = L.OWL_SKY[0];
     for (let i = 0; i < 10; i++) {
-        await standAt(page, a.col + 1, a.row + a.height / TILE);      // dirty: the owl comes and aims
+        await standAt(page, 56, 50);                                    // dirty: the owl comes and aims (the clearing)
         await phase(page, 'warning');
         await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [L.GOAL.x, L.GOAL.y]);
         await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
@@ -175,10 +173,11 @@ test('restarting the hill 10× from its results leaves no owl behind: away, the 
 
 test('under a tree crown or an overhang at the lock the owl gives up with a screech; the map has both in its open stretches', async ({ page }) => {
     test.setTimeout(60_000);
-    // Four spruces: two at the foot (no owl there), one in the clearing, one on the steps up to the ridge (step 10).
-    expect(L.COVERS.length).toBe(4);
+    // Seven spruces (2026-12-18): two at the foot (no owl there), the clearing's, one over the checkpoint at col 85 (out of
+    // the sky), one on the way to the wall, one on the meadow, one on the steps up to the ridge.
+    expect(L.COVERS.length).toBe(7);
     const inSky = L.COVERS.filter(c => L.OWL_SKY.some(z => c.x >= z.x && c.x + c.width <= z.x + z.width && c.y >= z.y && c.y + c.height <= z.y + z.height));
-    expect(inSky.length).toBe(2);
+    expect(inSky.length).toBe(4);
     expect((await owl(page)).covers).toEqual(L.COVERS.map(({ x, y, width, height }) => ({ x, y, width, height })));
     const crown = inSky[0];
     await standAt(page, crown.col + crown.width / TILE / 2, crown.row + crown.height / TILE);           // on the floor under it
@@ -188,7 +187,7 @@ test('under a tree crown or an overhang at the lock the owl gives up with a scre
     expect(s.owlStrike).toMatchObject({ gaveUp: true, markVisible: false });
     expect(s.owlStrike!.art.frame).toBe(ASSETS.OWL.frames.scared);         // ruffled, pulling up
     expect(s.sfx).toContain(AUDIO.SFX.SCREECH.key);
-    await standAt(page, 71.5, 33);                                    // under the overhang over the wall's second ledge
+    await standAt(page, 115.5, 33);                                   // under the overhang over the wall's second ledge
     await phase(page, 'warning');
     expect((await owl(page)).gaveUp).toBe(false);
     await phase(page, 'leaving');
@@ -198,7 +197,7 @@ test('under a tree crown or an overhang at the lock the owl gives up with a scre
 });
 
 test('an arrow at the view\'s edge shows where it will come from, behind the cat; turned toward a wall, the wall shelters it', async ({ page }) => {
-    await standAt(page, 71.5, 39);                                    // facing right, on the wall's first ledge, the wall ahead
+    await standAt(page, 115.5, 39);                                   // facing right, on the wall's first ledge, the wall ahead
     await phase(page, 'warning');
     await wait(page, 100);
     let o = await owl(page);
@@ -223,7 +222,7 @@ test('an arrow at the view\'s edge shows where it will come from, behind the cat
 test('on the map the arrow stays under the HUD row and clear of the touch buttons (facing either way, climbing)', async ({ page }) => {
     // M15 step 11: the phone's buttons are in game px, so this holds on a phone too. Each attack is meowed off at the lock.
     const L7 = TOUCH.LAYOUT, circles = [L7.dpad, ...Object.values(L7.buttons)];
-    const spots: [number, number, 'left' | 'right', boolean][] = [[62, 50, 'left', false], [58, 50, 'right', false], [72, 27, 'left', false], [L.VINES[0].col + 0.5, 50, 'right', true]];
+    const spots: [number, number, 'left' | 'right', boolean][] = [[62, 50, 'left', false], [58, 50, 'right', false], [116, 27, 'left', false], [L.VINES[0].col + 0.5, 45, 'right', true]];
     let seen = 0;
     for (const [col, row, face, climb] of spots) {
         await standAt(page, col, row);

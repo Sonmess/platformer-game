@@ -18,6 +18,8 @@ describe('the title menu', () => {
         m.handle(press({ downPressed: true }));
         expect(m.item).toBe('settings');
         m.handle(press({ downPressed: true }));
+        expect(m.item).toBe('about');
+        m.handle(press({ downPressed: true }));
         expect(m.item).toBe('play');
         m.handle(press({ upPressed: true }));
         expect(m.item).toBe(MENU_ITEMS[MENU_ITEMS.length - 1]);
@@ -51,6 +53,7 @@ describe('the title menu', () => {
 
     it('Settings opens on its first row each time, and back closes it to the menu on Settings', () => {
         const m = new TitleMenu();
+        m.handle(press({ upPressed: true }));                   // About is the last item since 2026-12-18
         m.handle(press({ upPressed: true }));
         m.handle(press({ confirmPressed: true }));
         expect(m.screen).toBe('settings');

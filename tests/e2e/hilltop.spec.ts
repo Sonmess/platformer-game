@@ -6,9 +6,10 @@ import { landmarks } from './landmarks';
 // The hill's story (M15 step 9). Before the hill a story scene (the river grew calm, the boat bumped against the shore,
 // the hill, a paling sky) on the way in from the river's results or the title, never on a replay. On the way up the blue
 // bird waits: on the spruce's tip, on the cliff's boulder, on the wall's boulder; it chirps as the cat comes near and flies
-// on to the next perch, the last one by the ridge's end. On the hilltop a scene (past the last gap): the owl lands on the
-// dry tree, hoots, says it is not over and flies off toward the woods beyond the hill; smoke rises from a chimney in the
-// valley; the bird flies down and the cat follows it into the goal (the level is over). Esc skips it, with the same end.
+// on to the next perch; the last one (on the meadow's boulder) flies off up the hill on its own. On the hilltop a scene
+// (past the ravine's vine; since 2026-12-18 no owl, it leads into the sled ride): the cat walks to the old signpost,
+// smoke rises from a chimney in the valley, the bird flies in onto the sign, the cat reads it ("This way home"), the
+// bird flies down and the cat follows it into the goal (the level is over). Esc skips it, with the same end.
 
 const HILL = levelOf('hill');
 const L = landmarks(HILL);
@@ -61,13 +62,13 @@ test('the story scene before the hill on the way in from the river\'s results; a
     expect((await state(page)).cutscene).toBeNull();
 });
 
-test('the bird waits on the way up: it chirps as the cat comes near and flies on to the next perch, up to the ridge\'s end', async ({ page }) => {
+test('the bird waits on the way up: it chirps as the cat comes near and flies on to the next perch; the last flies off up the hill', async ({ page }) => {
     await play(page);
-    const chain = ['wait-1', 'wait-2', 'wait-3', 'hill-top'];
+    const chain = ['wait-1', 'wait-2', 'wait-3'];
     let s = await state(page);
     expect(birdOf(s, 'wait-1')).toMatchObject({ phase: 'perched', visible: true, wait: 'waiting' });
-    for (const id of chain.slice(1)) expect(birdOf(s, id)).toMatchObject({ visible: false });
-    for (let i = 0; i < 3; i++) {
+    for (const id of [...chain.slice(1), 'hill-top']) expect(birdOf(s, id)).toMatchObject({ visible: false });
+    for (let i = 0; i < 2; i++) {
         const perch = L.BIRDS.find(b => b.id === chain[i])!;
         const before = s.sfx.filter(k => k === AUDIO.SFX.CHIRP.key).length;
         // Near it (on the ground just before its perch): a chirp, then off toward the next perch.
@@ -81,26 +82,32 @@ test('the bird waits on the way up: it chirps as the cat comes near and flies on
         const next = L.BIRDS.find(b => b.id === chain[i + 1])!;
         expect(birdOf(s, chain[i + 1])).toMatchObject({ phase: 'perched', visible: true, x: next.x, y: next.y });
     }
+    // The last one: off up the hill, and nobody takes its place (the hilltop's bird comes in the scene).
+    const last = L.BIRDS.find(b => b.id === 'wait-3')!;
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [last.x - BIRD_PROP.WAIT.NEAR_X + 8, last.y + 40]);
+    await page.waitForFunction(() => window.__game!.getState().birds.find(b => b.id === 'wait-3')!.phase === 'gone');
+    expect(birdOf(await state(page), 'hill-top')).toMatchObject({ visible: false });
 });
 
-test('the hilltop: the owl lands on the dry tree, hoots, speaks, flies off; the smoke; the bird flies down; the cat follows into the goal', async ({ page }) => {
+test('the hilltop: to the signpost; the smoke; the bird flies in onto the sign; the cat reads it; the bird flies down, the cat after it into the goal', async ({ page }) => {
     test.setTimeout(60_000);
     await play(page);
     await dropOnTop(page);
-    const seen = { owl: new Set<string>(), owlFacing: new Set<number>(), bird: new Set<string>(), lines: [] as string[], smoke: false, xs: [] as number[], sfx: new Set<string>() };
+    const perch = L.BIRDS.find(b => b.id === 'hill-top')!;
+    const seen = { bird: new Set<string>(), perched: [] as { x: number; y: number }[], lines: [] as string[], smoke: false, xs: [] as number[], sfx: new Set<string>() };
     let s = await state(page);
-    expect(s.hilltopOwl).toMatchObject({ phase: 'away', visible: false });
+    expect(s.hilltopOwl).toBeNull();                                               // no owl on the top since 2026-12-18
     expect(s.smoke).toMatchObject({ on: false, particles: 0 });
     while (s.scene === 'Game' && s.cutscene) {
-        seen.owl.add(s.hilltopOwl!.phase);
-        if (s.hilltopOwl!.phase === 'perched') {
-            seen.owlFacing.add(s.hilltopOwl!.facing);
-            expect(s.hilltopOwl).toMatchObject({ x: L.OWL_PERCH!.x, y: L.OWL_PERCH!.y });
-        }
-        seen.bird.add(birdOf(s, 'hill-top').phase);
+        const b = birdOf(s, 'hill-top');
+        seen.bird.add(b.phase);
+        if (b.phase === 'perched') seen.perched.push({ x: b.x, y: b.y });
         if (s.smoke!.on && s.smoke!.particles > 0) seen.smoke = true;
         const line = s.cutscene.line;
-        if (line && seen.lines.at(-1) !== `${line.who}:${line.text}`) seen.lines.push(`${line.who}:${line.text}`);
+        if (line && seen.lines.at(-1) !== `${line.who}:${line.text}`) {
+            seen.lines.push(`${line.who}:${line.text}`);
+            expect(b.phase).toBe('perched');                                       // it sits on the sign while the cat reads
+        }
         seen.xs.push(s.player!.x);
         for (const k of s.sfx) seen.sfx.add(k);           // the log keeps only the last few
         expect(s.deaths).toBe(0);
@@ -109,18 +116,16 @@ test('the hilltop: the owl lands on the dry tree, hoots, speaks, flies off; the 
     }
     await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
     s = await state(page);
-    expect(seen.lines).toEqual(['owl:owlNotOver', 'cat:chimneySmoke']);
-    expect([...seen.owl]).toEqual(expect.arrayContaining(['arriving', 'perched', 'leaving', 'gone']));
-    expect([...seen.owlFacing]).toEqual([-1]);                                     // looking at the cat on its left
+    expect(seen.lines).toEqual(['cat:hillSign']);
     expect([...seen.bird]).toEqual(expect.arrayContaining(['arriving', 'perched', 'leaving']));
+    for (const p of seen.perched) expect(p).toEqual({ x: perch.x, y: perch.y });  // on the sign
     expect(seen.smoke).toBe(true);
-    expect(Math.min(...seen.xs)).toBeGreaterThan(scene.x - TILE);                   // to the summit, then on into the goal
-    expect(seen.sfx.has(AUDIO.SFX.HOOT.key)).toBe(true);
+    expect(Math.min(...seen.xs)).toBeGreaterThan(scene.x - TILE);                   // to the sign, then on into the goal
     expect(seen.sfx.has(AUDIO.SFX.CHIRP.key)).toBe(true);
     expect(s.cutsceneLog.ended.at(-1)).toEqual({ id: 'hill-top', skipped: false });
 });
 
-test('skipping the hilltop scene ends the same: the owl gone, the smoke rising, the level complete', async ({ page }) => {
+test('skipping the hilltop scene ends the same: the bird gone, the smoke rising, the level complete', async ({ page }) => {
     await play(page);
     await dropOnTop(page);
     await wait(page, 300);
@@ -128,6 +133,6 @@ test('skipping the hilltop scene ends the same: the owl gone, the smoke rising, 
     await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
     const s = await state(page);
     expect(s.cutsceneLog.ended.at(-1)).toEqual({ id: 'hill-top', skipped: true });
-    expect(s.cutsceneLog.cues.filter(c => c.skipped).map(c => c.cue)).toEqual(expect.arrayContaining(['owl-land', 'owl-off', 'smoke', 'hill-top:off']));
+    expect(s.cutsceneLog.cues.filter(c => c.skipped).map(c => c.cue)).toEqual(expect.arrayContaining(['smoke', 'hill-top:in', 'hill-top:off']));
     expect(s.deaths).toBe(0);
 });

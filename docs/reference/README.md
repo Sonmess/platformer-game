@@ -1,8 +1,8 @@
 # Reference for Claude
 
 Details that `CLAUDE.md` held until 2026-12-18, moved here so that a session loads them only when its task needs them.
-They are in English, like `CLAUDE.md`. The Slovak-docs rule is for the project's own docs (README, gameplan, backlog,
-decisions). Before working on a level or a system, read its file below. When a feature changes, update its file here.
+They are in English, like `CLAUDE.md`. The Slovak-docs rule is for the project's own docs (gameplan, backlog, decisions,
+`docs/hra.md`, `vyvoj.md`, `nasadenie.md`); the README is in English since 2026-12-18 (the repository's front page). Before working on a level or a system, read its file below. When a feature changes, update its file here.
 Add a line to `CLAUDE.md` only for a rule that every session must know.
 
 ## Levels (in play order, `LEVEL_ORDER`)

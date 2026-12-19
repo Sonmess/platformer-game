@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ANIM, ASSETS, CLAW, CLIMB, DEATH, DEPTH, MEOW, PHYSICS, PLAYER, PLAYER_FEEL, POWER, RUN_ANIM_THRESHOLD, SLED, SLED_ART, TILE, sledArtKey } from '../config/constants';
+import { ANIM, ASSETS, CLAW, CLIMB, DEATH, DEPTH, MEOW, PHYSICS, PLAYER, PLAYER_FEEL, POWER, RUN_ANIM_THRESHOLD, SLED, SLED_ART, TILE, WIND, sledArtKey } from '../config/constants';
 import { EV, events } from '../core/events';
 import { JumpAssist, extraGravity } from '../core/jump';
 import type { ClawSwipe } from '../core/claw';
@@ -411,8 +411,17 @@ export class Player extends Phaser.GameObjects.Rectangle
         }
     }
 
+    /** A gust tears the cat off its vine (2026-12-18): it lets go and is flung along the wind (`dir`), falling. */
+    blowOff (dir: 1 | -1): void
+    {
+        if (!this.climbingOn || this.dying) return;
+        this.letGo('wind');
+        this.body.setVelocity(dir * WIND.VINE.KICK_SPEED, 0);
+        this.facing = dir > 0 ? -1 : 1;                     // looking back into the wind it lost
+    }
+
     /** Stop climbing (gravity back on); `how` says why, for effects and tests. */
-    private letGo (how: 'jump' | 'top' | 'drop' | 'ground' | 'end'): void
+    private letGo (how: 'jump' | 'top' | 'drop' | 'ground' | 'end' | 'wind'): void
     {
         const zone = this.climbingOn;
         if (!zone) return;

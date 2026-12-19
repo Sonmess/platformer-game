@@ -3,7 +3,7 @@
 > Reference for Claude, moved out of `CLAUDE.md` on 2026-12-18 so that every session does not load it. English, like
 > `CLAUDE.md` (the Slovak-docs rule is for the project's own docs). Index: [docs/reference/README.md](../README.md).
 
-- Level tuning (dev tools, 2026-12-09; README "Ladenie levelov"): the user names places as `L<level>-<section> st. <col>
+- Level tuning (dev tools, 2026-12-09; `docs/vyvoj.md` "Ladenie levelov", moved out of README 2026-12-18): the user names places as `L<level>-<section> st. <col>
   r. <row>`. Sections (`src/core/sections.ts`, pure): A = start → first checkpoint, B = → second, …; on a platform level a
   section starts with the column its checkpoint stands in (`tileAt(respawn.x)`), on the river at a buoy's z, in the bear's
   run at a checkpoint's z; each level scene has `sectionStarts`. `&at=C` (with `?play`) → scene data `section` →

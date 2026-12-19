@@ -54,6 +54,37 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - [x] L3 kratší level (2026-12-18): úseky A a B skrátené (22,5 s a 24 s namiesto 30 s), samotný beh ~1:47 namiesto
   2:00 (s úvodom v brlohu bol ~2:30). Na konci úseku B rad troch koreňov ~0,6 s za sebou (predzvesť radu puklín).
   Netopiere sedia na 4 z 11 koreňov.
+- [x] L7 dvakrát dlhší kopec, sova na strome a vrany (2026-12-18): prvý checkpoint (st. 45) odstránený. Na suchom strome
+  (st. 50) čaká sova; keď mačka doskočí na svah (st. 44–46), scéna: „To si zase ty? Teraz mi už neujdeš!“ a sova odletí
+  hore kopcom, odvtedy mačku prenasleduje. Dva nové úseky, kde má sova šancu mačku chytiť (dlhé otvorené plošiny, smreky
+  na schovanie): za čistinkou st. 65–109 (dlhý beh pod vranou, jama, smrek s checkpointom 85, jama so zvislou vranou,
+  smrek, k úpätiu skalnej steny) a náhorná lúka za sutinou st. 159–198 (vrana nad behom, jama so zvislou vranou, smrek
+  s checkpointom 180, jama, vrana nad posledným behom). Päť vrán (tri vodorovne, dve zvislo). Mapa má 234 stĺpcov
+  namiesto 150; jamy sú tri stĺpce široké a z každej sa dá vyskočiť. Robot prejde level za ~1:40; bežnému hráčovi by mal
+  trvať ~2 minúty, overiť hraním.
+- [x] L7 dlhší úsek E a nový koniec (2026-12-18): za hrebeňom s bodcami ešte roklina (st. 227–235) a z nej hore na vrchol
+  po liane vo vetre. Nová mechanika: silný poryv vetra mačku z liany strhne (z kmeňa nie), takže na lianu treba liezť,
+  keď je bezvetrie. Pád skončí na dne rokliny, nie v bodcoch. Na vrchole už nie je sova ani jej reč: mačka dôjde k tabuli,
+  vtáčik priletí a sadne na ňu, mačka prečíta „Tadiaľto domov.“, vtáčik odletí dolu z kopca a mačka ide za ním do cieľa
+  (prepojenie s L8). Vtáčik z lúky (st. 155) už neletí na vrchol, ale odletí sám. Sova útočí aj v úseku C (st. 124–155,
+  podľa playtestu tam chýbala); kryt dávajú rímsy nad hlavou. Mapa má 250 stĺpcov.
+- [x] L7 záver spojený so sánkovačkou (2026-12-18): za suchým stromom na vrchole leží starý sneh a stojí stará drevená
+  tabuľa (tá istá, pri ktorej začína level 8). Scénu na vrchole neskôr prerobil záznam vyššie (vtáčik na tabuli,
+  „Tadiaľto domov.“).
+- [x] L7 menej checkpointov, vietor trikrát, bodce (2026-12-18): odstránené checkpointy na st. 115 (úpätie skalnej steny)
+  a 180 (náhorná lúka); ostali 85, 122, 157, 210 (úseky A–E). Vietor (proti mačke) aj nad jamou na dlhom behu (st. 72–82)
+  a nad druhou jamou náhornej lúky (st. 183–196); na hrebeni (st. 212–228) sú na dne oboch jám bodce z levelu 1, pád je
+  smrteľný.
+- [x] L7 posledná replika úvodu (2026-12-18): namiesto „Taký vysoký kopec… a niekde tam húka sova.“ mačka povie dve
+  repliky „Taký vysoký kopec… to neveští nič dobré.“ a „Musím sa mať na pozore.“ (v jednej by sa do okna nezmestili).
+- [x] L6 príbeh pred plavbou (2026-12-18): veta „Pri jazere čakala lodička. Vtáčik si na ňu sadol, akoby ju volal.“
+  (to už ukáže koniec levelu 5) nahradená vetou „Aj keď sa mačka vody bála, vydala sa na cestu po rieke.“
+- [x] L5 nový portrét svetlušky (2026-12-18): tvár s veľkými očami, líčkami a ústami pôsobila príliš detsky. Z troch
+  návrhov (svetlo s krídlami bez tváre, chrobák z profilu, duch svetla) vybratý duch svetla: svetelná postavička bez úst,
+  len dve malé tmavé oči, úzke priesvitné krídla, svetlo v spodnej časti tela. Keď hovorí, namiesto úst pulzuje žiara.
+  Kreslí sa v `tools/night.mjs` (`fireflyPortrait`).
+- [x] L5-C pierka na rímsach (2026-12-18): pierka na dvoch rímsach nad jamou presunuté zo st. 133 na 134 a zo st. 136 na
+  137 (na vzdialenejší okraj rímsy). Level má stále 99 bodov za pierka.
 - [x] L5-E hubová cesta (2026-12-12): nová sekcia s táborákom (st. 178), 36 nových stĺpcov (od st. 177): jama 183–208
   cez kamene s hubami (okraje svietia v tme) a dva páry padajúcich dosiek (bez okrajov, ukáže ich len svetlo). Keď mačka
   počká na kraji, svetluška preletí cestu a zapáli huby na kameňoch. Na konci druhý dutý strom so zlatou rybkou
@@ -280,6 +311,12 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
     G čistinka. Klbko ostalo na st. 136 (veľká mačka z úseku C zažije zmenšenie pri ježkovi v háji). Level 1 má 126 bodov.
   - [ ] Ďalšie nápady na level 1 (návrh 2026-12-11): vtáčik ako sprievodca k novým veciam, voliteľné horné cesty pre
     skúsenejších, nápovedy s klávesmi v hre (tabuľky; texty sk/en, dotyk).
+  - [x] L5 doladený (2026-12-18): nový portrét svetlušky (variant C), dve pierka v úseku C posunuté (st. 134 a 137),
+    text príbehu pred L6 („Aj keď sa mačka vody bála…“). Podrobnosti v časti „Hotové po M15“.
+  - [x] L7 doladený (2026-12-18): nový koniec úvodného dialógu; sova čaká na strome (st. 50) a od tých miest mačku
+    prenasleduje (aj v úseku C); level je dvakrát dlhší (250 stĺpcov, checkpointy 85, 122, 157, 210); vrany, vietor na
+    štyroch miestach, bodce na hrebeni, roklina s lianou vo vetre; na vrchole namiesto sovy vtáčik na tabuli
+    „Tadiaľto domov.“ (prepojenie s L8). Podrobnosti v časti „Hotové po M15“.
 
 - [ ] **Herná analytika (návrh, odložené, 2026-12-11)** — anonymne merať, ako hru hrajú iní: lievik (koľko ľudí spustilo
   hru a prešlo L1, L2, … a kde najviac odchádzajú), mapa smrtí po úsekoch a stĺpcoch (kreslená do prehľadových máp z
@@ -325,3 +362,7 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 - [x] *(hotové 2026-12-05)* Vlastné veľké „Z“ do písma `LostCatDigits` (ako číslice, nakreslené v `tools/digits.mjs` a pridané do `unicodeRange`): v Pixelify vyzerá ako 2 — napr. „Luis Zuno“ v titulkoch číta ako „2uno“; potom by sa dali vrátiť aj slová ako „Znova“ a veľké Z v menu (teraz sú riadky malými písmenami). (pripomenuté 2026-12-04)
 - [ ] Zjazd na saniach (M16): potok v lese je zatiaľ len jama (cez ňu vidno pozadie) — voda na dne a brehy; záveja na hornej
   ceste s rybičkou má zatiaľ vzhľad bežných dlaždíc (snehový kopček by ju odlíšil) (2026-12-13)
+- [ ] Vlastné veľké „C“ do písma `LostCatDigits` (ako „Z“ v `tools/digits.mjs`): v Pixelify vyzerá ako 0 — na obrazovke
+  O hre → ako hra vznikla sa „Claude Code“ číta ako „0laude 0ode“; potom by aj pazúriky v Ovládaní mohli byť veľké C (2026-12-18)
+- [ ] Obrazovka O hre: vlastný text o autorovi (teraz ukážka, `PLACEHOLDER` v `src/config/texts.ts`) a fotka Luny
+  (`TITLE.ABOUT.PHOTO.URL`, zapísať do `public/assets/CREDITS.md`) (2026-12-18)

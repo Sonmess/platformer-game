@@ -1,7 +1,7 @@
 import Phaser, { Scene } from 'phaser';
 import { ANIM, ASSETS, AUDIO, GAME, GROUND_TILES, LEVELS, PLATFORM_LEVELS, PROGRESS, SETTINGS, TILE, TITLE, levelDef, type PlatformLevelDef } from '../config/constants';
 import { EV, events } from '../core/events';
-import { MENU_ITEMS, NO_KEYS, TitleMenu, type MenuAction, type MenuKeys, type TitleScreen } from '../core/menu';
+import { AboutMenu, MENU_ITEMS, NO_KEYS, TitleMenu, type MenuAction, type MenuKeys, type TitleScreen } from '../core/menu';
 import { backdropAt } from '../core/backdrop';
 import { clearProgress, LANGUAGES, playerSettings, stepLanguage, stepVolume, type Language } from '../core/settings';
 import { setLanguage } from '../systems/language';
@@ -15,6 +15,7 @@ import { onTap, touchControls } from '../systems/tap';
 import { goFullscreen } from '../systems/orientation';
 import { Logo, type LogoState } from '../systems/Logo';
 import { ControlsPanel, createScreen, menuStyle, screenLines, SettingsPanel, setVolume, stepDifficultySetting, stepTouch } from '../systems/MenuScreens';
+import { AboutPanel, openLink } from '../systems/AboutPanel';
 import { startLevel } from './Story';
 
 /** The bird has flown onto the logo once since the page loaded: a restarted title (a language switch, back from a level) has it sitting there. */
@@ -23,8 +24,8 @@ let logoBirdCame = false;
 /**
  * Title screen: the platform levels' backgrounds drift by in turn, fading from one into the next (`backdropAt()` in
  * src/core/backdrop.ts), while the cat runs in place on a strip of that level's ground. Under the name a small menu
- * (M8, `TitleMenu` in src/core/menu.ts): Play / Continue (← → choose the level), Controls and Settings, each of the
- * last two a screen of its own over the same background. Starting fades into the level. Everything can be tapped too
+ * (M8, `TitleMenu` in src/core/menu.ts): Play / Continue (← → choose the level), Controls, Settings and About
+ * (2026-12-18), each of the last three a screen of its own over the same background. Starting fades into the level. Everything can be tapped too
  * (M9): an item is chosen and confirmed at once, the level line's halves step the level, a volume bar is set where it
  * is tapped; on a touch screen the hints speak of tapping.
  */
@@ -36,8 +37,8 @@ export class Title extends Scene
     backdrop = { level: 1, next: 1, t: 0 };
     /** World column of the strip's first tile (the variants scroll along with the ground). */
     private groundCol = -1;
-    readonly menu = new TitleMenu();
-    private items: { play: Phaser.GameObjects.Text; controls: Phaser.GameObjects.Text; settings: Phaser.GameObjects.Text };
+    readonly menu = new TitleMenu(new AboutMenu(TITLE.ABOUT.LINKS.length, TITLE.ABOUT.SCROLL_STEP));
+    private items: Record<(typeof MENU_ITEMS)[number], Phaser.GameObjects.Text>;
     private levelText: Phaser.GameObjects.Text;
     private pointer: Phaser.GameObjects.Image;
     private hint: Phaser.GameObjects.Text;
@@ -54,6 +55,13 @@ export class Title extends Scene
     private settingsPanel!: SettingsPanel;
     /** The Controls screen's rows, with the little cats acting them out. */
     private controlsPanel!: ControlsPanel;
+    /** The About screen's pages (src/systems/AboutPanel.ts). */
+    private aboutPanel!: AboutPanel;
+    /**
+     * Enter (or R) on the About screen's Contact page is handled in the key's own event, so the link opens from a user
+     * gesture (a popup outside one is blocked); the confirm the next frame reads from the same press is dropped.
+     */
+    private confirmedByKey = false;
     private screens: Record<Exclude<TitleScreen, 'menu'>, Phaser.GameObjects.Container>;
     /** Highest unlocked level (saved progress) and the one Enter starts; exposed to the test API. */
     unlocked = 1;
@@ -75,6 +83,7 @@ export class Title extends Scene
         this.scrollX = 0;
         this.groundCol = -1;
         this.starting = false;
+        this.confirmedByKey = false;
         this.menu.screen = 'menu';
         this.menu.selected = 0;
         if (data?.settingsRow !== undefined) {
@@ -108,7 +117,8 @@ export class Title extends Scene
         this.items = {
             play: this.add.text(cx, M.PLAY_Y, '', menuStyle(TITLE.ITEM_SIZE)).setOrigin(0.5),
             controls: this.add.text(cx, M.CONTROLS_Y, TITLE.TEXT.CONTROLS_ITEM, menuStyle(TITLE.ITEM_SIZE)).setOrigin(0.5),
-            settings: this.add.text(cx, M.SETTINGS_Y, TITLE.TEXT.SETTINGS_ITEM, menuStyle(TITLE.ITEM_SIZE)).setOrigin(0.5)
+            settings: this.add.text(cx, M.SETTINGS_Y, TITLE.TEXT.SETTINGS_ITEM, menuStyle(TITLE.ITEM_SIZE)).setOrigin(0.5),
+            about: this.add.text(cx, M.ABOUT_Y, TITLE.TEXT.ABOUT_ITEM, menuStyle(TITLE.ITEM_SIZE)).setOrigin(0.5)
         };
         this.levelText = this.add.text(cx, M.LEVEL_Y, '', menuStyle(TITLE.LINE_SIZE)).setOrigin(0.5);
         this.pointer = this.add.image(0, 0, ASSETS.CAT.head.key).setOrigin(1, 0.5);
@@ -129,12 +139,14 @@ export class Title extends Scene
         this.languageShortcut = this.createLanguageShortcut();
         this.screens = {
             controls: this.createControlsScreen(),
-            settings: this.createSettingsScreen()
+            settings: this.createSettingsScreen(),
+            about: this.createAboutScreen()
         };
         this.showMenu();
 
         this.controls = new Input(this);
         this.controls.reset();      // a key still held from the previous screen is not a new press here
+        this.input.keyboard?.on(Phaser.Input.Keyboard.Events.ANY_KEY_DOWN, (e: KeyboardEvent) => this.confirmLinkByKey(e));
         new SoundEffects(this);     // the menu's clicks (it only hears menu events here)
         // On a phone, the first tap anywhere asks for full screen and sideways (only a tap may ask for it).
         this.input.on(Phaser.Input.Events.POINTER_UP, () => goFullscreen(this.scale));
@@ -182,8 +194,13 @@ export class Title extends Scene
         this.logo.update(this.shownMs);
         if (this.menu.screen === 'controls') this.controlsPanel.actOut(this.shownMs);
         if (this.menu.screen === 'settings') this.renderSettings();
+        if (this.menu.screen === 'about') this.aboutPanel.render(this.shownMs);
 
-        const input = this.controls.read();
+        let input = this.controls.read();
+        if (this.confirmedByKey) {
+            this.confirmedByKey = false;
+            if (input.confirmPressed) input = { ...input, confirmPressed: false };      // that press opened the link already
+        }
         music.handleKeys(input);
         if (!this.ready()) return;
         this.apply(this.menu.handle(input));
@@ -193,6 +210,16 @@ export class Title extends Scene
     private ready (): boolean
     {
         return !this.starting && this.shownMs >= TITLE.INPUT_DELAY_MS;
+    }
+
+    /** Enter or R on the Contact page: the link opens now, inside the key's event (see `confirmedByKey`). */
+    private confirmLinkByKey (e: KeyboardEvent): void
+    {
+        const K = Phaser.Input.Keyboard.KeyCodes;
+        if (e.repeat || (e.keyCode !== K.ENTER && e.keyCode !== K.R)) return;
+        if (this.menu.screen !== 'about' || this.menu.about.item !== 'contact' || !this.ready()) return;
+        this.confirmedByKey = true;
+        this.tap({ confirmPressed: true });
     }
 
     /** A tap: the menu gets it as the keys it stands for (e.g. a tapped item = chosen and confirmed). */
@@ -230,7 +257,14 @@ export class Title extends Scene
                 events.emit(EV.MENU_SELECT, {});
                 break;
             case 'cancel':
+            case 'page':
                 events.emit(EV.MENU_MOVE, {});
+                break;
+            case 'scroll':
+                break;
+            case 'link':
+                openLink(TITLE.ABOUT.LINKS[action.index].url);
+                events.emit(EV.MENU_SELECT, {});
                 break;
             case 'volume':
                 setVolume(action.which, stepVolume(playerSettings[action.which], action.dir, SETTINGS.STEPS));
@@ -313,6 +347,26 @@ export class Title extends Scene
         this.pointer.setPosition(at.x - at.width / 2 - M.POINTER_GAP, at.y);
         for (const [key, screen] of Object.entries(this.screens)) screen.setVisible(this.menu.screen === key);
         if (this.menu.screen === 'settings') this.renderSettings();
+        if (this.menu.screen === 'about') this.aboutPanel.render(this.shownMs);
+    }
+
+    /** About (2026-12-18): the author, contact links, how the game was made, the changes — the pages of AboutPanel. */
+    private createAboutScreen (): Phaser.GameObjects.Container
+    {
+        const screen = this.createScreen(TITLE.TEXT.ABOUT_ITEM);
+        this.aboutPanel = new AboutPanel(this, screen, this.menu.about, {
+            open: () => this.menu.screen === 'about' && this.ready(),
+            tap: keys => this.tap(keys)
+        }, this.touch);
+        return screen;
+    }
+
+    /** The About screen's open page, scroll and the lines of it in view; for the test API. */
+    get aboutState (): { page: string; item: string | null; link: number; scroll: number; maxScroll: number; lines: string[] }
+    {
+        const a = this.menu.about;
+        return { page: a.item, item: a.item === 'contact' ? TITLE.ABOUT.LINKS[a.link].id : null, link: a.link,
+            scroll: a.scroll, maxScroll: a.maxScroll, lines: this.aboutPanel.shownLines };
     }
 
     /** Settings: Music and Sounds, Touch controls, Language, Clear progress (asks first), Back — the shared panel. */

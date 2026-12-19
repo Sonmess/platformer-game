@@ -9,7 +9,7 @@ export const EV = {
     PLAYER_CLAW: 'player:claw',         // ClawSwipe & { cooldownMs }
     PLAYER_GRAB: 'player:grab',         // { x, y, kind } (took hold of a vine or trunk; x, y = the paws)
     PLAYER_CLIMB_STEP: 'player:climb-step', // { x, y, kind } (every CLIMB.STEP_PX climbed)
-    PLAYER_LET_GO: 'player:let-go',     // { x, y, kind, how } (how: 'jump' | 'top' | 'drop' | 'ground' | 'end')
+    PLAYER_LET_GO: 'player:let-go',     // { x, y, kind, how } (how: 'jump' | 'top' | 'drop' | 'ground' | 'end' | 'wind')
     SLED_BOARD: 'sled:board',           // { x, y } (the cat sits on the sled: the start of the sled ride, a respawn; M16)
     SLED_TAKEOFF: 'sled:takeoff',       // { x, y, vx, vy } (off an edge, a kicker or into a pit: flying)
     SLED_LAND: 'sled:land',             // { x, y, impact, hard } (impact = px/s into the slope; hard = it lost speed)

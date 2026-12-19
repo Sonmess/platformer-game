@@ -83,7 +83,7 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
   zo `tools/tiles.mjs`; pozadie (`parallax/sled-far.png` zasnežené štíty nad dolinou s chalúpkou a dymom, `sled-mid`
   zasnežené kopce so smrekmi, `sled-near` záveje a zapadnuté smreky) zo `tools/parallax.mjs` (ku koncu ich prekryjú vrstvy
   lesa z Tall Forest, pozri vyššie); mačka na saniach (`cat-sled.png`) v `tools/sprites.mjs`; sane, kameň, peň, kmeň,
-  hrbolček, konár, smreky, čiapka snehu, zajac, srnka, smerovník a kopa lístia v `sled/` zo `tools/sled.mjs` — kreslené procedurálne pre tento
+  hrbolček, smrek ohnutý pod snehom (pod ním sa treba zohnúť), konár a smrek so snehovou čiapkou, čiapka snehu, zajac, srnka, smerovník a kopa lístia v `sled/` zo `tools/sled.mjs` — kreslené procedurálne pre tento
   projekt; bez cudzej licencie, patria projektu.
 - **Logo na úvodnej obrazovke** (`logo/logo-sk.png` „Zatúlaná mačka“, `logo/logo-en.png` „Lost Cat“: hranaté pixelové
   písmená z buniek, a sediaca mačka s chvostom dolu po písmene `logo/cat.png`; vtáčik na logu je `bird` vyššie) — kreslené

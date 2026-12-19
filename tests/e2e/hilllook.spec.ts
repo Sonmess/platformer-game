@@ -41,7 +41,7 @@ test.describe('in the level', () => {
         const s = await state(page);
         expect(L.PROPS.length).toBeGreaterThan(5);
         expect(s.props).toEqual(L.PROPS.map(p => ({ name: p.name, key: HILL.KEY_PREFIX + p.name, x: p.x, y: p.y, front: p.front })));
-        const tree = s.props.find(p => p.name === 'dead-tree')!;
+        const tree = s.props.filter(p => p.name === 'dead-tree').at(-1)!;      // the last one (the owl waits on the first, 2026-12-18)
         expect(Math.abs(tree.x - L.GOAL.x)).toBeLessThan(8 * TILE);
         expect(tree.y).toBeLessThan(L.LEVEL.height / 4);             // up on the ridge
         expect(s.props.some(p => p.front) && s.props.some(p => !p.front)).toBe(true);

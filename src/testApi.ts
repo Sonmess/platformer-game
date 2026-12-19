@@ -28,6 +28,7 @@ import { music } from './systems/Music';
 import type { ClawSwipe } from './core/claw';
 import { driftSpeed } from './core/river';
 import { slopeAt, surfaceAt } from './core/slope';
+import { GAME_VERSION } from './config/changelog';
 import type { MeowWave } from './core/meow';
 import { virtualKeys, type VirtualKey } from './systems/Input';
 import { audioLoad } from './systems/audioTrim';
@@ -209,7 +210,11 @@ export interface GameState {
         /** The logo (2026-12-15): its texture (logo-sk / logo-en), the box round the letters, the cat and the bird on them
          *  (game px; the bird wherever it flies), shown (only with the main menu), the cat's and the bird's poses now, and the
          *  bird's flight (2026-12-18: the first title has it fly in, `birdPhase` away → arriving → perched). */
-        logo: LogoState } | null;
+        logo: LogoState;
+        /** The About screen (2026-12-18) while it is open: the page (author / contact / making / changes), the chosen link's
+         *  id on the Contact page (else null) and its index, the page's scroll and how far it goes (px), the texts of the
+         *  page now in view (top to bottom), and the game's version (the changelog's newest). */
+        about: { page: string; item: string | null; link: number; scroll: number; maxScroll: number; lines: string[]; version: string } | null } | null;
     /** Touch controls (M9): shown now (a touch screen, a level playing), and the keys the fingers hold. */
     /** `skipText`: the "Preskočiť" button's label (re-texted on `language:change`). */
     touch: { visible: boolean; held: string[]; mode: string; skipText: string };
@@ -249,6 +254,8 @@ export interface GameState {
     birds: { id: string; phase: string; x: number; y: number; facing: number; visible: boolean; wait: string | null }[];
     /** The owl on the hilltop (M15 step 9); null without one. */
     hilltopOwl: { phase: string; x: number; y: number; frame: string; facing: number; visible: boolean } | null;
+    /** Every owl on the hill's dry trees (2026-12-18): the hilltop's ('owl') and the one waiting at the slope's foot ('owl-wake'). */
+    hillOwls: { name: string; phase: string; x: number; y: number; frame: string; facing: number; visible: boolean }[];
     /** The chimney smoke in the valley beyond the hill (M15 step 9); null without it. */
     /** Level 2's bear snoring in the tunnel (2026-12-11): snores so far and the last one's loudness. */
     caveSnore: { count: number; last: number | null } | null;
@@ -563,7 +570,8 @@ export function installTestApi (game: Phaser.Game): void
                 paused: (gs?.sys.isPaused() || rs?.sys.isPaused() || cs?.sys.isPaused()) ?? false,
                 pause: pause?.sys.isActive() ? { screen: pause.menu.screen, item: pause.menu.item, settingsRow: pause.menu.settings.item, kind: pause.kind, screenLines: pause.screenLines } : null,
                 title: title?.sys.isActive() ? { scrollX: title.scrollX, promptVisible: title.promptVisible, unlocked: title.unlocked, selected: title.selected, menu: { screen: title.menu.screen, item: title.menu.item }, screenLines: title.screenLines,
-                    settings: { row: title.menu.settings.item, asking: title.menu.settings.asking, yes: title.menu.settings.yes }, backdrop: { ...title.backdrop }, logo: title.logoState } : null,
+                    settings: { row: title.menu.settings.item, asking: title.menu.settings.asking, yes: title.menu.settings.yes }, backdrop: { ...title.backdrop }, logo: title.logoState,
+                    about: title.menu.screen === 'about' ? { ...title.aboutState, version: GAME_VERSION } : null } : null,
                 settings: { ...playerSettings },
                 devOverlay: { ...devOverlay, cursor: devOverlay.cursor && { ...devOverlay.cursor } },
                 touch: { visible: touch?.visible ?? false, held: touch?.held ?? [], mode: touch?.mode ?? 'level', skipText: touch?.skipText ?? '' },
@@ -596,6 +604,7 @@ export function installTestApi (game: Phaser.Game): void
                 nightStrength: g?.darkness ? g.darkness.strength : null,
                 web: g?.web ? { torn: g.web.torn, x: g.web.catchAt.x, catchY: g.web.catchAt.y, box: g.web.box } : null,
                 birds: (g?.perchBirds ?? []).map(b => ({ id: b.id, phase: b.logic.phase, x: b.logic.x, y: b.logic.y, facing: b.logic.facing, visible: b.sprite.visible, wait: b.wait?.phase ?? null })),
+                hillOwls: (g?.hillOwls ?? []).map(o => ({ name: o.name, phase: o.logic.phase, x: o.logic.x, y: o.logic.y, frame: o.frame, facing: o.facing, visible: o.sprite.visible })),
                 hilltopOwl: g?.hilltopOwl ? { phase: g.hilltopOwl.logic.phase, x: g.hilltopOwl.logic.x, y: g.hilltopOwl.logic.y, frame: g.hilltopOwl.frame, facing: g.hilltopOwl.facing, visible: g.hilltopOwl.sprite.visible } : null,
                 caveSnore: g?.tunnelSnore ? { count: g.tunnelSnore.count, last: g.tunnelSnore.last } : null,
                 smoke: g?.smoke ? { on: g.smoke.on, particles: g.smoke.emitter.getAliveParticleCount(), depth: g.smoke.emitter.depth, scrollFactorX: g.smoke.emitter.scrollFactorX } : null,

@@ -22,7 +22,8 @@
   `tests/e2e/language.spec.ts` walks every screen for sk/en × computer/phone and fails on a text sticking out.
   The page (step 4): `index.html` is English (`lang="en"`, title 50–60 chars, description 120–160, og/twitter the same,
   `og:locale` en_US + alternate sk_SK) for search engines and link cards; `syncPage()` switches lang/title at runtime.
-  `tests/prod/build.spec.ts` checks the raw HTML. README has an "In English" section (blurb for itch.io + controls).
+  `tests/prod/build.spec.ts` checks the raw HTML. README is in English since 2026-12-18 (its "About the game" is the blurb for itch.io and sharing; screenshots in
+  `docs/images/` from `node tools/readme-shots.mjs`); the Slovak game description is `docs/hra.md`.
 
 - Title menu (M8): `TitleMenu` in `src/core/menu.ts` (pure, unit-tested; main menu Play/Continue · Controls · Settings,
   screens `controls` / `settings` drawn as containers in `Title`). `handle()` applies every key pressed in a frame in
@@ -55,6 +56,28 @@
   visible, cat, bird, birdPhase }); `language.spec` checks both (once perched) are on screen and clear of every text of
   their scene; `title.spec` the flight, `home.spec` the ending's; `tests/unit/logo.test.ts`. Specs that use real keys wait
   ~60 ms between presses when the order matters. Play is the default item, so Enter on the title still starts the game.
+
+- About (2026-12-18): the main menu's fourth item (Play/Continue · Controls · Settings · About; `TITLE.MENU.ABOUT_Y`), so
+  "up from Play" now lands on About (specs that went up to Settings press up twice). `AboutMenu` in `src/core/menu.ts`
+  (pure; `ABOUT_PAGES` author · contact · making · changes; ← → turn the pages, wrapping; back closes; on Contact ↑ ↓ choose
+  a link and confirm gives `{ kind: 'link', index }`; elsewhere ↑ ↓ scroll `TITLE.ABOUT.SCROLL_STEP` px within
+  `setMaxScroll()`; `reset()` on every opening). Drawn by `src/systems/AboutPanel.ts` into `createScreen()`'s container:
+  the page names under the heading (taps `about-<page>`), each page's paragraphs wrapped into one Text per line (`## ` =
+  subheading), lines not wholly inside `TITLE.ABOUT.BODY` hidden (no masks), scroll arrows (taps `scroll-up` /
+  `scroll-down`, shown only when there is more), a swipe or mouse drag over the body and the wheel scroll too; footer =
+  hint (left) + `version` (right). Author: `TITLE.ABOUT.PHOTO` frame (an image only when `PHOTO.URL` is set, loaded in
+  Preload; else the cat head and "Luna") and `title.ABOUT.AUTHOR` (a PLACEHOLDER until the author writes it). Contact:
+  `TITLE.ABOUT.LINKS` (ids facebook · instagram · github · repo; names in texts), one tap zone per row (`link-<id>`).
+  Links open with `openLink()` = `window.open(url, '_blank', 'noopener,noreferrer')` from inside a user gesture: a tap
+  runs in Phaser's pointer handler (Phaser handles DOM input events synchronously), and Enter / R on Contact is caught in
+  `Title`'s own `keydown` listener (`confirmLinkByKey`); the confirm the next frame's `Input.read()` sees from that
+  press is dropped (`confirmedByKey`), so one press opens one tab. Changes: `src/config/changelog.ts` (`CHANGELOG`, newest
+  first, `{ version, date, sk, en }`; `GAME_VERSION` = the newest); `tests/unit/about.test.ts` checks the order, both
+  languages and that `package.json` `version` matches. Test API `title.about` ({ page, item (link id on Contact, else
+  null), link, scroll, maxScroll, lines (texts of the page in view, bullets left out), version }, null while the screen is
+  closed). Specs: `title.spec` (pages, link by Enter and by the test API's confirm with `window.open` stubbed, scroll),
+  `tap.spec` (page names, a link, arrows, a CDP touch swipe), `language.spec` (every page at the top and the end, footer
+  clear). Font: a capital C reads like "0" ("Claude Code" on the making page), so new 16px lines avoid it where they can.
 
 - Pause: `Game` launches the `Pause` overlay and pauses itself (physics, timers, tweens, anims and particles
   freeze; the camera follow still runs in `preRender`). Any scene that opens on a key press calls

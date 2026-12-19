@@ -1,0 +1,146 @@
+/**
+ * The game's changelog (2026-12-18): what changed for the player, version by version, newest first, in both languages.
+ * The single source of truth: the About screen's "Zmeny / Changelog" page shows it, its first entry is the game's
+ * current version (shown in that screen's footer), and `package.json`'s `version` must match it (a unit test checks).
+ *
+ * Versions are major.minor.patch: 1.0.0 = the game playable from start to end (M7); a minor for a new level or a big
+ * feature, a patch for fixes and tuning. A new release = a new entry on top (and `package.json` bumped to it).
+ * Lines are short and for players (no file names); 16px on screen, so no capitals with carons and no capital C.
+ */
+export interface ChangelogEntry
+{
+    version: string;
+    /** ISO date (yyyy-mm-dd); the screen formats it per language. */
+    date: string;
+    sk: readonly string[];
+    en: readonly string[];
+}
+
+export const CHANGELOG: readonly ChangelogEntry[] = [
+    {
+        version: '1.11.0', date: '2026-12-18',
+        sk: [
+            'nová obrazovka o hre: autor, kontakt, ako hra vznikla a zmeny',
+            'obtiažnosť v nastaveniach: ľahká (5 životov), normálna (3), ťažká (1)',
+            'jazyk sa dá zmeniť aj v pauze',
+            'na Androide sa hra dá nainštalovať, na iPhone poradí, ako ju pridať na plochu',
+            'útek pred medveďom nanovo, doladená noc v lese a výstup do kopca'
+        ],
+        en: [
+            'new about screen: author, contact, how the game was made, changes',
+            'difficulty in settings: easy (5 lives), normal (3), hard (1)',
+            'the language can be switched in the pause too',
+            'install the game on Android; on an iPhone it shows how to add it to the home screen',
+            'the bear chase remade, the night woods and the hill climb tuned'
+        ]
+    },
+    {
+        version: '1.10.0', date: '2026-12-15',
+        sk: ['nové logo na úvodnej obrazovke: sedí na ňom mačka a priletí vtáčik'],
+        en: ['a new logo on the title screen, with the cat sitting on it and the bird flying in']
+    },
+    {
+        version: '1.9.1', date: '2026-12-13',
+        sk: ['opravy pre iPhone a Android: celá obrazovka a ikona na ploche'],
+        en: ['fixes for iPhone and Android: full screen and the home-screen icon']
+    },
+    {
+        version: '1.9.0', date: '2026-12-13',
+        sk: ['nový level: zjazd na saniach dolu zasneženým kopcom'],
+        en: ['new level: a sled ride down the snowy hill']
+    },
+    {
+        version: '1.8.0', date: '2026-12-12',
+        sk: [
+            'pauza s menu: pokračovať, ovládanie, nastavenia, úvodná obrazovka',
+            'doladené levely les, jaskyňa, les za súmraku a noc v lese'
+        ],
+        en: [
+            'a pause menu: resume, controls, settings, title screen',
+            'the forest, the cave, the dusk forest and the night woods tuned'
+        ]
+    },
+    {
+        version: '1.7.0', date: '2026-12-08',
+        sk: ['nový level: výstup do kopca za prvého svetla, so sovou a vetrom na hrebeni'],
+        en: ['new level: up the hill at first light, with an owl and wind on the ridge']
+    },
+    {
+        version: '1.6.0', date: '2026-12-06',
+        sk: ['nový level: noc v hustom lese, kde mačke svieti na cestu svetluška'],
+        en: ['new level: a night in the deep woods, where a firefly lights the way']
+    },
+    {
+        version: '1.5.0', date: '2026-12-06',
+        sk: ['nový level: útek pred medveďom hlboko v jaskyni'],
+        en: ['new level: running from a bear deep in the cave']
+    },
+    {
+        version: '1.4.1', date: '2026-12-05',
+        sk: ['opravy chýb, čitateľnejšie písmeno Z'],
+        en: ['bug fixes, a clearer letter Z']
+    },
+    {
+        version: '1.4.0', date: '2026-12-05',
+        sk: ['príbeh s modrým vtáčikom: scény medzi levelmi a scénky v leveloch'],
+        en: ['a story with the blue bird: scenes between levels and little scenes inside them']
+    },
+    {
+        version: '1.3.1', date: '2026-12-04',
+        sk: ['rýchlejšie načítanie: menšie súbory hudby a zvukov'],
+        en: ['faster loading: smaller music and sound files']
+    },
+    {
+        version: '1.3.0', date: '2026-12-04',
+        sk: ['hra aj po anglicky'],
+        en: ['the game in English too']
+    },
+    {
+        version: '1.2.0', date: '2026-12-04',
+        sk: ['hra na mobile s dotykovým ovládaním, zverejnená na webe'],
+        en: ['play on a phone with touch controls, published on the web']
+    },
+    {
+        version: '1.1.0', date: '2026-12-04',
+        sk: ['úvodná obrazovka s menu, ovládaním a nastaveniami hlasitosti'],
+        en: ['a title screen with a menu, the controls and volume settings']
+    },
+    {
+        version: '1.0.0', date: '2026-12-04',
+        sk: ['posledný level svitanie, súboj so sovou a chalúpka: hra sa dá dohrať'],
+        en: ['the last level, dawn, the owl fight and the cottage: the game can be finished']
+    },
+    {
+        version: '0.6.0', date: '2026-11-26',
+        sk: ['nový level: plavba po rieke s vodopádom'],
+        en: ['new level: a boat ride down a river with a waterfall']
+    },
+    {
+        version: '0.5.0', date: '2026-11-24',
+        sk: ['nový level: les za súmraku s netopiermi'],
+        en: ['new level: the forest at dusk, with bats']
+    },
+    {
+        version: '0.4.0', date: '2026-11-20',
+        sk: ['nový level: jaskyňa so stalaktitmi a tajnou miestnosťou'],
+        en: ['new level: a cave with stalactites and a secret room']
+    },
+    {
+        version: '0.3.0', date: '2026-11-19',
+        sk: ['životy, pierka a klbko vlny, útok pazúrikmi, hadík, šplhanie po lianach'],
+        en: ['lives, feathers and a ball of yarn, claws, the snake, climbing vines']
+    },
+    {
+        version: '0.2.0', date: '2026-11-19',
+        sk: ['mňaukanie, ježkovia a vrany, pohyblivé a padajúce plošiny, hudba a pauza'],
+        en: ['meowing, hedgehogs and crows, moving and falling platforms, music and pause']
+    },
+    {
+        version: '0.1.0', date: '2026-11-05',
+        sk: ['prvý prototyp: mačka beží a skáče lesom'],
+        en: ['first prototype: the cat runs and jumps through the forest']
+    }
+];
+
+/** The game's current version: the newest changelog entry's. */
+export const GAME_VERSION: string = CHANGELOG[0].version;

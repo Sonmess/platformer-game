@@ -84,7 +84,9 @@
   phase 'caught', `FIREFLY.CAUGHT`: little light, no flash / scouting / kindling, toads and moths ignore it), only when the
   opening `night-web` plays (walks to the Tiled `place` 'web-near', line `nightDark`); otherwise (`?play`) torn. Whole,
   its zone blocks the way up to the level's top; a claw (`Game.onClaw`) tears it → `firefly:free` + scene
-  `firefly-free` (speaker `firefly`: `ASSETS.PORTRAIT_FIREFLY`, voice `voice-firefly-1..3`). Events `web:tear`,
+  `firefly-free` (speaker `firefly`: `ASSETS.PORTRAIT_FIREFLY`, voice `voice-firefly-1..3`; the portrait, `fireflyPortrait`
+  in tools/night.mjs, since 2026-12-18 a faceless spirit of light with only two small eyes, frame 1 = its glow swells
+  instead of a mouth). Events `web:tear`,
   `firefly:free`; test API `web`, `firefly.caught`; `tests/e2e/web.spec.ts`. Specs that reach the night from a screen and
   walk past col 9 must claw the web first.
   Look and sound (step 9): tiles `night` / `crumble-night` (tools/tiles.mjs, moss), `NIGHT_PARALLAX` (tools/parallax.mjs

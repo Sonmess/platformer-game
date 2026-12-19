@@ -4,10 +4,12 @@ import { EV, events } from '../core/events';
 import { BirdFlight } from '../core/birdFlight';
 
 /**
- * The owl on the hilltop (M15 step 9): a Tiled point `owl-perch` (its feet on the dry tree's branch), away until the
- * scene's cue `owl-land` flies it in from behind the cat (BirdFlight with HILL.OWL's timing); `owl-hoot` = eyes wide and
- * the hoot (`owl:hoot`), `owl-off` = off toward the woods beyond the hill. On the perch it faces the cat. A skipped cue puts
- * it where the scene would have left it (gone). The boss's side-owl sheet (ASSETS.OWL).
+ * An owl on a dry tree of the hill (M15 step 9): a Tiled point `owl-perch` (its feet on the branch) named `name`; its
+ * cues are `<name>-land` / `-hoot` / `-off` (the hilltop's owl, 'owl': HILL.OWL.CUE). Away until `land` flies it in
+ * from behind the cat (BirdFlight with HILL.OWL's timing), or there from the start (bool `perched`: the one waiting at
+ * the slope's foot, 2026-12-18); `hoot` = eyes wide and the hoot (`owl:hoot`), `off` = off up the hill / toward the
+ * woods beyond it. On the perch it faces the cat. A skipped cue puts it where the scene would have left it (gone). The
+ * boss's side-owl sheet (ASSETS.OWL).
  */
 export class HilltopOwl
 {
@@ -18,20 +20,20 @@ export class HilltopOwl
     private hootMs = 0;
     private faceCat: 1 | -1 = -1;
 
-    constructor (scene: Phaser.Scene, perch: { x: number; y: number })
+    constructor (scene: Phaser.Scene, readonly name: string, perch: { x: number; y: number }, perched = false)
     {
         const O = HILL.OWL, A = ASSETS.OWL;
         this.logic = new BirdFlight(perch, {
             arriveMs: O.ARRIVE_MS, leaveMs: O.LEAVE_MS, liftPx: O.LIFT_PX,
             arriveFrom: { dx: O.ARRIVE_FROM.DX, dy: O.ARRIVE_FROM.DY }, leaveTo: { dx: O.LEAVE_TO.DX, dy: O.LEAVE_TO.DY }
-        }, false);
+        }, perched);
         this.sprite = scene.add.sprite(perch.x, perch.y, A.key, A.frames.sit)
-            .setOrigin(0.5, A.feet / A.frameHeight).setScale(O.SCALE).setDepth(DEPTH.PLAYER - 1).setVisible(false);
+            .setOrigin(0.5, A.feet / A.frameHeight).setScale(O.SCALE).setDepth(DEPTH.PLAYER - 1).setVisible(perched);
 
         const onCue = ({ cue, skipped }: { cue: string; skipped: boolean }) => {
-            if (cue === O.CUE.LAND) this.logic.arrive(skipped);
-            else if (cue === O.CUE.OFF) this.logic.leave(skipped);
-            else if (cue === O.CUE.HOOT && !skipped && this.logic.phase === 'perched') {
+            if (cue === `${name}-${O.CUE_SUFFIX.LAND}`) this.logic.arrive(skipped);
+            else if (cue === `${name}-${O.CUE_SUFFIX.OFF}`) this.logic.leave(skipped);
+            else if (cue === `${name}-${O.CUE_SUFFIX.HOOT}` && !skipped && this.logic.phase === 'perched') {
                 this.hootMs = O.HOOT_MS;
                 events.emit(EV.OWL_HOOT, { side: 0, z: 0 });
             }

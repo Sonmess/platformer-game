@@ -357,7 +357,7 @@ describe('the scripts in constants', () => {
         const cues = steps.flatMap(st => st.do === 'cue' ? [st.cue] : []);
         expect(cues).toEqual(['firefly-bye', 'firefly-home', 'hill-start:chirp', 'hill-start:off', 'owl-far']);
         expect(steps).toContainEqual({ do: 'say', text: 'fireflyBye', who: 'firefly' });
-        expect(steps.at(-1)).toEqual({ do: 'say', text: 'hillHigh', mood: 'sad' });
+        expect(steps.slice(-2)).toEqual([{ do: 'say', text: 'hillHigh', mood: 'sad' }, { do: 'say', text: 'hillGuard', mood: 'sad' }]);
         // The places and the bird it needs are on the map.
         const objs = objectsOf('hill');
         for (const name of ['boat', 'lantern', 'firefly-home']) expect(objs.some(o => o.type === 'place' && o.name === name)).toBe(true);
@@ -365,34 +365,68 @@ describe('the scripts in constants', () => {
         expect(objectsOf('level5').some(o => o.type === 'place' && o.name === 'boat')).toBe(false);
     });
 
-    it('the hilltop (M15 step 9): the owl lands, hoots, speaks and flies off; the smoke; the bird down; into the goal', () => {
+    it('the hilltop (M15 step 9; 2026-12-18 no owl): to the signpost, the smoke, the bird onto the sign, the cat reads it, the bird off; into the goal', () => {
         const steps = CUTSCENES['hill-top'];
         const cues = steps.flatMap(st => st.do === 'cue' ? [st.cue] : []);
-        expect(cues).toEqual([HILL.OWL.CUE.LAND, HILL.OWL.CUE.HOOT, HILL.OWL.CUE.OFF, HILL.SMOKE.CUE, 'hill-top:in', 'hill-top:chirp', 'hill-top:off']);
-        expect(steps[0]).toEqual({ do: 'walk', x: 'summit' });
-        expect(steps).toContainEqual({ do: 'say', text: 'owlNotOver', who: 'owl', mood: 'sly' });
-        expect(steps).toContainEqual({ do: 'say', text: 'chimneySmoke', mood: 'happy' });
+        expect(cues).toEqual([HILL.SMOKE.CUE, 'hill-top:in', 'hill-top:chirp', 'hill-top:chirp', 'hill-top:off']);
+        expect(steps[0]).toEqual({ do: 'walk', x: 'signpost' });
+        expect(steps.some(st => st.do === 'say' && st.who === 'owl')).toBe(false);
+        const said = steps.flatMap(st => st.do === 'say' ? [st.text] : []);
+        expect(said).toEqual(['hillSign']);
+        const at = (cue: string) => steps.findIndex(st => st.do === 'cue' && st.cue === cue);
+        const read = steps.findIndex(st => st.do === 'say' && st.text === 'hillSign');
+        expect(at('hill-top:in')).toBeLessThan(read);                     // the bird on the sign first
+        expect(at('hill-top:off')).toBeGreaterThan(read);                 // then off, and the cat after it
         expect(steps.at(-1)).toEqual({ do: 'walk', x: 'goal' });          // the level is over with it
-        for (const lang of ['sk', 'en'] as const) for (const k of ['owlNotOver', 'chimneySmoke']) expect(TEXTS[lang].dialogue[k], `${lang} ${k}`).toBeTruthy();
-        // On the map: the scene past the last gap (landing), the summit, the owl's perch on the dry tree, the smoke, the birds.
+        for (const lang of ['sk', 'en'] as const) expect(TEXTS[lang].dialogue.hillSign, lang).toBeTruthy();
+        expect(TEXTS.sk.dialogue.hillSign).toContain('Tadiaľto domov');
+        // On the map: the scene past the ravine's vine (landing), the summit, the owl's perch at the slope's foot, the smoke, the birds.
         const objs = objectsOf('hill');
         const scene = objs.find(o => o.type === LEVEL.SCENE_TYPE && o.properties?.some(p => p.name === CUTSCENE.PROPERTY && p.value === 'hill-top'))!;
         expect(scene.properties).toContainEqual(expect.objectContaining({ name: CUTSCENE.LANDING_PROPERTY, value: true }));
         const summit = objs.find(o => o.type === LEVEL.PLACE_TYPE && o.name === 'summit')!;
         expect(summit.x).toBeGreaterThanOrEqual(scene.x);
         expect(summit.x).toBeLessThanOrEqual(scene.x + scene.width);
-        const tree = objs.find(o => o.type === LEVEL.PROP_TYPE && o.name === 'dead-tree')!, perch = objs.find(o => o.type === LEVEL.OWL_PERCH_TYPE)!;
-        expect(Math.abs(perch.x - tree.x)).toBeLessThan(32);              // on its branch
-        expect(perch.y).toBeLessThan(tree.y);
+        // The signpost prop and its place between the summit and the goal.
+        const signPlace = objs.find(o => o.type === LEVEL.PLACE_TYPE && o.name === 'signpost')!;
+        const signProp = objs.find(o => o.type === LEVEL.PROP_TYPE && o.name === 'sign')!;
+        const goal = objs.find(o => o.type === LEVEL.GOAL_TYPE)!;
+        expect(signPlace.x).toBeGreaterThan(summit.x);
+        const vine = objs.filter(o => o.type === 'vine').at(-1)!;      // the ravine's, under the summit's edge
+        expect(vine.x).toBeLessThan(scene.x);
+        expect(scene.x - vine.x).toBeLessThan(3 * 16);
+        expect(signPlace.x).toBeLessThan(goal.x);
+        expect(Math.abs(signProp.x - signPlace.x)).toBeLessThan(32);
+        // The owl on a dry tree's branch: only the one waiting at the slope's foot ('owl-wake'; the hilltop's went 2026-12-18).
+        const trees = objs.filter(o => o.type === LEVEL.PROP_TYPE && o.name === 'dead-tree');
+        const perches = objs.filter(o => o.type === LEVEL.OWL_PERCH_TYPE);
+        expect(perches.map(o => o.name)).toEqual(['owl-wake']);
+        for (const perch of perches) {
+            const tree = trees.find(t => Math.abs(perch.x - t.x) < 32)!;      // on its branch
+            expect(tree, perch.name).toBeDefined();
+            expect(perch.y).toBeLessThan(tree.y);
+        }
+        expect(perches.find(o => o.name === 'owl-wake')!.properties).toContainEqual(expect.objectContaining({ name: HILL.OWL.PERCHED_PROPERTY, value: true }));
+        expect(objs.some(o => o.type === LEVEL.SCENE_TYPE && o.properties?.some(p => p.name === CUTSCENE.PROPERTY && p.value === 'owl-wake'))).toBe(true);
+        const wake = CUTSCENES['owl-wake'];
+        expect(wake.flatMap(st => st.do === 'cue' ? [st.cue] : [])).toEqual(['owl-wake-hoot', 'owl-wake-off']);
+        expect(wake).toContainEqual({ do: 'say', text: 'owlAgain', who: 'owl', mood: 'sly' });
         expect(objs.filter(o => o.type === LEVEL.SMOKE_TYPE)).toHaveLength(1);
         const birds = objs.filter(o => o.type === LEVEL.BIRD_TYPE);
         const prop = (o: TiledObject, name: string) => o.properties?.find(p => p.name === name)?.value;
-        // The waiting birds hand on to one another, up to the one on the hilltop, which flies down.
+        // The waiting birds hand on to one another up the hill; the last flies off on its own (2026-12-18); the hilltop's
+        // arrives in the scene onto the sign and flies down.
         let bird = birds.find(o => prop(o, BIRD_PROP.WAITS_PROPERTY) === true && !birds.some(b => prop(b, BIRD_PROP.NEXT_PROPERTY) === o.name))!;
         const chain = [bird.name];
         while (prop(bird, BIRD_PROP.NEXT_PROPERTY)) { bird = birds.find(o => o.name === prop(bird, BIRD_PROP.NEXT_PROPERTY))!; chain.push(bird.name); }
-        expect(chain).toEqual(['wait-1', 'wait-2', 'wait-3', 'hill-top']);
-        expect(prop(bird, BIRD_PROP.DOWN_PROPERTY)).toBe(true);
+        expect(chain).toEqual(['wait-1', 'wait-2', 'wait-3']);
+        expect(typeof prop(bird, BIRD_PROP.LEAVE_DX_PROPERTY)).toBe('number');
+        const top = birds.find(o => o.name === 'hill-top')!;
+        expect(prop(top, BIRD_PROP.ARRIVES_PROPERTY)).toBe(true);
+        expect(prop(top, BIRD_PROP.DOWN_PROPERTY)).toBe(true);
+        expect(Math.abs(top.x - signProp.x)).toBeLessThan(8);            // on the sign
+        expect(top.y).toBeLessThan(signProp.y - 16);
+        chain.push('hill-top');
         for (let i = 1; i < chain.length; i++) expect(birds.find(o => o.name === chain[i])!.y).toBeLessThan(birds.find(o => o.name === chain[i - 1])!.y);   // up the hill
     });
 

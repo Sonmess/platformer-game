@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WIND } from '../../src/config/constants';
-import { Gust, windDir, windPush, type WindPhase } from '../../src/core/wind';
+import { Gust, blowsOffVine, windDir, windPush, type WindPhase } from '../../src/core/wind';
 
 const ON_GROUND = { airborne: false, climbing: false };
 
@@ -84,5 +84,23 @@ describe('wind (M15 step 7)', () => {
         expect(windDir(-1)).toBe(-1);
         expect(windDir('right')).toBe(1);
         expect(windDir(undefined)).toBe(1);
+    });
+
+    it('a strong gust tears a climbing cat off a vine, never off a trunk; the warning and a weak gust do not (2026-12-18)', () => {
+        const t = WIND.VINE.BLOW_OFF;
+        expect(t).toBeGreaterThan(0);
+        expect(t).toBeLessThan(1);
+        expect(blowsOffVine('vine', 1, t)).toBe(true);
+        expect(blowsOffVine('vine', t, t)).toBe(true);
+        expect(blowsOffVine('vine', t - 0.01, t)).toBe(false);
+        expect(blowsOffVine('trunk', 1, t)).toBe(false);
+        expect(blowsOffVine(null, 1, t)).toBe(false);
+        const g = new Gust(WIND);
+        g.update(WIND.CALM_MS + WIND.WARN_MS - 1);                     // the end of the warning: still holding
+        expect(g.phase).toBe('warning');
+        expect(blowsOffVine('vine', g.strength, t)).toBe(false);
+        g.update(WIND.RISE_MS);                                        // the gust at full strength: off
+        expect(blowsOffVine('vine', g.strength, t)).toBe(true);
+        expect(WIND.VINE.KICK_SPEED).toBeGreaterThan(0);
     });
 });

@@ -12,7 +12,8 @@ A professional-looking 2D side-scrolling platformer for the browser, with parall
 dawn, owl boss, cottage ending (0013) · M8 the title screen (0014) · M9 mobile (0015) · M10 Slovak / English (0016) · M11
 OGG + MP3 (0017) · M12 story (0018) · M13 the bear's run (0019) · M14 the night in the deep woods (0020) · M15 up the hill
 (0021) · M16 the sled ride (0022). Later: the pause menu (2026-12-12), the logo (2026-12-15), the iPhone home-screen hint
-and Android install card (2026-12-18), the language and difficulty in Settings (2026-12-18). Still to come: the playtest
+and Android install card (2026-12-18), the language and difficulty in Settings (2026-12-18), the About screen with the
+changelog (2026-12-18; the game's version = the newest entry of `src/config/changelog.ts`). Still to come: the playtest
 of the whole game, the English playtest, the sound playtest (loop seams on an iPhone). The full history is in
 `docs/reference/history.md`. Other ideas are in `docs/backlog.md`. Checklists in `docs/gameplan.md`.
 
@@ -37,7 +38,9 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   bundler config. The template's telemetry script (`log.js`) was removed on purpose — don't re-add it.
 - Every third-party asset (art, audio, fonts) must have its source and license recorded in
   `public/assets/CREDITS.md`.
-- Project docs (`README.md`, `docs/`) are written in Slovak; keep new docs in the same language.
+- Project docs (`docs/`) are written in Slovak; keep new docs in the same language. `README.md` is the exception (since
+  2026-12-18): a short English front page for GitHub with screenshots (`docs/images/`, `node tools/readme-shots.mjs`);
+  the details live in `docs/hra.md` (the game), `docs/vyvoj.md` (development) and `docs/nasadenie.md` (deployment).
 - Per-level and per-system details (maps, landmarks, cues, test API fields, specs) live in `docs/reference/` (index:
   `docs/reference/README.md`). Before working on a level or a system, read its file there, and keep it up to date when
   the feature changes. This file holds only what every session needs. The reference files stay in English, like this
@@ -120,8 +123,11 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   platforms).
 - **Pause and menus:** level scenes launch `Pause` with `{ level: sceneKey }` and pause themselves; the title's and the
   pause's screens are drawn by `src/systems/MenuScreens.ts`, the menu logic is pure in `src/core/menu.ts`
-  (`TitleMenu`, `PauseMenu`, `SettingsMenu`, `SETTINGS_ROWS`, `PAUSE_SETTINGS_ROWS`). Any scene that opens on a key press
-  calls `Input.reset()`. → `systems/menus.md`.
+  (`TitleMenu`, `PauseMenu`, `SettingsMenu`, `AboutMenu`, `SETTINGS_ROWS`, `PAUSE_SETTINGS_ROWS`). Any scene that opens on
+  a key press calls `Input.reset()`. The title's main menu: Play/Continue · Controls · Settings · About (About:
+  `src/systems/AboutPanel.ts`, test API `title.about`).
+- **Versions:** `src/config/changelog.ts` (`CHANGELOG`, newest first, sk + en lines for players) is the only changelog;
+  a release = a new entry on top + `package.json` `version` bumped to it (a unit test keeps them equal). → `systems/menus.md`.
 - **Touch:** the `Touch` scene (always running) draws the buttons when `touchControls()` (src/systems/tap.ts) is on;
   screens use `onTap()` / `tapButton()`, test API `taps` lists tappable centres by scene and name. → `systems/mobile.md`.
 - **Assets:** the repo is public: never add assets whose license forbids redistribution. Project-owned art, tiles and

@@ -4,7 +4,7 @@ import { landmarks } from './landmarks';
 
 // Wind on the ridge (M15 step 7): a Tiled `wind` zone runs its gust cycle (calm → warning → gust → fading). The warning
 // is seen (lines in the air, grass and leaves) and heard before the gust; the gust pushes a standing cat along the wind,
-// a jumping one harder, a climbing one not at all; outside the zone nothing; a wall stops the push. Most tests put their
+// a jumping one harder, a climbing one not at all (but a gust tears it off a vine, 2026-12-18); outside the zone nothing; a wall stops the push. Most tests put their
 // own zone over the flat foot of the hill (`setWinds`), so they stay apart from the map.
 
 const HILL = levelOf('hill');
@@ -32,13 +32,18 @@ test.beforeEach(async ({ page }) => {
     await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
 });
 
-test('the map has its wind on the ridge, blowing against the way to the goal, apart from the checkpoints and the goal', async ({ page }) => {
+test('the map has its winds (over a gap on the run, over a gap on the meadow, on the ridge, over the ravine\'s vine), all against the way to the goal, apart from the checkpoints and the goal', async ({ page }) => {
     const s = await state(page);
-    expect(L.WINDS.length).toBe(1);
+    expect(L.WINDS.length).toBe(4);             // 2026-12-18: the ridge's, two more on the way, the ravine's
+    const vine = L.VINES.at(-1)!, ravine = L.WINDS[3];                  // the ravine's vine is in its wind, all of it
+    expect(vine.x).toBeGreaterThanOrEqual(ravine.x);
+    expect(vine.x + vine.width).toBeLessThanOrEqual(ravine.x + ravine.width);
+    expect(vine.y + vine.height).toBeLessThanOrEqual(ravine.y + ravine.height);
+    expect(vine.y).toBeGreaterThanOrEqual(ravine.y);                    // up to its top (the summit past it is out of the wind)
+    expect(ravine.x + ravine.width).toBeLessThanOrEqual(vine.x + vine.width);
     expect(s.winds.map(({ x, y, width, height, dir, power }) => ({ x, y, width, height, dir, power })))
         .toEqual(L.WINDS.map(({ x, y, width, height, power }) => ({ x, y, width, height, dir: -1, power })));
-    const w = L.WINDS[0];
-    const inside = (x: number, y: number) => x >= w.x && x <= w.x + w.width && y >= w.y && y <= w.y + w.height;
+    const inside = (x: number, y: number) => L.WINDS.some(w => x >= w.x && x <= w.x + w.width && y >= w.y && y <= w.y + w.height);
     for (const c of L.CHECKPOINTS) expect(inside(c.x + TILE / 2, c.y + c.height - 1)).toBe(false);
     expect(inside(L.GOAL.x, L.GOAL.y)).toBe(false);
     expect(inside(L.SPAWN!.x, L.SPAWN!.y - 1)).toBe(false);
@@ -107,15 +112,15 @@ test('running against a gust still gets on, slower; running with it is faster', 
     expect(x0 - x1).toBeGreaterThan(0.4 * 130);         // (130 + 50) px/s
 });
 
-test('a climbing cat is not pushed; outside the zone nothing either', async ({ page }) => {
-    const vine = L.VINES[0];
-    // The zone covers the vine; the cat holds on to it a little above the ledge.
-    await standAt(page, vine.col + 0.5, vine.row + vine.height / TILE);
+test('a cat climbing a trunk is not pushed; outside the zone nothing either', async ({ page }) => {
+    const trunk = L.TRUNKS[0];
+    // The zone covers the trunk; the cat holds on to it a little above the ground.
+    await standAt(page, trunk.col + 0.5, trunk.row + trunk.height / TILE);
     await page.evaluate(() => window.__game!.press(['up'], 300));
     let s = await state(page);
     expect(s.player!.climbing).toBe(true);
     const at = { x: s.player!.x, y: s.player!.y };
-    await winds(page, [{ x: vine.x - 4 * TILE, y: vine.y, width: 8 * TILE, height: vine.height, dir: 1, power: 80, offsetMs: NEAR_WARNING }]);
+    await winds(page, [{ x: trunk.x - 4 * TILE, y: trunk.y, width: 8 * TILE, height: trunk.height, dir: 1, power: 80, offsetMs: NEAR_WARNING }]);
     await page.waitForFunction(() => { const w = window.__game!.getState().winds[0]; return w.phase === 'gust' && w.strength === 1; });
     await wait(page, 300);
     s = await state(page);
@@ -131,6 +136,30 @@ test('a climbing cat is not pushed; outside the zone nothing either', async ({ p
     s = await state(page);
     expect(s.player!.wind).toBe(0);
     expect(Math.abs(s.player!.x - x0)).toBeLessThan(0.5);
+});
+
+test('a gust tears a climbing cat off a vine (2026-12-18): it falls along the wind and lands; the warning alone does not', async ({ page }) => {
+    const vine = L.VINES[0];
+    await standAt(page, vine.col + 0.5, vine.row + vine.height / TILE);
+    await page.evaluate(() => window.__game!.press(['up'], 400));
+    let s = await state(page);
+    expect(s.player!.climbing).toBe(true);
+    const x0 = s.player!.x;
+    await winds(page, [{ x: vine.x - 4 * TILE, y: vine.y, width: 8 * TILE, height: vine.height, dir: -1, power: 50, offsetMs: NEAR_WARNING }]);
+    await phase(page, 'warning');
+    await wait(page, WIND.WARN_MS * 0.8);
+    s = await state(page);
+    expect(s.winds[0].phase).toBe('warning');
+    expect(s.player!.climbing).toBe(true);                               // the warning: time to get off or hold on lower
+    await page.waitForFunction(() => window.__game!.getState().climb.lastLetGo === 'wind');
+    s = await state(page);
+    expect(s.player!.climbing).toBe(false);
+    expect(s.winds[0].phase).toBe('gust');
+    expect(s.winds[0].strength).toBeGreaterThanOrEqual(WIND.VINE.BLOW_OFF);
+    await page.waitForFunction(() => window.__game!.getState().player!.onGround);
+    s = await state(page);
+    expect(s.player!.x).toBeLessThan(x0 - 4);                           // blown along the wind (left)
+    expect(s.deaths).toBe(0);
 });
 
 test('a wall stops the push: the cat stays against it, neither in it nor on top of it', async ({ page }) => {

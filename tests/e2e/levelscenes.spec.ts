@@ -40,7 +40,8 @@ async function newGameAt (page: Page, n: number, story = true)
 /** Plays the scene to its end, noting what it saw on the way. */
 async function watch (page: Page)
 {
-    const seen = { xs: [] as number[], lines: [] as { text: string; who: string; mood: string }[], anims: new Set<string>(), birds: new Set<string>(), flipInPose: new Set<boolean>(), firefly: new Set<string>() };
+    const seen = { xs: [] as number[], lines: [] as { text: string; who: string; mood: string }[], anims: new Set<string>(), birds: new Set<string>(), flipInPose: new Set<boolean>(), firefly: new Set<string>(),
+        sfx: new Set<string>() };     // every sound of the scene (the log keeps only the last AUDIO.LOG_SIZE)
     let s = await state(page);
     while (s.cutscene && s.scene === 'Game') {
         const p = s.player!;
@@ -49,6 +50,7 @@ async function watch (page: Page)
         if (s.cutscene.pose) seen.flipInPose.add(p.flipX);
         for (const b of s.birds) seen.birds.add(`${b.id}:${b.phase}`);
         if (s.firefly) seen.firefly.add(s.firefly.phase);
+        for (const k of s.sfx) seen.sfx.add(k);
         const line = s.cutscene.line;
         if (line && seen.lines.at(-1)?.text !== line.text) seen.lines.push({ text: line.text, who: line.who, mood: line.mood });
         expect(s.deaths).toBe(0);
@@ -208,13 +210,14 @@ test('the hill opens at the jetty: out of the boat, the firefly\'s goodbye, the 
         { text: 'fireflyBye', who: 'firefly', mood: 'calm' },
         { text: 'catThanksFirefly', who: 'cat', mood: 'happy' },
         { text: 'birdChip', who: 'bird', mood: 'calm' },
-        { text: 'hillHigh', who: 'cat', mood: 'sad' }
+        { text: 'hillHigh', who: 'cat', mood: 'sad' },
+        { text: 'hillGuard', who: 'cat', mood: 'sad' }
     ]);
     expect([...seen.firefly]).toEqual(expect.arrayContaining(['perched', 'following', 'leaving']));
     expect(s.firefly).toMatchObject({ phase: 'gone', fade: 0 });                    // home to its swarm
     expect(birdOf(s, 'hill-start')).toMatchObject({ visible: false });              // up the hill
-    expect(s.sfx).toContain(AUDIO.SFX.CHIME.key);
-    expect(s.sfx).toContain(AUDIO.SFX.HOOT.key);
+    expect([...seen.sfx]).toContain(AUDIO.SFX.CHIME.key);
+    expect([...seen.sfx]).toContain(AUDIO.SFX.HOOT.key);
     await press(page, 'right', 400);
     expect((await state(page)).player!.x).toBeGreaterThan(s.player!.x + TILE);
 });

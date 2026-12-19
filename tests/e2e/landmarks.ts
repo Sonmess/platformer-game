@@ -82,6 +82,8 @@ export function landmarks (n = 1)
         /** Tree crowns the owl cannot attack through (M15 step 5). */
         COVERS: ofType('cover').map(box),
         /** Stretches where gusts blow (M15 step 7), in level order: the zone, which way ('left' / 'right') and how hard (px/s). */
+        /** Spikes (level 1; the hill's ridge gaps since 2026-12-18). */
+        SPIKES: ofType('spikes').map(box),
         WINDS: ofType('wind').map(o => ({ ...box(o), dir: o.properties?.find(p => p.name === 'dir')?.value, power: o.properties?.find(p => p.name === 'power')?.value })),
         /** The hill's props (M15 step 8), in level order: which art (the object's name), its feet, in front of the cat or not. */
         PROPS: ofType('prop').map(o => ({ name: o.name ?? '', x: o.x, y: o.y, front: o.properties?.some(p => p.name === 'front' && p.value === true) ?? false })),
@@ -90,7 +92,9 @@ export function landmarks (n = 1)
             waits: o.properties?.some(p => p.name === 'waits' && p.value === true) ?? false,
             next: (o.properties?.find(p => p.name === 'next')?.value as string | undefined) ?? null })),
         /** Where the owl lands on the hilltop, and where the chimney smoke rises (M15 step 9). */
-        OWL_PERCH: ofType('owl-perch').map(o => ({ x: o.x, y: o.y }))[0] ?? null,
+        OWL_PERCH: ofType('owl-perch').filter(o => o.name === 'owl').map(o => ({ x: o.x, y: o.y }))[0] ?? null,
+        /** The owl waiting on the dry tree at the hill's slope (scene `owl-wake`, 2026-12-18). */
+        WAKE_PERCH: ofType('owl-perch').filter(o => o.name === 'owl-wake').map(o => ({ x: o.x, y: o.y }))[0] ?? null,
         SMOKE: ofType('smoke').map(o => ({ x: o.x, y: o.y }))[0] ?? null,
         // The night in the deep woods (M14).
         /** Glowing mushrooms (their foot), spiders (the thread's anchor), toads and moth swarms (their spot), in level order. */
