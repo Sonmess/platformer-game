@@ -3075,6 +3075,488 @@ Doplnkové udalosti z katalógu (pauza, preskočené scény a scénky, zmeny nas
 súboj so sovou, tajné miestnosti), ID hráča a návratnosť, údaje o zariadení okrem desktop / mobile, lišta alebo otázka
 so súhlasom, meranie vo vývoji, nahrávanie relácií, hlásenie chýb.
 
+## Súboj so sovou — prestavba (L9 „Svitanie“)
+
+> Stav: **SCHVÁLENÉ** (2026-12-20), kroky 1–10 hotové (2026-12-20); šiška vybraná (B), ostáva playtest (pocit, zvuky). Bez ADR: mení sa len súboj z M7 (ADR 0013), rozsah hry nie.
+
+Súboj so sovou pred chalúpkou je teraz jednotvárny: sova krúži, nad mačkou zamieri, strmhlav udrie do zeme, zasekne sa
+a jeden zásah pazúrikom jej zoberie život. Používateľ chce bohatší súboj s viacerými útokmi, so zostavou útokov podľa
+toho, koľko životov sove ostáva, a na konci s pomocou modrého vtáčika.
+
+Zadanie od používateľa (2026-12-20):
+- Útok, keď sova preletí zhora ponad mačku: mačka sa mu má len vyhnúť.
+- Útok, keď sova silno udrie do zeme: len vtedy sa na ňu dá zaútočiť.
+- Na jeden život sovy treba 3 zásahy pazúrikom, nie jeden.
+- 1. život: dva prelety, tretí raz útok do zeme.
+- 2. život: zložitejšia zostava, sova môže zhora hádzať niečo, čomu sa treba vyhnúť.
+- 3. život: kombinácia oboch.
+- Keď sova príde o všetky životy, príde na pomoc modrý vtáčik a ďobne ju do hlavy.
+- Rozhovor na začiatku aj na konci (navrhnúť, krátko).
+
+Pravidlo pre všetky útoky: každý sa dá prečítať vopred (zvuk, póza alebo tieň), nikdy neudrie bez varovania.
+Časy sú zatiaľ odhady, doladia sa pri playteste; všetky budú v `OWL_BOSS` v `src/config/constants.ts`.
+
+### Aréna
+
+Jedna obrazovka (stĺpce 286–315 na mape z 2026-12-20; v kóde a testoch sa čítajú z mapy, `landmarks`), zem v riadku 15.
+Pôvodne v nej boli rímsy 289–292 a 309–312 (riadok 12) a vyššia 298–303 (riadok 9) a pod nízkymi sa dalo schovať pred
+šiškami. **Zmena 2026-12-20 (používateľ):** rímsy aj pierko odstránené, aréna je voľná; šiškám sa uhýba odskokom podľa
+tieňa. Sova čaká na konári starého stromu pri pravej stene.
+
+### Katalóg útokov
+
+| Útok | Ohlásenie (čo vidíš a počuješ) | Priebeh | Ako sa vyhnúť | Zraniteľná? |
+|---|---|---|---|---|
+| **Prelet** | Sova odletí hore za okraj obrazovky; na okraji, odkiaľ priletí, sa ukáže šípka s očami sovy (ako na kopci) + húkanie. Potom sa šípka rozbliká, na zemi pulzuje znak a ozve sa šum krídel. | Oblúk zhora z jednej strany cez miesto mačky (tam je najnižšie) a von na druhú stranu (matematika `swoopAt()` z kopca). | Ujsť zo znaku aspoň ~3 dlaždice, alebo ho v pravej chvíli preskočiť. | Nie. Pazúrik ani mňau na ňu neplatí. |
+| **Úder do zeme** | Sova vyletí nad mačku a chvíľu ju sleduje (pomalšie, než mačka beží); potom vyvalí oči (póza `spot`), zahúka, na zemi pulzuje oranžový znak. | Strmhlav dolu do znaku, tvrdý dopad: otras kamery, prach, dunenie. | Ujsť zo znaku. | **Áno**: po dopade je omráčená (hviezdičky nad hlavou) ~2,5 s. Treba ju 3× trafiť pazúrikom. |
+| **Hádzanie šišiek** | Sova letí vysoko so šiškou v pazúroch (póza `carry`, šiška je vidieť), krátke zaškriekanie. Pod padajúcou šiškou rastie na zemi tieň: čím bližšie k zemi, tým väčší a tmavší. | Sova sleduje mačku vo výške (pomalšie, než mačka beží) a nad ňou pustí šišku; dávka náhodne 5–8 šišiek (na ľahkej najviac 6), jedna za ~0,4 s (do 2026-12-20: 3 / 3 / 4 podľa života, jedna za ~0,7 s). Šiška padá ~0,8 s a rozbije sa na zemi. | Hýbať sa a nestáť v tieni (do 2026-12-20 aj úkryt pod nízkou rímsou). | Nie. |
+
+Spoločné:
+- Sova je nebezpečná dotykom len počas útoku (prelet, strmhlav, padajúca šiška). Krúženie medzi útokmi je bezpečné
+  (dnes zabíja aj krúžiaca sova; po novom nie, aby bola aréna na pohyb voľná).
+- **Zásah pazúrikom** (len keď je omráčená): biely záblesk, sova cukne o pár px od mačky, odletí perie, zvuk „au“,
+  jeden bodík v HUD zhasne. Po treťom zásahu: zaškriekanie, sova blikne a vyletí hore, ikona života zhasne a začne
+  zostava ďalšieho života.
+- **Nevyužitý úder do zeme** (mačka nestihne 3 zásahy): nič sa netrestá. Zásahy, ktoré už dala, ostávajú, sova vyletí a
+  zostava jej života ide znova od začiatku.
+- **Smrť mačky počas súboja:** sova si nechá stratené životy, zásahy rozbitého života sa vrátia na 0, aréna sa otvorí,
+  mačka sa zjaví na kontrolnom bode 283 a súboj pokračuje, keď vojde späť. (Dnes sa súboj začína odznova s plnými
+  životmi.)
+
+### Zostavy podľa života
+
+Zostava sa po poslednom útoku opakuje od začiatku, kým sova nepríde o život. Medzi útokmi sova krúži (pauza).
+
+| Život sovy | Zostava | Pauza medzi útokmi |
+|---|---|---|
+| 1. (3 ikony) | prelet · prelet · úder do zeme | ~1,4 s |
+| 2. (2 ikony) | šišky (3) · prelet · šišky (3) · úder do zeme | ~1,1 s |
+| 3. (1 ikona) | prelet · šišky (4) · prelet hneď z druhej strany · úder do zeme | ~0,8 s |
+
+Na 3. živote prelet mieri trochu pred mačku (kam dobehne, ako na kopci, `aimPoint()`), na 1. a 2. tam, kde stojí:
+beh rovno ďalej ju už nezachráni, treba zastaviť alebo zmeniť smer. Zostavy sú dáta (`OWL_BOSS.PATTERNS`), dajú sa
+meniť bez kódu.
+
+### Obťažnosť (z Nastavení, číta sa na začiatku súboja)
+
+| | ľahká | normálna | ťažká |
+|---|---|---|---|
+| Pauzy medzi útokmi | × 1,4 | × 1 | × 0,75 |
+| Ohlásenie (sledovanie, znak, šípka) | × 1,25 | × 1 | × 0,85 |
+| Omráčenie po údere do zeme | 3,0 s | 2,5 s | 2,0 s |
+| Šišiek v dávke | o 1 menej | podľa zostavy | podľa zostavy |
+
+Zásahov na život je vždy 3 a životov sovy 3; obťažnosť už mení počet životov mačky (5 / 3 / 1).
+
+### Rozhovor
+
+Hovorí sa v dialógovom okne ako v ostatných scénkach (Esc preskočí, Enter popoženie). Mačka hovorí v ženskom rode ako
+inde, vtáčik len čvirliká (ako `birdChip`).
+
+**Na začiatku** — scénka `owl-arena`, keď mačka vojde do arény (len prvýkrát za hranie levelu, po smrti už nie):
+kamera sa posunie na arénu a zamkne, sova sediaca na svojom mieste sa otočí k mačke (`turn`), zahúka a povie:
+
+- sova (prefíkaná): „Húú! V lese si mi ušla, na kopci tiež. Ale tu ťa už mám!“ /
+  “Hoo! You got away in the woods and on the hill. Not this time!”
+- mačka: „Nechaj ma! Chcem ísť domov!“ / “Leave me alone! I want to go home!”
+
+Nadväzuje na `owlPrey` (L1: „…vidím ľahkú korisť…“) a `owlAgain` (L7: „…Teraz mi už neujdeš!“).
+
+**Na konci** — scénka `owl-defeat` po treťom zásahu posledného života (sova ostane omráčená v zemi):
+
+1. Spoza okraja obrazovky priletí modrý vtáčik, sadne sove na hlavu a trikrát ju ďobne (ťuk ťuk ťuk); sova sa krčí.
+2. sova: „Au, au! Dobre, dobre… Už vám dám pokoj!“ / “Ow, ow! All right, all right… I'll leave you alone!”
+3. Sova odletí hore a preč (dnešné `fleeing`), aréna sa otvorí, vráti sa hudba levelu.
+4. Vtáčik priletí k mačke. mačka (šťastná): „Ďakujem, vtáčik! Bez teba by som to nezvládla.“ /
+   “Thank you, little bird! I couldn't have done it without you.”
+5. vtáčik: „Čip čip čip!“ (`birdChip`) a odletí smerom k chalúpke (v epilógu potom sedí na parapete, ako dnes).
+
+Preskočenie (Esc) kedykoľvek v scénke: sova je preč, aréna otvorená, vtáčik odletel, mačka môže ísť domov.
+
+### Bonus: vtáčik
+
+Modrý vtáčik (`bird`, `BirdFlight`, hárok `assets/own/bird.png`) dostane let na miesto, ktoré sa zistí až v hre (hlava
+sovy, kde práve uviazla), a dve nové pózy na ďobanie (`peck`: hlava dole, `peckUp`) + animáciu `BIRD_PECK`.
+
+### Grafika a zvuk
+
+Grafika (text v `tools/*.mjs`, ako doteraz):
+- Sova (`tools/dawn.mjs` `sideOwl()`, hárok `dawn/owl.png`): nové snímky `carry` (letí so šiškou v pazúroch), `slam`
+  (dopad: krídla roztiahnuté dolu), `dazed` (omráčená v zemi, oči kolieska), `duck` (krčí sa pod ďobaním).
+- Hviezdičky nad hlavou omráčenej sovy: `dawn/dazed.png`, 3–4 snímky dokola.
+- Šiška: `dawn/cone.png`, ~8×10, 2 snímky (otáča sa pri páde); úlomky pri rozbití ako častice vo farbách šišky.
+- Tieň pod šiškou: elipsa kreslená v kóde (bez obrázka).
+- Vtáčik (`tools/sprites.mjs`, hárok `bird.png`): pózy `peck`, `peckUp`.
+- HUD: pod ikonou práve bojujúceho života 3 malé bodíky (stopy pazúrikov), kreslené v kóde alebo z `tools/`.
+
+Zvuky (`tools/sfx.mjs`, OGG + MP3):
+- `slam` — hlboký úder do zeme (silnejší než dnešné `RUMBLE`).
+- `cone-fall` — krátke klesajúce hvízdanie padajúcej šišky; `cone-crack` — drevené prasknutie pri dopade.
+- `owl-ouch` — krátke „hú!“ pri zásahu pazúrikom (dnes sa hrá `SCARE`).
+- `peck` — tri rýchle drevené ťuknutia.
+- Znova použité: húkanie (`HOOT`) pri ohlásení, šum krídel (`WHOOSH`) pri prelete, zaškriekanie (`SCREECH`) pri strate
+  života a pred dávkou šišiek, hudba súboja (`BOSS_MUSIC`) bez zmeny.
+
+### Postup (greybox najprv)
+
+- [x] **1. Zostavy a 3 zásahy na život (čistá logika)** — `src/core/owlBoss.ts` prestavaný na útoky (`attack`: swoop |
+  throw | slam) a sekvencer zostáv podľa života (`OWL_BOSS.PATTERNS`), `hits` v rámci života, omráčenie `STUCK_MS`
+  ~2,5 s, nevyužitý úder bez trestu; krúžiaca sova neškodí. V hre zatiaľ len údery do zeme (zostavy z jedného útoku),
+  existujúca grafika. Test: unit (`owlBoss.test.ts`: poradie útokov podľa života a opakovanie, 3 zásahy = život,
+  zásah mimo omráčenia nič, zásahy ostanú po nevyužitom údere), `boss.spec` (3 zásahy zoberú život, `boss.hits`),
+  `route.spec` L9 posledný úsek (`fightOwl()` udiera 3×).
+- [x] **2. Prelet (greybox)** — fázy preletu v logike (odlet za okraj → ohlásenie → zamknutie → prelet → späť),
+  `swoopAt()` / `aimPoint()` z `owlStrike.ts`, šípka na okraji (`edgeArrow()` a oči sovy z kopca), znak na zemi;
+  zostava 1. života celá. Test: unit (dráha preletu, cieľ s predstihom len na 3. živote), `boss.spec` (mačka ujde zo
+  znaku → bez smrti; ostane stáť → smrť), `fightOwl()` uhýba preletom.
+- [x] **3. Hádzanie šišiek (greybox)** — `src/core/owlBoss.ts` dávka (sledovanie vo výške, pustenie nad mačkou), čistá
+  `cone.ts` (pád, rast tieňa, dopad na prvú zem alebo rímsu), entita šišky (obdĺžnik + elipsa tieňa); zostavy 2. a 3.
+  života. Test: unit (pád a tieň v čase, dopad na rímsu), `boss.spec` (šiška trafí stojacu mačku, pod rímsou nie;
+  `boss.cones[]` s polohou a tieňom), `fightOwl()` uhýba šiškám.
+- [x] **4. Obťažnosť a smrť počas súboja** — násobky z tabuľky vyššie (čistá funkcia `bossTiming(difficulty)`), po smrti
+  sova drží stratené životy. Test: unit (časy pre ľahkú / normálnu / ťažkú, `reset()` po smrti),
+  `boss.spec` (smrť uprostred 2. života → po návrate 2 ikony, zásahy 0).
+- [x] **5. HUD a odozva zásahu** — bodíky zásahov pod ikonou (`hud.bossHits`), záblesk, cuknutie, perie, hviezdičky
+  (greybox) nad omráčenou sovou. Test: `boss.spec` (bodíky ubúdajú a po strate života sa doplnia), screenshot.
+- [x] **6. Úvodná scénka `owl-arena`** — scénka v `CUTSCENES` spustená zo `Game.updateBoss()` pri vstupe (nie Tiled
+  `scene`, aby sedela s uzavretím arény), riadky do `texts.ts` (sk + en), len prvýkrát. Test: `boss.spec` (scénka
+  sa hrá, Esc preskočí, po smrti sa nehrá), `language.spec` (riadky sa zmestia), `cutscene.test`.
+- [x] **7. Záverečná scénka `owl-defeat` s vtáčikom** — `BirdFlight` k hlave sovy (bod zistený v hre), ďobanie (zatiaľ
+  greybox pózy), riadky, odlet sovy, rozhovor, vtáčik k chalúpke; preskočenie. Test: `boss.spec` (po poslednom zásahu
+  scénka → `birds` ďobe → sova `defeated`, aréna otvorená; Esc uprostred skončí rovnako), `home.spec`,
+  `levelscenes.spec`, `language.spec`.
+- [x] **8. Grafika** — snímky sovy, hviezdičky, šiška, pózy vtáčika, bodíky HUD (`tools/dawn.mjs`,
+  `tools/sprites.mjs`). Test: screenshoty každého útoku a scénky, `boss.spec`. Hotové: sova nesie šišku (2 snímky),
+  strmhlavý let s pazúrmi dolu, prikrčená pod ďobaním; hviezdičky dookola nad omráčenou sovou (4 snímky); ďobnutie
+  vtáčika; **tri návrhy šišky** (`dawn/cone-a|b|c.png`: A smreková, B borovicová, C s ihličím), používateľ vybral B
+  (`dawn/cone.png`, ostatné dva zmazané). Bodíky HUD ostali kreslené (svetlé štvorčeky).
+- [x] **9. Zvuk** — nové zvuky v `tools/sfx.mjs`, napojenie cez udalosti (`boss:swoop-warn`, `boss:throw`,
+  `boss:cone-land`, `boss:hit`, `bird:peck` …) v `Audio`. Test: `audio.spec` / `boss.spec` (zvuky sa hrajú na udalosti),
+  vypočuť (playtest). Hotové: `slam`, `cone-fall`, `cone-crack`, `owl-ouch`, `peck` (OGG + MP3).
+- [x] **10. Trasa a dokumentácia** — `fightOwl()` v `route.spec` vyhrá celý súboj bez smrti (pozná všetky tri útoky),
+  `docs/reference/levels/dawn.md`, `docs/reference/systems/story.md`, `docs/backlog.md`. Changelog a verzia len na
+  požiadanie. Test: `boss`, `home`, `levelscenes`, `language`, `route.spec` L9 posledný úsek, unit; celá sada na konci.
+
+- [x] **Úprava po kroku 10 (2026-12-20, používateľ):** z arény odstránené všetky tri rímsy aj pierko (zaberali miesto
+  a šiškám sa dalo pod rímsou ľahko schovať, mechanika potom nemala zmysel); šiškám sa teraz uhýba odskokom podľa
+  tieňa. Sova čaká na konári starého stromu z levelu 1 (`owl-tree`, zrkadlovo, pri pravej stene arény), bod `owlBoss` je
+  jej miesto na konári, výška krúženia je `CRUISE_PX`. Level má 125 bodov za pierka.
+- [x] **Klbko pred súbojom podľa obťažnosti (2026-12-20, používateľ):** na ľahkej obťažnosti leží pred arénou (st. 284,5)
+  klbko vlny; prelet alebo šiška potom mačku len zmenší. Po smrti sa vráti, aby každý pokus mohol začať s ním; na
+  normálnej a ťažkej nie je (najprv bolo aj na normálnej, používateľ ho tam po vyskúšaní nechcel). Nová vlastnosť objektov v Tiled `difficulty` (napr. `easy,normal`) funguje pre ľubovoľný objekt.
+- [x] **Viac šišiek (2026-12-20, používateľ):** v každej dávke náhodne 5–8 šišiek (na ľahkej najviac 6), hádže rýchlejšie
+  (jedna každých 0,4 s × tempo obťažnosti namiesto 0,65 s, sova za mačkou 110 px/s namiesto 90, najneskôr po 0,9 s
+  namiesto 1,5 s). Predtým 3 / 3 / 4 podľa života, na ľahkej o jednu menej.
+
+Po každom kroku: dotknuté špecifikácie (stlmené), screenshot a odkaz `http://localhost:8080/?play=dawn&at=E`
+(úsek E = od kontrolného bodu 283, hneď pred arénou).
+
+### Testovací plán (súhrn)
+
+- **Unit** (bez Phasera): sekvencer zostáv (poradie a opakovanie pre každý život), 3 zásahy na život, zraniteľnosť len
+  počas omráčenia, nevyužitý úder, dráha preletu a predstih, pád šišky a tieň, dopad na rímsu, časy podľa obťažnosti,
+  `reset()` po smrti, scénky (`cutscene.test`).
+- **E2E** cez `window.__game.getState().boss`: doplnené polia `attack`, `hits`, `hitsPerLife`, `cones[]` (x, y,
+  `shadow`), `arrow` (strana šípky pri prelete); `hud.bossHits`; `birds` (ďobanie). `boss.spec`: každý útok sa dá
+  prežiť uhnutím a zabije stojacu mačku, 3 zásahy = život, HUD, smrť uprostred, obe scénky a ich preskočenie.
+- **Trasa**: `fightOwl()` v `route.spec` vyhrá súboj (uhýba preletom a šiškám, pri údere do zeme 3× pazúrik) a mačka
+  dôjde domov bez smrti.
+
+### Rozhodnuté otázky (2026-12-20)
+
+1. **Smrť počas súboja:** sova si nechá stratené životy, zásahy rozbitého života sa vrátia na 0.
+2. **Nevyužitý úder do zeme:** zásahy ostanú, zostava ide od začiatku.
+3. **Čo sova hádže:** šišky. V kroku 8 navrhnem 3 rôzne sprity šišky, používateľ vyberie jeden.
+4. **Predstih preletu na 3. živote:** áno.
+5. **Úvodný rozhovor:** sova aj mačkina odpoveď „Nechaj ma! Chcem ísť domov!“.
+6. **Obťažnosť:** podľa tabuľky, zásahov na život je vždy 3.
+7. **Riadky** sk / en: schválené, ako sú v časti Rozhovor.
+
+### Mimo rozsahu
+
+Rázová vlna po údere do zeme (mačka by musela byť vo vzduchu), sova chytajúca mačku do pazúrov, druhá fáza súboja
+inde ako v aréne, zmena mapy mimo arény, nová hudba súboja.
+
+## Milestone 18 — „Úspechy“
+
+> Stav: **NÁVRH** (2026-12-20), čaká na odpovede na otvorené otázky (❓ nižšie). Kód sa zatiaľ nemení. Rozsah a zvážené
+> možnosti: [ADR 0024](decisions/0024-rozsah-m18-uspechy.md).
+
+Zadanie od používateľa (2026-12-20):
+1. Úspechy: míľniky, ktoré spolu vymyslíme. Keď hráč nejaký získa, ukáže sa malé okienko (asi vľavo hore) s obrázkom
+   úspechu a zaznie krátky jednoduchý trilok (pár tónov), aby to hráč aj počul.
+2. Zoznam úspechov v menu.
+3. Niektoré úspechy by mohli odomknúť inú mačku (skin). Používateľ nevie, ako by mačky iných odtieňov vyzerali, a bojí
+   sa, že sa na niektorom pozadí stratia. Treba to dôkladne premyslieť.
+
+Cieľ: dôvod hrať hru znova (všetky pierka, bez straty života, ťažká obťažnosť, tajné veci) a malá radosť pri každom
+úspechu. Úspechy sa len pozerajú na hru: hrateľnosť sa nemení.
+
+### Čo hra už sleduje (z toho úspechy vychádzajú)
+
+- **Zbernica** (`src/core/events.ts`): `level:complete` (pierka, smrti, čas), `coin:collect` (druh pierka: obyčajné /
+  strieborné / zlaté), `treasure:collect` (id rybičky, `firstTime`), `lives:change`, `player:die` (`cause`),
+  `player:meow`, `player:grow` / `player:shrink` (klbko), `boat:crash`, `owl:scare` (sova na kopci vyplašená
+  mňauknutím, kým mierila), `firefly:douse` (žaba zhasla svetlušku), `boss:start` / `boss:reset` / `boss:defeat`,
+  `home:door-shut` (záver hry).
+- **Stav behu** (`state`): `level`, `deaths`, `coins` / `coinsTotal`, `lives`, `difficulty` (najľahšia obťažnosť
+  behu: opakovanie po konci hry na ľahšej ju zníži), `totalTimeMs`.
+- **Uložené** (`localStorage`): najvyšší odomknutý level, nájdené zlaté rybičky (`lost-cat:treasures`, id
+  `<mapa>:<n>`), nastavenia.
+- **Počty v leveloch** (z máp): zlaté pierka les 5 · jaskyňa 2 · útek 1 · súmrak 2 · noc 3 · rieka 3 · kopec 2 ·
+  sánky 5 · svitanie 2. Zlaté rybičky: 8 (les, jaskyňa, súmrak, noc 2, kopec, sánky, svitanie; rieka a útek žiadnu).
+
+Čo **chýba** a pribudne (lacno, bez zmeny hrateľnosti): udalosť `level:start` (rovnaká ako v katalógu M17, ktorá ešte
+nie je urobená), pole `difficulty` v `boss:start` (obťažnosť súboja, číta sa na jeho začiatku), pole `big`
+v `level:complete` (mačka je ešte nafúknutá z klbka), počet zlatých pierok v leveli (`state.gold` /
+`state.goldTotal`, ako `coins`). Počítadlá „počas levelu“ (mňauknutia, nárazy loďky, zhasnutia svetlušky, smrti
+v súboji) si drží systém úspechov sám, od `level:start` po `level:complete`.
+
+### Zoznam úspechov (návrh, 20)
+
+Druh: **P** príbeh (ukázaný od začiatku), **Z** zbieranie, **Š** šikovnosť, **T** tajný (v zozname „???“, kým ho hráč
+nezíska). Náročnosť: ● ľahké, ●● stredné, ●●● ťažké. Mená sú krátke naschvál: upozornenie je úzke (pozri nižšie),
+najviac ~104 px pri 16 px písme.
+
+| # | id | Názov sk / en | Podmienka | Druh | Nár. | Odmena | Zdroj |
+|---|---|---|---|---|---|---|---|
+| 1 | `forest` | Prvé kroky / First steps | dokonči les (1. level) | P | ● | | `level:complete` |
+| 2 | `bear` | Utiekla! / Got away! | ujdi medveďovi (3. level) | P | ● | ryšavá mačka | `level:complete` |
+| 3 | `home` | Konečne doma / Home at last | dokonči hru (hocijaká obťažnosť) | P | ●● | hnedá mačka | `home:door-shut` |
+| 4 | `home-normal` | Statočná / Brave | dokonči hru na normálnej alebo ťažkej (celý beh) | P | ●● | | `home:door-shut` + `state.difficulty` |
+| 5 | `home-hard` | Neohrozená / Fearless | dokonči hru na ťažkej (celý beh) | Š | ●●● | biela mačka | `home:door-shut` + `state.difficulty` |
+| 6 | `gold` | Zlaté pierka / Golden feathers | v jednom leveli zober všetky zlaté pierka | Z | ● | | `coin:collect` (druh) |
+| 7 | `feathers` | Všetky pierka / Every feather | v jednom leveli zober všetky pierka | Z | ●● | | `coin:collect` / `level:complete` |
+| 8 | `feather-hoard` | Zberateľka / Collector | všetky pierka v každom z 9 levelov (hocikedy, pamätá sa po leveli) | Z | ●●● | | ako 7 + uložená množina levelov |
+| 9 | `first-fish` | Zlatá rybička / Golden fish | nájdi prvú zlatú rybičku | Z | ● | | `treasure:collect` |
+| 10 | `all-fish` | Celý poklad / All the gold | nájdi všetkých 8 zlatých rybičiek (hocikedy) | Z | ●●● | siamská mačka | `treasure:collect` + uložené rybičky |
+| 11 | `clean` | Bez škrabanca / Not a scratch | dokonči level bez straty života | Š | ● | | `level:complete` (`deaths` = 0) |
+| 12 | `clean-all` | Mačacie šťastie / Cat's luck | každý z 9 levelov aspoň raz bez straty života | Š | ●●● | smokingová mačka (❓) | ako 11 + uložená množina levelov |
+| 13 | `nine-lives` | Deväť životov / Nine lives | maj naraz 9 životov | Š | ●● | | `lives:change` |
+| 14 | `owl-hard` | Pani sôv / Owl tamer | poraz sovu na ťažkej obťažnosti | Š | ●●● | | `boss:start` (`difficulty`) + `boss:defeat` |
+| 15 | `owl-clean` | Ani pierko / Untouched | poraz sovu bez straty života v súboji | Š | ●● | | `boss:start` → `boss:defeat` bez `boss:reset` |
+| 16 | `dry-paws` | Suché labky / Dry paws | preplav rieku bez jediného nárazu | Š | ●● | | `boat:crash` počas levelu |
+| 17 | `firefly` | Svetlo v tme / Light in the dark | prejdi nocou tak, aby žaba ani raz nezhasla svetlušku | Š | ●● | | `firefly:douse` počas levelu (`firefly:stun` zo scénky sa neráta) |
+| 18 | `quiet` | Tichá labka / Quiet paws | dokonči level bez jediného mňauknutia | T | ●● | | `player:meow` počas levelu |
+| 19 | `boo` | Bú! / Boo! | mňauknutím vyplaš sovu na kopci, kým mieri | T | ●● | | `owl:scare` |
+| 20 | `big-finish` | Nafúknutá / Fluffed up | dobehni do cieľa ešte nafúknutá z klbka | T | ●● | | `level:complete` (`big`) |
+
+Pravidlá:
+- Úspechy „v jednom leveli“ (6, 7, 11, 16, 17, 18) platia, len keď sa level hral od začiatku (nie vývojárske `&at=`).
+  Opakovanie levelu (R na výsledkoch, nový pokus po konci hry) je nový začiatok, takže sa ráta.
+- Vyššia obťažnosť dá aj nižšiu: koniec hry na ťažkej dá 3, 4 aj 5 naraz (❓ 7).
+- Dlhodobé (8, 10, 12) ukazujú v zozname postup („6 / 9“, „5 / 8“).
+- Retroaktívne: pri prvom spustení verzie s úspechmi sa z uloženého postupu potichu priznajú 1, 2 (odomknutý level za
+  nimi) a 9, 10 (nájdené rybičky). Bez upozornení, v zozname sú označené ako nové (❓ 6).
+
+### Upozornenie (popup)
+
+Rozloženie HUD (480×270): vľavo hore pierka a body (y 8–24), „mňau“ a lišta (do y ~48); vpravo hore životy (9 hlavičiek,
+x ~354–472); v strede hore životy sovy počas súboja; na telefóne tlačidlo pauzy (462, 44), krížik vľavo dole, tlačidlá
+vpravo dole. Počas scénky je hore rámik rozhovoru a HUD zmizne.
+
+- **Miesto: vľavo hore, pod lištou mňau** (x 6, y 56), vyjde zľava. V plošinovke kamera vedie doprava, takže vľavo je
+  to, čo už je za mačkou. Nezakryje HUD, sovu, pauzu ani dotykové tlačidlá. Makety: les, útek, kopec, svitanie na
+  počítači; les a rieka na telefóne; výsledky levelu; úvod (screenshoty k návrhu).
+- **Vzhľad:** tmavý panel (farba pauzy, 88 %) s 1 px zlatým rámikom (`#ffe27a`, farba vybranej položky menu), vľavo
+  odznak 24×24 (kruh, v ňom obrázok úspechu), vpravo dva riadky 16 px: „úspech!“ zlatou a názov bielou. Šírka podľa
+  textu, **najviac 156 px**: na výsledkoch levelu sa tak zmestí do voľného ľavého stĺpca medzi nadpisom a riadkom
+  „Pierka“ (maketa so 172 px tam zasahovala).
+- **Čas:** vyjde za 250 ms, drží 2 600 ms, zájde za 250 ms. Viac naraz ide do radu, ďalšie po 200 ms.
+- **Kde sa ukáže:** v leveli (všetky tri druhy), na výsledkoch, pri konci hry, v scéne príbehu. **Počká**, kým je na
+  obrazovke rámik rozhovoru (scénka) alebo pauza (čas sa zastaví a pokračuje po nej). Na úvode a v závere (logo
+  zaberá ľavú hornú časť) počká na ďalšiu obrazovku, kde sa zmestí. Úspechy pri cieli tak bežia ďalej aj cez výsledky.
+- **Na telefóne** rovnaké miesto (hra sa len zväčší). Ťuknutie na upozornenie ho zavrie (nemusí sa čakať).
+- **Odznaky:** 20 malých obrázkov 20×20 v `tools/sprites.mjs` (jeden hárok `badges.png`): použijú sa kúsky, ktoré už
+  máme (zlaté pierko, rybička, hlavička mačky, klbko, sova, loďka, svetluška, srdce/9, domček). Zamknutý = tmavý obrys,
+  tajný zamknutý = „?“.
+- Technicky: nová scéna `Toast`, spustená z Preload a stále bežiaca nad ostatnými (ako `Touch`). Len počúva
+  `achievement:unlock`. Test API `achievements.toast` (id, rámik, viditeľnosť) a `language.spec` overí, že sa
+  upozornenie zmestí a nezakryje žiadny text (sk / en, počítač / telefón) na každej obrazovke, kde sa ukazuje.
+
+### Zvuk (trilok)
+
+Nový zvuk `achievement` v `tools/sfx.mjs` (OGG + MP3 ako všetky): rýchly trilok dvoch susedných tónov (E6 ↔ F♯6, 6×
+po 45 ms, jemný štvorec), potom dvojtónový zvonček H5 → E6 na trojuholníku s malým vibrátom. Spolu ~0,7 s. Odlišuje
+sa od rybičky (stúpajúci arpeggio), života (rýchly beh nahor) aj kontrolného bodu. Hrá, keď upozornenie vyjde (nie
+pri získaní), cez hlasitosť zvukov v Nastaveniach. Po každom kroku playtest: hlasitosť a či neprekrýva hudbu.
+
+### Zoznam v menu
+
+- **Úvodné menu:** nová položka **„úspechy“** medzi Nastaveniami a O hre: hrať/pokračovať · ovládanie · nastavenia ·
+  úspechy · o hre. Položky sa zhustia (krok 24 px namiesto 26, `TITLE.MENU`). „Hore od Hrať“ pristane na O hre ako
+  doteraz. Na dotyk jedno tlačidlo navyše.
+- **Obrazovka „úspechy“** (panel ako O hre, `createScreen()`): nadpis „úspechy 7 / 20“, pod ním stránky
+  **úspechy | mačky** (← → ich prepínajú ako v O hre; ťuk na meno stránky).
+  - Stránka **úspechy:** riadky po 22 px: odznak + názov. ↑ ↓ vyberá (ukazovateľ = hlavička mačky, vybraná farbou
+    `CHOSEN_COLOR`), zoznam sa posúva, aby bol vybraný vidno (riadky mimo tela skryté, ako v O hre). Dole pätička
+    k vybranému: podmienka, pri dlhodobom postup („6 / 9 levelov“), pri získanom dátum („získané 20. 12. 2026“),
+    odmena („odmena: ryšavá mačka“). Získané = farebný odznak a biely názov. Nezískané = tmavý odznak, sivý názov,
+    podmienka viditeľná. Tajné nezískané = odznak „?“, názov „???“, pätička „Tajný úspech.“
+  - Stránka **mačky:** zvislý zoznam skinov (malá mačka v tej farbe, ×2, + meno). ↑ ↓ vyberá, Enter / ťuk = oblečie
+    (platí hneď, uloží sa). Zamknutá = čierna silueta + „zisk: Utiekla!“. Nosená má značku „✓“.
+  - Ovládanie ako O hre: Esc / „späť“ zavrie; ťuk na riadok ho vyberie, ďalší ťuk na vybraný = potvrdiť; potiahnutie
+    a koliesko posúvajú; šípky posúvania len keď je čo posúvať.
+- **Logika:** `AchievementsMenu` v `src/core/menu.ts` (čistá, ako `AboutMenu`: stránky, výber, posun), kreslí
+  `src/systems/AchievementsPanel.ts`. Test API `title.achievements` ({ page, item, scroll, maxScroll, lines }).
+- **V pauze nie** (pauza ostáva krátka; ❓ 5).
+
+### Mačky (skiny)
+
+**Ako:** prefarbenie za behu. Mačka je vo všetkých obrázkoch rovnakými piatimi farbami (srsť `#b9bcc6`, pásy
+`#7b7f8e`, hruď/labky `#f1eef2`, uši/nos `#e893a6`, oči `#5fcf6a`; v loďke hruď `#e4e2ea`). Pri štarte a pri zmene
+skinu sa každý obrázok mačky prekreslí na plátne s presnou výmenou farieb a vymení sa mu zdroj
+(`TextureSource.updateSource()` vo Phaser 4). Bez ďalších súborov a hneď všade. Tmavý skin dostane navyše **lem**: vonkajší obrys
+mačky (len ten, ktorý susedí so srsťou, nie obrys loďky) svetlejšou fialovosivou `#a49cc4` namiesto tmavého.
+Takto vznikli aj makety: skutočná hra s prefarbenými obrázkami.
+
+**Kde všade je mačka a čo s ňou:**
+
+| Kde | Obrázok | Skin |
+|---|---|---|
+| plošinové levely, scénky, príbeh, závere (beh, skok, mňau, pazúr, lezenie, spánok, šmýkanie, …) | `cat-*.png` (`tools/sprites.mjs`) | áno |
+| sánky | `cat-sled.png` | áno |
+| útek pred medveďom | `chase/cat.png` (`tools/chase.mjs`, iný obrys) | áno |
+| loďka | `river/boat.png` (`tools/river.mjs`) | áno, len pixely mačky |
+| HUD životy, ukazovateľ v menu, ikona mňau na dotyk, mačka v okne chalúpky, „Luna“ v O hre | `cat-head.png` | áno (ten istý obrázok) |
+| portrét v rozhovore | `portrait-cat.png` | áno |
+| úvod: bežiaca mačka, Ovládanie (mačky predvádzajú pohyby) | `cat-*.png` | áno |
+| logo na úvode a v závere | `logo/cat.png` | ❓ 4 (odporúčam nie: je to značka hry, písmená idú od sivej mačky k bielej) |
+| ikony stránky a aplikácie, promo obrázky, README | súbory | nie |
+
+**Kontrast (makety, 2026-12-20):** 27 miest (3 v každom z 9 levelov), skutočná hra, mačka v pokoji. Pre každý pixel
+mačky sa zmeria farebná vzdialenosť ΔE (Lab) od pixelu pozadia za ním. Porovnáva sa s dnešnou sivou mačkou na tom
+istom mieste (je overená hraním všade): **ok** ≥ 80 % sivej, **slabé** 60–80 %, **zlé** < 60 %. Najťažšie miesta pre
+všetky farby: kopec (tmavý smrek za mačkou), jaskyňa a útek (tmavé pozadie), svitanie (tmavé kríky). Kontaktný hárok
+(riadky = skiny, stĺpce = levely, v každom políčku najhoršie z 3 miest) je v scratchpade sedenia, nie v repozitári.
+
+Najhoršie z 3 miest v leveli, v % sivej mačky:
+
+| Skin (srsť / pásy / hruď / oči) | les | jask. | útek | súm. | noc | rieka | kopec | sánky | svit. | Verdikt |
+|---|---|---|---|---|---|---|---|---|---|---|
+| sivá (dnešná) `#b9bcc6` | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | základ |
+| ryšavá `#e8954a` / `#b05a22` / krémová / zelené | 97 | 105 | 124 | 102 | 131 | 116 | 111 | 120 | 101 | **bezpečná všade** |
+| siamská `#eadcc4` / `#6e4c3a` / krémová / modré | 97 | 102 | 112 | 101 | 108 | 108 | 105 | 110 | 100 | **bezpečná všade** |
+| biela `#f2f1f6` / `#cdd0dc` / biela / modré | 110 | 114 | 123 | 114 | 108 | 110 | 115 | 115 | 114 | **bezpečná všade** (najlepšia; sneh je na sánkach v noci, za mačkou je tmavé nebo) |
+| hnedá tigrovaná `#a27b54` / `#634632` / krémová / zelené | 84 | 88 | 90 | 85 | 107 | 102 | 93 | 99 | 83 | **bezpečná** (najtesnejšie les a svitanie) |
+| modrá `#8592aa` / `#5f6a83` / sivomodrá / žlté | 93 | 78 | 79 | 82 | 94 | 92 | 77 | 87 | 83 | slabšia v jaskyni, úteku a na kopci; dala by sa zosvetliť |
+| dymová `#6a6676` + biela hruď / žlté | 89 | 67 | 67 | 71 | 98 | 87 | 68 | 81 | 72 | slabá v 5 leveloch |
+| smokingová s lemom (čierna + biela hruď) | 98 | 74 | 70 | 79 | 105 | 86 | 74 | 85 | 74 | slabšia v 5 leveloch, najlepšia z tmavých |
+| čierna s lemom | 86 | 55 | 52 | 62 | 92 | 86 | 56 | 79 | 58 | zlá v 4 leveloch |
+| smokingová bez lemu | 90 | 49 | 50 | 55 | 98 | 84 | 54 | 80 | 57 | zlá v 4 leveloch |
+| čierna `#3c3846` / žlté | 77 | 30 | 32 | 38 | 86 | 83 | 36 | 74 | 41 | zlá v 5 leveloch |
+
+Záver:
+- **Svetlé a teplé farby sú bezpečné:** ryšavá, siamská, biela, hnedá. Nikde nie sú horšie ako 83 % sivej, väčšinou
+  lepšie. Strach zo snehu sa nepotvrdil: sánky sú v noci a mačka je proti tmavej oblohe, na kopci je za ňou tráva a
+  nebo. Bielu drží aj tmavý obrys, ktorý má každá mačka.
+- **Tmavá mačka sa stráca** v jaskyni, pri úteku (pred tmavým medveďom), na súmraku, na kopci a na svitaní (tmavé kríky).
+  Svetlý lem (vonkajší obrys `#a49cc4` namiesto tmavého) a biela hruď pomôžu: smokingová s lemom je zo „zlej“ už
+  „slabšia“ (70–79 %). Čistá čierna ani s lemom nestačí.
+- **Najťažšie miesto pre všetky** je kopec, úsek B (sivá mačka pred tmavým smrekom v noci). Tam je slabá aj dnešná
+  sivá mačka, ale hrá sa to.
+
+Návrh skinov a odmien (❓ 3): sivá (predvolená) · ryšavá ← Utiekla! · hnedá ← Konečne doma · siamská ← Celý poklad ·
+biela ← Neohrozená. Voliteľne, ak ju chceš napriek slabšiemu kontrastu: smokingová s lemom ← Mačacie šťastie (ako
+ťažko získaná „trofej“, s poznámkou, že je vidno horšie). Modrú navrhujem len zosvetlenú a znovu zmeranú v kroku 7.
+
+### Ukladanie
+
+- Nový kľúč **`lost-cat:achievements`**: `{ v: 1, got: { <id>: "2026-12-20" }, levels: { feathers: [<id levelu>],
+  clean: [<id levelu>] } }`. Neznáme id (zo staršej alebo novšej verzie) sa ignorujú, nič sa nemaže. Zablokované
+  úložisko: úspechy platia len do zatvorenia stránky.
+- Zvolená mačka je nastavenie: **`playerSettings.skin`** (uložené s nastaveniami, `SETTINGS.STORAGE_KEY`). Neznámy
+  alebo zamknutý skin = sivá.
+- „Vymazať postup“ v Nastaveniach úspechy a mačky **nemaže** (❓ 6). Migrácia starých kľúčov netreba: pribúda len
+  nový kľúč a nové pole nastavení. Spätné priznanie (vyššie) prebehne raz, keď kľúč ešte nie je.
+
+### Architektúra
+
+- **`src/core/achievements.ts`** (čistá, unit testy): zoznam (`ACHIEVEMENTS` v `constants.ts`: id, druh, odmena,
+  odznak), `AchievementTracker` (`event(name, payload, snapshot)` → novo získané id; počítadlá levelu od `level:start`;
+  dlhodobé množiny), `load` / `save` cez `KeyValueStore` (ako `progress.ts`), `retroactive(unlocked, fishFound)`.
+- **`src/systems/Achievements.ts`**: jedna inštancia na celú hru (ako plánovaný `Analytics`), počúva globálnu
+  zbernicu, snímku berie zo `state`, ukladá a posiela **`achievement:unlock`** `{ id }` (M17 ju môže merať).
+- **`src/scenes/Toast.ts`**: upozornenia a trilok (viď vyššie).
+- **`src/core/skins.ts`** (čistá: mapy farieb, lem, kontrola, že predvolené farby sedia s `PALETTE`) a
+  **`src/systems/skins.ts`** (`applySkin(game, id)`: prefarbí všetky textúry mačky, originály si drží;
+  `skinPreview(id)` pre stránku mačky). Volá ho Preload po načítaní a výber na stránke mačky.
+- **Herný kód** úspechy nevolá. Pribudne `level:start`, polia `difficulty` (`boss:start`) a `big`
+  (`level:complete`), `state.gold` / `goldTotal`.
+- **Test API:** `achievements` ({ got, queue, toast, skin, levels }), vo vývoji `unlockAchievement(id)` a
+  `clearAchievements()` pre testy menu a upozornení.
+- **Nástroj:** maketový skript z návrhu prejde do `tools/skin-sheet.mjs` (dev server, port ako `readme-shots.mjs`),
+  aby sa dal každý nový skin overiť rovnako (hárok + čísla).
+
+### Fáza A — logika a ukladanie
+
+- [ ] **1. Zoznam a čistá logika** — `ACHIEVEMENTS` (constants), texty (názvy, podmienky, „úspech!“, stránky menu) sk +
+  en, `src/core/achievements.ts`. Test: unit `achievements.test.ts` (každý úspech: udalosti → získané; level od
+  `&at=` sa neráta; opakovanie levelu; vyššia obťažnosť dá nižšie; dlhodobé množiny; uloženie a načítanie; pokazené
+  dáta = nič; spätné priznanie).
+- [ ] **2. Systém `Achievements` a udalosti** — `src/systems/Achievements.ts`, `level:start`, `difficulty`
+  v `boss:start`, `big` v `level:complete`, `state.gold`. Test API `achievements`. Test: e2e `achievements.spec.ts`:
+  les od začiatku po cieľ bez smrti (bot z `route.spec` alebo teleport k cieľu) → `forest` a `clean`; smrť → `clean`
+  nie; rybička (`landmarks`) → `first-fish`; 9 životov; po načítaní stránky ostanú. Ostatné testy zelené.
+
+### Fáza B — upozornenie a zvuk
+
+- [ ] **3. Odznaky a trilok** — hárok `badges.png` (`tools/sprites.mjs`), zvuk `achievement` (`tools/sfx.mjs`),
+  `CREDITS.md` netreba (vlastné). Test: unit (hárok má rámik pre každý úspech), zvuk v `audio()`.
+- [ ] **4. Scéna `Toast`** — panel, rad, čakanie počas scénky a pauzy, ťuk zavrie, trilok pri ukázaní. Test: e2e
+  (dva naraz idú po sebe; počas scénky čaká; `sfx` log), `language.spec` (sk / en, počítač / telefón: zmestí sa,
+  nezakryje text v leveli, na výsledkoch, v príbehu). Screenshot a playtest.
+
+### Fáza C — zoznam v menu
+
+- [ ] **5. Položka a obrazovka „úspechy“** — `TITLE.MENU`, `AchievementsMenu`, `AchievementsPanel`, stránka úspechy
+  (zamknuté, tajné, postup, dátum). Test: unit `menu.test` (nová položka, poradie, stránky, výber, posun), e2e
+  `title.spec` (klávesy), `tap.spec` (ťuky, potiahnutie), `language.spec` (každý riadok a pätička sa zmestia).
+
+### Fáza D — mačky
+
+- [ ] **6. Prefarbenie a stránka mačky** — `src/core/skins.ts`, `src/systems/skins.ts`, `playerSettings.skin`, stránka
+  mačky (náhľady, zamknuté, výber). Test: unit (mapy, lem, predvolené farby = `PALETTE` v `tools/sprites.mjs`,
+  `chase.mjs`, `river.mjs`), e2e (výber skinu → pixel textúry `cat-idle` má farbu skinu, aj `chase-cat`, `river-boat`,
+  `cat-head`; po načítaní ostane; zamknutý sa vybrať nedá).
+- [ ] **7. Overenie skinov** — `tools/skin-sheet.mjs` (z makiet návrhu), hárok so skutočnými skinmi, ich čísla sem.
+  Playtest: každý skin aspoň v jaskyni, na kopci a na sánkach.
+
+### Fáza E — záver
+
+- [ ] **8. Dokumentácia a celá sada** — `docs/reference/systems/achievements.md`, riadok v `CLAUDE.md`, zoznam úspechov
+  v `docs/hra.md` (bez tajných), `npm test`. Záznam do changelogu a verzia len na požiadanie.
+
+### Návrhy textov (sk / en)
+
+- Upozornenie: „úspech!“ / „achievement!“ + názov.
+- Menu: „úspechy“ / „achievements“; stránky „úspechy | mačky“ / „achievements | cats“; nadpis „úspechy 7 / 20“.
+- Pätička: „získané 20. 12. 2026“ / „earned 20 Dec 2026“; „odmena: ryšavá mačka“ / „reward: ginger cat“; „6 / 9
+  levelov“ / „6 / 9 levels“; tajný: „Tajný úspech.“ / „A secret.“; zamknutá mačka: „zisk: Utiekla!“ / „earn: Got away!“.
+- Mačky: sivá / grey, ryšavá / ginger, hnedá / tabby, siamská / Siamese, biela / white, smokingová / tuxedo.
+- Podmienky: krátke vety z tabuľky vyššie, v oboch jazykoch.
+
+### Otvorené otázky M18
+
+1. ❓ **Zoznam úspechov:** sedí výber 20? Niečo vyhodiť, pridať (napr. na čas: „dokonči les do 2 minút“), premenovať?
+   Sú tri tajné (Tichá labka, Bú!, Nafúknutá) dosť, alebo viac / menej?
+2. ❓ **Miesto upozornenia:** vľavo hore pod lištou mňau (odporúčané) — sedí podľa makiet?
+3. ❓ **Skiny a odmeny:** ktoré mačky a za ktoré úspechy (návrh vyššie)? Chceš tmavú (smokingovú s lemom), keď je
+   v jaskyni, pri úteku, na kopci a na svitaní slabšia než sivá?
+4. ❓ **Logo:** má mačka na logu (úvod, záver) nosiť zvolený skin, alebo ostať sivá (odporúčané)?
+5. ❓ **Kde vyberať mačku:** stránka „mačky“ v obrazovke úspechov (odporúčané), alebo riadok „mačka“ v Nastaveniach?
+   A má byť zoznam úspechov alebo výber mačky aj v pauze (odporúčam nie)?
+6. ❓ **Vymazať postup a spätné priznanie:** majú úspechy a mačky prežiť „vymazať postup“ (odporúčané áno)? Priznať
+   z uloženého postupu potichu (odporúčané), alebo s upozorneniami pri prvom spustení?
+7. ❓ **Obťažnosť:** „dokonči hru na ťažkej“ ráta celý beh (opakovanie po konci hry na ľahšej ho zníži), a vyššia
+   obťažnosť dá aj nižšie úspechy. Súhlasíš?
+8. ❓ **Dátum získania** v zozname (z hodín hráča, ostáva len v jeho prehliadači): áno?
+
+### Mimo rozsahu M18
+
+Rebríčky a online úspechy, úspechy na čas na hodinách hráča, nové mechaniky len kvôli úspechom, skiny s iným tvarom
+(obojok, klobúk), štatistiky úspechov (patrí do M17), úspechy a výber mačky v pauze (ak ❓ 5 nepovie inak).
+
 ## Rozhodnutia
 
 | # | Téma | Rozhodnutie | ADR |

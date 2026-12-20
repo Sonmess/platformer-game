@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
-import { GAME, TILE, levelOf } from '../../src/config/constants';
+import { GAME, PLAYER, TILE, levelOf } from '../../src/config/constants';
+import { formatTime } from '../../src/core/format';
+import { skipEpilogue } from './flow';
 import { landmarks } from './landmarks';
 
 // Dev tools for tuning the levels (2026-12-09): `?at=C` starts at section C's checkpoint, G shows the overlay with the
@@ -95,4 +97,35 @@ test('the bear\'s run starts at the checkpoint before the section asked for', as
     expect(s.chase!.z).toBeLessThan(cps[1]);
     expect(s.chase!.bear.gap).toBeGreaterThan(0);
     expect(s.devOverlay.section).toBe('B');
+});
+
+// The level's time in the overlay (2026-12-20): game time as on the results screen, in the bottom-right corner; it stops
+// at the goal, and after the level (the results, the last level's Ending, which shows no level time) it stays readable.
+test('the overlay shows the level\'s time; it stops at the goal and stays readable on the screen after it', async ({ page }) => {
+    await page.goto('/?play=forest&grid');
+    await playing(page, 'Game');
+    let s = await state(page);
+    expect(s.devOverlay.time).toBe(`čas ${formatTime(s.timeMs)}`);
+    await page.evaluate(() => window.__game!.wait(1200));
+    s = await state(page);
+    expect(s.timeMs).toBeGreaterThan(1200);
+    const goal = landmarks(1).GOAL;
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [goal.x, goal.y - PLAYER.HEIGHT / 2]);
+    await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
+    s = await state(page);
+    expect(s.devOverlay.time).toBe(`L1 · čas ${formatTime(s.timeMs)}`);
+    expect(s.results!.some(line => line.endsWith(formatTime(s.timeMs)))).toBe(true);     // the same time as the results
+
+    // The last level: the clock stops at the goal (not while the cat walks home); its Ending shows only the journey's time.
+    await page.goto('/?play=dawn&grid');
+    await playing(page, 'Game');
+    const home = landmarks(levelOf('dawn')).GOAL;
+    await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [home.x, home.y - PLAYER.HEIGHT / 2]);
+    await page.waitForFunction(() => !!window.__game!.getState().home?.phase);              // the homecoming has begun
+    const atGoal = (await state(page)).timeMs;
+    await page.evaluate(() => window.__game!.wait(800));
+    expect((await state(page)).timeMs).toBe(atGoal);
+    await skipEpilogue(page);
+    s = await state(page);
+    expect(s.devOverlay).toMatchObject({ shown: true, time: `L${levelOf('dawn')} · čas ${formatTime(atGoal)}` });
 });

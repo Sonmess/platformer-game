@@ -52,6 +52,7 @@ export class PerchBird
             if (what === B.CUE.IN) this.logic.arrive(skipped);
             else if (what === B.CUE.OFF) this.logic.leave(skipped);
             else if (what === B.CUE.CHIRP && !skipped) this.chirp();
+            else if (what === B.CUE.PECK && !skipped) this.peck();
             this.handOn();
             this.draw();
         };
@@ -80,6 +81,15 @@ export class PerchBird
         this.chirping = true;
         this.sprite.play(ANIM.BIRD_CHIRP);
         events.emit(EV.BIRD_CHIRP, { x: this.logic.x, y: this.logic.y });
+    }
+
+    /** Pecks three times at what it sits on (the beaten owl's head, 2026-12-20). */
+    private peck (): void
+    {
+        if (!this.logic.visible || this.logic.flying) return;
+        this.chirping = true;
+        this.sprite.play(ANIM.BIRD_PECK);
+        events.emit(EV.BIRD_PECK, { x: this.logic.x, y: this.logic.y });
     }
 
     /** Its flight over: the next bird is there, on its perch. */

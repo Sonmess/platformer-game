@@ -273,7 +273,12 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
 
 ## Neskôr
 
-- [ ] **Doladenie detailov úrovní** po dokončení celej hry: prejsť všetkých 8 levelov (aj súboj so sovou) jeden po druhom
+- [x] **Súboj so sovou (2026-12-20)** *(hotové 2026-12-20, verzia 1.12.0)* — prestavba súboja je hotová
+  (`docs/gameplan.md` „Súboj so sovou — prestavba“): prelety, šišky (5–8 naraz, borovicová B), údery do zeme, 3 zásahy
+  na život, sova na strome v otvorenej aréne, scénky na začiatku a s vtáčikom na konci, na ľahkej obťažnosti klbko pred
+  arénou. Nápady na neskôr: rázová vlna po údere do zeme (mačka by musela byť vo vzduchu), sova chytí mačku do pazúrov,
+  druhá fáza súboja mimo arény, nová hudba súboja, kreslené bodíky zásahov v HUD.
+- [x] **Doladenie detailov úrovní** *(hotové 2026-12-20: všetkých 9 levelov)* po dokončení celej hry: prejsť všetkých 8 levelov (aj súboj so sovou) jeden po druhom
   a vyladiť obtiažnosť, rozmiestnenie prekážok, plošín, nepriateľov a pierok (playtest 2026-11-25) (2026-11-25; playtest
   celej hry po M15 vykonaný, ďalej sa ide level po leveli, 2026-12-09)
   - [x] L1-A (2026-12-11): odstránený strom (st. 1), plošina (st. 3–5, r. 7) a liana (st. 7) aj so štyrmi pierkami;
@@ -313,6 +318,8 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
     skúsenejších, nápovedy s klávesmi v hre (tabuľky; texty sk/en, dotyk).~~ — nie je v pláne (rozhodnutie 2026-12-19)
   - [x] L2 doladený (2026-12-11): netopiere v úseku C, kvapľová sieň v D, zával a druhý balvan, medvedie stopy, vtáčik
     na konci. Podrobnosti v časti „Hotové v M4“.
+  - [x] L3 doladený (útek pred medveďom; potvrdené 2026-12-20).
+  - [x] L4 doladený (súmrak v lese; potvrdené 2026-12-20).
   - [x] L5 doladený (2026-12-18): nový portrét svetlušky (variant C), dve pierka v úseku C posunuté (st. 134 a 137),
     text príbehu pred L6 („Aj keď sa mačka vody bála…“). Podrobnosti v časti „Hotové po M15“.
   - [x] L7 doladený (2026-12-18): nový koniec úvodného dialógu; sova čaká na strome (st. 50) a od tých miest mačku
@@ -332,7 +339,21 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
     úsek G (6. checkpoint, pred ním klbko): dve kombinácie štyroch rôznych prekážok dolu kopcom, medzi nimi jama, potom
     koniec s lístím. Kamera pri saniach ukazuje o kúsok viac dopredu (0,6 s rýchlosti namiesto 0,5 s): na strmom svahu
     v B sane zrýchlili rýchlejšie, než ju kamera stihla dobehnúť.
-  - [ ] L9 (svitanie, súboj so sovou) ešte čaká.
+  - [x] L9 doladený (svitanie; potvrdené 2026-12-20). Prvé úpravy (2026-12-19): na začiatku sa mačka šmykne po bruchu
+    z oroseného svahu kopca (ako v L2 do jaskyne, `exit/dawn-slide.png`), dopadne na štart (st. 8,3), potom čuchá a povie
+    svoju vetu; bez checkpointu na st. 38 (úsek A vedie až po útes, st. 74); bez zlatého pierka na st. 143 (nedalo sa
+    k nemu dostať). Pred arénou sovy dva nové úseky (80 stĺpcov na st. 177, level má 310 stĺpcov): E — ježko, pohyblivá plošina nad jamou pod vranou, had, dve padajúce dosky nad jamou; F — výťah
+    na rímsu s ježkom, dve pohyblivé plošiny nad dlhou jamou (z hornej na dolnú, medzi nimi vrana hore-dolu, nad
+    odovzdávkou zlaté pierko), had. Level má 119 bodov za pierka. Potom odstránené aj checkpointy na st. 112 a 177; ostali 74, 149, 217, 257
+    (úseky A–E). Ďalej (2026-12-20): na začiatku úseku C (za checkpointom st. 149) veľká jama (26 stĺpcov na st. 151,
+    level má 336 stĺpcov, checkpointy 74, 149, 243, 283): skok na rímsu, z nej na výťah, z výťahu na dve padajúce dosky;
+    nad druhou lieta vrana vo výške mačky, takže z prvej treba skočiť, keď je vrana nad druhou doskou a letí preč. Level má
+    130 bodov za pierka. Ďalej (2026-12-20, s prestavbou súboja so sovou): aréna bez ríms a bez pierka (125 bodov), sova
+    na strome; v úseku A druhý ježko hneď za prvou jamou (st. 36–41, dvaja na jednom úseku) a vrana tam a späť nad
+    útesom za výťahom (r. 8, st. 64–70) pri jeho troch pierkach; v úseku B strom na st. 126 a plť nad jamou vyššie (r. 10
+    namiesto 13): z podlahy sa na ňu nedá vyskočiť, len zo stromu. Časovač levelu v mriežke (G) a nový text epilógu („Po dlhej ceste bola mačka konečne doma pri
+    svojej miske.“ / „Na parapet priletel modrý vtáčik, mačkin nový kamarát.“). Súboj so sovou prerobila samostatná
+    úloha (pozri „Súboj so sovou — prestavba“ v `docs/gameplan.md`).
 
 - [ ] **Herná analytika (návrh, odložené, 2026-12-11)** — **2026-12-19: rozpracované do plánu Milestone 17
   „Štatistiky“** v `docs/gameplan.md` (katalóg udalostí, kroky, rozhodnuté otázky) a [ADR 0023](decisions/0023-rozsah-m17-analytika.md)

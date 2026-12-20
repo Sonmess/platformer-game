@@ -1,6 +1,7 @@
 // All tunable values live here (see CLAUDE.md). Logical resolution per docs/decisions/0002.
 // Texts the player sees are in src/config/texts.ts (Slovak and English, M10); the `TEXT` getters here pick the language.
-import type { Settings } from '../core/settings';
+import type { Difficulty, Settings } from '../core/settings';
+import type { BossPace, OwlAttack } from '../core/owlBoss';
 import type { BeatDef } from '../core/story';
 import type { ScriptStep } from '../core/cutscene';
 import type { LevelEntry } from '../core/state';
@@ -359,7 +360,14 @@ export const AUDIO = {
         PUFF: { key: 'sfx-puff', url: 'assets/own/sfx/puff', volume: 0.45, detune: 100 },
         SNOW_FALL: { key: 'sfx-snow-fall', url: 'assets/own/sfx/snow-fall', volume: 0.4, detune: 80 },
         HARE: { key: 'sfx-hare', url: 'assets/own/sfx/hare', volume: 0.4, detune: 100 },
-        HOOVES: { key: 'sfx-hooves', url: 'assets/own/sfx/hooves', volume: 0.45, detune: 80 }
+        HOOVES: { key: 'sfx-hooves', url: 'assets/own/sfx/hooves', volume: 0.45, detune: 80 },
+        // The owl boss (2026-12-20): its slam into the ground, a pine cone falling and cracking, its cry when clawed;
+        // the blue bird pecking its head.
+        SLAM: { key: 'sfx-slam', url: 'assets/own/sfx/slam', volume: 0.55, detune: 60 },
+        CONE_FALL: { key: 'sfx-cone-fall', url: 'assets/own/sfx/cone-fall', volume: 0.3, detune: 150 },
+        CONE_CRACK: { key: 'sfx-cone-crack', url: 'assets/own/sfx/cone-crack', volume: 0.45, detune: 150 },
+        OWL_OUCH: { key: 'sfx-owl-ouch', url: 'assets/own/sfx/owl-ouch', volume: 0.5, detune: 80 },
+        PECK: { key: 'sfx-peck', url: 'assets/own/sfx/peck', volume: 0.45, detune: 60 }
     },
     // Background loops from tools/music.mjs, one per level (LevelDef.music); one instance each for the whole game.
     MUSIC: { key: 'music-forest', url: 'assets/own/music/forest', volume: 0.4, pausedVolume: 0.12 } as MusicTrack,
@@ -458,7 +466,7 @@ export const JUICE = {
     STALACTITE: { PEBBLES: 2, PEBBLE_EVERY_MS: 90, BITS: 16, TINT: [0xb3aec8, 0x7e7996, 0x57536b], SHAKE_MS: 90, SHAKE_INTENSITY: 0.003 },
     RESPAWN: { fromScale: 0.5, ms: 220, blinkMs: 90, blinkAlpha: 0.35 },    // blinks while invulnerable
     // The owl boss hits the ground (clods fly, the screen shakes); a claw hit and its flight puff feathers.
-    OWL_BOSS: { LAND_BITS: 14, LAND_SHAKE_MS: 120, LAND_SHAKE: 0.004, HIT_FEATHERS: 10, HIT_SHAKE_MS: 90, HIT_SHAKE: 0.003 }
+    OWL_BOSS: { LAND_BITS: 14, LAND_SHAKE_MS: 120, LAND_SHAKE: 0.004, HIT_FEATHERS: 10, HIT_SHAKE_MS: 90, HIT_SHAKE: 0.003, CONE_BITS: 6 }
 } as const;
 
 /**
@@ -617,40 +625,95 @@ export const BOULDER = {
 } as const;
 
 /**
- * The owl boss before the cottage (M7, level 5; src/core/owlBoss.ts, src/entities/OwlBoss.ts): a Tiled rectangle `arena`
- * (one screen wide) and a point `owlBoss` in it (where it waits, its feet; also the height it circles at). When the cat is
- * START_INSET_PX inside the arena the camera pans to it and locks, invisible walls close both sides and the fight starts.
- * The owl circles, hovers over the cat, marks the spot (a hoot and a mark on the ground) and dives at it; its talons then
- * stick in the ground for STUCK_MS, the only time the claw hurts it. Three lives (HUD icons); circling gets shorter with
- * each lost one, the last life dives twice in a row. A meow does nothing to it. Beaten, it flees and the walls open; if the
- * cat dies, the fight starts over (full lives) when it comes back. The sprite is the side owl × SCALE.
+ * The owl boss before the cottage (M7, the dawn; src/core/owlBoss.ts, src/entities/OwlBoss.ts; reworked 2026-12-20, see
+ * docs/gameplan.md "Súboj so sovou — prestavba"): a Tiled rectangle `arena` (one screen wide) and a point `owlBoss` in it
+ * (its feet on the branch of its tree, where it waits; the tree is level 1's `OWL_TREE`, mirrored). When the cat is START_INSET_PX inside the arena the camera
+ * pans to it and locks, invisible walls close both sides and the fight starts. Three attacks in a pattern by life
+ * (PATTERNS, repeated): the swoop (up and off the screen, an arrow at the edge, a mark, through the spot from one side),
+ * the throw (pine cones dropped over the cat, a shadow growing under each), the slam (hover, mark, dive; dazed in the
+ * ground STUCK_MS: the only time the claw hurts it). HITS claws take a life (HUD icons, and pips for the hits). A meow does
+ * nothing to it. Its last life gone it stays down for the finale (the bird), then flees and the walls open. If the cat
+ * dies, the life it is on starts over (hits 0) when the cat comes back; the lives it lost stay lost. PACE by the
+ * difficulty in Settings, read when the fight starts. The sprite is the side owl × SCALE.
  */
 export const OWL_BOSS = {
     HP: 3,
-    CIRCLE_MS: [700, 1100, 1600] as readonly number[],     // by lives left: 1, 2, 3
+    HITS: 3,
+    PATTERNS: [
+        ['swoop', 'swoop', 'slam'],
+        ['throw', 'swoop', 'throw', 'slam'],
+        ['swoop', 'throw', 'swoop', 'swoop-back', 'slam']
+    ] as readonly (readonly OwlAttack[])[],
+    CIRCLE_MS: [1400, 1100, 800] as readonly number[],     // by life: 1st, 2nd, 3rd
     CIRCLE_SPEED: 70,
     AIM_MS: 900,
-    AIM_SPEED: 110,
+    AIM_SPEED: 110,             // slower than the cat runs (PLAYER_FEEL.runSpeed 130)
+    AIM_NEAR_PX: 24,
+    AIM_MAX_MS: 2600,
     LOCK_MS: 550,
     DIVE_MS: 420,
-    STUCK_MS: 1600,
+    STUCK_MS: 2500,
     HURT_MS: 700,
     RISE_SPEED: 90,
+    RETURN_SPEED: 220,
     FLEE_MS: 1200,
-    LAST_DIVES: 2,
+    // The swoop (swoopAt() of the hill's owl): from DX behind and DY above the spot (off the top of the screen), lowest
+    // there with its centre LOW_PX over the ground; 4 tiles off the mark it is ~30 px higher, clear of the cat.
+    SWOOP: {
+        DX: 200, DY: 260, LOW_PX: 9,
+        DEPART_SPEED: 320, DEPART_MAX_MS: 1600,
+        WARN_MS: 1000, LOCK_MS: 400, SWOOP_MS: 700,
+        LEAD: [false, false, true] as readonly boolean[],   // by life: the 3rd aims where a running cat will be
+        MAX_LEAD_PX: 100,
+        MARK_UNTIL: 0.6
+    },
+    // The throw: it follows the cat high up (slower than it runs) and drops a cone over it; FIRST_MS with the first cone
+    // shown in its talons before it lets go.
+    THROW: {
+        // 2026-12-20 (user): 5–8 cones a throw, random, and quicker (was 3 / 3 / 4 by life, one every 650 ms at 90 px/s).
+        COUNT: { MIN: 5, MAX: 8 },
+        SPEED: 110, FIRST_MS: 600, EVERY_MS: 400, NEAR_PX: 20, MAX_WAIT_MS: 900, AFTER_MS: 600, REGRAB_MS: 200
+    },
+    // The difficulty (2026-12-20): × pauses, × warnings (hover, mark, arrow, the first cone), dazed ms, cones less.
+    PACE: {
+        easy: { PAUSE: 1.4, WARN: 1.25, STUCK_MS: 3000, CONES_MAX: 6 },
+        normal: { PAUSE: 1, WARN: 1, STUCK_MS: 2500, CONES_MAX: 8 },
+        hard: { PAUSE: 0.75, WARN: 0.85, STUCK_MS: 2000, CONES_MAX: 8 }
+    } as Record<Difficulty, BossPace>,
+    // A pine cone (src/core/cone.ts): from the circling height to the floor in ~0.8 s; its shadow on the ground it will hit.
+    CONE: {
+        GRAVITY: 540, WIDTH: 8, HEIGHT: 10,
+        SHADOW: { MIN_W: 4, MAX_W: 14, MIN_ALPHA: 0.15, MAX_ALPHA: 0.55, HEIGHT: 4, COLOR: 0x1a1020 }
+    },
     MARGIN: 24,
     FEET: 10,                   // half the hitbox: it stands on the ground with its feet
     FLEE: { dx: 320, dy: -240 },
     WIDTH: 26, HEIGHT: 20,      // hitbox
     SCALE: 2,
     START_INSET_PX: 48,         // the cat this far into the arena starts the fight
+    CRUISE_PX: 64,              // it circles (and throws) with its feet this far under the arena's top
     WALL_PX: 16,
     LOCK_PAN_MS: 500,           // the camera glides onto the arena, then locks there
     MARK: { COLOR: 0xff6a2a, ALPHA: 0.85, WIDTH: 36, HEIGHT: 7, PULSE_MS: 160 },
+    ARROW_INSET_TOP_PX: 46,     // the swoop's edge arrow (the hill owl's) under the owl icons and their pips
+    // The scenes (2026-12-20): before the fight (once a level start) and the finale with the blue bird; their cues.
+    SCENE: { INTRO: 'owl-arena', FINALE: 'owl-defeat' },
+    CUE: { HOOT: 'owl-boss-hoot', FLEE: 'owl-boss-flee', BIRD: 'boss-bird', BIRD_CAT: 'boss-bird-cat' },
+    HOOT_MS: 700,               // the hoot before the fight: eyes wide (`spot`) this long
+    DUCK_MS: 1000,              // pecked: it cowers this long
+    HEAD_PX: 58,                // the bird lands on its head: this far over its feet (dazed in the ground)
+    BIRD_BY_CAT_PX: 30,         // … then on the ground this far in front of the cat
+    BIRD_OFF: { DX: 420, DY: -150 },    // … and flies on ahead to the cottage
     HURT_BLINK_MS: 70,
+    HIT_FLASH_MS: 90,           // a claw hit: the owl flashes white, knocked KNOCK_PX away from the cat
+    STARS_ABOVE_PX: 68,         // dazed: the stars (ASSETS.OWL_DAZED) circle this far over its feet
+    CONE_SPIN: 9,               // rad over its whole fall: a falling cone tumbles
+    HELD_DX: -4, HELD_DY: -6,   // the cone in its talons (its top) from its feet: the `carry` frames' talons
+    KNOCK_PX: 3,
     FLAP_MS: 120,
     HUD_GAP: 2,
-    HUD_SCALE: 0.75             // its lives in the HUD: the sitting owl a little smaller (24 px, as the old sheet's frames)
+    HUD_SCALE: 0.75,            // its lives in the HUD: the sitting owl a little smaller (24 px, as the old sheet's frames)
+    HUD_PIP: { SIZE: 3, GAP: 2, BELOW_PX: 13, COLOR: 0xfff4d0, DIM_ALPHA: 0.25 }      // the claw hits of the life it is on, under its icon
 };
 
 /**
@@ -1368,7 +1431,11 @@ export const LEVEL = {
     CRUMBLE_TYPE: 'crumble',
     CROW_TYPE: 'crow',              // rectangle = flight path: wider than tall = back and forth, else up and down
     SNAKE_TYPE: 'snake',            // rectangle = patrol range, bottom edge = the ground it slithers on
-    YARN_TYPE: 'yarn',              // point = a yarn ball power-up
+    YARN_TYPE: 'yarn',              // point = a yarn ball power-up (bool `respawn`: back after a death if taken, 2026-12-20)
+    YARN_RESPAWN_PROPERTY: 'respawn',
+    // String property on any object (2026-12-20): the difficulties it is in the level on, comma-separated ('easy,normal');
+    // without it, on all (onDifficulty() in src/core/settings.ts; read when the level starts).
+    DIFFICULTY_PROPERTY: 'difficulty',
     BOULDER_TYPE: 'boulder',        // rectangle = a boulder the claw breaks (3 hits), closing a hidden room
     ARENA_TYPE: 'arena',            // rectangle = the owl boss's arena (one screen wide; the camera locks to it)
     OWL_BOSS_TYPE: 'owlBoss',       // point = where the boss owl waits (its feet), inside the arena
@@ -1662,10 +1729,13 @@ export const LEVELS: readonly LevelDef[] = [
         skyColor: DAWN_PARALLAX.SKY_COLOR,
         music: AUDIO.DAWN_MUSIC,
         sun: DAWN_PARALLAX.SUN,
-        // M15 step 3: the way down from the hill the cat has just climbed (tools/exit.mjs).
-        entrance: { key: 'entrance-hilltop', url: 'assets/own/exit/exit-hilltop.png' },
+        // 2026-12-19: the last bank of the hill (levels 7 and 8), wet with dew; the cat slides down it in the opening, like down
+        // level 2's rock (tools/exit.mjs dawn-slide; M15 until then: the foot of the hill, exit-hilltop).
+        entrance: { key: 'entrance-dawn-slide', url: 'assets/own/exit/dawn-slide.png' },
+        slide: { top: { x: 10, y: 22 }, lip: { x: 122, y: 90 } },
         home: true,
-        // M12 step 9 (M15: down from the hill instead of off the boat): a sniff of the air (chimney smoke): home is near.
+        // M12 step 9 (M15: down from the hill instead of off the boat; 2026-12-19: slid down first): a sniff of the air
+        // (chimney smoke): home is near.
         opening: { script: 'dawn-home', on: ['new', 'next'] }
     }
 ];
@@ -2114,7 +2184,8 @@ export const HUD = {
  * Dev-only tools for tuning the levels (2026-12-09; never in the production build): a level is talked about in sections
  * (src/core/sections.ts: A = start → first checkpoint, B = → second, …) and tile columns, e.g. "L1-C st. 152".
  * `?play=<id>&at=C` starts at section C's checkpoint; G (or `?grid`) shows the overlay (src/scenes/DevOverlay.ts): the
- * section and the cat's column / row, a column ruler, the section borders and the tile under the mouse. The labels are
+ * section and the cat's column / row, a column ruler, the section borders, the tile under the mouse and the level's time
+ * (game time, as on the results screen; after the level, its final time). The labels are
  * for the developer, in Slovak shorthand (st. = stĺpec, r. = riadok), not player texts.
  */
 export const DEV_TOOLS = {
@@ -2125,7 +2196,7 @@ export const DEV_TOOLS = {
     FONT_FAMILY: 'Consolas, "DejaVu Sans Mono", monospace',
     FONT_SIZE: '9px',
     LABEL_FONT_SIZE: '12px',
-    TEXT: { COL: 'st.', ROW: 'r.', ALONG: 'z' },
+    TEXT: { COL: 'st.', ROW: 'r.', ALONG: 'z', TIME: 'čas' },
     COLOR: '#ffffff',
     STROKE: '#000000',
     STROKE_WIDTH: 2,
@@ -2434,7 +2505,11 @@ export const ASSETS = {
     YARN: { key: 'yarn', url: 'assets/own/yarn.png' },
     STALACTITE: { key: 'stalactite', url: 'assets/own/stalactite.png' },
     OWL: { key: 'dawn-owl', url: 'assets/own/dawn/owl.png', frameWidth: 32, frameHeight: 32, feet: 31,      // the boss (an eagle-owl since 2026-12-11), from the side
-        frames: { sit: 0, turn: 1, spot: 2, fly: [3, 4], scared: 5, stuck: 6, hurt: 7, sleep: 8, swoop: 9, far: 10 } },
+        frames: { sit: 0, turn: 1, spot: 2, fly: [3, 4], scared: 5, stuck: 6, hurt: 7, sleep: 8, swoop: 9, far: 10, carry: [11, 12], dive: 13, duck: 14 } },
+    // The boss fight (2026-12-20, tools/dawn.mjs): stars circling over the dazed owl (4 frames, looping); the pine cone it
+    // drops (10×12, upright and turned; the round pine cone, picked of three designs).
+    OWL_DAZED: { key: 'dawn-dazed', url: 'assets/own/dawn/dazed.png', frameWidth: 28, frameHeight: 10, frames: 4, frameRate: 10 },
+    CONE: { key: 'dawn-cone', url: 'assets/own/dawn/cone.png', frameWidth: 10, frameHeight: 12 },
     // The hill's owl's edge arrow (M15 step 6): owl eyes in the dark (tools/dawn.mjs).
     OWL_EYES: { key: 'dawn-owl-eyes', url: 'assets/own/dawn/owl-eyes.png' },
     // The old tree the owl of level 1's ending sleeps in (tools/exit.mjs); `branch` = where its feet grip, in the image.
@@ -2472,7 +2547,7 @@ export const ASSETS = {
     THICKET_FRONT: { key: 'thicket-front', url: 'assets/own/thicket-front.png' },
     BIRD: {
         key: 'bird', url: 'assets/own/bird.png', frameWidth: 20, frameHeight: 16,
-        FRAME: { sit: 0, blink: 1, chirp: 2, crouch: 3, hop: 4, wingUp: 5, wingDown: 6, ruffle: 7 }
+        FRAME: { sit: 0, blink: 1, chirp: 2, crouch: 3, hop: 4, wingUp: 5, wingDown: 6, ruffle: 7, peck: 8 }
     },
     // The title's logo (tools/logo.mjs): the letters per language, and the cat sitting on them (frames by pose, `feetY` =
     // the frame row put on the spot logoArt.ts gives); each language's size and the cat's / bird's spots in `ART`.
@@ -2549,7 +2624,9 @@ export const ANIM = {
     BIRD_CHIRP: 'bird-chirp',       // the beak opens and shuts
     BIRD_HOP: 'bird-hop',           // crouch, up, down (once)
     BIRD_FLY: 'bird-fly',           // wings up and down
-    BIRD_RUFFLE: 'bird-ruffle'      // shakes itself (a feather comes loose)
+    BIRD_RUFFLE: 'bird-ruffle',     // shakes itself (a feather comes loose)
+    OWL_DAZED: 'owl-dazed',         // stars circling over the dazed owl boss (2026-12-20)
+    BIRD_PECK: 'bird-peck'          // pecks three times (the owl's head, 2026-12-20)
 } as const;
 
 // The blue bird's animations (poses from ASSETS.BIRD.FRAME, rates in frames a second; repeat -1 = loops).
@@ -2558,7 +2635,8 @@ export const BIRD_ANIMS: readonly { key: string; frames: readonly (keyof typeof 
     { key: ANIM.BIRD_CHIRP, frames: ['chirp', 'sit', 'chirp', 'sit'], frameRate: 10, repeat: 0 },
     { key: ANIM.BIRD_HOP, frames: ['crouch', 'hop', 'crouch', 'sit'], frameRate: 10, repeat: 0 },
     { key: ANIM.BIRD_FLY, frames: ['wingUp', 'wingDown'], frameRate: 12, repeat: -1 },
-    { key: ANIM.BIRD_RUFFLE, frames: ['ruffle', 'sit', 'ruffle', 'sit'], frameRate: 8, repeat: 0 }
+    { key: ANIM.BIRD_RUFFLE, frames: ['ruffle', 'sit', 'ruffle', 'sit'], frameRate: 8, repeat: 0 },
+    { key: ANIM.BIRD_PECK, frames: ['peck', 'sit', 'peck', 'sit', 'peck', 'sit'], frameRate: 9, repeat: 0 }
 ];
 
 /** A set of the story's shots: a level's background, its ground strip, and the props standing on it. */
@@ -2698,8 +2776,10 @@ export const CUTSCENES: Readonly<Record<string, readonly ScriptStep[]>> = {
         { do: 'say', text: 'caveBird' },
         { do: 'walk', x: 'goal' }
     ],
-    // The dawn's opening (M12 step 9; M15: down from the hill, no boat any more): a sniff of the air, the line.
+    // The dawn's opening (M12 step 9; M15: down from the hill, no boat any more; 2026-12-19: down the dewy bank on its belly
+    // first, `slide` as in level 2, off the lip onto the level's spawn): a breath, a sniff of the air, the line.
     'dawn-home': [
+        { do: 'slide', ms: 1000 },
         { do: 'wait', ms: 500 },
         { do: 'face', dir: 1 },
         { do: 'wait', ms: 300 },
@@ -2707,6 +2787,38 @@ export const CUTSCENES: Readonly<Record<string, readonly ScriptStep[]>> = {
         { do: 'pose', anim: ANIM.CAT_SNIFF, ms: 1400 },
         { do: 'pose', anim: null, ms: 300 },
         { do: 'say', text: 'smellHome', mood: 'happy' }
+    ],
+    // The owl boss's arena (2026-12-20): as the walls close, the owl on its spot hoots at the cat and speaks; the cat
+    // answers; then the fight. Once a level start (not again after a death). Cues: OWL_BOSS.CUE.
+    'owl-arena': [
+        { do: 'face', dir: 1 },
+        { do: 'wait', ms: 400 },
+        { do: 'cue', cue: 'owl-boss-hoot' },
+        { do: 'wait', ms: 800 },
+        { do: 'say', text: 'owlArena', who: 'owl', mood: 'sly' },
+        { do: 'say', text: 'catGoHome', mood: 'sad' },
+        { do: 'wait', ms: 300 }
+    ],
+    // The finale (2026-12-20): the owl's last life is gone, it lies dazed in the ground; the blue bird flies in onto its
+    // head and pecks it, the owl gives up and flies off, the bird hops over to the cat, the cat thanks it, and the bird
+    // flies on ahead to the cottage. The birds are made when it starts (Game.startBossFinale(): `boss-bird` on the owl's
+    // head, its `next` `boss-bird-cat` by the cat).
+    'owl-defeat': [
+        { do: 'wait', ms: 500 },
+        { do: 'cue', cue: 'boss-bird:in' },
+        { do: 'wait', ms: 1500 },
+        { do: 'cue', cue: 'boss-bird:peck' },
+        { do: 'wait', ms: 1000 },
+        { do: 'say', text: 'owlGiveUp', who: 'owl', mood: 'calm' },
+        { do: 'cue', cue: 'owl-boss-flee' },
+        { do: 'cue', cue: 'boss-bird:off' },
+        { do: 'wait', ms: 1400 },
+        { do: 'say', text: 'catThanksBird', mood: 'happy' },
+        { do: 'cue', cue: 'boss-bird-cat:chirp' },
+        { do: 'wait', ms: 300 },
+        { do: 'say', text: 'birdChip', who: 'bird' },
+        { do: 'cue', cue: 'boss-bird-cat:off' },
+        { do: 'wait', ms: 900 }
     ],
     // The hill's opening (M15 step 3): out of the boat (Tiled `place` boat) onto the jetty; the firefly comes off the
     // lantern, says goodbye and flies home to its swarm; the bird chirps and flies up the hill; an owl hoots far off.
@@ -2908,7 +3020,7 @@ export const BIRD_PROP = {
     LEAVE_DY_PROPERTY: 'leaveDy',
     WAIT: { NEAR_X: 96, NEAR_Y: 120, CHIRP_MS: 500, FLY_PX_S: 320 },
     LEAVE_DOWN: { DX: 140, DY: 170 },
-    CUE: { IN: 'in', CHIRP: 'chirp', OFF: 'off' }
+    CUE: { IN: 'in', CHIRP: 'chirp', OFF: 'off', PECK: 'peck' }
 } as const;
 
 /**
@@ -3013,12 +3125,12 @@ export const STORY_SHOTS: Partial<Record<StoryId, readonly BeatDef[]>> = {
         }
     ],
     epilogue: [
-        // "At home there was a warm bowl and a light in the window." The cat laps from its bowl by the open door.
+        // "After its long journey, the cat was home at last, by its bowl." The cat laps from its bowl by the open door.
         {
             set: 'homecoming', ms: 4500,
             actors: { cat: [{ t: 0, x: 152, y: G, anim: ANIM.CAT_EAT, flip: true }] }
         },
-        // "And on the windowsill sat the little blue bird — a friend this time." The bird flies in and lands on the sill;
+        // "The little blue bird landed on the windowsill, the cat's new friend." The bird flies in and lands on the sill;
         // the cat looks up from the bowl at it; the bird sings.
         {
             set: 'homecoming', ms: 6500,

@@ -6,7 +6,8 @@ import { ANIM, AUDIO, CAVE_SIGNS, PLAYER, PROGRESS, SPEAKERS, STORY, TILE, level
 // looks round, a feather glints far off, and the blue bird (sitting ahead, there only for this scene) chirps and flies
 // on; no line (the story scene before it says it). It ends on the shore: the bird lands on the boat's bow, chirps, says "chip chip chip", the
 // cat chatters back and jumps into the boat (the level is over). The dawn opens at the foot of the hill the cat has just
-// climbed (M15; on the jetty until then): it sniffs the air and smells home (no story scene before the dawn: this says it).
+// come down (M15; on the jetty until then): it slides down the last dewy bank (2026-12-19), sniffs the air and smells home
+// (no story scene before the dawn: this says it).
 // The hill (M15 step 3) opens with the cat in the boat at the jetty: it hops out, the firefly comes off the lantern, says
 // goodbye and flies home to its swarm, the bird chirps and flies up the hill, an owl hoots far off. The openings play on a
 // new game and on the way from the level before; Esc skips.
@@ -177,7 +178,7 @@ test('before the cave\'s tunnel, signs of the bear (2026-12-11): bones, claw mar
     expect(s.deaths).toBe(0);
 });
 
-test('the dawn opens at the foot of the hill: a sniff of the air and the line (no story scene first, no boat); then it plays', async ({ page }) => {
+test('the dawn opens with the slide down the hill\'s last bank, then a sniff of the air and the line (no story scene first, no boat); then it plays', async ({ page }) => {
     test.setTimeout(60_000);
     await newGameAt(page, levelOf('dawn'), false);
     let s = await state(page);
@@ -185,7 +186,10 @@ test('the dawn opens at the foot of the hill: a sniff of the air and the line (n
     const spawnX = s.checkpoint.x;
     const { seen, s: end } = await watch(page);
     s = end;
-    expect(seen.xs.every(x => Math.abs(x - spawnX) < 4)).toBe(true);  // it stands where it came down (no hop off a boat)
+    expect(seen.xs[0]).toBeLessThan(spawnX - 4 * TILE);                // high up the bank at first (the slide: slide.spec.ts)…
+    const landed = seen.xs.findIndex(x => Math.abs(x - spawnX) < 4);
+    expect(landed).toBeGreaterThan(0);
+    expect(seen.xs.slice(landed).every(x => Math.abs(x - spawnX) < 4)).toBe(true);     // … then it stays where it landed
     expect(seen.anims).toContain(ANIM.CAT_SNIFF);
     expect(seen.flipInPose).toEqual(new Set([false]));                 // it sniffs facing the forest (right)
     expect(seen.lines).toEqual([{ text: 'smellHome', who: 'cat', mood: 'happy' }]);

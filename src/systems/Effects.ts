@@ -150,9 +150,12 @@ export class Effects
                 this.stoneBits.explode(stuck ? JUICE.OWL_BOSS.LAND_BITS : JUICE.OWL_BOSS.LAND_BITS / 2, x, y);
                 this.shake(JUICE.OWL_BOSS.LAND_SHAKE_MS, JUICE.OWL_BOSS.LAND_SHAKE);
             }],
-            [EV.BOSS_HIT, ({ x, y }: { x: number; y: number }) => {
-                this.furPuff.explode(JUICE.OWL_BOSS.HIT_FEATHERS, x, y);
-                this.shake(JUICE.OWL_BOSS.HIT_SHAKE_MS, JUICE.OWL_BOSS.HIT_SHAKE);
+            [EV.BOSS_HIT, ({ x, y, life }: { x: number; y: number; life: boolean }) => {
+                this.furPuff.explode(life ? JUICE.OWL_BOSS.HIT_FEATHERS * 2 : JUICE.OWL_BOSS.HIT_FEATHERS, x, y);
+                this.shake(JUICE.OWL_BOSS.HIT_SHAKE_MS, life ? JUICE.OWL_BOSS.HIT_SHAKE * 2 : JUICE.OWL_BOSS.HIT_SHAKE);
+            }],
+            [EV.BOSS_CONE_LAND, ({ x, y }: { x: number; y: number }) => {
+                this.stoneBits.explode(JUICE.OWL_BOSS.CONE_BITS, x, y);
             }],
             [EV.BOSS_DEFEAT, ({ x, y }: { x: number; y: number }) => {
                 this.furPuff.explode(JUICE.OWL_BOSS.HIT_FEATHERS * 2, x, y);

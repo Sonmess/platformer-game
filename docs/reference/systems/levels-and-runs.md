@@ -10,7 +10,10 @@
   `sectionStart()`: Game puts the cat at that checkpoint (current, `state.checkpoint`), River / Chase `teleport()` there.
   `src/scenes/DevOverlay.ts` (only in the dev scene list, after Touch; launched by Preload): G or `?grid` shows the
   label, column ruler, grid, section borders and the tile under the mouse (`DEV_TOOLS`; monospace font, Pixelify's C
-  reads as 0). Test API `devOverlay` (filled in a level even while hidden). `node tools/level-maps.mjs [id|n]` (dev server
+  reads as 0), and (2026-12-20) the level's time bottom-right (`state.timeMs` via `formatTime`, as on the results
+  screen: no cutscenes, no pause, it stops at the goal; Game no longer counts the last level's walk home); after the level
+  (results, game over, the Ending) "L<n> · čas …" in the top-left corner, so the dawn, which has no results screen, can
+  be timed. Test API `devOverlay` (filled in a level even while hidden; `time`). `node tools/level-maps.mjs [id|n]` (dev server
   running) draws `tools/out/maps/L<n>-<id>.png`: one band per section with real tiles + object markers (platform levels)
   or a schematic from above (river, bear). When the user sends notes per section, edit that section, then run the
   `route.spec` test for it and look at its map / an `?at=` screenshot. `tests/e2e/devtools.spec.ts`, `tests/unit/sections.test.ts`.
@@ -40,6 +43,11 @@
   chosen, `PAUSE.SETTINGS.NOTE_Y`). Extra lives and the max of 9 are the same on every difficulty. Not chosen at the start
   of a game; `state.difficulty` = the easiest of the run (a retry on an easier one counts), the Ending's last line. Test API
   `settings.difficulty`; specs in `lives.spec` (5 / 3 / 1, retry, pause), `title.spec`, `pausemenu.spec`.
+  Map objects by difficulty (2026-12-20): any Tiled object with the string property `difficulty`
+  (`LEVEL.DIFFICULTY_PROPERTY`, comma-separated, e.g. 'easy,normal') is in the level only on those (`onDifficulty()` in
+  settings.ts, applied in `Game.objectsOfType()` when the level starts; a change in the pause counts from the next start).
+  First use: the dawn's yarn before the owl (easy only). Not for feathers: the ending's totals (`journey.ts`) count every one in the
+  map. `tests/e2e/landmarks.ts` lists every object whatever its difficulty.
 
 - Moving between levels: `Game.init({ level, entry })` calls `state.enter(entry)` — 'new' (title, final screen, `?play`:
   the difficulty's lives, no points), 'next' (results Enter: lives kept, the level's points added to `state.runPoints`), 'replay'

@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { ENDING, GAME_OVER, LEVELS, LIVES, PLATFORM_LEVELS, PLAYER, RESULTS, TILE, type PlatformLevelDef, levelOf, levelDef } from '../../src/config/constants';
 import { landmarks } from './landmarks';
 import { skipEpilogue, skipStory } from './flow';
+import { installOwlBot } from './owlBot';
 
 // Every level in LEVELS (constants.ts) loads from its own Tiled map; "?play=N" (dev only) starts level N.
 
@@ -542,6 +543,7 @@ test('restarting the last level (the dawn) 10× (game over, then Enter) yields a
             boss: s.boss && { phase: s.boss.phase, hp: s.boss.hp, x: s.boss.x, y: s.boss.y, closed: s.boss.closed, cameraLocked: s.boss.cameraLocked, markVisible: s.boss.markVisible },
             home: s.home, dawn: s.dawn, music: { track: s.music.track, instances: s.music.instances }, listeners: s.listeners, parallax: s.parallax };
     };
+    await page.addInitScript(installOwlBot);
     await page.goto(`/?play=${n}`);
     await playing(page);
     await page.evaluate(() => window.__game!.wait(300));
@@ -569,24 +571,18 @@ test('restarting the last level (the dawn) 10× (game over, then Enter) yields a
         await page.waitForFunction(() => window.__game!.getState().player!.big);
         await page.evaluate(([ax, gy]) => window.__game!.teleport(ax - 2 * 16, gy), [arena.x, ground]);
         await page.evaluate(() => window.__game!.wait(300));
-        await page.evaluate(async () => {                                        // into the arena, dodge one dive, claw the owl
+        await page.evaluate(async () => {                                        // into the arena: dodge two swoops and the slam, claw the owl once
             const g = window.__game!, boss = () => g.getState().boss!;
             const until = async (p: () => boolean, ms: number, what: string) => { for (let t = 0; !p(); t += 16) { if (t > ms) throw new Error(what); await g.wait(16); } };
             g.hold(['right']);
-            await until(() => boss().phase !== 'waiting', 3000, 'the fight never started');
+            await until(() => boss().closed, 3000, 'the arena never closed');
             g.release(['right']);
-            await until(() => boss().phase === 'locked', 10000, 'no mark');
-            const b = boss(), away = b.target.x > b.arena.x + b.arena.width / 2 ? 'left' : 'right';
-            g.hold([away]);
-            await until(() => Math.abs(g.getState().player!.x - b.target.x) > 48, 2000, 'could not dodge');
-            g.release([away]);
-            await until(() => boss().phase === 'stuck', 3000, 'it did not stick');
-            const toward = boss().x > g.getState().player!.x ? 'right' : 'left';
-            g.hold([toward]);
-            await until(() => Math.abs(boss().x - g.getState().player!.x) < 24, 2000, 'could not reach it');
-            g.release([toward]);
-            await g.press(['claw'], 50);
-            await until(() => boss().hp < 3, 1000, 'the claw missed');
+            if (g.getState().cutscene) await g.press(['back'], 50);              // the owl's opening lines
+            await until(() => boss().phase !== 'waiting', 3000, 'the fight never started');
+            for (let k = 0; k < 3; k++) await window.__owlBot.dodge();
+            if (boss().phase !== 'stuck') throw new Error('it did not stick');
+            await window.__owlBot.claw(1);
+            if (boss().hits !== 1) throw new Error('the claw missed');
         });
         for (let d = 0; d < 3; d++) {
             const deaths = (await state(page)).deaths;
@@ -609,10 +605,10 @@ const entranceOf = (page: Page, key: string) => page.evaluate(k => {
     return img ? { x: img.x, y: img.y, width: img.displayWidth } : null;
 }, key);
 
-test('the dawn starts on the ground at the foot of the hill the cat has just climbed (M15): the slope behind it, no water', async ({ page }) => {
+test('the dawn starts on the ground at the foot of the hill\'s last bank (M15; the bank the cat slides down since 2026-12-19): the bank behind it, no water', async ({ page }) => {
     const n = levelOf('dawn');
     const def = LEVELS[n - 1] as PlatformLevelDef;
-    expect(def.entrance).toMatchObject({ key: 'entrance-hilltop' });
+    expect(def.entrance).toMatchObject({ key: 'entrance-dawn-slide' });
     expect(def.entrance!.at).toBeUndefined();
     await page.goto('/?play=dawn');
     await playing(page);
@@ -660,9 +656,10 @@ test('the dawn: the sky brightens, the forest warms and the sun rises as the cat
     expect(day.alpha).toBe(0);
     expect(far.tint).toBe(dawn.parallax.find(l => l.key === 'bg-far')!.tint);
 
-    // Halfway (at the middle campfire, out of the owls' sight): in between.
+    // Halfway (at the campfire nearest the level's middle, out of the owls' sight): in between.
     const L = landmarks(n);
-    const mid = L.CHECKPOINTS[Math.floor(L.CHECKPOINTS.length / 2)];
+    const middle = (c: { x: number; width: number }) => Math.abs(c.x + c.width / 2 - L.LEVEL.width / 2);
+    const mid = L.CHECKPOINTS.reduce((a, c) => middle(c) < middle(a) ? c : a);
     await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [mid.x + mid.width / 2, mid.y + mid.height - PLAYER.HEIGHT / 2]);
     await page.evaluate(() => window.__game!.wait(1500));
     s = await state(page);

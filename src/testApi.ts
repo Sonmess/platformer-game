@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CHASE, CROSSER, CUTSCENES, DEPTH, GAME, NIGHT, PROGRESS, RIVER, TILE, levelDef } from './config/constants';
+import { CHASE, CROSSER, CUTSCENES, DEPTH, GAME, NIGHT, OWL_BOSS, PROGRESS, RIVER, TILE, levelDef } from './config/constants';
 import { browserStore, loadFound } from './core/progress';
 import { state } from './core/state';
 import type { Game } from './scenes/Game';
@@ -102,7 +102,7 @@ export interface GameState {
     /** `livesShown`: cat heads in the top-right corner (one per life). */
     /** `shown`: not faded out (it steps aside during a little scene in the level). */
     /** `meowLabel`: the meow's label as shown (re-texted by a language switch in the pause, 2026-12-18). */
-    hud: { coinsText: string; meowReady: boolean; meowShown: boolean; meowLabel: string; livesShown: number; bossShown: number; shown: boolean } | null;
+    hud: { coinsText: string; meowReady: boolean; meowShown: boolean; meowLabel: string; livesShown: number; bossShown: number; bossHits: number; shown: boolean } | null;
     /** Meow: cooldown left (ms), how many meows this page has seen, and the last one's reach. */
     meow: { cooldownMs: number; count: number; last: MeowWave | null };
     /** Claw (C): cooldown left (ms), how many swipes this page has seen, and the last one's reach. */
@@ -136,12 +136,18 @@ export interface GameState {
     /** Boulders closing hidden rooms (level order): claw hits taken, broken open. */
     boulders: { hits: number; broken: boolean }[];
     /**
-     * The owl boss (level 5; null elsewhere): its phase, lives, centre, where its dive strikes, whether touching it hurts /
-     * the claw can hurt it; the arena, whether its walls are closed and the camera is locked onto it.
+     * The owl boss (the dawn; null elsewhere): its phase, attack (swoop | swoop-back | throw | slam), lives, claw hits on the
+     * life it is on (of hitsPerLife), centre, where it strikes (its centre there) and the mark on the ground, whether touching
+     * it hurts / the claw can hurt it, the edge arrow (view px) before a swoop, a cone in its talons, its falling cones (centre,
+     * the ground they will hit, their shadow), stars over its head; the arena, whether its walls are closed and the camera
+     * is locked onto it (reworked 2026-12-20).
      */
     boss: {
-        phase: string; hp: number; x: number; y: number; target: { x: number; y: number }; dir: number;
+        phase: string; attack: string; hp: number; hits: number; hitsPerLife: number; x: number; y: number;
+        target: { x: number; y: number }; mark: { x: number; y: number } | null; dir: number;
         harmful: boolean; vulnerable: boolean; frame: number; markVisible: boolean;
+        arrow: { x: number; y: number; side: string } | null; carrying: boolean; dazed: boolean;
+        cones: { x: number; y: number; ground: number; shadow: { width: number; alpha: number }; landsInMs: number }[];
         arena: { x: number; y: number; width: number; height: number }; closed: boolean; cameraLocked: boolean;
     } | null;
     /**
@@ -517,7 +523,7 @@ export function installTestApi (game: Phaser.Game): void
                 totalPoints: state.totalPoints,
                 coinsLeft: g?.coins.countActive() ?? (r ? r.route.things.filter((t, i) => t.type === 'feather' && !r.collected.has(i)).length : 0),
                 yarnsLeft: g?.yarns.countActive() ?? (r ? r.route.things.filter((t, i) => t.type === 'yarn' && !r.collected.has(i)).length : 0),
-                hud: hud?.sys.isActive() || hud?.sys.isPaused() ? { coinsText: hud.coinsLabel, meowReady: hud.meowReady, meowShown: hud.meowShown, meowLabel: hud.meowLabelText, livesShown: hud.livesShown, bossShown: hud.bossShown, shown: hud.shownNow } : null,
+                hud: hud?.sys.isActive() || hud?.sys.isPaused() ? { coinsText: hud.coinsLabel, meowReady: hud.meowReady, meowShown: hud.meowShown, meowLabel: hud.meowLabelText, livesShown: hud.livesShown, bossShown: hud.bossShown, bossHits: hud.bossHits, shown: hud.shownNow } : null,
                 meow: { cooldownMs: p?.meowCooldown.remainingMs ?? r?.meowCooldown.remainingMs ?? c?.meowCooldown.remainingMs ?? 0, count: meowLog.count, last: meowLog.last },
                 claw: { cooldownMs: p?.clawCooldown.remainingMs ?? 0, count: clawLog.count, last: clawLog.last },
                 checkpoint: { ...state.checkpoint },
@@ -534,8 +540,12 @@ export function installTestApi (game: Phaser.Game): void
                 campfiresLit: g?.checkpoints.map(c => c.lit) ?? [],
                 boulders: g?.boulders.map(b => ({ hits: b.hits, broken: b.broken })) ?? [],
                 boss: g?.boss && g.arena ? {
-                    phase: g.boss.phase, hp: g.boss.hp, x: g.boss.logic.x, y: g.boss.logic.y, target: { ...g.boss.logic.target }, dir: g.boss.logic.dir,
+                    phase: g.boss.phase, attack: g.boss.logic.attack, hp: g.boss.hp, hits: g.boss.logic.hits, hitsPerLife: OWL_BOSS.HITS,
+                    x: g.boss.logic.x, y: g.boss.logic.y, target: { ...g.boss.logic.target }, mark: g.boss.logic.mark, dir: g.boss.logic.dir,
                     harmful: g.boss.harmful, vulnerable: g.boss.logic.vulnerable, frame: Number(g.boss.sprite.frame.name), markVisible: g.boss.markVisible,
+                    arrow: g.boss.arrow ? { x: g.boss.arrow.x, y: g.boss.arrow.y, side: g.boss.arrow.side } : null,
+                    carrying: g.boss.carrying, dazed: g.boss.dazedShown,
+                    cones: g.boss.cones.map(c => ({ x: c.logic.x, y: c.logic.y, ground: c.logic.ground, shadow: c.logic.shadow, landsInMs: c.logic.landsInMs })),
                     arena: { ...g.arena }, closed: g.arenaClosed, cameraLocked: g.cameraLocked
                 } : null,
                 owlStrike: g?.owlStrike ? (() => {

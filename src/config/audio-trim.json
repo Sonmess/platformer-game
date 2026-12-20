@@ -133,6 +133,16 @@
       "preroll": 0,
       "postroll": 1024
     },
+    "assets/own/sfx/cone-crack": {
+      "samples": 2205,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/cone-fall": {
+      "samples": 9261,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/crack": {
       "samples": 3088,
       "preroll": 0,
@@ -303,6 +313,11 @@
       "preroll": 0,
       "postroll": 1024
     },
+    "assets/own/sfx/owl-ouch": {
+      "samples": 5954,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/paws": {
       "samples": 2867,
       "preroll": 0,
@@ -310,6 +325,11 @@
     },
     "assets/own/sfx/pebble": {
       "samples": 5513,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/peck": {
+      "samples": 5623,
       "preroll": 0,
       "postroll": 1024
     },
@@ -375,6 +395,11 @@
     },
     "assets/own/sfx/skitter": {
       "samples": 4124,
+      "preroll": 0,
+      "postroll": 1024
+    },
+    "assets/own/sfx/slam": {
+      "samples": 7497,
       "preroll": 0,
       "postroll": 1024
     },

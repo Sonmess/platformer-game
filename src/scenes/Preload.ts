@@ -105,6 +105,8 @@ export class Preload extends Scene
         for (const art of [BOULDER.ART, BOULDER.CAVE_ART]) this.load.spritesheet(art.key, art.url, { frameWidth: art.frameWidth, frameHeight: art.frameHeight });
         this.load.spritesheet(ASSETS.OWL.key, ASSETS.OWL.url, { frameWidth: ASSETS.OWL.frameWidth, frameHeight: ASSETS.OWL.frameHeight });
         this.load.image(ASSETS.OWL_EYES.key, ASSETS.OWL_EYES.url);
+        this.load.spritesheet(ASSETS.OWL_DAZED.key, ASSETS.OWL_DAZED.url, { frameWidth: ASSETS.OWL_DAZED.frameWidth, frameHeight: ASSETS.OWL_DAZED.frameHeight });
+        this.load.spritesheet(ASSETS.CONE.key, ASSETS.CONE.url, { frameWidth: ASSETS.CONE.frameWidth, frameHeight: ASSETS.CONE.frameHeight });
         // The boat ride (tools/river.mjs).
         const { ART } = RIVER;
         this.load.spritesheet(ART.BOAT.key, ART.BOAT.url, { frameWidth: ART.BOAT.frameWidth, frameHeight: ART.BOAT.frameHeight });
@@ -185,6 +187,7 @@ export class Preload extends Scene
         for (const [key, a] of [[ANIM.HARE_HOP, SLED_ART.ANIMALS.hare], [ANIM.DEER_RUN, SLED_ART.ANIMALS.deer]] as const) {
             this.anims.create({ key, frames: [1, 2].map(frame => ({ key: sledArtKey(a.key), frame })), frameRate: a.frameRate, repeat: -1 });
         }
+        this.anims.create({ key: ANIM.OWL_DAZED, frames: frames(ASSETS.OWL_DAZED.key, ASSETS.OWL_DAZED.frames), frameRate: ASSETS.OWL_DAZED.frameRate, repeat: -1 });
         this.anims.create({ key: ANIM.BOWL_STEAM, frames: frames(HOME.BOWL.key, HOME.BOWL.frames), frameRate: HOME.BOWL.frameRate, repeat: -1 });
         this.anims.create({ key: ANIM.STORY_FEATHER, frames: [{ key: FEATHERS.normal.key, frame: 0 }] });
         this.anims.create({ key: ANIM.BAT_FLY, frames: frames(ASSETS.BAT.fly.key, ASSETS.BAT.fly.frames), frameRate: ASSETS.BAT.fly.frameRate, repeat: -1 });

@@ -16,6 +16,9 @@ export class Hud extends Scene
     /** The owl boss's lives, top centre during the fight. */
     private bossIcons: Phaser.GameObjects.Image[] = [];
     private bossLives = 0;
+    /** Under the icon of the life it is on: a pip per claw hit that life takes, dimmed as they land (2026-12-20). */
+    private bossPips: Phaser.GameObjects.Rectangle[] = [];
+    private bossHitsShown = 0;
     /** False while the meow cooldown refills; exposed to the test API. */
     meowReady = true;
 
@@ -66,6 +69,9 @@ export class Hud extends Scene
         this.bossIcons = Array.from({ length: OWL_BOSS.HP }, (_, i) => this.add
             .image(GAME.WIDTH / 2 + (i - (OWL_BOSS.HP - 1) / 2) * (owlW + OWL_BOSS.HUD_GAP), icon.y + 2, ASSETS.OWL.key, ASSETS.OWL.frames.sit)
             .setScale(OWL_BOSS.HUD_SCALE).setVisible(false));
+        const P = OWL_BOSS.HUD_PIP;
+        this.bossHitsShown = 0;
+        this.bossPips = Array.from({ length: OWL_BOSS.HITS }, () => this.add.rectangle(0, icon.y + 2 + P.BELOW_PX, P.SIZE, P.SIZE, P.COLOR).setVisible(false));
 
         this.renderCoins();
         events.on(EV.COIN_COLLECT, this.onCoin, this);
@@ -73,6 +79,7 @@ export class Hud extends Scene
         events.on(EV.BOSS_HIT, this.onBossLives, this);
         events.on(EV.BOSS_RESET, this.onBossGone, this);
         events.on(EV.BOSS_DEFEAT, this.onBossDefeat, this);
+        events.on(EV.BOSS_BEATEN, this.onBossDefeat, this);
         events.on(EV.PLAYER_MEOW, this.onMeow, this);
         events.on(EV.LIVES_CHANGE, this.onLives, this);
         // A little scene in the level: the dialogue box takes the top of the screen, the HUD steps aside meanwhile.
@@ -87,6 +94,7 @@ export class Hud extends Scene
             events.off(EV.BOSS_HIT, this.onBossLives, this);
             events.off(EV.BOSS_RESET, this.onBossGone, this);
             events.off(EV.BOSS_DEFEAT, this.onBossDefeat, this);
+            events.off(EV.BOSS_BEATEN, this.onBossDefeat, this);
             events.off(EV.PLAYER_MEOW, this.onMeow, this);
             events.off(EV.LIVES_CHANGE, this.onLives, this);
             events.off(EV.CUTSCENE_START, this.onCutsceneStart, this);
@@ -158,19 +166,26 @@ export class Hud extends Scene
         return this.bossLives;
     }
 
-    /** The fight starts (all icons pop in) or the owl lost a life (the rightmost one pops and fades). */
-    private onBossLives ({ hp }: { hp: number }): void
+    /** Claw hits shown on the life the owl is on (dimmed pips); exposed to the test API. */
+    get bossHits (): number
     {
+        return this.bossHitsShown;
+    }
+
+    /** The fight starts (all icons pop in), a claw hit (a pip dims) or the owl lost a life (the rightmost one pops and fades). */
+    private onBossLives ({ hp, hits = 0 }: { hp: number; hits?: number }): void
+    {
+        this.renderPips(hp, hits);
         const pop = HUD.LIVES_POP;
         this.bossIcons.forEach((owl, i) => {
             const was = i < this.bossLives, now = i < hp;
             if (was === now) return;
             this.tweens.killTweensOf(owl);
             if (now) {
-                owl.setVisible(true).setAlpha(1).setScale(pop.SCALE);
-                this.tweens.add({ targets: owl, scale: 1, duration: pop.MS, ease: 'Back.easeOut' });
+                owl.setVisible(true).setAlpha(1).setScale(pop.SCALE * OWL_BOSS.HUD_SCALE);
+                this.tweens.add({ targets: owl, scale: OWL_BOSS.HUD_SCALE, duration: pop.MS, ease: 'Back.easeOut' });
             } else {
-                this.tweens.add({ targets: owl, scale: pop.SCALE, alpha: 0, duration: pop.MS, ease: 'Quad.easeOut', onComplete: () => owl.setVisible(false).setScale(1).setAlpha(1) });
+                this.tweens.add({ targets: owl, scale: pop.SCALE * OWL_BOSS.HUD_SCALE, alpha: 0, duration: pop.MS, ease: 'Quad.easeOut', onComplete: () => owl.setVisible(false).setScale(OWL_BOSS.HUD_SCALE).setAlpha(1) });
             }
         });
         this.bossLives = hp;
@@ -181,11 +196,24 @@ export class Hud extends Scene
         this.onBossLives({ hp: 0 });
     }
 
+    /** The pips under the icon of the life it is on (the rightmost shown): lit = hits still to land. */
+    private renderPips (hp: number, hits: number): void
+    {
+        const P = OWL_BOSS.HUD_PIP, owl = this.bossIcons[hp - 1];
+        this.bossHitsShown = hp > 0 ? hits : 0;
+        this.bossPips.forEach((pip, i) => {
+            pip.setVisible(hp > 0);
+            if (!owl) return;
+            pip.setX(Math.round(owl.x + (i - (this.bossPips.length - 1) / 2) * (P.SIZE + P.GAP))).setAlpha(i < this.bossPips.length - hits ? 1 : P.DIM_ALPHA);
+        });
+    }
+
     /** The cat died: the icons go (they come back with the next fight). */
     private onBossGone (): void
     {
-        this.bossIcons.forEach(owl => { this.tweens.killTweensOf(owl); owl.setVisible(false).setScale(1).setAlpha(1); });
+        this.bossIcons.forEach(owl => { this.tweens.killTweensOf(owl); owl.setVisible(false).setScale(OWL_BOSS.HUD_SCALE).setAlpha(1); });
         this.bossLives = 0;
+        this.renderPips(0, 0);
     }
 
     /** A lost head pops and fades out (the rightmost one), a gained head pops in. */

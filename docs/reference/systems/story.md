@@ -46,10 +46,11 @@
   Game puts the cat on it with `Player.slideTo()` — gravity off, sprite tilted, `cat-slide` — and lets it fly off the lip with
   `endSlide()`; the step lasts until it lands) along `PlatformLevelDef.slide` (top/lip in px of the `entrance` image
   `cave-slide`, tools/exit.mjs `SLIDE`), then the `shake` cue + `cat-shake` and two lines. Events `slide:start`, `slide:dust`;
-  test API `player.sliding`; `tests/e2e/slide.spec.ts`. The level's spawn (col 10) is where the cat lands.
+  test API `player.sliding`; `tests/e2e/slide.spec.ts` (also the dawn's slide). The level's spawn (col 10) is where the cat lands.
   Seeds for levels 3–5 (step 9; no story scene before level 5, and level 3's opening has no line: the scene before it speaks):
   openings `dusk-arrive` (level 3: a `place` step puts the cat in the cave mouth, cue
-  `emerge` fades it in, cue `glint` sparkles the Tiled `glint` points → `story:glint`) and `dawn-home` (the dawn: `sniff` cue +
+  `emerge` fades it in, cue `glint` sparkles the Tiled `glint` points → `story:glint`) and `dawn-home` (the dawn: since 2026-12-19 first a `slide` step down the
+  dewy bank `dawn-slide` (tools/exit.mjs `DAWN_SLIDE`, the same machinery as level 2's, spawn col 8.3 = where it lands), then the `sniff` cue +
   `cat-sniff`; from the boat as `jetty-home` until M15 step 3), both `['new', 'next']`; the dusk forest's Tiled `scene` `bird-woods` (col 310; `boat-bird` until M14). Named places:
   `goal`, `spawn` (`CUTSCENE.PLACE`) and Tiled `place` points by name. The blue bird in a level: Tiled point `bird` (name =
   id; bools `arrives`, `opening`) → `src/entities/PerchBird.ts` over `BirdFlight` (`src/core/birdFlight.ts`), cues
@@ -57,3 +58,10 @@
   (`Cutscene.finishing`); a skip that ends in the goal completes it too. Speaker `bird`; the cat's moods `chatter`, `happy`
   and `SpeakerDef.moodVoice` (`dialogue:voice` carries the mood). Test API `birds`, `cutsceneLog.glints`;
   `tests/e2e/levelscenes.spec.ts`.
+  The dawn's owl boss (2026-12-20): two scenes started from code, not from Tiled (`OWL_BOSS.SCENE`; the cutscene unit test
+  counts them as played in a level with an `arena`). `owl-arena` once, when the arena first closes (owl `owlArena`, cat
+  `catGoHome`; cue `owl-boss-hoot` = the owl's `hoot` pose; not replayed after a death, `Game.bossIntroDone`); `owl-defeat` at
+  0 lives: `Game.startBossFinale()` makes two `PerchBird`s in code (`boss-bird` lands on the owl's head, cue `peck` →
+  `ANIM.BIRD_PECK`, `bird:peck`, the owl ducks; its `next` = `boss-bird-cat`, which lands in front of the cat), then
+  `owlGiveUp`, cue `owl-boss-flee` (→ `boss.flee()`; a skipped scene still lets the owl flee), the cat's `catThanksBird` and
+  the bird's chirp. `tests/e2e/boss.spec.ts` plays both.

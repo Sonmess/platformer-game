@@ -61,7 +61,10 @@ const ellipse = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry)
 // burning orange eyes, a dark hooked beak, black talons. Frames: sitting; turning its head to us (a glare); the threat
 // (puffed up, wings raised, beak open: hooting / spotting the cat); flying (2); scared (ruffled, tufts flat, eyes wide);
 // stuck (talons dug into the ground after a dive, wings up, dazed); hurt (eyes squeezed shut, feathers flying); asleep
-// (level 1, M12); swooping (wings swept back, talons thrust forward, M15) and far (a dark silhouette gliding, M15) ─────
+// (level 1, M12); swooping (wings swept back, talons thrust forward, M15) and far (a dark silhouette gliding, M15);
+// the boss fight's (2026-12-20): carrying (flying, legs down gripping a pine cone, drawn apart: OWL_BOSS's `cone`, 2),
+// the slam's dive (wings flung up, talons thrust straight down) and cowering (pecked by the bird: head pulled in, eyes
+// shut). Being dazed in the ground is `stuck` with the stars circling over it (`dazed`, its own sheet). ─────
 const OWL = { body: '#5a4430', dark: '#2a1f15', light: '#9a7448', streak: '#1c140c', face: '#7a5634', eye: '#ff7a10',
     eyeHi: '#ffc040', pupil: '#0c0808', beak: '#2c2c34', beakHi: '#5a5a66', mouth: '#8a1a1a', wing: '#46341f', leg: '#b89a6a',
     claw: '#141018', clod: '#6a4a32' };
@@ -107,8 +110,9 @@ function sideOwl (kind)
 {
     if (kind === 'far') return farOwl();
     const c = canvas(OWL_SIZE, OWL_SIZE), O = OWL;
-    const fly = kind === 'fly0' || kind === 'fly1' || kind === 'swoop', threat = kind === 'spot';
-    const wingsUp = threat || kind === 'stuck' || kind === 'hurt';
+    const carry = kind === 'carry0' || kind === 'carry1';
+    const fly = kind === 'fly0' || kind === 'fly1' || kind === 'swoop' || carry, threat = kind === 'spot';
+    const wingsUp = threat || kind === 'stuck' || kind === 'hurt' || kind === 'dive';
     const puffed = threat || kind === 'scared';
     // Wings behind the body.
     if (wingsUp) {
@@ -116,11 +120,12 @@ function sideOwl (kind)
         owlWing(c, [13, 14], [6, 2], [[0, 7], [0, 17], [4, 26], [11, 25]]);
     }
     if (kind === 'swoop') owlWing(c, [14, 13], [8, 4], [[0, 6], [0, 13], [6, 18], [12, 17]]);
-    if (kind === 'fly0') owlWing(c, [14, 13], [9, 1], [[2, 0], [0, 7], [5, 13], [12, 15]]);
-    if (kind === 'fly1') owlWing(c, [14, 15], [9, 22], [[2, 29], [0, 24], [4, 19], [12, 17]]);
+    if (kind === 'fly0' || kind === 'carry0') owlWing(c, [14, 13], [9, 1], [[2, 0], [0, 7], [5, 13], [12, 15]]);
+    if (kind === 'fly1' || kind === 'carry1') owlWing(c, [14, 15], [9, 22], [[2, 29], [0, 24], [4, 19], [12, 17]]);
     // Body: an upright egg (lying forward in flight; lower when stuck), puffed up in the threat or when scared.
-    const by = fly ? 16 : kind === 'stuck' ? 21 : 20, bx = fly ? 14 : 15;
-    const rx = fly ? 10 : puffed ? 9.5 : 8, ry = fly ? 6 : puffed ? 10.5 : kind === 'stuck' ? 9 : 10;
+    const low = kind === 'stuck' || kind === 'duck';
+    const by = fly ? 16 : low ? 21 : kind === 'dive' ? 17 : 20, bx = fly ? 14 : 15;
+    const rx = fly ? 10 : puffed ? 9.5 : 8, ry = fly ? 6 : puffed ? 10.5 : low ? 9 : 10;
     fillEllipse(c, bx, by, rx, ry, (x, y) => {
         if (fly ? y > by : x > bx + 1) return (x + Math.floor(y / 2)) % 3 === 0 ? O.streak : y % 4 === 0 ? O.light : O.body;   // streaked breast
         return (x * 3 + y) % 5 === 0 ? O.light : (x + y) % 4 === 0 ? O.dark : O.body;
@@ -129,11 +134,12 @@ function sideOwl (kind)
         fillEllipse(c, 12, 20, 5.5, 8, (x, y) => y > 21 ? (x % 2 === 0 ? O.dark : O.wing) : (y + Math.abs((x % 4) - 2)) % 3 === 0 ? O.dark : O.wing);
         line(c, 9, 26, 6, 30, O.dark); line(c, 10, 27, 8, 30, O.wing);
     }
-    if (!fly) line(c, 7, 27, 4, 30, O.dark, 2); else line(c, 4, 16, 0, 18, O.dark, 2);          // tail
+    if (kind === 'dive') line(c, 12, 9, 10, 5, O.dark, 2);                                       // tail up, plunging
+    else if (!fly) line(c, 7, 27, 4, 30, O.dark, 2); else line(c, 4, 16, 0, 18, O.dark, 2);     // tail
     // Head: big and flat-topped; horn-like tufts (flattened back when scared, drooping asleep).
-    const hx = fly ? 23 : 18, hy = fly ? 12 : kind === 'sleep' ? 10 : kind === 'stuck' ? 11 : 9;
+    const hx = fly ? 23 : 18, hy = fly ? 12 : kind === 'sleep' ? 10 : kind === 'stuck' ? 11 : kind === 'duck' ? 15 : kind === 'dive' ? 13 : 9;
     fillEllipse(c, hx, hy, 6.5, 5.5, (x, y) => ((x + y) % 4 === 0 ? O.dark : O.body));
-    const flat = kind === 'scared' || kind === 'hurt', droop = kind === 'sleep';
+    const flat = kind === 'scared' || kind === 'hurt' || kind === 'duck', droop = kind === 'sleep';
     owlTuft(c, [hx - 5, hy - 3], [hx - 2, hy - 4], flat ? [hx - 11, hy - 5] : droop ? [hx - 9, hy - 6] : [hx - 9, hy - 8], O.body);
     owlTuft(c, [hx - 1, hy - 5], [hx + 2, hy - 4], flat ? [hx - 6, hy - 8] : droop ? [hx - 2, hy - 8] : [hx + 1, hy - 9], O.light);   // tips stay inside the frame
     if (kind === 'turn') {
@@ -150,7 +156,7 @@ function sideOwl (kind)
             [hx + 1, hy - 2], [hx + 2, hy - 1], [hx + 3, hy - 1], [hx + 5, hy]], O.streak);
         const ex = hx + 2, ey = hy;
         if (kind === 'sleep') dots(c, [[ex, ey + 1], [ex + 1, ey + 1], [ex + 2, ey + 1]], O.streak);                 // shut
-        else if (kind === 'hurt') dots(c, [[ex, ey], [ex + 1, ey + 1], [ex + 2, ey]], O.streak);                   // squeezed shut
+        else if (kind === 'hurt' || kind === 'duck') dots(c, [[ex, ey], [ex + 1, ey + 1], [ex + 2, ey]], O.streak);   // squeezed shut
         else if (kind === 'stuck') { dots(c, [[ex, ey + 1], [ex + 1, ey + 1]], O.eye); c.put(ex + 2, ey + 1, O.pupil); }   // dazed, looking down
         else if (kind === 'sit') { dots(c, [[ex, ey], [ex + 1, ey], [ex, ey + 1]], O.eye); dots(c, [[ex + 2, ey], [ex + 1, ey + 1], [ex + 2, ey + 1]], O.pupil); c.put(ex, ey, O.eyeHi); }
         else { dots(c, [[ex, ey], [ex + 1, ey], [ex + 2, ey], [ex, ey + 1], [ex + 2, ey + 1], [ex + 1, ey + 2]], O.eye); c.put(ex + 1, ey + 1, O.pupil); c.put(ex, ey, O.eyeHi); }   // wide
@@ -164,10 +170,12 @@ function sideOwl (kind)
     if (kind === 'hurt') for (const [x, y] of [[1, 4], [29, 1], [0, 14], [30, 12], [26, 24], [2, 28]]) { c.put(x, y, O.light); c.put(x + 1, y, O.body); }
     if (kind === 'stuck') {
         for (const [x, y] of [[8, 30], [9, 29], [22, 30], [23, 29], [7, 31], [24, 31], [11, 31], [20, 31]]) c.put(x, y, O.clod);   // clods kicked up
-        for (const [x, y] of [[8, 1], [15, 0], [27, 2]]) { c.put(x, y, '#fff0a0'); c.put(x - 1, y + 1, '#ffd24a'); c.put(x + 1, y + 1, '#ffd24a'); c.put(x, y + 2, '#fff0a0'); }   // dazed: stars
     }
+    if (kind === 'duck') for (const [x, y] of [[8, 30], [22, 30], [7, 31], [24, 31], [12, 31]]) c.put(x, y, O.clod);
     // Feet: gripping (sitting), tucked under in flight, thrust forward with the talons open in the swoop.
     if (kind === 'swoop') { line(c, 18, 20, 22, 25, O.leg, 2); owlTalons(c, 22, 26, true); line(c, 15, 21, 18, 26, O.leg, 2); owlTalons(c, 18, 27, true); }
+    else if (carry) { line(c, 13, 21, 13, 26, O.leg, 2); line(c, 17, 21, 17, 26, O.leg, 2); owlTalons(c, 12, 28, false); owlTalons(c, 16, 28, false); }
+    else if (kind === 'dive') { line(c, 13, 25, 12, 28, O.leg, 2); line(c, 17, 25, 18, 28, O.leg, 2); owlTalons(c, 11, 30, true); owlTalons(c, 18, 30, true); }
     else if (fly) { dots(c, [[15, 22], [16, 22], [18, 22], [19, 22]], O.claw); }
     else { owlTalons(c, 13, 30, false); owlTalons(c, 18, 30, false); }
     return outline(c);
@@ -188,6 +196,44 @@ function farOwl ()
     line(c, 20, 13, 19, 10, D); line(c, 23, 13, 23, 10, D);                                         // horn tufts
     line(c, 11, 18, 7, 19, D, 2);                                                                   // the tail
     c.put(24, 15, E); c.put(25, 16, E); c.put(24, 16, '#ffc040');
+    return outline(c);
+}
+
+/**
+ * Stars circling over the dazed owl's head (2026-12-20): three yellow stars on a flat ellipse, the ones behind the head
+ * dimmer; 4 frames, a third of the way round in all (the stars are alike: it loops). 28×10 a frame.
+ */
+function dazedStars ()
+{
+    const W = 28, H = 10, frames = [];
+    for (let f = 0; f < 4; f++) {
+        const c = canvas(W, H);
+        const stars = [0, 1, 2].map(i => (f / 4 + i) * Math.PI * 2 / 3).map(a => ({ x: W / 2 + Math.cos(a) * 11, y: H / 2 + Math.sin(a) * 3, front: Math.sin(a) >= 0 }));
+        for (const st of stars.sort((a, b) => a.y - b.y)) {
+            const core = st.front ? '#fff6b0' : '#c8a838', arm = st.front ? '#ffd24a' : '#8a7020';
+            c.put(st.x, st.y, core);
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) c.put(st.x + dx, st.y + dy, arm);
+        }
+        frames.push(outline(c));
+    }
+    return sheet(frames);
+}
+
+/**
+ * The pine cone the owl drops (2026-12-20; of three designs drawn — a long spruce cone, this one, a storybook cone with
+ * needles — the user picked this): a chunky round pine cone, big diamond scales, dark gaps. 10×12 frames, 2 (upright,
+ * then turned a quarter as it tumbles; the game also spins it).
+ */
+const CONE = { dark: '#3e2414', mid: '#7a4a26', light: '#b07a42', tip: '#e0b070', stem: '#4a3020' };
+function cone (turned)
+{
+    const c = canvas(10, 12), C = CONE;
+    line(c, 5, 0, 5, 1, C.stem);
+    fillEllipse(c, 4.5, 6.5, 4, 4.8, (x, y) => {
+        const u = (x + y + (turned ? 1 : 0)) % 4, v = (x - y + 20 + (turned ? 1 : 0)) % 4;
+        return u === 0 || v === 0 ? C.dark : (u === 2 && v === 2 ? C.tip : C.mid);
+    });
+    c.put(turned ? 6 : 3, 5, C.light); c.put(turned ? 3 : 6, 8, C.light);
     return outline(c);
 }
 
@@ -342,7 +388,9 @@ function png ({ data, w: W, h: H })
 const OUT = process.argv[2] ?? 'public/assets/own/dawn';
 mkdirSync(OUT, { recursive: true });
 const ART = {
-    owl: sheet(['sit', 'turn', 'spot', 'fly0', 'fly1', 'scared', 'stuck', 'hurt', 'sleep', 'swoop', 'far'].map(sideOwl)),
+    owl: sheet(['sit', 'turn', 'spot', 'fly0', 'fly1', 'scared', 'stuck', 'hurt', 'sleep', 'swoop', 'far', 'carry0', 'carry1', 'dive', 'duck'].map(sideOwl)),
+    dazed: dazedStars(),
+    cone: sheet([cone(false), cone(true)]),
     'owl-eyes': owlEyes(),
     boulder: sheet([boulder(0), boulder(1), boulder(2)]),
     'boulder-cave': sheet([boulder(0, 'cave'), boulder(1, 'cave'), boulder(2, 'cave')]),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearProgress, easierOf, languageFor, loadSettings, saveSettings, stepDifficulty, stepLanguage, stepTouchMode, stepVolume, touchControlsOn, volumeFactor } from '../../src/core/settings';
+import { clearProgress, easierOf, languageFor, onDifficulty, loadSettings, saveSettings, stepDifficulty, stepLanguage, stepTouchMode, stepVolume, touchControlsOn, volumeFactor } from '../../src/core/settings';
 import { TEXTS } from '../../src/config/texts';
 import type { KeyValueStore } from '../../src/core/progress';
 
@@ -98,5 +98,19 @@ describe('settings', () => {
         clearProgress(noRemove, ['level']);
         expect(store.data.level).toBe('');
         expect(() => clearProgress(null, ['level'])).not.toThrow();
+    });
+});
+
+describe('map objects by difficulty (2026-12-20)', () => {
+    it('an object with no difficulty listed is there on every one; with a list, only on those', () => {
+        for (const d of ['easy', 'normal', 'hard'] as const) {
+            expect(onDifficulty(undefined, d)).toBe(true);
+            expect(onDifficulty('', d)).toBe(true);
+            expect(onDifficulty(true, d)).toBe(true);                            // not a list: ignored
+        }
+        expect(onDifficulty('easy,normal', 'easy')).toBe(true);
+        expect(onDifficulty('easy, normal', 'normal')).toBe(true);
+        expect(onDifficulty('easy,normal', 'hard')).toBe(false);
+        expect(onDifficulty('hard', 'easy')).toBe(false);
     });
 });

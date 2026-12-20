@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { ASSETS, BIRD_PROP, CHASE, CUTSCENE, CUTSCENES, HILL, LEVEL, LEVELS, ANIM, SPEAKERS, levelDef, levelOf, WEB } from '../../src/config/constants';
+import { ASSETS, BIRD_PROP, CHASE, CUTSCENE, CUTSCENES, HILL, LEVEL, LEVELS, ANIM, OWL_BOSS, SPEAKERS, levelDef, levelOf, WEB } from '../../src/config/constants';
 import { LEVEL_MAPS } from '../../src/levels';
 import { TEXTS } from '../../src/config/texts';
 import { Cutscene, endOf, moveEnd, openingPlays, resolvePlaces, type CutStep } from '../../src/core/cutscene';
@@ -279,7 +279,30 @@ describe('the scripts in constants', () => {
         const chaseOpenings = LEVELS.flatMap(l => l.kind === 'chase' && l.opening ? [l.opening.script] : []);
         // Started from code: the thanks once the claw tears the web, in a level whose map has one (M14 step 10).
         const webScenes = LEVELS.some(l => l.kind === 'platform' && objectsOf(l.map).some(o => o.type === LEVEL.WEB_TYPE)) ? [WEB.FREE_SCENE as string] : [];
-        for (const id of Object.keys(CUTSCENES)) expect(uses.some(u => u.script === id) || chaseOpenings.includes(id) || webScenes.includes(id), id).toBe(true);
+        // … and the owl boss's two (2026-12-20): before the fight and the finale with the bird, in a level with an arena.
+        const bossScenes = LEVELS.some(l => l.kind === 'platform' && objectsOf(l.map).some(o => o.type === LEVEL.ARENA_TYPE)) ? Object.values(OWL_BOSS.SCENE) as string[] : [];
+        for (const id of Object.keys(CUTSCENES)) expect(uses.some(u => u.script === id) || chaseOpenings.includes(id) || webScenes.includes(id) || bossScenes.includes(id), id).toBe(true);
+    });
+
+    it('the owl boss\'s scenes: their lines in both languages, their birds the two the finale makes, their cues known', () => {
+        const birds = [OWL_BOSS.CUE.BIRD, OWL_BOSS.CUE.BIRD_CAT] as string[];
+        const own = [OWL_BOSS.CUE.HOOT, OWL_BOSS.CUE.FLEE] as string[];
+        for (const id of Object.values(OWL_BOSS.SCENE)) {
+            for (const st of CUTSCENES[id]) {
+                if (st.do === 'say') for (const lang of ['sk', 'en'] as const) expect(TEXTS[lang].dialogue[st.text], `${lang} ${st.text}`).toBeTruthy();
+                if (st.do !== 'cue') continue;
+                const [who, what] = st.cue.split(':');
+                if (what === undefined) expect(own, st.cue).toContain(st.cue);
+                else {
+                    expect(birds, st.cue).toContain(who);
+                    expect(Object.values(BIRD_PROP.CUE) as string[], st.cue).toContain(what);
+                }
+            }
+        }
+        // The finale: the bird lands on the owl's head before it pecks, and the owl gives up before it flees.
+        const cues = CUTSCENES[OWL_BOSS.SCENE.FINALE].flatMap(st => st.do === 'cue' ? [st.cue] : st.do === 'say' ? [st.text] : []);
+        expect(cues.indexOf(`${OWL_BOSS.CUE.BIRD}:in`)).toBeLessThan(cues.indexOf(`${OWL_BOSS.CUE.BIRD}:peck`));
+        expect(cues.indexOf('owlGiveUp')).toBeLessThan(cues.indexOf(OWL_BOSS.CUE.FLEE));
     });
 
     it('every named place a script goes to is in each level it plays in (the goal, the spawn, Tiled place points)', () => {
@@ -331,12 +354,14 @@ describe('the scripts in constants', () => {
         expect(end.at(-1)).toEqual({ do: 'walk', x: 'goal' });      // into the tunnel: the level is over
     });
 
-    it('the dawn opens with the sniff and the line, down from the hill with no boat any more (step 9, M15)', () => {
+    it('the dawn opens with the slide down the dewy bank (2026-12-19), the sniff and the line, down from the hill with no boat any more (step 9, M15)', () => {
         const l5 = levelDef(levelOf('dawn'));
         expect(l5.kind === 'platform' && l5.opening).toEqual({ script: 'dawn-home', on: ['new', 'next'] });
-        expect(l5.kind === 'platform' && l5.entrance).toMatchObject({ key: 'entrance-hilltop' });
+        expect(l5.kind === 'platform' && l5.entrance).toMatchObject({ key: 'entrance-dawn-slide' });
+        expect(l5.kind === 'platform' && l5.slide).toBeTruthy();
         expect(l5.kind === 'platform' && l5.entrance!.at).toBeUndefined();          // on the floor, not over water
         const steps = CUTSCENES['dawn-home'];
+        expect(steps[0]).toMatchObject({ do: 'slide' });                         // down the bank first, as in level 2
         expect(steps).not.toContainEqual(expect.objectContaining({ do: 'place' }));
         expect(steps).not.toContainEqual(expect.objectContaining({ do: 'jump' }));
         expect(steps).toContainEqual({ do: 'cue', cue: 'sniff' });

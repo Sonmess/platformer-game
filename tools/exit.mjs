@@ -342,7 +342,7 @@ function bearBranches ()
     return c;
 }
 
-const PROPS = { 'owl-tree': owlTree, 'cave-slide': caveSlide, 'bear-bones': bearBones, 'bear-claws': bearClaws, 'bear-fur': bearFur, 'bear-branches': bearBranches };
+const PROPS = { 'owl-tree': owlTree, 'cave-slide': caveSlide, 'dawn-slide': dawnSlide, 'bear-bones': bearBones, 'bear-claws': bearClaws, 'bear-fur': bearFur, 'bear-branches': bearBranches };
 
 // ── Variants ─────────────────────────────────────────────────────────────────────────────────
 const VARIANTS = {
@@ -683,43 +683,71 @@ VARIANTS.jetty = () => {
     return c;
 };
 
-// The dawn's start since M15 (96×96, standing on the floor at the level's left edge, behind the cat): the foot of the hill
-// the cat has just climbed in level 7, coming down from the top-left: dewy grass over warm earth in layers of stone (the
-// dawn's colours, tools/tiles.mjs), a trodden path down its face to the floor, tufts and daisies, a few loose pebbles.
-VARIANTS.hilltop = () => {
-    const w = 96, h = 96;
+// ── The dawn's way in (2026-12-19; the foot of the hill `hilltop` since M15 until then): the last bank of the hill the cat
+// came down in levels 7 and 8, its grass wet with dew; the cat slides down it on its belly like down level 2's rock and
+// drops off the lip of turf onto the floor ─────────────────────────────────────────────────────────────────────────────
+// 160×112, anchored with its bottom-left corner on the floor at the level's left edge, behind the cat.
+// The bank's top runs straight from TOP to LIP (the cat's feet slide along it: keep the dawn's `slide` in constants.ts in sync).
+const DAWN_SLIDE = { W: 160, H: 112, TOP: { x: 10, y: 22 }, LIP: { x: 122, y: 90 } };
+function dawnSlide ()
+{
+    const { W: w, H: h, TOP, LIP } = DAWN_SLIDE;
     const c = canvas(w, h);
+    // The dawn's colours (tools/tiles.mjs): dewy grass over warm earth in thin layers of stone.
     const C = { soil: '#5a3e38', soilD: '#40292a', soilL: '#74524a', stone: '#a8988c', stoneL: '#d8c8b8', stoneD: '#7a6a60',
-        g1: '#c8f080', g2: '#88cc58', g3: '#4c9a44', g4: '#2e6a3a', path: '#8a6a58', pathL: '#a8846c', daisy: '#ffffff', peach: '#ffc8a0' };
-    const foot = 66;                                                    // where the slope meets the floor
-    const top = x => x >= foot ? h : Math.round(6 + (h - 6) * Math.pow(x / foot, 1.35));   // the surface, steep at the foot
-    for (let x = 0; x < foot; x++) for (let y = top(x); y < h; y++) {
-        const d = y - top(x);
-        // Layers of stone across the face, lumpy, with earth between.
-        // Thin, wavy, broken layers of stone (not stripes); mostly the darker stone, a lit edge here and there.
+        g1: '#c8f080', g2: '#88cc58', g3: '#4c9a44', g4: '#2e6a3a', slick: '#a8e07c', dew: '#e8fbff', dewB: '#9ad8f0',
+        root: '#3a2622', daisy: '#ffffff', peach: '#ffc8a0' };
+    const k = (LIP.y - TOP.y) / (LIP.x - TOP.x);
+    const lipR = 5;                                                                 // the turf's lip is rounded
+    const bankX = y => LIP.x + 2 - Math.round((y - LIP.y) * 0.12 + Math.sin(y / 4) * 1.2);     // the earth under the lip, cut back a little
+    // The surface: the hill's shoulder off the top-left, then the straight bank down to the lip.
+    const top = x => x < TOP.x ? TOP.y - Math.round((TOP.x - x) * 0.35) : x <= LIP.x ? TOP.y + (x - TOP.x) * k : LIP.y + lipR - Math.sqrt(Math.max(0, lipR * lipR - (x - LIP.x) ** 2));
+    const inHill = (x, y) => {
+        if (x <= LIP.x + lipR && y >= top(x) && y <= LIP.y + lipR) return x <= LIP.x || Math.hypot(x - LIP.x, y - (LIP.y + lipR)) <= lipR + 0.5 || y >= LIP.y + lipR;
+        return y > LIP.y + lipR && x <= bankX(y);
+    };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (!inHill(x, y)) continue;
+        const surf = Math.floor(top(Math.min(x, LIP.x + lipR)));
+        const d = y - surf;
         const wave = Math.round(Math.sin(x / 7) * 2 + hash(Math.floor(x / 5), 7) * 2);
         const band = (y + wave) % 14 < 3 && hash(Math.floor(x / 4), Math.floor((y + wave) / 14), 8) < 0.7;
         const n = hash(Math.floor(x / 2), Math.floor(y / 2), 31);
         let col = band ? (n < 0.55 ? C.stoneD : n > 0.92 ? C.stoneL : C.stone) : (n < 0.3 ? C.soilD : n > 0.8 ? C.soilL : C.soil);
-        if (d === 0) col = C.g1; else if (d === 1) col = C.g2; else if (d === 2) col = hash(x, 5) < 0.6 ? C.g3 : col; else if (d === 3 && hash(x, 6) < 0.3) col = C.g4;
+        const onBank = x >= TOP.x && x <= LIP.x;
+        if (d === 0) col = onBank ? C.slick : C.g1;                                 // the slide's track: the grass pressed flat and shining
+        else if (d === 1) col = onBank && hash(x, 4) < 0.5 ? C.g1 : C.g2;
+        else if (d === 2) col = C.g2;
+        else if (d === 3) col = hash(x, 5) < 0.75 ? C.g3 : C.g2;
+        else if (d === 4) col = hash(x, 6) < 0.6 ? C.g4 : C.g3;
+        else if (d === 5 && hash(x, 9) < 0.35) col = C.g4;
+        if (!inHill(x + 1, y) && y > LIP.y + 2 && x > LIP.x - 4) col = C.soilD;    // the bank's face in shadow
         c.put(x, y, col);
     }
-    // The trodden path down the face: a strip of bare earth just under the grass, wider toward the floor.
-    for (let x = 4; x < foot; x++) {
-        const t = top(x), wide = 1 + Math.floor(x / 22);
-        for (let k = 0; k < wide; k++) if (hash(x, k, 51) < 0.85) c.put(x, t + 1 + k, k === 0 ? C.pathL : C.path);
+    // Roots hanging from under the lip, the turf curling over it.
+    for (const [rx, len] of [[LIP.x - 1, 7], [LIP.x + 2, 4], [LIP.x - 4, 5]]) {
+        for (let i = 0; i < len; i++) c.put(rx + Math.round(Math.sin(i / 2) * 0.7), LIP.y + lipR + 1 + i, C.root);
     }
-    // Grass tufts on the rim and daisies; pebbles rolled down onto the floor.
-    for (let x = 2; x < foot - 2; x += 5) {
-        const t = top(x), tall = 2 + Math.floor(hash(x, 61) * 3);
-        for (let k = 1; k <= tall; k++) { c.put(x, t - k, k === tall ? C.g1 : C.g2); if (k < tall - 1) c.put(x + 1, t - k + 1, C.g3); }
+    // Dew drops on the grass: bright dots along the surface, more on the shoulder (where nothing slid).
+    for (let x = 2; x < LIP.x + lipR; x++) {
+        const t = Math.floor(top(x));
+        if (hash(x, 71) < (x < TOP.x + 8 ? 0.35 : 0.14)) c.put(x, t + (hash(x, 72) < 0.5 ? 1 : 2), hash(x, 73) < 0.6 ? C.dew : C.dewB);
+    }
+    // Tufts and flowers on the shoulder and along the bank's edges (not on the track itself), a tuft at the lip.
+    for (let x = 1; x < LIP.x; x += 4) {
+        if (x > TOP.x + 6 && hash(x, 60) < 0.55) continue;
+        const t = Math.floor(top(x)), tall = 2 + Math.floor(hash(x, 61) * 3);
+        for (let k2 = 1; k2 <= tall; k2++) { c.put(x, t - k2, k2 === tall ? C.g1 : C.g2); if (k2 < tall - 1) c.put(x + 1, t - k2 + 1, C.g3); }
         if (hash(x, 62) < 0.35) { c.put(x + 2, t - 2, hash(x, 63) < 0.5 ? C.daisy : C.peach); c.put(x + 2, t - 1, C.g3); }
     }
-    for (const [px, size] of [[foot + 3, 2], [foot + 9, 1], [foot + 14, 2], [foot + 22, 1]]) {
+    for (let k2 = 1; k2 <= 3; k2++) { c.put(LIP.x + 3, LIP.y + 1 - k2, k2 === 3 ? C.g1 : C.g2); c.put(LIP.x + 5, LIP.y + 2 - k2, C.g2); }
+    // Grass at the bank's foot, clods knocked off the lip, a few pebbles on the floor.
+    for (let x = 0; x < bankX(h - 1) + 4; x++) if (hash(x, 81) < 0.5) c.put(x, h - 1 - (hash(x, 82) < 0.4 ? 1 : 0), C.g2);
+    for (const [px, size] of [[LIP.x + 10, 2], [LIP.x + 16, 1], [LIP.x + 24, 2], [LIP.x + 31, 1]]) {
         for (let y = h - size; y < h; y++) for (let x = px; x < px + size + 1; x++) c.put(x, y, y === h - size ? C.stoneL : C.stoneD);
     }
     return c;
-};
+}
 
 // ── PNG ──────────────────────────────────────────────────────────────────────────────────────
 function png ({ data, w: W = 96, h: H = 208 })
@@ -742,7 +770,7 @@ function png ({ data, w: W = 96, h: H = 208 })
 const OUT = process.argv[2] ?? 'public/assets/own/exit';
 mkdirSync(OUT, { recursive: true });
 // Level 2 used 'arch' (chosen 2026-11-20) until M13 put the bear's run after it ('tunnel'); name others to render them too: node tools/exit.mjs <outDir> fullMoon crack
-const names = process.argv.slice(3).length ? process.argv.slice(3) : ['arch', 'tunnel', 'caveMouth', 'lake', 'woods', 'jetty', 'hilltop', 'hole', 'owl-tree', 'cave-slide', 'bear-bones', 'bear-claws', 'bear-fur', 'bear-branches'];
+const names = process.argv.slice(3).length ? process.argv.slice(3) : ['arch', 'tunnel', 'caveMouth', 'lake', 'woods', 'jetty', 'hole', 'owl-tree', 'cave-slide', 'dawn-slide', 'bear-bones', 'bear-claws', 'bear-fur', 'bear-branches'];
 for (const [name, draw] of Object.entries(VARIANTS).filter(([n]) => names.includes(n))) {
     const c = draw();
     writeFileSync(`${OUT}/exit-${name}.png`, png(c));

@@ -80,7 +80,12 @@ const sk = {
         // The sled ride (M16 step 10): looking down from the summit, the old sled, out of the leaves at the foot.
         sledFar: 'Až tam dole… To mi potrvá do večera.',
         sledFound: 'Staré sánky! Tie ma zvezú až dolu.',
-        sledLeaves: 'Brr! Lístie mám až v ušiach.'
+        sledLeaves: 'Brr! Lístie mám až v ušiach.',
+        // The owl boss (2026-12-20): before the fight in the arena, and the finale with the blue bird.
+        owlArena: 'Húú! V lese si mi ušla, na kopci tiež. Ale tu ťa už mám!',
+        catGoHome: 'Nechaj ma! Chcem ísť domov!',
+        owlGiveUp: 'Au, au! Dobre, dobre… Už vám dám pokoj!',
+        catThanksBird: 'Ďakujem, vtáčik! Bez teba by som to nezvládla.'
     } as Record<string, string>,
     story: {
         intro: [
@@ -103,8 +108,8 @@ const sk = {
             'Nad ňou sa týčil vysoký kopec. Obloha za ním začínala blednúť.'
         ] as readonly string[],
         epilogue: [
-            'Doma bola teplá miska a svetlo v okne.',
-            'A na parapete sedel modrý vtáčik — tentoraz ako kamarát.'
+            'Po dlhej ceste bola mačka konečne doma pri svojej miske.',
+            'Na parapet priletel modrý vtáčik, mačkin nový kamarát.'
         ] as readonly string[]
     },
     // The browser tab (set when the language changes; index.html holds the English one for search engines and link cards).
@@ -370,7 +375,11 @@ const en: Texts = {
         hillSign: 'The sign says: "This way home."',
         sledFar: 'All the way down there… That will take me till evening.',
         sledFound: 'An old sled! That will take me all the way down.',
-        sledLeaves: 'Brr! Leaves right up to my ears.'
+        sledLeaves: 'Brr! Leaves right up to my ears.',
+        owlArena: 'Hoo! You got away in the woods and on the hill. Not this time!',
+        catGoHome: 'Leave me alone! I want to go home!',
+        owlGiveUp: "Ow, ow! All right, all right… I'll leave you alone!",
+        catThanksBird: "Thank you, little bird! I couldn't have done it without you."
     },
     story: {
         intro: [
@@ -393,8 +402,8 @@ const en: Texts = {
             'Above it rose a tall hill. The sky behind it was beginning to pale.'
         ],
         epilogue: [
-            'At home there was a warm bowl and a light in the window.',
-            'And on the windowsill sat the little blue bird — a friend this time.'
+            'After its long journey, the cat was home at last, by its bowl.',
+            'The little blue bird landed on the windowsill, the cat\'s new friend.'
         ]
     },
     pageTitle: 'Lost Cat — a pixel art platformer for browser and mobile',

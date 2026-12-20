@@ -224,6 +224,32 @@ const SFX = {
         note({ wave: 'noise', from: 1500, to: 450, at: 0.3, dur: 0.34, vol: 0.26, attack: 0.01, decay: 1.4 }),
         ...[0.08, 0.2, 0.32].map(at => note({ wave: 'noise', from: 900, to: 700, at, dur: 0.05, vol: 0.12, attack: 0.01, decay: 2 }))
     ],
+    // The owl boss (2026-12-20). Its slam: talons driven into the ground — a deep thump, a crunch of earth, clods pattering.
+    slam: [
+        note({ wave: 'triangle', from: 120, to: 45, dur: 0.3, vol: 0.6, attack: 0.002, decay: 1.4 }),
+        note({ wave: 'noise', from: 1800, to: 300, dur: 0.22, vol: 0.45, attack: 0.002, decay: 1.6 }),
+        ...[0.12, 0.2, 0.31].map((at, i) => note({ wave: 'noise', from: 2600 - i * 300, to: 1500, at, dur: 0.03, vol: 0.16 - i * 0.03, decay: 3 }))
+    ],
+    // A pine cone let go: a thin whistle falling as it drops.
+    'cone-fall': [
+        note({ wave: 'triangle', from: 1500, to: 700, dur: 0.42, vol: 0.18, attack: 0.03, decay: 0.5, vibrato: [30, 0.02] }),
+        note({ wave: 'noise', from: 3000, to: 1800, dur: 0.4, vol: 0.05, attack: 0.1, decay: 1 })
+    ],
+    // … and it hits the ground: a hollow wooden knock and the dry crack of scales breaking off.
+    'cone-crack': [
+        note({ wave: 'triangle', from: 520, to: 260, dur: 0.07, vol: 0.5, attack: 0.001, decay: 2.2 }),
+        note({ wave: 'noise', from: 5200, to: 2600, at: 0.01, dur: 0.05, vol: 0.35, decay: 3 }),
+        note({ wave: 'noise', from: 4200, to: 2400, at: 0.07, dur: 0.03, vol: 0.18, decay: 3 })
+    ],
+    // Clawed: a sharp, indignant "hú!" — a squawk jumping up and breaking, feathers rustling.
+    'owl-ouch': [
+        note({ from: 520, to: 880, dur: 0.07, vol: 0.3, duty: 0.25, attack: 0.004, decay: 0 }),
+        note({ from: 880, to: 420, at: 0.07, dur: 0.2, vol: 0.28, duty: 0.25, decay: 1.4, vibrato: [26, 0.04] }),
+        note({ wave: 'triangle', from: 300, to: 220, dur: 0.25, vol: 0.3, attack: 0.004, decay: 1.3 }),
+        note({ wave: 'noise', from: 2400, to: 1200, at: 0.04, dur: 0.18, vol: 0.12, attack: 0.02, decay: 1.6 })
+    ],
+    // The blue bird pecks the owl's head: three quick little knocks, like a woodpecker.
+    peck: [0, 0.11, 0.22].map(at => note({ wave: 'triangle', from: 1400, to: 900, at, dur: 0.035, vol: 0.4, attack: 0.001, decay: 2.5 })),
     // A gust is coming on the ridge (M15 step 7): the breeze rising through the grass, a thin whistle over it.
     breeze: [
         note({ wave: 'noise', from: 300, to: 900, dur: 1.0, vol: 0.2, attack: 0.8, decay: 0.6 }),

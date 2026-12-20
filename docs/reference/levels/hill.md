@@ -48,7 +48,7 @@
   lantern only while the opening plays, otherwise (`?play`, a skip) `leave(…, true)` = gone at once; phases `leaving`
   (`FIREFLY.LEAVE`, fades) and `gone` (no light, no flash, `snapTo` ignored); test API `firefly.fade`. The dawn starts on
   the ground (cols 0–8 of level5.json solid, no `boat` place): entrance `exit-hilltop.png` (tools/exit.mjs `hilltop`, on
-  the floor, no `at`), opening `dawn-home` (sniff + `smellHome`, no boat; `jetty-home` is gone). Tests in
+  the floor, no `at`; replaced by `dawn-slide.png` on 2026-12-19), opening `dawn-home` (sniff + `smellHome`, no boat; since 2026-12-19 a slide down the dewy bank first, see dawn.md; `jetty-home` is gone). Tests in
   `levelscenes.spec`, `levels.spec`, `cutscene.test`, `firefly.test`.
   The owl's attack (step 4): Tiled rectangles `owl-sky` (`LEVEL.OWL_SKY_TYPE`; on the map: see above) → `src/entities/OwlStrike.ts` (greybox; not in `enemies`, no claw) over `OwlStrike` in
   `src/core/owlStrike.ts` (pure: away → circling → warning → locked → swooping → leaving → resting; `aimPoint()` leads the

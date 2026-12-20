@@ -30,7 +30,9 @@ Pomôcky:
 - `http://localhost:8080/?play=forest&at=C` — level začne pri checkpointe, ktorým začína úsek C (rovnako `?play=river&at=B`,
   `?play=bear&at=D`). Názvy levelov: forest, cave, bear, dusk, night, river, hill, sled, dawn.
 - **G** v hre (alebo `&grid` v adrese) — prekrytie: kde je mačka („L1-C · st. 152 · r. 14“), pravítko stĺpcov, hranice
-  úsekov a dlaždica pod myšou. Na rieke a v úteku ukazuje vzdialenosť `z`.
+  úsekov a dlaždica pod myšou. Na rieke a v úteku ukazuje vzdialenosť `z`. Vpravo dole čas levelu („čas 3:41.2“, ako na
+  obrazovke výsledkov: bez scén a pauzy, v cieli sa zastaví); po leveli (výsledky, koniec hry, záverečná obrazovka) ostane
+  vľavo hore jeho konečný čas („L9 · čas 3:41.2“) — svitanie nemá obrazovku výsledkov.
 - `node tools/level-maps.mjs` (pri bežiacom `npm run dev`) — prehľadové mapy všetkých levelov do `tools/out/maps/`
   (`L1-forest.png` …): každý úsek ako jeden pás so stĺpcami, riadkami a vyznačenými nepriateľmi, pierkami, plošinami a scénami.
   `node tools/level-maps.mjs hill` nakreslí len jeden level.

@@ -1,5 +1,7 @@
 import Phaser, { Scene } from 'phaser';
 import { DEV_TOOLS, GAME, TILE } from '../config/constants';
+import { formatTime } from '../core/format';
+import { state } from '../core/state';
 import { sectionIndex, sectionLabel, sectionLetter, tileAt } from '../core/sections';
 import { surfaceAt } from '../core/slope';
 import type { Game } from './Game';
@@ -18,9 +20,14 @@ export interface DevOverlayState
     cursor: { col: number; row: number } | null;
     /** The sled ride's surface line (M16 step 2): how many points of it are drawn now (null: not a level with slopes). */
     surfacePoints: number | null;
+    /**
+     * The level's time as shown (2026-12-20): game time in the level, as on the results screen (cutscenes and the pause do
+     * not count, it stops at the goal); after the level (results, game over, the Ending) its final time, e.g. "L9 · čas 3:41.2".
+     */
+    time: string | null;
 }
 
-export const devOverlay: DevOverlayState = { shown: false, label: null, section: null, col: null, row: null, along: null, cursor: null, surfacePoints: null };
+export const devOverlay: DevOverlayState = { shown: false, label: null, section: null, col: null, row: null, along: null, cursor: null, surfacePoints: null, time: null };
 
 const D = DEV_TOOLS;
 const LEVEL_SCENES = ['Game', 'River', 'Chase'] as const;
@@ -29,7 +36,8 @@ const LEVEL_SCENES = ['Game', 'River', 'Chase'] as const;
  * Dev only (never in the production build; launched by Preload): G toggles an overlay for tuning the levels — where the
  * cat is as "L1-C · st. 152 · r. 12" (level, section, tile column and the row of its feet), a column ruler along the
  * bottom with a number every five columns, a faint tile grid, the section borders (the checkpoints) with their letters,
- * and the tile under the mouse. On the river and in the tunnel only the label (the distance along instead of a column).
+ * and the tile under the mouse; the level's time in the bottom-right corner (after the level, over the next screen: its
+ * final time). On the river and in the tunnel only the label (the distance along instead of a column) and the time.
  * `?grid` shows it from the start. Over every other scene (last in the scene list).
  */
 export class DevOverlay extends Scene
@@ -37,6 +45,7 @@ export class DevOverlay extends Scene
     private gfx!: Phaser.GameObjects.Graphics;
     private label!: Phaser.GameObjects.Text;
     private cursorText!: Phaser.GameObjects.Text;
+    private timeText!: Phaser.GameObjects.Text;
     private numbers: Phaser.GameObjects.Text[] = [];
     private letters: Phaser.GameObjects.Text[] = [];
     private pointerInside = false;
@@ -53,6 +62,7 @@ export class DevOverlay extends Scene
         this.gfx = this.add.graphics();
         this.label = this.add.text(0, 0, '', style(D.LABEL_FONT_SIZE)).setOrigin(0, 1);
         this.cursorText = this.add.text(0, 0, '', style(D.LABEL_FONT_SIZE)).setOrigin(0, 1);
+        this.timeText = this.add.text(0, 0, '', style(D.LABEL_FONT_SIZE)).setOrigin(1, 1);
         const pool = (n: number) => Array.from({ length: n }, () => this.add.text(0, 0, '', style(D.FONT_SIZE)).setOrigin(0.5, 1).setVisible(false));
         this.numbers = pool(Math.ceil(GAME.WIDTH / TILE / D.RULER.NUMBER_EVERY) + 2);
         this.letters = pool(4).map(t => t.setFontSize(D.LABEL_FONT_SIZE).setColor(D.BORDER.LETTER_COLOR).setOrigin(0, 0));
@@ -67,9 +77,18 @@ export class DevOverlay extends Scene
         for (const t of [...this.numbers, ...this.letters]) t.setVisible(false);
         this.label.setVisible(false);
         this.cursorText.setVisible(false);
-        Object.assign(devOverlay, { label: null, section: null, col: null, row: null, along: null, cursor: null, surfacePoints: null });
+        this.timeText.setVisible(false);
+        Object.assign(devOverlay, { label: null, section: null, col: null, row: null, along: null, cursor: null, surfacePoints: null, time: null });
         const key = LEVEL_SCENES.find(k => { const s = this.scene.get(k); return s.sys.isActive() || s.sys.isPaused(); });
-        if (!key) return;
+        if (!key) {
+            // Past a level (its results, game over, the last level's Ending): the time it took stays readable, in the
+            // top-left corner (those screens keep their hints at the bottom).
+            if (state.timeMs <= 0) return;
+            devOverlay.time = `L${state.level} · ${D.TEXT.TIME} ${formatTime(state.timeMs)}`;
+            if (devOverlay.shown) this.showTime(0, 'topLeft');
+            return;
+        }
+        devOverlay.time = `${D.TEXT.TIME} ${formatTime(state.timeMs)}`;
         if (key === 'Game') this.platform(this.scene.get(key) as Game);
         else this.along(this.scene.get(key) as River | Chase, key);
     }
@@ -141,6 +160,7 @@ export class DevOverlay extends Scene
             this.cursorText.setPosition(tx, Math.max(sy(cy * TILE), this.cursorText.height));
         }
         this.showLabel(top);
+        this.showTime(top);
     }
 
     /** The river or the bear's run: the section and the distance along (no columns there). */
@@ -150,7 +170,17 @@ export class DevOverlay extends Scene
         const section = sectionIndex(s.sectionStarts, z);
         Object.assign(devOverlay, { section: sectionLetter(section), along: z,
             label: `${sectionLabel(s.level, section)} · ${D.TEXT.ALONG} ${z} / ${Math.round(s.route.length)}` });
-        if (devOverlay.shown) this.showLabel(GAME.HEIGHT);
+        if (devOverlay.shown) { this.showLabel(GAME.HEIGHT); this.showTime(GAME.HEIGHT); }
+    }
+
+    /** The level's time on a dark plate: in the bottom-right corner, its bottom at `bottom`, or in the top-left corner. */
+    private showTime (bottom: number, corner: 'bottomRight' | 'topLeft' = 'bottomRight'): void
+    {
+        const L = D.LABEL, t = this.timeText.setText(devOverlay.time ?? '').setVisible(true);
+        const w = t.width + 2 * L.PAD_X, h = t.height + 2 * L.PAD_Y;
+        const left = corner === 'topLeft' ? D.MARGIN : GAME.WIDTH - D.MARGIN - w, top = corner === 'topLeft' ? D.MARGIN : bottom - h;
+        t.setPosition(left + w - L.PAD_X, top + h - L.PAD_Y);
+        this.gfx.fillStyle(L.BACK, L.BACK_ALPHA).fillRect(left, top, w, h);
     }
 
     /** The label in the bottom-left corner, on a dark plate, its bottom at `bottom`. */

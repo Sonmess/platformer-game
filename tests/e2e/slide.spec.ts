@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { ANIM, AUDIO, LEVELS, PLAYER, PROGRESS, RESULTS } from '../../src/config/constants';
+import { ANIM, AUDIO, LEVELS, PLAYER, PROGRESS, RESULTS, levelOf } from '../../src/config/constants';
 import { landmarks } from './landmarks';
 
 // Level 2's opening (M12 step 7): the tunnel from level 1's hole opens high in the cave's left wall, and the cat slides
@@ -115,4 +115,77 @@ test('on the way from level 1 (Enter on the results) it slides; a replay of leve
     expect(s.cutscene).toBeNull();
     expect(s.cutsceneLog.started).toEqual([SCRIPT]);                             // only the one on the way in (the log is game-wide)
     expect(Math.abs(s.player!.x - s.checkpoint.x)).toBeLessThanOrEqual(1);
+});
+
+// The dawn (2026-12-19): the cat slides down the last bank of the hill (levels 7 and 8), wet with dew, the same way, lands
+// on the level's spawn, then sniffs the air and smells home (levelscenes.spec.ts). A new game at the dawn and the way from
+// the sled ride play it; ?play=dawn starts at the foot of the bank.
+const DAWN = levelOf('dawn');
+const DAWN_DEF = LEVELS[DAWN - 1];
+const DAWN_SLIDE = DAWN_DEF.kind === 'platform' ? DAWN_DEF.slide! : { top: { x: 0, y: 0 }, lip: { x: 0, y: 0 } };
+
+/** The dawn unlocked (in today's level list), Play on the title: it starts on a new game (no story scene before it). */
+async function newGameAtDawn (page: Page)
+{
+    await page.addInitScript(([k, v, ok, ov]) => { localStorage.setItem(k, v); localStorage.setItem(ok, ov); },
+        [PROGRESS.STORAGE_KEY, String(DAWN), PROGRESS.ORDER_KEY, String(PROGRESS.INSERTED.at(-1)!.version)]);
+    await page.goto('/');
+    await page.waitForFunction(() => window.__game?.getState().scene === 'Title');
+    await wait(page, 400);
+    await press(page, 'confirm');
+    await page.waitForFunction(n => window.__game!.getState().scene === 'Game' && window.__game!.getState().levelNumber === n, DAWN);
+}
+
+test('a new game at the dawn opens with the slide down the dewy bank: off its lip onto the spawn, then the sniff', async ({ page }) => {
+    test.setTimeout(60_000);
+    await newGameAtDawn(page);
+    let s = await state(page);
+    expect(s.cutscene).toMatchObject({ id: 'dawn-home' });
+    const spawn = s.checkpoint;
+    const angle = Math.atan2(DAWN_SLIDE.lip.y - DAWN_SLIDE.top.y, DAWN_SLIDE.lip.x - DAWN_SLIDE.top.x) * 180 / Math.PI;
+    const seen = { sliding: 0, maxAngle: 0, highest: Infinity, anims: new Set<string>() };
+    let lastX = -Infinity, wentBack = false, landedX = NaN;
+    while ((s = await state(page)).cutscene) {
+        const p = s.player!;
+        seen.anims.add(p.anim);
+        if (p.sliding) {
+            seen.sliding++;
+            seen.maxAngle = Math.max(seen.maxAngle, p.spriteAngle);
+            seen.highest = Math.min(seen.highest, p.y);
+            if (p.x < lastX) wentBack = true;
+            lastX = p.x;
+        }
+        if (Number.isNaN(landedX) && !p.sliding && p.onGround && seen.sliding) landedX = p.x;
+        expect(s.points).toBe(0);
+        expect(s.deaths).toBe(0);
+        await wait(page, 40);
+    }
+    expect(seen.sliding).toBeGreaterThan(5);
+    expect(seen.maxAngle).toBeCloseTo(angle, 0);
+    expect(seen.highest).toBeLessThan(spawn.y - 4 * 16);                          // from high up the bank
+    expect(wentBack).toBe(false);
+    expect([...seen.anims]).toEqual(expect.arrayContaining([ANIM.CAT_SLIDE, ANIM.CAT_SNIFF]));
+    expect(Math.abs(landedX - spawn.x)).toBeLessThan(16);                         // it lands at the level's start
+    expect(s.sfx).toEqual(expect.arrayContaining([AUDIO.SFX.SLIDE.key, AUDIO.SFX.LAND.key, AUDIO.SFX.SNIFF.key]));
+    expect(s.player).toMatchObject({ sliding: false, spriteAngle: 0, onGround: true });
+});
+
+test('Esc mid-slide at the dawn: the cat stands at the foot of the bank, straight; ?play=dawn starts there with no slide', async ({ page }) => {
+    await newGameAtDawn(page);
+    await page.waitForFunction(() => window.__game!.getState().player?.sliding === true);
+    await wait(page, 200);
+    await press(page, 'back');
+    await page.waitForFunction(() => window.__game!.getState().player?.onGround === true);
+    let s = await state(page);
+    expect(s.cutscene).toBeNull();
+    expect(s.cutsceneLog.ended).toEqual([{ id: 'dawn-home', skipped: true }]);
+    expect(s.player).toMatchObject({ sliding: false, spriteAngle: 0, flipX: false });
+    expect(Math.abs(s.player!.x - s.checkpoint.x)).toBeLessThanOrEqual(1);
+
+    await page.goto('/?play=dawn');
+    await page.waitForFunction(() => window.__game?.getState().player?.onGround === true);
+    await wait(page, 300);
+    s = await state(page);
+    expect(s.cutscene).toBeNull();
+    expect(Math.abs(s.player!.x - landmarks(DAWN).SPAWN!.x)).toBeLessThanOrEqual(1);
 });

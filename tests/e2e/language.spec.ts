@@ -15,13 +15,16 @@ const key = async (page: Page, k: string) => { await page.keyboard.press(k); awa
 const panelOf = (width: number) => ({ left: (GAME.WIDTH - width) / 2, right: (GAME.WIDTH + width) / 2 });
 const PANELS: Record<string, { left: number; right: number }> = { Title: panelOf(TITLE.SCREEN.WIDTH), Pause: panelOf(PAUSE.SCREEN.WIDTH) };
 
-/** The texts on screen now that stick out (of the screen, or of the title's or the pause's panel when `panel`), as readable lines. */
-async function sticking (page: Page, where: string, panel = false): Promise<string[]>
+/**
+ * The texts on screen now that stick out (of the screen, or of the title's or the pause's panel when `panel`), as readable
+ * lines; texts in `skip` are left out (the ending's credits, rising from below the screen on their own timer).
+ */
+async function sticking (page: Page, where: string, panel = false, skip: readonly string[] = []): Promise<string[]>
 {
     await wait(page, 150);
     const boxes: Box[] = await page.evaluate(() => window.__game!.texts());
     expect(boxes.length, `${where}: some text on screen`).toBeGreaterThan(0);
-    return boxes.filter(b => {
+    return boxes.filter(b => !skip.includes(b.text)).filter(b => {
         const box = panel ? PANELS[b.scene] : undefined;
         const left = box?.left ?? 0, right = box?.right ?? GAME.WIDTH;
         return b.left < left - 0.5 || b.right > right + 0.5 || b.top < -0.5 || b.bottom > GAME.HEIGHT + 0.5;
@@ -130,7 +133,9 @@ for (const [language, locale] of [['sk', 'sk-SK'], ['en', 'en-US']] as const) fo
             await fromLevel(page, 'GameOver');
             out.push(...await sticking(page, 'game over'));
             await fromLevel(page, 'Ending');
-            out.push(...await sticking(page, 'ending'));
+            // The summary; the credits wait below the screen and rise on their own timer: under load the check can come as
+            // they start to rise, half in (2026-12-20). They are checked once up, below.
+            out.push(...await sticking(page, 'ending', false, TEXTS[language].ending.CREDITS));
             await wait(page, ENDING.SUMMARY_MS + ENDING.CREDITS_RISE_MS);
             out.push(...await sticking(page, 'credits'));
             out.push(...await logoClear(page, language, 'Ending'));

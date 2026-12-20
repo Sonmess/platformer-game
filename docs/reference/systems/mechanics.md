@@ -12,6 +12,8 @@
   hitbox unchanged). `Game.killPlayer()` turns a non-pit hit on a big cat into `Player.shrink()` (no life lost,
   invulnerable `POWER.HURT_INVULNERABLE_MS`, `player:shrink`); a pit always kills; a respawn starts small. Effects
   scale around `player.baseScale` (squash/stretch, the grow/shrink flicker), so they never reset a big cat to 1.
+  A yarn with the bool `respawn` (2026-12-20, `LEVEL.YARN_RESPAWN_PROPERTY`) is put back at each respawn if it was taken
+  (`Game.yarnRespawns`): the one before the owl's arena, so every try at the fight can start big.
 
 - Meow (X): `Player` owns a `Cooldown` and emits `player:meow` with a `MeowWave` (head position, `dir`, `range`,
   `halfHeight`, `behind`); enemies decide with `inMeowRange()` from `src/core/meow.ts` (pure, unit-tested).

@@ -737,7 +737,8 @@ const CROW = {
 // A bold crest swept up and back (light streak f), a blue crown and back in the blue of the feathers it drops (F), a
 // white face with a black necklace and a black line from the grey beak, wings barred black (o) and dark blue (5) with
 // white spots, a barred tail with a white tip, a white belly, grey legs. Frames: sit, blink, chirp (beak open), crouch
-// (before a hop), hop (in the air), fly with the wings up / down, ruffle (crest up, puffed, shaking a feather loose).
+// (before a hop), hop (in the air), fly with the wings up / down, ruffle (crest up, puffed, shaking a feather loose);
+// peck (2026-12-20, the owl boss's finale: the head thrust down and forward, the beak at the bottom of its reach).
 const BIRD_SIT = [
     '........F...........',
     '........FFF.........',
@@ -778,6 +779,14 @@ const BIRD_FLY = [
 const wing = (top, rows) => rows.flatMap(([x0, px], i) => [...px].map((ch, j) => [x0 + j, top + i, ch]));
 const BIRD_WING_UP = wing(1, [[5, '55'], [5, '5F5'], [5, 'w5FF'], [6, '5o5F'], [6, 'w5FFF'], [7, '5o5FF'], [7, 'FFFFF']]);
 const BIRD_WING_DOWN = wing(10, [[5, '5FFFF5'], [5, '5o5FF'], [5, 'w5o5'], [5, 'w5o'], [5, 'w5']]);
+/** The sitting bird with its head (rows 0–7) moved `dx`, `dy` over its body: pecking. */
+function birdHeadAt (dx, dy)
+{
+    const grid = BIRD_SIT.map(r => [...r]), head = [];
+    for (let y = 0; y <= 7; y++) for (let x = 0; x < 20; x++) if (grid[y][x] !== '.') { head.push([x + dx, y + dy, grid[y][x]]); grid[y][x] = '.'; }
+    for (const [x, y, ch] of head) if (x < 20 && y < 16) grid[y][x] = ch;
+    return grid.map(r => r.join(''));
+}
 const BIRD = [
     BIRD_SIT,
     paint(BIRD_SIT, [[14, 5, 'S']]),                                                    // blink: the eye shut
@@ -787,7 +796,8 @@ const BIRD = [
     paint(BIRD_FLY, BIRD_WING_UP),
     paint(BIRD_FLY, BIRD_WING_DOWN),
     paint(BIRD_SIT, [[7, 0, 'F'], [7, 1, 'f'], [6, 1, 'F'], [9, 0, 'F'], [6, 9, 'F'], [5, 10, 'F'],     // ruffle: crest up,
-        [17, 9, 'w'], [17, 10, 'w'], [17, 11, 'w'], [16, 12, 'w'], [4, 11, '5'], [3, 12, '5']])         // feathers puffed
+        [17, 9, 'w'], [17, 10, 'w'], [17, 11, 'w'], [16, 12, 'w'], [4, 11, '5'], [3, 12, '5']]),        // feathers puffed
+    paint(birdHeadAt(1, 3), [[19, 10, 's']])                                            // peck: head down, beak down
 ];
 
 // ── Snake (enemy): 24×12 frames, facing right, lying on the bottom row ───────────────────────────

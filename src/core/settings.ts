@@ -14,6 +14,16 @@ export const LANGUAGES: readonly Language[] = ['sk', 'en'];
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard'];
 
+/**
+ * Is a map object in the level on this difficulty (2026-12-20)? Its Tiled string property `difficulty` lists the ones it
+ * is there on, comma-separated ('easy,normal'); without the property (or an empty one) it is there on every difficulty.
+ */
+export function onDifficulty (list: unknown, difficulty: Difficulty): boolean
+{
+    if (typeof list !== 'string' || list.trim() === '') return true;
+    return list.split(',').map(d => d.trim()).includes(difficulty);
+}
+
 /** Volumes in steps (0 = silent … `steps` = full, the game's own mix), the touch controls, the language and the difficulty. */
 export interface Settings
 {

@@ -18,6 +18,23 @@ export interface ChangelogEntry
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
     {
+        version: '1.12.0', date: '2026-12-20',
+        sk: [
+            'súboj so sovou nanovo: prelety, šišky, údery do zeme, na jej život treba tri zásahy',
+            'na konci súboja priletí na pomoc modrý vtáčik',
+            'na ľahkej obtiažnosti leží pred súbojom klbko',
+            'svitanie doladené: šmyk zo svahu na začiatku, nové úseky a prekážky',
+            'nový záver príbehu'
+        ],
+        en: [
+            'the owl fight remade: swoops, pine cones, ground slams, three hits for each of its lives',
+            'the blue bird flies in to help at the end of the fight',
+            'on easy, a yarn ball waits before the fight',
+            'the dawn tuned: a slide down the bank at the start, new stretches and obstacles',
+            'a new end to the story'
+        ]
+    },
+    {
         version: '1.11.1', date: '2026-12-19',
         sk: [
             'zjazd na saniach je dlhší: tri rozdvojenia a nový záverečný úsek',

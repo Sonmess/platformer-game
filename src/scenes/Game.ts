@@ -6,6 +6,7 @@ import { sectionStart } from '../core/sections';
 import { clawHits, clawOutcome, type ClawSwipe } from '../core/claw';
 import { inMeowCircle, inMeowRange, type MeowWave } from '../core/meow';
 import { state, type LevelEntry } from '../core/state';
+import { onDifficulty, playerSettings } from '../core/settings';
 import { browserStore, loadFound, saveFound, unlockLevel } from '../core/progress';
 import { tileHash, tileVariant } from '../core/tiles';
 import { Homecoming } from '../core/homecoming';
@@ -149,6 +150,8 @@ export class Game extends Scene
     cottage: Cottage | null = null;
     /** The owl boss and its arena (level 5); null in levels without one. The walls close the arena during the fight. */
     boss: OwlBossEntity | null = null;
+    /** The owl's line before the fight played (once a level start; not again after a death). */
+    private bossIntroDone = false;
     arena: { x: number; y: number; width: number; height: number } | null = null;
     private arenaWalls: Phaser.Physics.Arcade.Collider | null = null;
     /** The owl attacking from afar on the hill (M15 step 4) and the open stretches where it does (Tiled `owl-sky`). */
@@ -183,6 +186,8 @@ export class Game extends Scene
     private startSection = 0;
     coins: Phaser.Physics.Arcade.StaticGroup;
     yarns: Phaser.Physics.Arcade.StaticGroup;
+    /** Yarn balls that come back after a death if taken (Tiled bool `respawn`, 2026-12-20: the one before the owl). */
+    private yarnRespawns: { x: number; y: number }[] = [];
     /** The level being played (1-based) and its definition. */
     level = 1;
     private def: PlatformLevelDef;
@@ -351,7 +356,9 @@ export class Game extends Scene
         const perch = this.objectsOfType(LEVEL.OWL_TYPE)[0];
         this.perchOwl = perch && goal ? new PerchOwl(this, { x: perch.x!, y: perch.y! },
             { x: goal.x - OWL_CHASE.BRAKE.BEFORE_GOAL_PX, y: goal.y + goal.height - OWL_CHASE.BRAKE.HEIGHT_PX }) : null;
-        this.yarns = this.physics.add.staticGroup(this.objectsOfType(LEVEL.YARN_TYPE).map(o => new Yarn(this, o.x!, o.y!)));
+        const yarnObjects = this.objectsOfType(LEVEL.YARN_TYPE);
+        this.yarns = this.physics.add.staticGroup(yarnObjects.map(o => new Yarn(this, o.x!, o.y!)));
+        this.yarnRespawns = yarnObjects.filter(o => propOf(o, LEVEL.YARN_RESPAWN_PROPERTY) === true).map(o => ({ x: o.x!, y: o.y! }));
         this.physics.add.overlap(this.player, this.yarns, (_p, y) => this.collectYarn(y as Yarn));
 
         // Secret rooms: fake rock (no collision) with a golden fish inside; a tight one only a small cat squeezes into.
@@ -459,11 +466,13 @@ export class Game extends Scene
         events.on(EV.PLAYER_CLAW, this.onClaw, this);
         events.on(EV.CUTSCENE_CUE, this.onNightCue, this);
         events.on(EV.CUTSCENE_CUE, this.onSledCue, this);
+        events.on(EV.CUTSCENE_CUE, this.onBossCue, this);
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
             events.off(EV.PLAYER_MEOW, onMeow);
             events.off(EV.PLAYER_CLAW, this.onClaw, this);
             events.off(EV.CUTSCENE_CUE, this.onNightCue, this);
             events.off(EV.CUTSCENE_CUE, this.onSledCue, this);
+            events.off(EV.CUTSCENE_CUE, this.onBossCue, this);
         });
 
         // Juice and sound only listen to events; the game plays the same without them.
@@ -559,7 +568,8 @@ export class Game extends Scene
             this.scene.pause('Hud');    // the meow refill bar runs on the Hud's clock
             return;
         }
-        if (!this.cutscene) state.timeMs += delta;
+        // The level's time stops at the goal (also while the last level's cat walks home: not part of playing it).
+        if (!this.cutscene && !this.completed) state.timeMs += delta;
         if (this.player.dying) {
             // The controls are off; the world goes on while the death animation plays.
             this.respawnInMs -= delta;
@@ -791,17 +801,21 @@ export class Game extends Scene
         if (endsInGoal) this.completeLevel();       // skipped on the way into the goal: the level is over
     }
 
-    /** The owl boss: Tiled rectangle `arena` + point `owlBoss` (where it waits, its feet). Walls at both sides, off for now. */
+    /** The owl boss: Tiled rectangle `arena` + point `owlBoss` (its feet on its tree's branch). Walls at both sides, off for now. */
     private createBoss (rect: (o: Phaser.Types.Tilemaps.TiledObject) => { x: number; y: number; width: number; height: number }, levelHeight: number): void
     {
         this.boss = null;
+        this.bossIntroDone = false;
         this.arena = null;
         this.arenaWalls = null;
         const area = this.objectsOfType(LEVEL.ARENA_TYPE)[0], spot = this.objectsOfType(LEVEL.OWL_BOSS_TYPE)[0];
         if (!area || !spot) return;
         const a = this.arena = rect(area);
+        // It waits (and comes back to after a death) on its tree's branch at the point, in view under the dialogue box while
+        // it speaks; it circles CRUISE_PX under the arena's top (2026-12-20).
+        const cruiseY = a.y + OWL_BOSS.CRUISE_PX - OWL_BOSS.FEET;
         const home = { x: spot.x!, y: spot.y! - OWL_BOSS.FEET };
-        this.boss = new OwlBossEntity(this, { left: a.x, right: a.x + a.width, cruiseY: home.y }, home);
+        this.boss = new OwlBossEntity(this, { left: a.x, right: a.x + a.width, cruiseY }, home);
         this.physics.add.overlap(this.player, this.boss, () => { if (this.boss!.harmful) this.killPlayer('enemy'); });
         const W = OWL_BOSS.WALL_PX;
         const walls = [a.x - W / 2, a.x + a.width + W / 2].map(x => {
@@ -820,13 +834,54 @@ export class Game extends Scene
         if (!boss || !a) return;
         const cat = this.player.body;
         if (boss.phase === 'waiting' && !this.player.dying && cat.center.x > a.x + OWL_BOSS.START_INSET_PX && cat.center.x < a.x + a.width) {
-            boss.start();
-            music.start(this, AUDIO.BOSS_MUSIC);         // crossfades from the level's track
-            this.arenaWalls!.active = true;
-            this.cameraRig.lock(a, OWL_BOSS.LOCK_PAN_MS);
+            if (!this.arenaWalls!.active) {
+                music.start(this, AUDIO.BOSS_MUSIC);         // crossfades from the level's track
+                this.arenaWalls!.active = true;
+                this.cameraRig.lock(a, OWL_BOSS.LOCK_PAN_MS);
+            }
+            // The owl speaks first, once a level start (2026-12-20); the fight starts when the scene is over.
+            if (!this.bossIntroDone) {
+                this.bossIntroDone = true;
+                this.startCutscene(OWL_BOSS.SCENE.INTRO);
+            } else if (!this.cutscene) {
+                boss.start(OWL_BOSS.PACE[playerSettings.difficulty]);      // the difficulty in Settings, read now
+            }
         }
-        boss.update(delta, { x: cat.center.x, y: this.surfaceBelow(cat.center.x, cat.bottom) - OWL_BOSS.FEET });
+        const v = this.cameras.main.worldView;
+        boss.update(delta, {
+            cat: { x: cat.center.x, vx: cat.velocity.x, ground: this.surfaceBelow(cat.center.x, cat.bottom) },
+            catBottom: cat.bottom,
+            surfaceBelow: (x, fromY) => this.surfaceBelow(x, fromY),
+            view: { x: v.x, y: v.y, width: v.width, height: v.height }
+        });
+        if (!this.player.dying && boss.conesHit({ x: cat.x, y: cat.y, width: cat.width, height: cat.height })) this.killPlayer('enemy');
         if (this.arenaWalls!.active && (boss.phase === 'fleeing' || boss.phase === 'defeated')) this.openArena();
+    }
+
+    /**
+     * The owl's last life is gone (2026-12-20): the blue bird comes to help. Two birds made now: one lands on the owl's head
+     * (and pecks), its flight off ends by the cat, where the second one sits from then on (chirps, flies on to the cottage).
+     */
+    private startBossFinale (): void
+    {
+        const boss = this.boss!, a = this.arena!, head = boss.head, cat = this.player.body;
+        const half = OWL_BOSS.MARGIN, x = Phaser.Math.Clamp(cat.center.x + this.player.facing * OWL_BOSS.BIRD_BY_CAT_PX, a.x + half, a.x + a.width - half);
+        const spot = { x, y: this.surfaceBelow(x, cat.bottom) };
+        const onHead = new PerchBird(this, OWL_BOSS.CUE.BIRD, head, { present: false, leaveTo: { dx: spot.x - head.x, dy: spot.y - head.y } });
+        const byCat = new PerchBird(this, OWL_BOSS.CUE.BIRD_CAT, spot, { present: false, leaveTo: { dx: OWL_BOSS.BIRD_OFF.DX, dy: OWL_BOSS.BIRD_OFF.DY } });
+        onHead.next = byCat;
+        this.perchBirds.push(onHead, byCat);
+        if (!this.startCutscene(OWL_BOSS.SCENE.FINALE)) boss.flee();
+    }
+
+    /** The owl's cues in its scenes: the hoot before the fight; the pecks and its flight in the finale. */
+    private onBossCue ({ cue, skipped }: { cue: string; skipped: boolean }): void
+    {
+        const boss = this.boss;
+        if (!boss) return;
+        if (cue === OWL_BOSS.CUE.HOOT && !skipped) boss.pose('hoot');
+        else if (cue === `${OWL_BOSS.CUE.BIRD}:${BIRD_PROP.CUE.PECK}` && !skipped) boss.pose('duck');
+        else if (cue === OWL_BOSS.CUE.FLEE) boss.flee();
     }
 
     /** The arena's walls are up (the fight is on); exposed to the test API. */
@@ -870,9 +925,12 @@ export class Game extends Scene
         return bottom + STALACTITE.FALL_OUT_PX - tipY;
     }
 
+    /** The map's objects of a type that are in the level on the difficulty in Settings (Tiled `difficulty`, 2026-12-20). */
     private objectsOfType (type: string)
     {
-        return this.map.getObjectLayer(LEVEL.OBJECT_LAYER)!.objects.filter(o => o.type === type);
+        const on = (o: Phaser.Types.Tilemaps.TiledObject) => onDifficulty(
+            ((o.properties ?? []) as { name: string; value: unknown }[]).find(p => p.name === LEVEL.DIFFICULTY_PROPERTY)?.value, playerSettings.difficulty);
+        return this.map.getObjectLayer(LEVEL.OBJECT_LAYER)!.objects.filter(o => o.type === type && on(o));
     }
 
     private createSpikes (): Phaser.Physics.Arcade.StaticGroup
@@ -1027,7 +1085,7 @@ export class Game extends Scene
             events.emit(EV.FIREFLY_FREE, { x: this.firefly.logic.x, y: this.firefly.logic.y });
             if (!this.cutscene) this.startCutscene(WEB.FREE_SCENE);
         }
-        if (this.boss && clawHits(swipe, this.boss.body)) this.boss.hit();
+        if (this.boss && clawHits(swipe, this.boss.body) && this.boss.hit(this.player.body.center.x) && this.boss.phase === 'beaten') this.startBossFinale();
         let pricked = false;
         for (const e of this.enemies) {
             if (e.gone || !clawHits(swipe, e.body)) continue;
@@ -1321,6 +1379,10 @@ export class Game extends Scene
         this.crumbles.forEach(c => c.reset());
         this.stalactites.forEach(s => s.reset());
         this.owlStrike?.reset();                // away a while, then circling again
+        // A yarn ball marked `respawn` is back if it was taken (the cat comes back small).
+        for (const spot of this.yarnRespawns) {
+            if (!(this.yarns.getChildren() as Yarn[]).some(y => y.x === spot.x)) this.yarns.add(new Yarn(this, spot.x, spot.y));
+        }
         if (this.boss?.logic.fighting) {        // the fight starts over when the cat comes back
             this.boss.reset();
             this.openArena();
