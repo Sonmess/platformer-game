@@ -41,7 +41,10 @@ test('the firefly near a toad: it puffs up, its tongue douses the firefly, the l
     expect(s.night!.lights[1].radius).toBe(0);                                   // only the cat's own light is left
     // Away from the toad (or it would catch the firefly again as soon as it shines): the light comes back.
     await teleport(page, QUIET);
-    await page.waitForFunction(() => !window.__game!.getState().firefly!.dark, undefined, { timeout: FIREFLY.DOUSE.DARK_MS + 1000 });
+    // Game time, not a wall-clock timeout: on a loaded machine Phaser caps the frames' delta and game time runs slower.
+    await wait(page, FIREFLY.DOUSE.DARK_MS + 100);
+    s = await state(page);
+    expect(s.firefly!.dark).toBe(false);
     await wait(page, FIREFLY.DOUSE.RELIGHT_MS + 100);
     s = await state(page);
     expect(s.firefly!.radius).toBeGreaterThan(FIREFLY.LIGHT.RADIUS_PX * (1 - FIREFLY.LIGHT.PULSE) - 0.01);

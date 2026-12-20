@@ -976,6 +976,7 @@ test.describe('level 4 (the dusk forest)', () => {
     });
 
     test('three bats under the low canopy with two hedgehogs between them (2026-12-12); the bird flies on into the deep woods, the cat follows', async ({ page }) => {
+        test.setTimeout(60_000);        // ~23 s on an idle machine (the bats, the hedgehogs, then the scene `bird-woods`)
         await startAt(page, 277, 15);
         await runRight(page, 311 * TILE, { meow: true, careful: true });
         await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
