@@ -4,7 +4,7 @@ import { ANALYTICS, SETTINGS } from '../../src/config/constants';
 import { leaveRecord, recordFor, type AnalyticsSnapshot } from '../../src/core/analytics';
 
 // The statistics in the production build (M17 step 5): built with a made-up PostHog key (playwright.prod.config.ts), the
-// game sends its batches to /ingest/batch/ (on Vercel a rewrite to PostHog EU). Here every such request is caught and
+// game sends its batches to /ingest/batch (on Vercel a rewrite to PostHog EU). Here every such request is caught and
 // answered, nothing leaves the machine. No test API in this build: the page is hidden the way a browser does it.
 
 const ASSETS_LOADED_MS = 4000;          // wall clock, as in build.spec.ts
@@ -44,7 +44,7 @@ const hide = (page: Page) => page.evaluate(() => {
     document.dispatchEvent(new Event('visibilitychange'));
 });
 
-test('hiding the page sends one batch to /ingest/batch/: the key, the start and the leaving, only catalogue properties', async ({ page }) => {
+test('hiding the page sends one batch to /ingest/batch: the key, the start and the leaving, only catalogue properties', async ({ page }) => {
     const sent = await catchIngest(page);
     await open(page);
     expect(sent).toEqual([]);                               // a batch is 20 records or 30 s: nothing yet

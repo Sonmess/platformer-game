@@ -2542,8 +2542,9 @@ export const ANALYTICS = {
     MAX_STRING: 40,             // longest string value sent (only ids and names, never free text)
     MAX_BATCH_BYTES: 60000,     // a batch's JSON stays under this (sendBeacon takes at most 64 KB)
     CHECK_MS: 5000,             // how often (wall clock) the queue looks whether a batch is due
-    // PostHog's batch API on the game's own address (vercel.json rewrites /ingest/* to eu.i.posthog.com, M17 step 5)
-    ENDPOINT: '/ingest/batch/',
+    // PostHog's batch API on the game's own address (vercel.json rewrites /ingest/* to eu.i.posthog.com, M17 step 5).
+    // No trailing slash: Vercel's `/ingest/:path*` does not match "/ingest/batch/" (404 on the live site, 2026-12-20).
+    ENDPOINT: '/ingest/batch',
     DEV_LOG_MAX: 500            // records kept in the dev log (test API `analytics.records`), newest last
 } as const;
 

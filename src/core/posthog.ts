@@ -48,7 +48,7 @@ export function outcomeOf (status: number): 'sent' | 'retry' | 'dropped'
     return 'dropped';
 }
 
-/** PostHog's batch API at `url` (in production `/ingest/batch/`, the Vercel rewrite to eu.i.posthog.com). */
+/** PostHog's batch API at `url` (in production `/ingest/batch`, the Vercel rewrite to eu.i.posthog.com). */
 export class PostHogSink implements AnalyticsSink
 {
     constructor (private readonly url: string, private readonly key: string, private readonly transport: Transport) {}

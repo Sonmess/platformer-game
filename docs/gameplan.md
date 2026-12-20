@@ -2951,7 +2951,7 @@ neposiela, takže podiel hráčov, ktorí ich vypli, sa zmerať nedá.
   Ak má prehliadač zapnutý signál „nesledovať“ (Global Privacy Control / Do Not Track), predvolená hodnota je
   vypnuté.
 - **Adaptér** (`AnalyticsSink`: `send(batch, { beacon })`):
-  - `posthog`: `POST /ingest/batch/` s `{ api_key, batch: [{ event, properties }] }` (bez `timestamp`, čas dá
+  - `posthog`: `POST /ingest/batch` (bez lomky na konci, krok 6) s `{ api_key, batch: [{ event, properties }] }` (bez `timestamp`, čas dá
     server), `distinct_id` = `sid`, `$process_person_profile: false`, `$geoip_disable: true`. Bežne `fetch`
     (`keepalive: true`), pri skrytí stránky `navigator.sendBeacon`. Presný formát a `sendBeacon` overiť v kroku 5.
   - `memory`: vo vývoji a testoch, záznamy idú do test API `window.__game.analytics` (`{ enabled, queue,
@@ -3083,14 +3083,14 @@ značky podľa `z`. Pozície patria k verzii mapy, preto export filtruje `v` od 
     dávke, pri `online` alebo pri skrytí stránky), iné 4xx = zahodiť (server by ju odmietol znova). Offline sa nič
     neskúša, ani beacon, a dávka počká na `online`.
   - Systém: pri skrytí stránky všetko naraz cez beacon, inak jedna požiadavka fetch naraz.
-  - Výber: vo vývoji `MemorySink`. V produkcii `PostHogSink` na `ANALYTICS.ENDPOINT` (`/ingest/batch/`), len keď build
+  - Výber: vo vývoji `MemorySink`. V produkcii `PostHogSink` na `ANALYTICS.ENDPOINT` (`/ingest/batch`, bez lomky na konci), len keď build
     má `VITE_POSTHOG_KEY` (premenná na Verceli, krok 6); bez nej systém neštartuje. Vypínač platí ako v kroku 4.
     Záznamník pre test API len vo vývoji.
   - `vercel.json`: jedno pravidlo `/ingest/:path*` → `https://eu.i.posthog.com/:path*`. Postup je v
     `docs/nasadenie.md`.
   - Testy: unit `posthog.test.ts` (7: telo dávky, odpovede, fetch, chyba / 503 / 429 späť, 400 nie, offline, beacon
     s JSON, `vercel.json`); `tests/prod/analytics.spec.ts` (3). `playwright.prod.config.ts` stavia s vymysleným kľúčom
-    `PROD_POSTHOG_KEY` a všetky požiadavky na `/ingest` zachytáva: skrytie stránky → jedna dávka na `/ingest/batch/`
+    `PROD_POSTHOG_KEY` a všetky požiadavky na `/ingest` zachytáva: skrytie stránky → jedna dávka na `/ingest/batch`
     s kľúčom, `game_start` + `game_leave` a len vlastnosťami z katalógu; vypnuté štatistiky → ani jedna požiadavka;
     offline → nič, po `online` dávka odíde. `build.spec` na `/ingest` odpovedá sám (tú adresu má len Vercel), limit
     veľkosti sťahovania platí ďalej. Prípad „bez kľúča“ by potreboval druhý build, preto ho pokrýva len kód
@@ -3098,6 +3098,15 @@ značky podľa `z`. Pozície patria k verzii mapy, preto export filtruje `v` od 
 - [ ] **6. Nasadenie** — projekt PostHog v EU Cloud (zakladá ho používateľ), kľúč do premennej Production na
   Verceli, overenie v „Live events“ z počítača a z telefónu (aj z ikony na ploche), s blokovačom reklám aj bez neho.
   Postup do `docs/nasadenie.md`. Test: ručne, zápis výsledku sem.
+  **Stav (2026-12-20):** rozpracované.
+  - Používateľ založil účet a projekt v PostHog EU (zahadzovanie IP zapnuté, Session replay vypnuté). Na Verceli
+    nastavil premennú `VITE_POSTHOG_KEY` (Production, typ „Config“: kľúč je verejný) a nasadil M17.
+  - Prvá kontrola nasadenej hry (headless prehliadač): kľúč je v builde a skrytie stránky pošle dávku. Vercel však na
+    `/ingest/batch/` vrátil **404**: pravidlo `/ingest/:path*` adresu s lomkou na konci neprepíše. `/ingest/batch` bez
+    lomky prejde až do PostHogu (prázdna dávka dostane rovnakú odpoveď ako priamo na `eu.i.posthog.com`).
+  - Oprava: `ANALYTICS.ENDPOINT` = `/ingest/batch` a unit test, ktorý lomku na konci nedovolí. `test:prod` 4/4.
+  - Čaká: nasadenie opravy, nová kontrola (odpoveď 200 a udalosti v Live events), počítač, telefón (aj z ikony na
+    ploche), s blokovačom reklám aj bez neho.
 
 ### Fáza D — prehľady a mapa smrtí
 

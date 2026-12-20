@@ -28,7 +28,7 @@
   { choice: 'retry' | 'title' } (GameOver).
 - Sink (step 5): `AnalyticsSink` in `src/core/posthog.ts` = `send(batch): Promise<boolean>` (fetch; false = put back)
   and `beacon(batch): boolean` (page hiding). `pickSink()`: `MemorySink` in dev (counts batches; nothing ever leaves
-  dev or the e2e tests); production `PostHogSink(ANALYTICS.ENDPOINT = '/ingest/batch/', VITE_POSTHOG_KEY, browser
+  dev or the e2e tests); production `PostHogSink(ANALYTICS.ENDPOINT = '/ingest/batch' (no trailing slash: Vercel 404s it), VITE_POSTHOG_KEY, browser
   transport)` only when the build has the key (Vercel Production variable), else none and the system does not start.
   Body `posthogBody()`: `{ api_key, batch: [{ event, properties: { ...props, distinct_id: sid,
   $process_person_profile: false } }] }`, no timestamp. `outcomeOf()`: 2xx sent, 408/429/5xx retry, other 4xx dropped.

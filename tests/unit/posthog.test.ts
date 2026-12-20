@@ -61,7 +61,7 @@ describe('PostHog: sending', () => {
         expect(await new PostHogSink(ANALYTICS.ENDPOINT, KEY, t).send(BATCH)).toBe(true);
         expect(beacons).toEqual([]);
         expect(fetched).toHaveLength(1);
-        expect(fetched[0].url).toBe('/ingest/batch/');
+        expect(fetched[0].url).toBe('/ingest/batch');
         expect(JSON.parse(fetched[0].body)).toEqual(posthogBody(KEY, BATCH));
     });
 
@@ -83,8 +83,8 @@ describe('PostHog: sending', () => {
 
     it('as the page hides: sendBeacon with a JSON blob, no fetch; refused or missing, the batch stays in the queue', () => {
         const ok = fakeTransport();
-        expect(new PostHogSink('/ingest/batch/', KEY, ok.t).beacon(BATCH)).toBe(true);
-        expect(ok.beacons).toEqual([{ url: '/ingest/batch/', body: '', type: 'application/json' }]);
+        expect(new PostHogSink('/ingest/batch', KEY, ok.t).beacon(BATCH)).toBe(true);
+        expect(ok.beacons).toEqual([{ url: '/ingest/batch', body: '', type: 'application/json' }]);
         expect(ok.fetched).toEqual([]);
         expect(new PostHogSink('/x', KEY, fakeTransport({ beaconOk: false }).t).beacon(BATCH)).toBe(false);
         expect(new PostHogSink('/x', KEY, fakeTransport({ noBeacon: true }).t).beacon(BATCH)).toBe(false);
@@ -92,9 +92,11 @@ describe('PostHog: sending', () => {
 });
 
 describe('PostHog: the address on Vercel', () => {
-    it('vercel.json rewrites /ingest/* to PostHog EU, so /ingest/batch/ reaches its batch API', () => {
+    it('vercel.json rewrites /ingest/* to PostHog EU, so /ingest/batch reaches its batch API (no trailing slash)', () => {
         const config = JSON.parse(readFileSync('vercel.json', 'utf8')) as { rewrites: { source: string; destination: string }[] };
         expect(config.rewrites).toContainEqual({ source: '/ingest/:path*', destination: 'https://eu.i.posthog.com/:path*' });
         expect(ANALYTICS.ENDPOINT.startsWith('/ingest/')).toBe(true);
+        // "/ingest/batch/" is not rewritten by Vercel (404 on the live site, 2026-12-20); "/ingest/batch" reaches PostHog.
+        expect(ANALYTICS.ENDPOINT.endsWith('/')).toBe(false);
     });
 });
