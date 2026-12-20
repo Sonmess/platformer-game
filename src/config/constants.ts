@@ -2258,7 +2258,7 @@ export const PAUSE = {
     SCREEN: { TOP: 4, BOTTOM: 268, WIDTH: 456, HEADING_Y: 8, BACK_INSET: 40, BACK_Y: 14 },
     // The pause's Settings rows (`PAUSE_SETTINGS_ROWS`), at the title's x positions (`TITLE.SETTINGS`); NOTE_Y: the line
     // "counts from a new game …" while the difficulty is chosen (2026-12-18).
-    SETTINGS: { ROWS_Y: { music: 44, sfx: 64, touch: 84, language: 104, difficulty: 124, back: 150 }, NOTE_Y: 184, HINT_Y: 250 },
+    SETTINGS: { ROWS_Y: { music: 44, sfx: 64, touch: 84, language: 104, difficulty: 124, stats: 144, back: 170 }, NOTE_Y: 196, HINT_Y: 250 },
     /** The texts in the language in force (src/config/texts.ts). */
     get TEXT () { return texts().pause; }
 } as const;
@@ -2314,15 +2314,15 @@ export const TITLE = {
         CLAW_DELAY_MS: 700                          // the claw a little after the meow, so they do not move together
     },
     // The Settings screen: two volume rows (a label, a bar of STEPS cells, the percentage), the touch controls, the
-    // language, the difficulty (2026-12-18), Clear progress, Back; the question before clearing (Yes on the left, No on
-    // the right) and a short "done" under the rows.
+    // language, the difficulty (2026-12-18), the statistics (M17), Clear progress, Back; the question before clearing (Yes
+    // on the left, No on the right) and a short "done" under the rows.
     SETTINGS: {
         LABEL_X: 112, BAR_X: 196, PERCENT_X: 352,
-        VALUE_X: 290,           // the touch controls' mode, the language and the difficulty, between arrows (right of their labels)
-        ROWS_Y: { music: 44, sfx: 64, touch: 84, language: 104, difficulty: 124, clear: 148, back: 168 },
+        VALUE_X: 290,           // the touch controls' mode, the language, the difficulty and the statistics, between arrows (right of their labels)
+        ROWS_Y: { music: 40, sfx: 60, touch: 80, language: 100, difficulty: 120, stats: 140, clear: 162, back: 182 },
         CELL: { W: 12, H: 10, GAP: 2, ON: 0xffe27a, OFF: 0x3a4a3e, EDGE: 0x000000 },
-        ASK_Y: 192, ASK_DETAIL_Y: 210, ANSWERS_Y: 230, ANSWER_DX: 44,
-        STATUS_Y: 196, STATUS_MS: 2500,
+        ASK_Y: 202, ASK_DETAIL_Y: 218, ANSWERS_Y: 236, ANSWER_DX: 44,
+        STATUS_Y: 206, STATUS_MS: 2500,
         HINT_Y: 252
     },
     // The About screen (2026-12-18; src/systems/AboutPanel.ts): the page names in a row under the heading (TAB_GAP px
@@ -2530,7 +2530,21 @@ export const HOME_HINT = {
 export const SETTINGS = {
     STORAGE_KEY: 'lost-cat:settings',
     STEPS: 10,
-    DEFAULTS: { music: 10, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey' } as Settings     // language: when the browser says nothing
+    DEFAULTS: { music: 10, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true } as Settings     // language: when the browser says nothing; stats off when it asks not to be tracked (M17)
+} as const;
+
+// Anonymous play statistics (M17, ADR 0023): src/core/analytics.ts (pure: records, queue, batches) and
+// src/systems/Analytics.ts (listens to the bus). Records wait in a queue in memory and go out in batches.
+export const ANALYTICS = {
+    BATCH_SIZE: 20,             // records in one batch; a batch goes out as soon as this many wait
+    FLUSH_MS: 30000,            // … or when this long has passed since the last one went out (and some wait)
+    MAX_QUEUE: 200,             // records kept while they cannot go out (offline); beyond this the oldest drop out
+    MAX_STRING: 40,             // longest string value sent (only ids and names, never free text)
+    MAX_BATCH_BYTES: 60000,     // a batch's JSON stays under this (sendBeacon takes at most 64 KB)
+    CHECK_MS: 5000,             // how often (wall clock) the queue looks whether a batch is due
+    // PostHog's batch API on the game's own address (vercel.json rewrites /ingest/* to eu.i.posthog.com, M17 step 5)
+    ENDPOINT: '/ingest/batch/',
+    DEV_LOG_MAX: 500            // records kept in the dev log (test API `analytics.records`), newest last
 } as const;
 
 // Secret rooms (src/entities/Secret.ts): a Tiled rectangle of type "secret" marks rock that is not really there. Its

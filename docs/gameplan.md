@@ -2992,11 +2992,21 @@ značky podľa `z`. Pozície patria k verzii mapy, preto export filtruje `v` od 
 
 ### Fáza A — udalosti bez odosielania
 
-- [ ] **1. Čistá logika štatistík** — `src/core/analytics.ts` (rad, dávky, mapovanie udalostí podľa katalógu,
+- [x] **1. Čistá logika štatistík** — `src/core/analytics.ts` (rad, dávky, mapovanie udalostí podľa katalógu,
   spoločné vlastnosti, ID relácie, viditeľný čas), `ANALYTICS` v `constants.ts`. Test: unit `analytics.test.ts`
   (každá udalosť katalógu → záznam s vlastnosťami, dávka pri 20 a po čase, limit radu, vrátenie neúspešnej dávky,
   dĺžka reťazcov, veľkosť dávky < 64 KB).
-- [ ] **2. Systém `Analytics` a nutné udalosti** — `src/systems/Analytics.ts` z `main.ts`, adaptér `memory` vo
+  Stav (2026-12-20): `src/core/analytics.ts` bez Phasera. `ANALYTICS_EVENTS` (11 záznamov katalógu),
+  `ANALYTICS_BUS_EVENTS` (12 udalostí zbernice ako reťazce, lebo `events.ts` potrebuje Phaser; vzor `BADGE_EVENTS`),
+  `recordFor(udalosť, payload, snímka)` → záznam s vlastnými vlastnosťami (smrť: na plošinovom leveli `col` / `row`
+  z payloadu, na rieke a v úteku `z` = `y` payloadu; úsek z payloadu, inak zo snímky; neznáma voľba po game over =
+  nič), `leaveRecord()` pre odchod zo stránky, `stamp()` pridá spoločné vlastnosti (`sid`, `v`, `lang`, `diff`,
+  `device`) a `t`, zaokrúhli čísla, oreže reťazce na `MAX_STRING`, ne-čísla → null. `AnalyticsQueue` (`due`, `take`
+  najviac `BATCH_SIZE` a `MAX_BATCH_BYTES`, `putBack` dopredu, najstaršie vypadnú nad `MAX_QUEUE`, `dropped`,
+  `clear`), `batchBytes()`, `sessionId(random)` (16 hex číslic), `deviceKind()`, `PlayClock` (čas, keď bola stránka
+  viditeľná). `ANALYTICS` v `constants.ts`: dávka 20, 30 s, rad 200, reťazec 40 znakov, dávka do 60 000 B. Unit test
+  23/23, celá sada unit testov 525/525, typecheck bez chýb. Hra sa nezmenila (nič to ešte nevolá).
+- [x] **2. Systém `Analytics` a nutné udalosti** — `src/systems/Analytics.ts` z `main.ts`, adaptér `memory` vo
   vývoji, test API `analytics`. Nové udalosti zbernice `game:ready`, `level:start`, `level:quit`, `gameover:choice`,
   polia `section` / `col` / `row` v `player:die` vo všetkých troch scénach levelov. Zatiaľ bez vypínača (vo vývoji
   zapnuté natvrdo). Test: e2e `analytics.spec.ts`: `?play` → `level_start` (entry new) → smrť v známom úseku
@@ -3004,13 +3014,30 @@ značky podľa `z`. Pozície patria k verzii mapy, preto export filtruje `v` od 
   smrti, pierka); game over → `game_over` + voľba; pauza → ukončiť → `level_quit`; rieka a útek → `death` so `z`;
   skrytie stránky (`visibilitychange` cez CDP / `document.dispatchEvent`) → `game_leave` s `playMs`. Ostatné testy
   ostávajú zelené (hrateľnosť sa nezmenila).
-- [ ] **3. Zlaté rybičky a záver hry** — `treasure` (z `treasure:collect`) a `ending` (z `home:door-shut` + `state`).
+  **Stav (2026-12-20):** hotové, s dvoma odchýlkami od plánu. (1) `analytics.start(game)` volá `Preload.create` (po
+  nastaveniach a odznakoch, ako `badges.start()`), nie `main.ts`: tam sa ešte nepozná `game` ani nastavenia; hneď nato
+  Preload vyšle `game:ready`. (2) Scény levelov svoj `player:die` nemenia: úsek, `col` / `row` (dlaždice stredu
+  hitboxu) alebo `z` dopočíta systém z polohy smrti a zo začiatkov úsekov, ktoré prišli s `level:start`
+  `{ entry, kind, starts }` (koniec `create()` v Game / River / Chase; River si teraz pamätá `entry`). `level:quit` vyšle
+  `Pause.quit()` ešte pred zastavením levelu, `gameover:choice` `{ choice }` GameOver (Enter / R aj Esc / ťuknutie).
+  Úsek ostatných udalostí = podľa `state.checkpoint`. Odosielanie: `MemorySink` iba vo vývoji (rátá dávky, nič
+  neopustí stránku); v produkcii systém zatiaľ vôbec neštartuje (krok 5). Stránka: skrytie → `game_leave` + odoslanie
+  všetkého (beacon), `pagehide` → `game_leave` iba ak od posledného zobrazenia ešte žiaden nebol, `online` → odoslanie,
+  kontrola radu každých `ANALYTICS.CHECK_MS` (5 s). Test API `analytics` { on, records, queued, batches, dropped }
+  (`records` = všetko, čo vzniklo, ako by sa to poslalo; najviac `DEV_LOG_MAX`). E2e `analytics.spec.ts` 6 testov.
+  Poznámky pre Clauda: `docs/reference/systems/analytics.md`.
+- [x] **3. Zlaté rybičky a záver hry** — `treasure` (z `treasure:collect`) a `ending` (z `home:door-shut` + `state`).
   Test: e2e: rybička v leveli s pokladom (`landmarks`) → `treasure` s `id` a `firstTime` (druhýkrát `false`), záver
   hry → `ending` s `runTimeMs`.
+  **Stav (2026-12-20):** hotové. Kód netreba meniť: obidve udalosti mapuje `recordFor` z kroku 1 a systém z kroku 2
+  počúva všetky `ANALYTICS_BUS_EVENTS`. Pribudli dva e2e testy v `analytics.spec.ts` (spolu 8): rybička v tajnej
+  miestnosti jaskyne → `treasure` { level `cave`, id `level2:0`, firstTime `true`, levelMs }, po novom načítaní
+  stránky tá istá rybička → firstTime `false`; dvere chalúpky v poslednom leveli → `ending` { runTimeMs, runDiff,
+  runPoints, lives }.
 
 ### Fáza B — vypínač a priehľadnosť
 
-- [ ] **4. Vypínač štatistík** — nastavenie `playerSettings.stats` (predvolene `true`, `false` pri signáli Global
+- [x] **4. Vypínač štatistík** — nastavenie `playerSettings.stats` (predvolene `true`, `false` pri signáli Global
   Privacy Control / Do Not Track; ukladá sa s nastaveniami, „vymazať postup“ ho nemení). Riadok `stats` v
   `SETTINGS_ROWS` aj `PAUSE_SETTINGS_ROWS`, zmena platí hneď (vypnutie zahodí rad). Odsek o štatistikách v O hre
   (stránka „ako hra vznikla“ alebo „kontakt“; ako prevádzkovateľ len „autor hry“ s odkazom na stránku Kontakt).
@@ -3018,15 +3045,56 @@ značky podľa `z`. Pozície patria k verzii mapy, preto export filtruje `v` od 
   poradie, predvolená hodnota, GPC), e2e (vypnutie na úvode aj v pauze → žiadne ďalšie záznamy; po načítaní ostane
   vypnuté), `language.spec` (riadok a odsek sa zmestia v sk / en, počítač aj telefón),
   `tap.spec` (riadok ťuknutím).
+  **Stav (2026-12-20):** hotové.
+  - Nastavenie `stats` v `Settings` (`SETTINGS.DEFAULTS.stats` = `true`). Preload zisťuje `trackingRefused()`
+    (`navigator.globalPrivacyControl === true` alebo Do Not Track `'1'` / `'yes'`) a takému prehliadaču dá predvolene
+    `false`. Uložená voľba vyhráva aj nad GPC (hráč si ich môže zapnúť), „vymazať postup“ ju nemení.
+  - Riadok **štatistiky** `<  posielať / neposielať  >` (en `statistics` `send / don't send`) v Nastaveniach úvodu aj
+    pauzy, medzi obťažnosťou a vymazaním postupu. Šípky aj Enter ho prepnú, ťuknutie na riadok alebo hodnotu
+    (`settings-stats`, `stats-value`) tiež. Riadky Nastavení úvodu sa posunuli (začínajú na y 40, každý 20 px, otázka pod
+    nimi o 10 px nižšie), v pauze pribudol riadok nad „späť“.
+  - `toggleStats()` (MenuScreens) uloží nastavenie a zavolá `analytics.refresh()`: vypnutie hneď zahodí rad. Systém
+    pri vypnutí nič nezaznamená (ani odchod zo stránky) a nič nepošle; začiatky úsekov levelu si pamätá ďalej, takže po
+    zapnutí uprostred levelu sedí úsek smrti.
+  - Odsek **O štatistikách** / **Statistics** na konci strany „ako hra vznikla“ v O hre (nadpis bez „Š“ na začiatku,
+    pre háčik na veľkom písmene). Oproti návrhu je presnejšia veta o ID: hra má len náhodné číslo relácie v pamäti,
+    preto „nemá tvoje ID a na štatistiky si do prehliadača nič neukladá: každé spustenie hry sa ráta zvlášť“.
+  - Test API: `settings.stats`, `analytics.enabled`. Testy: unit `settings.test` (predvolená hodnota, uložená voľba,
+    GPC / DNT) a `menu.test` (riadok v oboch zoznamoch, šípky a Enter), e2e `analytics.spec.ts` (+3: vypnutie na úvode
+    → po načítaní nič, ani štart, smrť či odchod, zapnutie v pauze → znova `death`; vypnutie v pauze zahodí rad
+    a odchod z levelu nič nezapíše; GPC → vypnuté, zapnutie sa uloží a vyhrá), `tap.spec` (ťuknutie), `language.spec`
+    (riadok v oboch stavoch na úvode aj v pauze; odsek O hre kontroluje existujúci test strán). Testy, ktoré šípkami
+    počítali riadky k „vymazať postup“, idú o jeden ďalej (`title.spec`, `badges.spec`).
 
 ### Fáza C — odosielanie
 
-- [ ] **5. Adaptér PostHog a vlastná adresa** — adaptér `posthog` (fetch + `sendBeacon` pri skrytí), výber adaptéra
+- [x] **5. Adaptér PostHog a vlastná adresa** — adaptér `posthog` (fetch + `sendBeacon` pri skrytí), výber adaptéra
   podľa `PROD` / kľúča / vypínača, `vercel.json` s prepisom `/ingest`, opätovné pokusy a `online`. Test: unit adaptéra
   (formát dávky, beacon vs fetch, chyba siete → späť do radu), `tests/prod/analytics.spec.ts` (build s podstrčeným
   kľúčom, `page.route('**/ingest/**')` zachytí a overí dávku, v nej len vlastnosti z katalógu; bez kľúča alebo
   s vypnutými štatistikami ani jedna požiadavka;
   offline → po `online` sa pošle), `build.spec` (veľkosť sťahovania pod limitom).
+  **Stav (2026-12-20):** hotové.
+  - `src/core/posthog.ts` (čisté, prehliadač sa podáva zvonka): `AnalyticsSink` { `send()` cez fetch, `beacon()` cez
+    `sendBeacon` }, `PostHogSink`, `posthogBody()` = `{ api_key, batch: [{ event, properties }] }`. Každá udalosť má
+    `distinct_id` = číslo relácie (PostHog ho vyžaduje) a `$process_person_profile: false`, takže PostHog z nej
+    nerobí osobu. Čas neposiela, zapíše ho server.
+  - Odpoveď 2xx = odoslané, 408 / 429 / 5xx / bez siete = dávka späť na začiatok radu (ďalší pokus pri ďalšej splatnej
+    dávke, pri `online` alebo pri skrytí stránky), iné 4xx = zahodiť (server by ju odmietol znova). Offline sa nič
+    neskúša, ani beacon, a dávka počká na `online`.
+  - Systém: pri skrytí stránky všetko naraz cez beacon, inak jedna požiadavka fetch naraz.
+  - Výber: vo vývoji `MemorySink`. V produkcii `PostHogSink` na `ANALYTICS.ENDPOINT` (`/ingest/batch/`), len keď build
+    má `VITE_POSTHOG_KEY` (premenná na Verceli, krok 6); bez nej systém neštartuje. Vypínač platí ako v kroku 4.
+    Záznamník pre test API len vo vývoji.
+  - `vercel.json`: jedno pravidlo `/ingest/:path*` → `https://eu.i.posthog.com/:path*`. Postup je v
+    `docs/nasadenie.md`.
+  - Testy: unit `posthog.test.ts` (7: telo dávky, odpovede, fetch, chyba / 503 / 429 späť, 400 nie, offline, beacon
+    s JSON, `vercel.json`); `tests/prod/analytics.spec.ts` (3). `playwright.prod.config.ts` stavia s vymysleným kľúčom
+    `PROD_POSTHOG_KEY` a všetky požiadavky na `/ingest` zachytáva: skrytie stránky → jedna dávka na `/ingest/batch/`
+    s kľúčom, `game_start` + `game_leave` a len vlastnosťami z katalógu; vypnuté štatistiky → ani jedna požiadavka;
+    offline → nič, po `online` dávka odíde. `build.spec` na `/ingest` odpovedá sám (tú adresu má len Vercel), limit
+    veľkosti sťahovania platí ďalej. Prípad „bez kľúča“ by potreboval druhý build, preto ho pokrýva len kód
+    `pickSink()` (bez kľúča `null`).
 - [ ] **6. Nasadenie** — projekt PostHog v EU Cloud (zakladá ho používateľ), kľúč do premennej Production na
   Verceli, overenie v „Live events“ z počítača a z telefónu (aj z ikony na ploche), s blokovačom reklám aj bez neho.
   Postup do `docs/nasadenie.md`. Test: ručne, zápis výsledku sem.
@@ -3480,6 +3548,111 @@ Vybraná z troch makiet (A dúhová stopa · B dúhové pruhy · C hviezdny prac
 
 Tajné odznaky, odznaky na čas, rebríčky, tmavá mačka, skiny s iným tvarom (obojok, klobúk), odznaky a výber mačky
 v pauze, štatistiky odznakov (patrí do M17).
+
+## Milestone 19 — „Ovládanie na mobile 2“
+
+> Stav: **NÁVRH** (2026-12-20), čaká na schválenie a odpovede na otázky ❓ nižšie. Rozsah a zvážené možnosti:
+> [ADR 0025](decisions/0025-rozsah-m19-dotykove-ovladanie.md). Používateľ to volal „milestone 18“, ale M17 (štatistiky)
+> a M18 (odznaky) už sú obsadené.
+
+Používateľ dohral celú hru na telefóne (Samsung Galaxy S24, Android, Chrome). iPhone otestuje kamarát, ak si nájde čas.
+Pripomienky k dotykovému ovládaniu z M9 (2026-12-20):
+
+1. **Kríž:** ostane pevný (nie „plávajúci“), ale bližšie k ľavému okraju obrazovky a trochu nižšie, aby na začiatku
+   levelu nezakrýval mačku.
+2. **Skok, mňau, pazúriky:** bližšie k pravému okraju obrazovky.
+3. **Mňau a pazúriky:** poloha voči skoku je dobrá, ale sú malé. Zväčšiť aspoň na ~9 mm.
+4. **Pauza:** v poriadku.
+5. **Vzhľad:** tri návrhy, ako by tlačidlá mohli vyzerať inak; používateľ vyberie.
+6. **Lodička, útek, sane:** v poriadku.
+7. **Výsledky levelu:** „Ďalej“ vpravo (potvrdí ho pravý palec). Tlačidlo „Úvod“ úplne preč: hráč ho stlačí omylom
+   a odíde. Kto chce odísť, dá pauzu.
+8. Čierne pruhy po stranách obrazovky (S24: 2 × ~13 mm) ostali nevyužité.
+
+### Ako je to dnes (screenshoty 2026-12-20, emulovaný telefón)
+
+Hra má 480 × 270 px a zväčší sa celá do obrazovky (`Phaser.Scale.FIT`). Tlačidlá kreslí scéna `Touch` **len do plátna
+hry**, takže na telefónoch širších ako 16:9 ostávajú čierne pruhy prázdne. Na S24 (Chrome 780 × 360 CSS px, 1 CSS px ≈
+0,18 mm) je hra 640 × 360 a pruhy majú 70 px (~13 mm) z každej strany.
+
+| tlačidlo | herné px (priemer) | S24 | iPhone SE | iPhone 15 |
+|---|---|---|---|---|
+| kríž | 76 | ~19 mm | 16 mm | 18 mm |
+| skok | 48 | ~12 mm | 10 mm | 12 mm |
+| mňau, pazúriky | 30 | ~7 mm | 6,5 mm | 7 mm |
+| pauza | 22 | ~5 mm | 5 mm | 5 mm |
+
+Kríž vľavo dole leží na zemi, kde mačka začína level 1 (mačka je pod ním). Skok vpravo dole zakrýva cestu pred mačkou.
+
+### Ako to bude (návrh)
+
+- **Tlačidlá na celej obrazovke.** Ovládanie sa presunie z plátna hry do vlastnej priehľadnej vrstvy cez celú
+  obrazovku (`#app`, aj s čiernymi pruhmi, vo vnútri prvku na celej obrazovke). Kríž sa prilepí k ľavému dolnému rohu
+  obrazovky, skok s mňau a pazúrikmi k pravému dolnému. Na širokých telefónoch tak sedia z väčšej časti v pruhoch
+  a hru zakrývajú menej. Na telefóne 16:9 (iPhone SE, bez pruhov) sú v rohoch nad hrou ako dnes, len bližšie k okraju.
+- **Veľkosť v CSS px, nie v herných px.** Dnes tlačidlo rastie s hrou (na väčšom telefóne je väčšie). Prehliadač
+  milimetre nepozná, ale CSS px je na telefónoch skoro rovnako veľký (~0,16–0,18 mm). Cieľ: mňau a pazúriky ~52 CSS px
+  (S24 ~9,5 mm, iPhone ~8,6 mm), skok ~68 (~12 mm), kríž ~112 (~20 mm), pauza ako dnes. Okraj od kraja obrazovky
+  a od výrezu displeja (safe area) aj medzery medzi tlačidlami sú tiež v CSS px.
+- **Rozloženie počíta čistá funkcia** v `src/core/` z veľkosti obrazovky, polohy hry a výrezu displeja (unit testy). Hra
+  ostáva 480 × 270; nič iné sa nemení.
+- **Výsledky levelu na dotyk:** „Opakovať“ vľavo, „Ďalej“ (po poslednom leveli „Od začiatku“) vpravo, „Úvod“ nie je.
+  Na klávesnici sa nič nemení.
+
+### Fáza A — rozloženie
+
+- [ ] **1. Vrstva ovládania cez celú obrazovku** — scéna `Touch` ďalej rozhoduje, čo sa ukazuje (režimy level / lodička
+  / útek / sane / scénka, pauza) a zapisuje stlačené klávesy do `touchHeld`, ale tlačidlá kreslí do vlastného
+  priehľadného plátna nad celým `#app` (ostré aj na displeji 3×) a prsty berie z dotykov na celej obrazovke, nielen
+  z plátna hry. Vzhľad a rozloženie zatiaľ rovnaké ako dnes (len prepočítané), aby sa dal porovnať.
+  Test: celý `touch.spec` prejde bez zmeny správania (prsty cez CDP); dotyk v čiernom pruhu sa zaráta; na počítači
+  bez dotyku vrstva nič nezachytáva a menu sa dá ďalej klikať.
+- [ ] **2. Nové rozloženie** — kríž k ľavému dolnému rohu (nižšie a ďalej vľavo), skok, mňau a pazúriky k pravému
+  dolnému, mňau a pazúriky väčšie (~9 mm), veľkosti v CSS px; okraje rešpektujú výrez displeja. Test API `touch.layout`
+  (stredy a polomery v herných px aj v CSS px).
+  Test: unit testy rozloženia (S24 780 × 360, iPhone SE 667 × 375, iPhone 15 852 × 393, tablet 4:3): všetko je na
+  obrazovke, tlačidlá sa neprekrývajú ani zásahovými plochami, mňau a pazúriky majú aspoň 48 CSS px, kríž je bližšie
+  k rohu ako dnes. E2e: na S24 sú kríž aj skok z väčšej časti v čiernych pruhoch; na začiatku levelu 1 kríž nezakrýva
+  mačku (všetky tri veľkosti); beh + skok + mňau naraz funguje. Screenshoty S24, SE, iPhone 15 a tvoj playtest na S24.
+
+### Fáza B — vzhľad
+
+- [ ] **3. Tri návrhy vzhľadu** — makety v skutočnej hre (S24, les, rieka, útek), každý návrh aj so stlačeným tlačidlom:
+  - **A „Sklo“:** dnešné polopriesvitné biele kruhy, výraznejšie a hrubšie ikony, stlačené sa rozsvieti a trochu zmenší.
+  - **B „Herný panel“:** tmavé kruhy so zlatým okrajom ako tlačidlá v menu a pauze (`TAP.BUTTON`), zlaté ikony.
+  - **C „Obrys“:** len tenký obrys a ikona, skoro neviditeľné; vyplní sa, až keď ho palec stlačí.
+  Vyberieš jeden (alebo kombináciu); ten sa urobí a ostatné odpadnú.
+  Test: screenshoty; vybraný vzhľad overený playtestom na S24.
+
+### Fáza C — obrazovky
+
+- [ ] **4. Výsledky levelu bez „Úvodu“** — na dotyk dve tlačidlá: „Opakovať“ vľavo, „Ďalej“ / „Od začiatku“ vpravo,
+  bližšie ku krajom (pre palce). Klávesnica bez zmeny. Podľa odpovede na ❓ 2 aj koniec hry.
+  Test: `tap.spec` (výsledky majú len `next` a `replay`, `next` je v pravej polovici), `language.spec` (texty sa zmestia).
+
+### Fáza D — záver
+
+- [ ] **5. Finálna kontrola M19** — dotknuté testy a smoke, výkon na emulovanom telefóne (`performance.spec` „on a
+  phone“), `docs/reference/systems/mobile.md`, tento gameplan. Tvoj playtest na S24; iPhone, ak ho kamarát stihne
+  (`docs/test-iphone.md`).
+
+### Otázky ❓
+
+1. ❓ **„Úvod“ na výsledkoch:** odstrániť len na dotyku (Esc na klávesnici ostane)? Návrh: áno.
+2. ❓ **Koniec hry** („Skúsiť znova“ / „Úvod“): dať „Skúsiť znova“ doprava a „Úvod“ nechať vľavo? Návrh: áno (po konci
+   hry niet čo stratiť).
+3. ❓ **Vibrácie** pri stlačení tlačidla (na Androide áno, na iPhone v prehliadači nie): pridať krátke cvaknutie
+   s prepínačom v Nastaveniach? Návrh: nie, do backlogu.
+4. ❓ **Nastavenie veľkosti tlačidiel** (malé / stredné / veľké) alebo priehľadnosti v Nastaveniach? Návrh: nie, do backlogu;
+   veľkosť naladíme po tvojom playteste.
+5. ❓ **Pauza:** nechať, kde je (pod životmi), alebo ju tiež posunúť do pravého horného rohu obrazovky (na S24 do pruhu)?
+   Návrh: nechať.
+6. ❓ **Rozloženie pre ľavákov** (prehodené strany): návrh: nie, do backlogu.
+
+### Mimo rozsahu M19
+
+Plávajúci kríž (joystick tam, kam položíš palec), širší pohľad hry na širokých telefónoch (hra by videla viac sveta
+namiesto pruhov), gamepad, prispôsobiteľné rozloženie (presúvanie tlačidiel).
 
 ## Rozhodnutia
 

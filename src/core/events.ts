@@ -28,6 +28,10 @@ export const EV = {
     CROSSER_FLEE: 'crosser:flee',       // { x, y, kind, scared } (off it leaps: scared by a meow, or bumped: then sled:crash)
     PLAYER_DIE: 'player:die',           // { x, y, cause, lives } (lives left after this death)
     GAME_OVER: 'game:over',             // { coins, coinsTotal, timeMs }
+    GAME_OVER_CHOICE: 'gameover:choice', // { choice } (on the game over screen: 'retry' | 'title'; M17 statistics)
+    GAME_READY: 'game:ready',           // {} (Preload is done: the settings are loaded, the first screen comes next; M17)
+    LEVEL_START: 'level:start',         // { entry, kind, starts } (end of a level scene's create; starts = its sectionStarts; M17)
+    LEVEL_QUIT: 'level:quit',           // {} ("quit" in the pause: back to the title, the level left unfinished; M17)
     LIVES_CHANGE: 'lives:change',       // { lives }
     PLAYER_RESPAWN: 'player:respawn',   // { x, y }
     CHECKPOINT_REACH: 'checkpoint:reach', // { x, y }

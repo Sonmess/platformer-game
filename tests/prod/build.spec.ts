@@ -33,6 +33,8 @@ async function fingers (page: Page, cdp: CDPSession, points: { x: number; y: num
 }
 
 test('the production build starts from a sub-folder and plays the start of level 1 by touch', async ({ page }, info) => {
+    // The statistics (M17) go to /ingest, which only Vercel has: answer them here (tests/prod/analytics.spec.ts checks them).
+    await page.route('**/ingest/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{"status":1}' }));
     const problems: string[] = [];
     page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !IGNORED.some(t => m.text().includes(t))) problems.push(m.text()); });
     page.on('pageerror', e => problems.push(String(e)));

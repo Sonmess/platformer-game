@@ -15,7 +15,7 @@ import { Parallax } from '../systems/Parallax';
 import { onTap, touchControls } from '../systems/tap';
 import { goFullscreen } from '../systems/orientation';
 import { Logo, type LogoState } from '../systems/Logo';
-import { ControlsPanel, createScreen, menuStyle, screenLines, SettingsPanel, setVolume, stepDifficultySetting, stepTouch } from '../systems/MenuScreens';
+import { ControlsPanel, createScreen, menuStyle, screenLines, SettingsPanel, setVolume, stepDifficultySetting, stepTouch, toggleStats } from '../systems/MenuScreens';
 import { AboutPanel, openLink } from '../systems/AboutPanel';
 import { BadgesPanel } from '../systems/BadgesPanel';
 import { applySkin, wearSkin, wornSkin } from '../systems/skins';
@@ -296,6 +296,9 @@ export class Title extends Scene
                 return;
             case 'difficulty':
                 stepDifficultySetting(action.dir);      // the lives of the next new game (Play) or retry
+                break;
+            case 'stats':
+                toggleStats();
                 break;
             case 'clear':
                 clearProgress(browserStore(), [PROGRESS.STORAGE_KEY, PROGRESS.TREASURES_KEY]);

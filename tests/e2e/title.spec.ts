@@ -192,7 +192,7 @@ test('Settings: left and right change the music and sound volume (heard at once)
     await page.reload();
     await waitForScene(page, 'Title');
     s = await state(page);
-    expect(s.settings).toEqual({ music: SETTINGS.DEFAULTS.music - 3, sfx: 1, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey' });
+    expect(s.settings).toEqual({ music: SETTINGS.DEFAULTS.music - 3, sfx: 1, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true });
     expect(s.music.volume).toBeCloseTo(AUDIO.TITLE_MUSIC.volume * s.settings.music / SETTINGS.STEPS, 5);
 });
 
@@ -205,7 +205,7 @@ test('Settings: clearing the progress asks first; No keeps it, Yes clears the le
     await page.reload();
     await waitForScene(page, 'Title');
     await openSettings(page);
-    for (let i = 0; i < 5; i++) await key(page, 'ArrowDown');                // music, sounds, touch controls, language, difficulty, clear
+    for (let i = 0; i < 6; i++) await key(page, 'ArrowDown');                // music, sounds, touch controls, language, difficulty, statistics, clear
     await key(page, 'Enter');
     let s = await state(page);
     expect(s.title!.settings).toEqual({ row: 'clear', asking: true, yes: false });
@@ -222,7 +222,7 @@ test('Settings: clearing the progress asks first; No keeps it, Yes clears the le
     expect(s.title!.unlocked).toBe(1);
     expect(s.title!.selected).toBe(1);
     expect(s.treasures.saved).toEqual([]);
-    expect(s.settings).toEqual({ music: 5, sfx: 6, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey' });
+    expect(s.settings).toEqual({ music: 5, sfx: 6, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true });
     const stored = await page.evaluate(() => ({ ...localStorage }));
     // The level list's version stays (M13): without it the next visit would take a new unlock for an old save.
     expect(stored).toEqual({ [SETTINGS.STORAGE_KEY]: JSON.stringify({ music: 5, sfx: 6 }), [PROGRESS.ORDER_KEY]: String(PROGRESS.INSERTED.at(-1)!.version) });
@@ -231,17 +231,17 @@ test('Settings: clearing the progress asks first; No keeps it, Yes clears the le
     expect((await state(page)).title!.menu).toEqual({ screen: 'menu', item: 'settings' });
 });
 
-test('Settings rows: music, sounds, touch controls, language, difficulty, clear, back (2026-12-18)', async ({ page }) => {
+test('Settings rows: music, sounds, touch controls, language, difficulty, statistics, clear, back (2026-12-18, M17)', async ({ page }) => {
     await openSettings(page);
     const rows: string[] = [];
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 8; i++) {
         rows.push((await state(page)).title!.settings.row);
         await key(page, 'ArrowDown');
     }
-    expect(rows).toEqual(['music', 'sfx', 'touch', 'language', 'difficulty', 'clear', 'back']);
+    expect(rows).toEqual(['music', 'sfx', 'touch', 'language', 'difficulty', 'stats', 'clear', 'back']);
     expect((await state(page)).title!.settings.row).toBe('music');           // wrapped round
     const T = TITLE.TEXT, lines = (await state(page)).title!.screenLines;
-    const order = [T.MUSIC_ROW, T.SFX_ROW, T.TOUCH_ROW, T.LANGUAGE_ROW, T.DIFFICULTY_ROW, T.CLEAR_ROW, T.BACK_ROW].map(r => lines.indexOf(r));
+    const order = [T.MUSIC_ROW, T.SFX_ROW, T.TOUCH_ROW, T.LANGUAGE_ROW, T.DIFFICULTY_ROW, T.STATS_ROW, T.CLEAR_ROW, T.BACK_ROW].map(r => lines.indexOf(r));
     expect(order.every(i => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);                  // drawn top to bottom in that order
 });
@@ -281,7 +281,7 @@ test('Settings: Back (or Esc) returns to the menu; Esc while it asks only takes 
     await key(page, 'Enter');
     expect((await state(page)).title!.menu).toEqual({ screen: 'menu', item: 'settings' });
     await key(page, 'Enter');
-    for (let i = 0; i < 5; i++) await key(page, 'ArrowDown');                // to clear the progress
+    for (let i = 0; i < 6; i++) await key(page, 'ArrowDown');                // to clear the progress
     await key(page, 'Enter');
     await key(page, 'Escape');
     const s = await state(page);

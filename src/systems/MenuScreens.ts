@@ -5,6 +5,7 @@ import { EV, events } from '../core/events';
 import type { MenuKeys, SettingsMenu, SettingsRow } from '../core/menu';
 import { browserStore } from '../core/progress';
 import { playerSettings, saveSettings, stepDifficulty, stepTouchMode } from '../core/settings';
+import { analytics } from './Analytics';
 import { music } from './Music';
 import { onTap } from './tap';
 
@@ -151,6 +152,15 @@ export interface SettingsLayout
     NOTE_Y?: number;
 }
 
+/** The statistics switched on or off (M17), saved; switching them off drops what waits to be sent. */
+export function toggleStats (): void
+{
+    playerSettings.stats = !playerSettings.stats;
+    saveSettings(browserStore(), SETTINGS.STORAGE_KEY, playerSettings);
+    analytics.refresh();
+    events.emit(EV.MENU_MOVE, {});
+}
+
 /**
  * The Settings rows of `menu` (its `rows`): Music and Sounds (a bar of steps and a percentage), Touch controls,
  * Language and Difficulty (between arrows), Clear progress (asks first), Back. Taps: a row is chosen (Touch, Language,
@@ -169,6 +179,7 @@ export class SettingsPanel
     private no?: Phaser.GameObjects.Text;
     private status?: Phaser.GameObjects.Text;
     private difficulty?: Phaser.GameObjects.Text;
+    private stats?: Phaser.GameObjects.Text;
     private note?: Phaser.GameObjects.Text;
     private readonly pointer: Phaser.GameObjects.Image;
 
@@ -183,7 +194,7 @@ export class SettingsPanel
             return t;
         };
         const labels: Record<SettingsRow, string> = {
-            music: T.MUSIC_ROW, sfx: T.SFX_ROW, touch: T.TOUCH_ROW, language: T.LANGUAGE_ROW, difficulty: T.DIFFICULTY_ROW, clear: T.CLEAR_ROW, back: T.BACK_ROW
+            music: T.MUSIC_ROW, sfx: T.SFX_ROW, touch: T.TOUCH_ROW, language: T.LANGUAGE_ROW, difficulty: T.DIFFICULTY_ROW, stats: T.STATS_ROW, clear: T.CLEAR_ROW, back: T.BACK_ROW
         };
         for (const r of menu.rows) this.rows[r] = line(S.LABEL_X, y(r), labels[r]);
         const C = S.CELL;
@@ -224,6 +235,7 @@ export class SettingsPanel
         if (has('touch')) value('touch', T.touchMode(playerSettings.touch), 'touch-mode');
         if (has('language')) value('language', `<  ${TITLE.LANGUAGE.NAMES[playerSettings.language]}  >`, 'language-value');
         if (has('difficulty')) this.difficulty = value('difficulty', this.difficultyText(), 'difficulty-value');
+        if (has('stats')) this.stats = value('stats', this.statsText(), 'stats-value');
         if (has('difficulty') && layout.NOTE_Y !== undefined) this.note = line(cx, layout.NOTE_Y, T.DIFFICULTY_NOTE, 0.5);
         if (has('clear')) {
             this.ask.push(line(cx, S.ASK_Y, T.ASK, 0.5), line(cx, S.ASK_DETAIL_Y, T.ASK_DETAIL, 0.5));
@@ -247,6 +259,12 @@ export class SettingsPanel
     private difficultyText (): string
     {
         return `<  ${TITLE.TEXT.DIFFICULTIES[playerSettings.difficulty]}  >`;
+    }
+
+    /** Sending the statistics or not, between arrows. */
+    private statsText (): string
+    {
+        return `<  ${TITLE.TEXT.STATS[playerSettings.stats ? 'on' : 'off']}  >`;
     }
 
     /** Taps on rows and bars count: the screen is open and no question is asked. */
@@ -274,12 +292,14 @@ export class SettingsPanel
             this.no.setVisible(st.asking).setColor(st.yes ? M.COLOR : M.CHOSEN_COLOR).setAlpha(st.yes ? M.DIM_ALPHA : 1);
         }
         this.status?.setVisible(!st.asking && ms < this.statusUntil);
-        const d = this.difficulty;
-        if (d && d.text !== this.difficultyText()) {
-            // Another name, another width: the tap area follows it (onTap sized it to the text it had then).
-            d.setText(this.difficultyText());
-            (d.input?.hitArea as Phaser.Geom.Rectangle | undefined)?.setTo(-TAP.PAD, -TAP.PAD, d.width + 2 * TAP.PAD, d.height + 2 * TAP.PAD);
-        }
+        // Another name, another width: the tap area follows it (onTap sized it to the text it had then).
+        const retext = (t: Phaser.GameObjects.Text | undefined, text: string) => {
+            if (!t || t.text === text) return;
+            t.setText(text);
+            (t.input?.hitArea as Phaser.Geom.Rectangle | undefined)?.setTo(-TAP.PAD, -TAP.PAD, t.width + 2 * TAP.PAD, t.height + 2 * TAP.PAD);
+        };
+        retext(this.difficulty, this.difficultyText());
+        retext(this.stats, this.statsText());
         this.note?.setVisible(!st.asking && st.item === 'difficulty');
         const at = st.asking && this.yes && this.no ? (st.yes ? this.yes : this.no) : this.rows[st.item]!;
         const left = at.x - at.width * at.originX;

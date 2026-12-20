@@ -4,8 +4,10 @@ import { parseSection } from '../core/sections';
 import { propKey } from '../entities/Props';
 import { audioFormats, chooseFormat, trimMp3Buffers } from '../systems/audioTrim';
 import { browserStore, migrateUnlocked } from '../core/progress';
-import { loadSettings, playerSettings } from '../core/settings';
+import { loadSettings, playerSettings, trackingRefused } from '../core/settings';
 import { badges } from '../systems/Badges';
+import { analytics } from '../systems/Analytics';
+import { EV, events } from '../core/events';
 import { BADGE_IDS } from '../core/badges';
 import { applySkin, chosenSkin, makeSkinPreviews } from '../systems/skins';
 import { syncPage } from '../systems/language';
@@ -139,7 +141,13 @@ export class Preload extends Scene
     create ()
     {
         // The player's saved settings (volumes) are in force from the first sound on.
-        Object.assign(playerSettings, loadSettings(browserStore(), SETTINGS.STORAGE_KEY, SETTINGS.STEPS, SETTINGS.DEFAULTS, navigator.languages ?? [navigator.language]));
+        // A browser that asks not to be tracked (GPC / Do Not Track) starts with the statistics off (M17).
+        const refused = trackingRefused({
+            gpc: (navigator as Navigator & { globalPrivacyControl?: unknown }).globalPrivacyControl,
+            dnt: navigator.doNotTrack ?? (window as Window & { doNotTrack?: unknown }).doNotTrack
+        });
+        const defaults = { ...SETTINGS.DEFAULTS, stats: SETTINGS.DEFAULTS.stats && !refused };
+        Object.assign(playerSettings, loadSettings(browserStore(), SETTINGS.STORAGE_KEY, SETTINGS.STEPS, defaults, navigator.languages ?? [navigator.language]));
         // A level put in between since the last visit (M13): the saved unlocked level moves on with the ones after it.
         migrateUnlocked(browserStore(), PROGRESS.STORAGE_KEY, PROGRESS.ORDER_KEY, PROGRESS.INSERTED);
         badges.start();         // the badges earned so far (M18); from now on it listens to the bus
@@ -162,6 +170,8 @@ export class Preload extends Scene
         const level = LEVEL_ORDER.includes(play as LevelId) ? levelOf(play as LevelId) : Number(play) || 1;
         const section = parseSection(params?.get(DEV_TOOLS.AT_PARAM)) ?? 0;
         if (import.meta.env.DEV) this.scene.launch('DevOverlay');
+        analytics.start(this.game);         // anonymous statistics (M17): from now on it listens to the bus and the page
+        events.emit(EV.GAME_READY, {});
         if (play !== null) this.scene.start(levelScene(level), { level, entry: 'new', skipOpening: true, section });
         else this.scene.start('Title');
     }

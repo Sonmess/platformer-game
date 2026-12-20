@@ -115,5 +115,9 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
   `promo/banner.png`) — screenshoty začiatku lesa za súmraku (level 4) z hry s anglickým logom (od 2026-12-18), generuje
   `node tools/promo.mjs`. Obsahujú vlastnú grafiku projektu (logo, dlaždice, ústie jaskyne, obloha s mesiacom, mačka,
   vtáčik, netopier, pierka), tónované vrstvy lesa Tall Forest (CC0, vyššie) a písmo Pixelify Sans (SIL OFL 1.1 dovoľuje písmo použiť v obrázkoch) s vlastnými číslicami.
+- **Trailer** (`promo/trailer-9x16.mp4`, `promo/trailer-16x9.mp4`, nie sú v gite; 2026-12-20) — zábery z hry (vlastná
+  grafika a vrstvy Tall Forest, CC0), logo, titulky písmom Pixelify Sans (SIL OFL 1.1), zvukové efekty hry a vlastná
+  hudba traileru (téma „Cesta domov“, `tools/promo-music.mjs`, syntetizátor projektu); generuje `node tools/promo-video.mjs`.
+  Bez cudzej licencie okrem uvedených, patrí projektu.
 
 Ďakujeme autorom — pri ansimuzovej grafike uvedenie mena nie je povinné, ale je vítané.

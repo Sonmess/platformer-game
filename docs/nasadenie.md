@@ -22,8 +22,16 @@ Veľkosť hry (M11): hudba a zvuky sú v OGG a MP3 namiesto WAV a prehliadač si
 
 Hra je nasadená na [lost-cat-game.vercel.app](https://lost-cat-game.vercel.app/). Nový projekt na Verceli: **Add New →
 Project**, importuj repozitár z GitHubu; Vercel rozpozná Vite sám (*Build Command* `npm run build`, *Output Directory*
-`dist`), netreba žiadny `vercel.json`. Projekt prepojený s GitHubom nasadí každý push na `main`. Pri inej adrese treba
-v `index.html` prepísať plnú adresu v značkách karty odkazu (pozri nižšie).
+`dist`). Projekt prepojený s GitHubom nasadí každý push na `main`. Pri inej adrese treba v `index.html` prepísať plnú
+adresu v značkách karty odkazu (pozri nižšie).
+
+**Štatistiky (M17):** `vercel.json` má len jedno pravidlo: adresu `/ingest/*` presmeruje na PostHog EU
+(`https://eu.i.posthog.com/*`). Hra tak posiela štatistiky na vlastnú doménu. Build, výstup ani nič iné to nemení.
+Štatistiky sa posielajú, len keď má build kľúč projektu PostHog: premenná **`VITE_POSTHOG_KEY`** (kľúč začína na
+`phc_`, je verejný a dá sa ním len posielať udalosti) v nastaveniach projektu na Verceli (*Settings → Environment
+Variables*, prostredie *Production*). Bez nej hra nič neposiela. Vite ju do hry vloží pri builde, takže po jej zmene
+treba nasadiť znova (*Redeploy*). Na GitHub Pages ani na itch.io adresa `/ingest` nie je, tam sa štatistiky neposielajú
+(premennú tam netreba nastavovať).
 
 ## GitHub Pages (cez GitHub Actions)
 
@@ -96,6 +104,27 @@ obrazovke) a podnadpis „help her find a way home“ (náhľad odkazu má navy�
 ```bash
 npm run dev            # v jednom termináli (skript potrebuje vývojový server)
 node tools/promo.mjs   # v druhom: prekreslí og-image.png a promo/
+```
+
+**Trailer** (2026-12-20): 24-sekundové video po slovensky do rytmu vlastnej hudby (120 BPM): les 0–4 s (prvá sekunda bez
+hudby), jaskyňa, útek pred medveďom, rieka, sane a súboj so sovou po 3 s, každý záber s inou farbou mačky (odmeny za
+odznaky), od 19 s chalúpka s logom, výzvou „Hraj zadarmo v prehliadači“ a adresou hry, kým doznie posledný akord. Dva formáty:
+`promo/trailer-9x16.mp4` (1080 × 1920, Instagram reel a príbeh: logo hore, hra, titulok pod ňou) a
+`promo/trailer-16x9.mp4` (1920 × 1080, Facebook: hra na celú obrazovku, titulky hore). Videá nie sú v gite
+(`.gitignore`), vyrobia sa znova z hry. Hudba je `tools/promo-music.mjs` (téma „Cesta domov“ z úvodnej obrazovky ako
+akčný trailer), video `tools/promo-video.mjs`: hru pustí na danom mieste levelu, uspí jej slučku a krokuje ju po 1/60 s,
+každý krok je jedna snímka (nič sa nestratí, ani keď je počítač pomalý). Zvuky hry zapíše s ich snímkou a zmieša ich
+s hudbou zo súborov (prehliadač je stlmený). Zábery (miesto, dĺžka, farba mačky, klávesy, titulok) sú v poli `SHOTS` na
+začiatku skriptu; ich súčet musí sedieť s dĺžkou hudby (skript to skontroluje).
+Potrebuje ffmpeg v PATH (na Windows `scoop install ffmpeg`):
+
+```bash
+npm run dev                                   # v jednom termináli
+node tools/promo-music.mjs                    # hudba → tools/out/promo/trailer.wav
+node tools/promo-video.mjs                    # nasníma všetky zábery a zloží obe videá
+node tools/promo-video.mjs capture cave owl   # nasníma znova len tieto zábery (a zloží videá)
+node tools/promo-video.mjs render             # len zloží videá z nasnímaných záberov
+node tools/promo-video.mjs sheet sled         # kontaktný list záberu (každá 12. snímka) na kontrolu
 ```
 
 ## Na telefóne

@@ -43,5 +43,8 @@ desktop.ini
 # Rendered WAV of our music and sounds (tools/music.mjs, sfx.mjs); the game ships .ogg + .mp3 (tools/encode.mjs)
 tools/out/
 
+# Promo videos (tools/promo-video.mjs): large, regenerated from the game; the repo is public
+promo/*.mp4
+
 # Tiled editor session files
 *.tiled-session

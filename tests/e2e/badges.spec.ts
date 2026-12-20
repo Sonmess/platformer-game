@@ -400,7 +400,7 @@ test('wearing a cat: only an unlocked one; every picture of the cat changes, the
     await key(page, 'ArrowDown');
     await key(page, 'ArrowDown');
     await key(page, 'Enter');                                                  // Settings
-    for (let i = 0; i < 5; i++) await key(page, 'ArrowDown');                // to clear the progress
+    for (let i = 0; i < 6; i++) await key(page, 'ArrowDown');                // to clear the progress
     await key(page, 'Enter');
     await key(page, 'ArrowLeft');                                              // Yes
     await key(page, 'Enter');

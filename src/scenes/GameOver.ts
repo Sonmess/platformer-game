@@ -1,5 +1,6 @@
 import Phaser, { Scene } from 'phaser';
 import { GAME, GAME_OVER, HUD, RESULTS, TAP, levelScene } from '../config/constants';
+import { EV, events } from '../core/events';
 import { state } from '../core/state';
 import { Input } from '../systems/Input';
 import { music } from '../systems/Music';
@@ -37,7 +38,7 @@ export class GameOver extends Scene
             const by = cy + 1.5 * RESULTS.LINE_SPACING, dx = (TAP.BUTTON.MIN_W + TAP.BUTTON.GAP) * 0.7;
             const ready = () => this.shownMs >= GAME_OVER.INPUT_DELAY_MS;
             tapButton(this, cx - dx, by, t.RETRY_BUTTON, 'retry', () => { if (ready()) this.retry(); });
-            tapButton(this, cx + dx, by, t.BACK_BUTTON, 'title', () => { if (ready()) this.scene.start('Title'); });
+            tapButton(this, cx + dx, by, t.BACK_BUTTON, 'title', () => { if (ready()) this.toTitle(); });
         } else {
             this.add.text(cx, cy + RESULTS.LINE_SPACING, `${t.RETRY}\n${t.BACK}`, style(RESULTS.HINT_SIZE)).setOrigin(0.5, 0).setAlpha(0.8);
         }
@@ -55,12 +56,19 @@ export class GameOver extends Scene
         music.handleKeys(input);
         if (this.shownMs < GAME_OVER.INPUT_DELAY_MS) return;
         if (input.confirmPressed) this.retry();
-        else if (input.backPressed) this.scene.start('Title');
+        else if (input.backPressed) this.toTitle();
     }
 
     /** The same level from scratch (three lives, the earlier levels' points kept). */
     private retry (): void
     {
+        events.emit(EV.GAME_OVER_CHOICE, { choice: 'retry' });
         this.scene.start(levelScene(state.level), { level: state.level, entry: 'retry' });
+    }
+
+    private toTitle (): void
+    {
+        events.emit(EV.GAME_OVER_CHOICE, { choice: 'title' });
+        this.scene.start('Title');
     }
 }

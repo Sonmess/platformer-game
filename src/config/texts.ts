@@ -293,7 +293,11 @@ const sk = {
                 '## Cudzie diela',
                 'písmo Pixelify Sans: Stefie Justprince, SIL OFL 1.1',
                 'vrstvy lesa a bodáky: Luis Zuno (ansimuz), cc0',
-                'herná knižnica Phaser: Phaser Studio, licencia MIT'
+                'herná knižnica Phaser: Phaser Studio, licencia MIT',
+                '## O štatistikách',
+                'Aby som vedel, kde je hra priťažká, posiela anonymné štatistiky o hraní: levely, smrti, čas v hre, jazyk hry a či hráš na počítači alebo mobile. Idú do služby PostHog v EÚ.',
+                'Hra neposiela nič o tebe ani o tvojom zariadení, nemá tvoje ID a na štatistiky si do prehliadača nič neukladá: každé spustenie hry sa ráta zvlášť.',
+                'Ak nechceš, vypni si ich v Nastaveniach. Otázky pošli autorovi hry (stránka Kontakt).'
             ] as readonly string[],
             HINT: 'šípky = strana',
             HINT_SCROLL: 'šípky = strana a posun',
@@ -340,6 +344,9 @@ const sk = {
         DIFFICULTIES: { easy: 'ľahká', normal: 'normálna', hard: 'ťažká' } as Record<'easy' | 'normal' | 'hard', string>,
         // Under the pause's rows while the difficulty is chosen: this run's lives stay.
         DIFFICULTY_NOTE: 'platí od novej hry alebo opakovania po prehre',
+        // Anonymous play statistics (M17): sent or not (the About screen's "how it was made" page says what they are).
+        STATS_ROW: 'štatistiky',
+        STATS: { on: 'posielať', off: 'neposielať' } as Record<'on' | 'off', string>,
         CLEAR_ROW: 'vymazať postup',
         BACK_ROW: 'späť',
         ASK: 'Naozaj vymazať postup?',
@@ -603,7 +610,11 @@ const en: Texts = {
                 '## Third-party works',
                 'font Pixelify Sans: Stefie Justprince, SIL OFL 1.1',
                 'forest layers and spikes: Luis Zuno (ansimuz), cc0',
-                'Phaser game framework: Phaser Studio, MIT license'
+                'Phaser game framework: Phaser Studio, MIT license',
+                '## Statistics',
+                'To see where the game is too hard, it sends anonymous play statistics: levels, deaths, time in the game, the game\'s language and whether you play on a computer or a phone. They go to PostHog in the EU.',
+                'The game sends nothing about you or your device, has no ID of yours and stores nothing in your browser for them: each time you start the game counts on its own.',
+                'If you\'d rather not, turn them off in Settings. Questions go to the game\'s author (the Contact page).'
             ],
             HINT: 'arrows = page',
             HINT_SCROLL: 'arrows = page and scroll',
@@ -644,6 +655,8 @@ const en: Texts = {
         DIFFICULTY_ROW: 'difficulty',
         DIFFICULTIES: { easy: 'easy', normal: 'normal', hard: 'hard' },
         DIFFICULTY_NOTE: 'counts from a new game or a retry after game over',
+        STATS_ROW: 'statistics',
+        STATS: { on: 'send', off: "don't send" },
         CLEAR_ROW: 'clear progress',
         BACK_ROW: 'back',
         ASK: 'Really clear progress?',

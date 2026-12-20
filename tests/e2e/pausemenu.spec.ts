@@ -77,7 +77,7 @@ test.describe('in a platform level', () => {
         await key(page, 'ArrowLeft');
         expect((await state(page)).settings.sfx).toBe(SETTINGS.DEFAULTS.sfx - 1);
         for (let i = 0; i < PAUSE_SETTINGS_ROWS.length; i++) await key(page, 'ArrowDown');
-        expect((await state(page)).pause!.settingsRow).toBe('sfx');        // wrapped round the six rows
+        expect((await state(page)).pause!.settingsRow).toBe('sfx');        // wrapped round the seven rows
 
         await key(page, 'Escape');                                          // back to the menu, on Settings
         expect((await state(page)).pause).toMatchObject({ screen: 'menu', item: 'settings' });

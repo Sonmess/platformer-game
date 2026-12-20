@@ -535,6 +535,7 @@ export class Game extends Scene
         this.events.on(Phaser.Scenes.Events.RESUME, onResume);
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.RESUME, onResume));
 
+        events.emit(EV.LEVEL_START, { entry: this.entry, kind: 'platform', starts: this.sectionStarts });
         if (openingNow) this.startCutscene(this.def.opening!.script);
     }
 

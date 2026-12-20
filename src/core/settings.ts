@@ -25,8 +25,8 @@ export function onDifficulty (list: unknown, difficulty: Difficulty): boolean
     return list.split(',').map(d => d.trim()).includes(difficulty);
 }
 
-/** Volumes in steps (0 = silent … `steps` = full, the game's own mix), the touch controls, the language, the difficulty
- *  and the cat worn (M18: a skin, worn only while its badge is earned). */
+/** Volumes in steps (0 = silent … `steps` = full, the game's own mix), the touch controls, the language, the difficulty,
+ *  the cat worn (M18: a skin, worn only while its badge is earned) and whether anonymous statistics are sent (M17). */
 export interface Settings
 {
     music: number;
@@ -35,6 +35,24 @@ export interface Settings
     language: Language;
     difficulty: Difficulty;
     skin: SkinId;
+    stats: boolean;
+}
+
+/** What the browser says about tracking: Global Privacy Control (`navigator.globalPrivacyControl`) and Do Not Track
+ *  (`navigator.doNotTrack`; older browsers `window.doNotTrack`). */
+export interface TrackingSignals
+{
+    gpc?: unknown;
+    dnt?: unknown;
+}
+
+/**
+ * Has the player asked not to be tracked (M17, ADR 0023)? Then the statistics start off for them (the Settings switch can
+ * still turn them on). GPC is `true`; Do Not Track is '1' (old Firefox: 'yes').
+ */
+export function trackingRefused ({ gpc, dnt }: TrackingSignals): boolean
+{
+    return gpc === true || dnt === '1' || dnt === 'yes';
 }
 
 /**
@@ -66,7 +84,8 @@ export function loadSettings (store: KeyValueStore | null, key: string, steps: n
     const language = LANGUAGES.includes(r.language as Language) ? r.language as Language : preferred.length ? languageFor(preferred) : defaults.language;
     const difficulty = DIFFICULTIES.includes(r.difficulty as Difficulty) ? r.difficulty as Difficulty : defaults.difficulty;
     const skin = isSkinId(r.skin) ? r.skin : defaults.skin;
-    return { music: read(r.music, defaults.music), sfx: read(r.sfx, defaults.sfx), touch, language, difficulty, skin };
+    const stats = typeof r.stats === 'boolean' ? r.stats : defaults.stats;
+    return { music: read(r.music, defaults.music), sfx: read(r.sfx, defaults.sfx), touch, language, difficulty, skin, stats };
 }
 
 /** Stores the settings; a store that cannot be written changes nothing (they last for this visit only). */
@@ -117,4 +136,4 @@ export function clearProgress (store: KeyValueStore | null, keys: readonly strin
 }
 
 /** The settings in force (read once at the start, changed on the Settings screen); Music and Audio read them. */
-export const playerSettings: Settings = { music: 10, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey' };
+export const playerSettings: Settings = { music: 10, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true };

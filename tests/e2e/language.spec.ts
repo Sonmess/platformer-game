@@ -96,6 +96,12 @@ for (const [language, locale] of [['sk', 'sk-SK'], ['en', 'en-US']] as const) fo
                 await key(page, 'ArrowRight');
             }
             await key(page, 'ArrowDown');
+            expect((await page.evaluate(() => window.__game!.getState().title))?.settings.row).toBe('stats');
+            for (let i = 0; i < 2; i++) {                                   // the statistics sent and not (M17), then on again
+                out.push(...await sticking(page, 'settings statistics', true));
+                await key(page, 'ArrowRight');
+            }
+            await key(page, 'ArrowDown');
             await key(page, 'Enter');
             out.push(...await sticking(page, 'clear progress?', true));
 
@@ -117,6 +123,12 @@ for (const [language, locale] of [['sk', 'sk-SK'], ['en', 'en-US']] as const) fo
             for (let i = 0; i < 4; i++) await key(page, 'ArrowDown');       // the difficulty and its note (2026-12-18)
             expect((await page.evaluate(() => window.__game!.getState().pause))?.settingsRow).toBe('difficulty');
             out.push(...await sticking(page, 'pause settings difficulty', true));
+            await key(page, 'ArrowDown');
+            expect((await page.evaluate(() => window.__game!.getState().pause))?.settingsRow).toBe('stats');
+            for (let i = 0; i < 2; i++) {
+                out.push(...await sticking(page, 'pause settings statistics', true));
+                await key(page, 'ArrowRight');
+            }
             for (const level of [levelOf('river'), levelOf('bear'), levelOf('sled')]) {
                 await page.goto(`/?play=${level}`);
                 await page.waitForFunction(() => window.__game?.getState().hud != null);

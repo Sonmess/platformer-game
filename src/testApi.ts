@@ -35,6 +35,7 @@ import { audioLoad } from './systems/audioTrim';
 import type { LogoState } from './systems/Logo';
 import { devOverlay, type DevOverlayState } from './scenes/DevOverlay';
 import { badges } from './systems/Badges';
+import { analytics } from './systems/Analytics';
 import { wornSkin } from './systems/skins';
 import type { Toast, ToastPhase } from './scenes/Toast';
 import type { BadgeId } from './core/badges';
@@ -235,7 +236,7 @@ export interface GameState {
     /** Sideways only (M9): upright with the touch controls on (the "turn the phone" overlay shows), full screen asked. */
     orientation: { portrait: boolean; fullscreenRequests: number };
     /** The player's settings (M8): music and sound volume in steps (0..SETTINGS.STEPS), touch controls (M9), language (M10), difficulty (2026-12-18). */
-    settings: { music: number; sfx: number; touch: string; language: string; difficulty: string; skin: string };
+    settings: { music: number; sfx: number; touch: string; language: string; difficulty: string; skin: string; stats: boolean };
     /** Badges (M18): the earned ones (list order); the popups waiting; the one shown (phase, its text lines, its box). */
     badges: { got: string[]; /** the skin worn now (M18) */ skin: string; /** points of the rainbow cat's trail in a platform level (null: none) */ trail: number | null; queue: string[]; toast: { id: string; phase: ToastPhase; lines: string[]; x: number; y: number; width: number; height: number } | null };
     /**
@@ -244,6 +245,11 @@ export interface GameState {
      * `cursor` = the tile under the mouse. Filled in a level even while hidden.
      */
     devOverlay: DevOverlayState;
+    /**
+     * Anonymous statistics (M17): listening (dev: into memory, nothing leaves the page); every record made so far (as it
+     * would be sent: event + properties, newest last); records waiting in the queue, batches handed on, records dropped.
+     */
+    analytics: { on: boolean; /** the Settings switch (M17 step 4) */ enabled: boolean; records: { event: string; props: Record<string, string | number | boolean | null> }[]; queued: number; batches: number; dropped: number };
     /** Result lines while the LevelComplete screen is shown; `finalScreen` = after the last level. */
     results: string[] | null;
     finalScreen: boolean;
@@ -600,6 +606,7 @@ export function installTestApi (game: Phaser.Game): void
                     return { got: badges.earned, skin: wornSkin(), trail: g?.rainbow?.length ?? null, queue: [...(toast?.queue ?? [])], toast: toast?.shown ? { ...toast.shown, lines: [...toast.shown.lines] } : null };
                 })(),
                 devOverlay: { ...devOverlay, cursor: devOverlay.cursor && { ...devOverlay.cursor } },
+                analytics: { on: analytics.on, enabled: analytics.enabled, records: analytics.log.map(r => ({ event: r.event, props: { ...r.props } })), queued: analytics.queued, batches: analytics.batches, dropped: analytics.dropped },
                 touch: { visible: touch?.visible ?? false, held: touch?.held ?? [], mode: touch?.mode ?? 'level', skipText: touch?.skipText ?? '' },
                 taps: shownTapTargets(),
                 orientation: { portrait: isPortrait(), fullscreenRequests: fullscreenRequests() },

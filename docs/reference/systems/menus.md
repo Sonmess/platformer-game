@@ -9,7 +9,7 @@
   `LevelDef.name`) that read `playerSettings.language`; never hard-code a player-facing string elsewhere, and add every new
   text in both languages. First visit: `languageFor(navigator.languages)` (sk/cs → sk, else en). Playwright runs with
   `locale: 'sk-SK'`, so specs compare with the Slovak texts; English specs use `test.use({ locale: 'en-US' })` + `TEXTS.en`.
-  Switching (step 2): Settings row `language` (SETTINGS_ROWS: music · sfx · touch · language · difficulty · clear · back) and the title's
+  Switching (step 2): Settings row `language` (SETTINGS_ROWS: music · sfx · touch · language · difficulty · stats · clear · back) and the title's
   "SK | EN" (`TITLE.LANGUAGE`, taps `language-sk` / `language-en`) call `setLanguage()` (src/systems/language.ts: saves,
   `syncPage()` = `<html lang>`, tab title `pageTitle`, the phone overlay text, then emits `language:change`) and restart the Title.
   In the pause too (2026-12-18, row `language` of `PAUSE_SETTINGS_ROWS`): the Pause restarts on that row, and the scenes
@@ -30,7 +30,7 @@
   order (move, level, confirm). Input has `upPressed` / `downPressed` edges. Events `menu:move` / `menu:select` (sfx);
   test API `title.menu` ({ screen, item }), `title.screenLines` (texts of the open screen); `title.promptVisible` = the
   blinking pointer. Controls rows and the cats acting them out: `TITLE.CONTROLS`, `TITLE.TEXT.CONTROLS`. Settings
-  (`SettingsMenu` in menu.ts: rows music · sfx · touch · language · difficulty · clear · back, a Yes/No question before clearing): `src/core/settings.ts`
+  (`SettingsMenu` in menu.ts: rows music · sfx · touch · language · difficulty · stats (M17, `systems/analytics.md`) · clear · back, a Yes/No question before clearing): `src/core/settings.ts`
   (pure; `playerSettings` = volume steps 0..`SETTINGS.STEPS`, loaded in `Preload`, saved under `SETTINGS.STORAGE_KEY`;
   `clearProgress()` removes the progress keys only). `Music.volume()` and `SoundEffects.play()` multiply by them
   (`music.refresh()` after a change). Test API `settings`, `title.settings`. The menu screens' rows are lowercase (carons on
@@ -90,7 +90,7 @@
   from the menu and go back from a screen, Q quits from any screen, M mutes). Controls = the rows of the level's kind
   (`Pause.kind` platform | boat | run): a platform level shows `TITLE.TEXT.CONTROLS` without the row tagged `boat`, the
   boat / the bear's run show `PAUSE.TEXT.CONTROLS_BOAT|RUN` (+ `_TOUCH`) plus the title's rows tagged `common`. Settings
-  = `SettingsMenu(PAUSE_SETTINGS_ROWS)` (music · sfx · touch · language · difficulty · back; no clearing); a change
+  = `SettingsMenu(PAUSE_SETTINGS_ROWS)` (music · sfx · touch · language · difficulty · stats · back; no clearing); a change
   applies at once (`setVolume()` → `music.refresh()`, still ducked) and is saved; a touch mode or language switch
   restarts the pause on that row (`settingsRow`; the language also emits `language:change`, see Languages); a difficulty
   change counts from the next new game or retry (see Lives). The screens are drawn by `src/systems/MenuScreens.ts` (`createScreen()`, `ControlsPanel`,

@@ -125,6 +125,11 @@ test('Settings by tapping: a bar sets the volume where it is tapped; clearing as
     await tapAt(page, x0 + (SETTINGS.STEPS - 0.5) * (C.W + C.GAP), sfx.y);     // the last cell: full
     expect((await state(page)).settings.sfx).toBe(SETTINGS.STEPS);
 
+    await tap(page, 'Title', 'settings-stats');                                // the statistics (M17): a tap switches them
+    expect((await state(page)).settings.stats).toBe(false);
+    await tap(page, 'Title', 'stats-value');
+    expect((await state(page)).settings.stats).toBe(true);
+
     await tap(page, 'Title', 'settings-clear');
     expect((await state(page)).title!.settings).toMatchObject({ asking: true, yes: false });
     await tap(page, 'Title', 'no');

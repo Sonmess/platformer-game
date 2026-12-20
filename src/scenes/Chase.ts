@@ -329,6 +329,7 @@ export class Chase extends Scene
             state.checkpoint = { x: 0, y: startZ };
         }
         this.draw();
+        events.emit(EV.LEVEL_START, { entry: this.entry, kind: 'chase', starts: this.sectionStarts });
     }
 
     /** Dev tools: where the run's sections start (the checkpoints' z). */

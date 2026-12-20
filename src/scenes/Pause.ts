@@ -6,7 +6,7 @@ import { EV, events } from '../core/events';
 import { NO_PAUSE_KEYS, PAUSE_ITEMS, PauseMenu, type PauseAction, type PauseItem, type PauseKeys, type SettingsRow } from '../core/menu';
 import { playerSettings, stepLanguage, stepVolume } from '../core/settings';
 import { Input } from '../systems/Input';
-import { ControlsPanel, createScreen, menuStyle, screenLines, SettingsPanel, setVolume, stepDifficultySetting, stepTouch } from '../systems/MenuScreens';
+import { ControlsPanel, createScreen, menuStyle, screenLines, SettingsPanel, setVolume, stepDifficultySetting, stepTouch, toggleStats } from '../systems/MenuScreens';
 import { setLanguage } from '../systems/language';
 import { music } from '../systems/Music';
 import { onTap, tapButton, touchControls } from '../systems/tap';
@@ -195,6 +195,9 @@ export class Pause extends Scene
             case 'difficulty':
                 stepDifficultySetting(action.dir);
                 break;
+            case 'stats':
+                toggleStats();
+                break;
             case 'resume':
                 this.resume();
                 return;
@@ -233,6 +236,7 @@ export class Pause extends Scene
 
     private quit (): void
     {
+        events.emit(EV.LEVEL_QUIT, {});     // the level is still up (paused): the statistics read where the cat was
         this.scene.stop('Hud');
         this.scene.stop(this.level);
         this.scene.start('Title');

@@ -31,6 +31,8 @@ export class River extends Scene
     private def: RiverLevelDef;
     /** Dev only (`?at=C`): the section to start in, at the buoy before it (0 = the jetty). */
     private startSection = 0;
+    /** How the level was entered (sent with `level:start` for the statistics, M17). */
+    private entry: LevelEntry = 'new';
     route: RiverRoute;
     private controls: Input;
     private gfx: Phaser.GameObjects.Graphics;
@@ -100,7 +102,8 @@ export class River extends Scene
     {
         this.level = levelNumber(data?.level ?? 1);
         this.startSection = data?.section ?? 0;
-        state.enter(data?.entry ?? 'new');
+        this.entry = data?.entry ?? 'new';
+        state.enter(this.entry);
         const def = levelDef(this.level);
         if (def.kind !== 'river') throw new Error(`level ${this.level} is not a river level: start it with levelScene()`);
         this.def = def;
@@ -185,6 +188,7 @@ export class River extends Scene
             state.checkpoint = { x: 0, y: startZ };
         }
         this.draw();
+        events.emit(EV.LEVEL_START, { entry: this.entry, kind: 'river', starts: this.sectionStarts });
     }
 
     /** Dev tools: where the ride's sections start (the buoys' z). */
