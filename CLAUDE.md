@@ -15,7 +15,8 @@ OGG + MP3 (0017) · M12 story (0018) · M13 the bear's run (0019) · M14 the nig
 and Android install card (2026-12-18), the language and difficulty in Settings (2026-12-18), the About screen with the
 changelog (2026-12-18; the game's version = the newest entry of `src/config/changelog.ts`), the level tuning of all nine
 levels one by one (2026-12-09 – 2026-12-20; per-level notes in `docs/reference/levels/`), the owl fight reworked
-(2026-12-20, `docs/gameplan.md` "Súboj so sovou — prestavba"). Still to come: the playtest
+(2026-12-20, `docs/gameplan.md` "Súboj so sovou — prestavba"), yarn balls on easy only (Tiled `difficulty`; 2026-12-20,
+`docs/gameplan.md` "Pomôcky na ľahkej obťažnosti"; secret rooms let a big cat in). Still to come: the playtest
 of the whole game, the English playtest, the sound playtest (loop seams on an iPhone). The full history is in
 `docs/reference/history.md`. Other ideas are in `docs/backlog.md`. Checklists in `docs/gameplan.md`.
 

@@ -3277,6 +3277,23 @@ Po každom kroku: dotknuté špecifikácie (stlmené), screenshot a odkaz `http:
 Rázová vlna po údere do zeme (mačka by musela byť vo vzduchu), sova chytajúca mačku do pazúrov, druhá fáza súboja
 inde ako v aréne, zmena mapy mimo arény, nová hudba súboja.
 
+## Pomôcky na ľahkej obťažnosti (2026-12-20) — HOTOVÉ
+
+Používateľ prechádza levely jeden po druhom a určuje miesta (level, úsek, stĺpec z mriežky G), kde na ľahkej obťažnosti
+pribudne power-up. Predvolene klbko vlny s vlastnosťami Tiled `difficulty` = `easy` a `respawn` (po smrti sa vráti), ako
+klbko pred sovou v L9. Podľa pokynov používateľa pribúdajú aj klbká pre všetky obťažnosti a existujúce sa obmedzujú na
+ľahkú. Špecifikácie hrajú na normálnej (`yarn.spec` počíta len klbká, ktoré sú na normálnej).
+
+- [x] **L1 les** — klbko pri päte druhej liany v úseku F (st. 290,5, na zemi pred ježkom 293–297).
+- [x] **L2 jaskyňa** — nové klbko pre všetky obťažnosti v úseku C (st. 112,5, riadok 12, medzi netopiermi); klbko
+  v úseku F (st. 233,5, za hadom) je odteraz len na ľahkej (s `respawn`). Do tajnej miestnosti so zlatou rybkou sa
+  dostane aj veľká mačka s klbkom (vlastnosť `tight` zrušená).
+- [x] **L4 súmrak** — klbko v úseku C (st. 224,5, za netopierím hájom) je odteraz len na ľahkej (s `respawn`); klbko na
+  rímse v úseku A (st. 74,5) ostáva pre všetky obťažnosti.
+- [x] **L3 medveď · L5 noc · L6 rieka · L7 kopec · L8 sánky** — bez zmeny. **L9 úsvit** — klbko pred sovou už bolo.
+- [x] **Hotové (2026-12-20, používateľ):** po rýchlom playteste používateľ úpravy schválil („takto je to lepšie“).
+  Overené dotknutými špecifikáciami (stlmené): `route.spec` L1, L2, L4, `levels.spec`, `yarn.spec`, `secret.spec`.
+
 ## Milestone 18 — „Úspechy“
 
 > Stav: **NÁVRH** (2026-12-20), čaká na odpovede na otvorené otázky (❓ nižšie). Kód sa zatiaľ nemení. Rozsah a zvážené

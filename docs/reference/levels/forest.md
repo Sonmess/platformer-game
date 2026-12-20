@@ -14,7 +14,8 @@
   the snake's cliff 233–235, hedgehog 240–246, an up-and-down crow at col 250, hedgehog 254–260, pit 264–266 with a silver
   feather), 270–321 the vines (added 2026-12-11: campfire 270, vine col 279 rows 5–13 with three blue feathers up to the
   ledge cols 281–285 row 5, a short pit 282–287 (silver over it on a full jump), the vine at col 289 rows 0–13 caught in
-  that jump and climbed down to the ground, hedgehog 293–297 (gold over it), an up-and-down crow at col 303, snake
+  that jump and climbed down to the ground, a yarn ball by its foot (col 290.5) on easy only (Tiled `difficulty` 'easy',
+  `respawn`: back after a death, 2026-12-20), hedgehog 293–297 (gold over it), an up-and-down crow at col 303, snake
   309–311), 322–351 the owl's clearing (campfire 322, the owl's tree at col 326, pit 330–332, the scene 333–335, the rock
   with the small hole, `exit-hole`, cols 343–351, goal 345–346). Checkpoints at 56, 113, 157, 197, 270, 322 (sections
   A–G; the ones at cols 73, 136 and 190 (now 230) were removed 2026-12-11); a checkpoint's trigger reaches
@@ -25,7 +26,7 @@
   trunk is the grove's (section D), the vines come only in section F (climb.spec tests vines in the dusk forest, col 168).
   The plateau (cols 36–44) has a silver feather at col 36 (the yarn ball there until 2026-12-11; the first yarn is at col
   136, where the checkpoint was) and a gold one over its spikes at col 42. The silver feather on the cliff at col 228 was
-  a yarn ball until 2026-12-11 (level 1 has one yarn ball). 126 feather points in all.
+  a yarn ball until 2026-12-11 (level 1 has one yarn ball on every difficulty, col 136; a second on easy only, col 290.5). 126 feather points in all.
   Section B (cols 56–112) runs from the wide pit past the snake to the last pit since the checkpoint at col 73 went
   (2026-12-11); a hedgehog patrols cols 96–102 under the platforms (the second in `HEDGEHOGS`, `enemies[1]`); the highest of
   them (cols 103–106, row 6, a silver feather on it) crumbles since 2026-12-11, the first crumble the player meets, with

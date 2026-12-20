@@ -930,7 +930,7 @@ test.describe('level 4 (the dusk forest)', () => {
         expect((await state(page)).points - before).toBe(20);                    // silver, gold, silver
         expect((await state(page)).player!.y).toBeCloseTo(feet(9), 0);
         await runRight(page, 228.6 * TILE, { jumps: [205 * TILE, 214 * TILE], jumpMs: 400 });   // the same hops back right, down past the vine
-        expect((await state(page)).player!.big).toBe(true);                     // the yarn ball where the campfire at col 192 was
+        expect((await state(page)).player!.big).toBe(false);                    // the yarn ball at col 224.5 is on easy only (2026-12-20)
 
         // The high road over the big pit (2026-12-12; no campfire since col 164): up the trunk (col 197) between the crow's
         // passes, a jump onto the vine (col 202), two crumbling planks, the ledge under a bat (meow), down to the far bank.

@@ -5,14 +5,12 @@ import { EV, events } from '../core/events';
 /**
  * Rock that is not really there: the ground tiles inside a Tiled rectangle of type "secret" keep their look but lose
  * their collision, so the cat walks into a hidden room. While the cat is inside they fade to see-through, and back
- * when it leaves. A thin crack on the entrance side is the only hint. A `tight` room (Tiled bool property) also has a zone
- * there that stops a big cat (Game's collider only collides while the cat is big), so only a small one squeezes through.
+ * when it leaves. A thin crack on the entrance side is the only hint. A big cat (yarn ball) gets in too (level 2's room
+ * was `tight`, only for a small cat, until 2026-12-20).
  */
 export class Secret
 {
     readonly rect: Phaser.Geom.Rectangle;
-    /** Only in a tight room: stops a big cat at the crack. */
-    readonly barrier: Phaser.GameObjects.Zone | null;
     private readonly tiles: Phaser.Tilemaps.Tile[];
     private readonly crack: Phaser.GameObjects.Image;
     /** Dust drifting out of the crack now and then (a draught from the room behind). */
@@ -21,7 +19,7 @@ export class Secret
     alpha = 1;
     private revealed = false;
 
-    constructor (scene: Phaser.Scene, rect: { x: number; y: number; width: number; height: number }, ground: Phaser.Tilemaps.TilemapLayer, entrance: 'left' | 'right', tight = false, hint = true)
+    constructor (scene: Phaser.Scene, rect: { x: number; y: number; width: number; height: number }, ground: Phaser.Tilemaps.TilemapLayer, entrance: 'left' | 'right', hint = true)
     {
         this.rect = new Phaser.Geom.Rectangle(rect.x, rect.y, rect.width, rect.height);
         this.tiles = ground.getTilesWithinWorldXY(rect.x, rect.y, rect.width, rect.height).filter(t => t.index > 0);
@@ -45,13 +43,11 @@ export class Secret
             tint: [...D.TINT]
         }).setDepth(DEPTH.EFFECTS);
         if (!hint) this.dust.stop();
-        this.barrier = tight ? scene.add.zone(doorX, rect.y, TILE, rect.height).setOrigin(0) : null;
-        if (this.barrier) scene.physics.add.existing(this.barrier, true);
     }
 
     update (deltaMs: number, cat: Phaser.Geom.Rectangle): void
     {
-        // Really in, not just touching the edge (a big cat pressed against the crack must not reveal the room).
+        // Really in, not just touching the edge (a cat pressed against the rock beside the room must not reveal it).
         const r = this.rect;
         this.inside = cat.right > r.left + 1 && cat.left < r.right - 1 && cat.bottom > r.top + 1 && cat.top < r.bottom - 1;
         if (this.inside && !this.revealed) {

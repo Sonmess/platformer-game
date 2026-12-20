@@ -1,12 +1,15 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { AUDIO, LIVES, POWER, TILE } from '../../src/config/constants';
+import { AUDIO, LEVEL, LIVES, POWER, TILE } from '../../src/config/constants';
+import { onDifficulty } from '../../src/core/settings';
 
 // Yarn balls from src/levels/level1.json (points of type "yarn"); the first sits on the ground at col 136 (the plateau's
 // one became a silver feather in the L1-A tuning, 2026-12-11). Spikes on row 14 at cols 87-88; the first pit at cols 50-53.
-interface TiledObject { type: string; x: number; y: number }
+// Only the ones on normal (the specs' difficulty): the one by the vine at col 290.5 is on easy only (2026-12-20).
+interface TiledObject { type: string; x: number; y: number; properties?: { name: string; value: unknown }[] }
 const level1 = JSON.parse(readFileSync('src/levels/level1.json', 'utf8')) as { layers: Array<{ objects?: TiledObject[] }> };
-const YARNS = level1.layers.flatMap(l => l.objects ?? []).filter(o => o.type === 'yarn');
+const YARNS = level1.layers.flatMap(l => l.objects ?? []).filter(o => o.type === 'yarn'
+    && onDifficulty(o.properties?.find(p => p.name === LEVEL.DIFFICULTY_PROPERTY)?.value, 'normal'));
 const FIRST_YARN = YARNS[0];
 const ON_SPIKES = { x: 88 * TILE, y: 12 * TILE };
 const FIRST_PIT = { x: 51 * TILE, y: 12 * TILE };

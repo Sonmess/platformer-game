@@ -49,7 +49,7 @@ test('restarting level 2 from its results 10× yields an identical initial state
     await playing(page);
     await page.evaluate(() => window.__game!.wait(300));
     const first = await snapshot();
-    const S0 = L.STALACTITES[0], yarn = { x: 233.5 * TILE, y: 14.5 * TILE }, feather = L.FEATHERS[0];
+    const S0 = L.STALACTITES[0], yarn = { x: 112.5 * TILE, y: 12.5 * TILE }, feather = L.FEATHERS[0];
     for (let i = 0; i < 10; i++) {
         // Dirty the run: stand under the first stalactite until it hits, take the yarn ball and a feather, then finish.
         await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [S0.x, 15 * TILE - PLAYER.HEIGHT / 2]);
@@ -84,7 +84,7 @@ test('restarting the dusk forest from its results 10× yields an identical initi
     await playing(page);
     await page.evaluate(() => window.__game!.wait(300));
     const first = await snapshot();
-    const bat = L.BATS[0], yarn = { x: 224.5 * TILE, y: 14.5 * TILE }, feather = L.FEATHERS[0];
+    const bat = L.BATS[0], yarn = { x: 74.5 * TILE, y: 6.5 * TILE }, feather = L.FEATHERS[0];   // the ledge's yarn (col 224.5's is on easy only)
     for (let i = 0; i < 10; i++) {
         // Dirty the run: wake the first bat and die in the first pit, take the yarn ball and a feather, then finish.
         await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [bat.x - 2 * TILE, 15 * TILE - PLAYER.HEIGHT / 2]);

@@ -18,7 +18,8 @@
   mound 170–180 reached only by the vine at col 168 (secret room 170–173 rows 8–10, entrance left, its fish), a crow
   184–192. 196–291 (C) the bat grove (three canopy ledges 201–205, 209–214, 218–221 with bats under them, pits 206–208 and
   215–217; a vine at col 223 leads up so the canopy feathers can be collected on the way back; `bat.spec.ts` uses its first
-  bat), the yarn ball at col 224.5 (where a campfire stood until 2026-12-12), then the high road over the big pit (40 columns
+  bat), the yarn ball at col 224.5 (where a campfire stood until 2026-12-12; easy only since 2026-12-20: Tiled
+  `difficulty` 'easy', `respawn`; specs that need a big cat take the ledge's yarn at col 74.5), then the high road over the big pit (40 columns
   put in, 2026-12-12): a tall trunk at col 229 (rows 5–14) with a crow flying across it (cols 226–232, row 9: climb between
   its passes), pit 231–259 (no way across below), a vine at col 234 (rows 0–9) caught in the jump off the trunk's top, two
   crumbles (238–239 and 243–244, row 7), a ledge 248–254 (row 8, a silver feather) under a bat (col 252.5, under a branch

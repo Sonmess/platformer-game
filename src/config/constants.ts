@@ -2456,7 +2456,6 @@ export const SECRET = {
     REVEAL_ALPHA: 0.22,         // the fake rock while the cat is inside
     FADE_PER_S: 4,              // alpha change per second (in and out)
     ENTRANCE_PROPERTY: 'entrance',
-    TIGHT_PROPERTY: 'tight',   // bool: the crack is too narrow for a big cat (only a small one squeezes in)
     HINT_PROPERTY: 'hint',     // bool, default true: false = no crack and no dust (something else hints at it, e.g. a boulder)
     // A second hint: now and then a little dust drifts out of the crack, as if a draught came from behind the wall.
     DUST: { EVERY_MS: 700, COUNT: 3, SPEED_OUT: { min: 6, max: 20 }, SPEED_Y: { min: -8, max: 2 }, LIFESPAN: { min: 1000, max: 1700 },

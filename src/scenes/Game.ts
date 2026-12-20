@@ -361,15 +361,13 @@ export class Game extends Scene
         this.yarnRespawns = yarnObjects.filter(o => propOf(o, LEVEL.YARN_RESPAWN_PROPERTY) === true).map(o => ({ x: o.x!, y: o.y! }));
         this.physics.add.overlap(this.player, this.yarns, (_p, y) => this.collectYarn(y as Yarn));
 
-        // Secret rooms: fake rock (no collision) with a golden fish inside; a tight one only a small cat squeezes into.
+        // Secret rooms: fake rock (no collision) with a golden fish inside; a big cat gets in too.
         this.secrets = this.objectsOfType(LEVEL.SECRET_TYPE).map(o => {
             const props = (o.properties ?? []) as { name: string; value: unknown }[];
             const prop = (name: string) => props.find(p => p.name === name)?.value;
             return new Secret(this, { x: o.x!, y: o.y!, width: o.width!, height: o.height! }, ground,
-                prop(SECRET.ENTRANCE_PROPERTY) === 'left' ? 'left' : 'right', prop(SECRET.TIGHT_PROPERTY) === true,
-                prop(SECRET.HINT_PROPERTY) !== false);
+                prop(SECRET.ENTRANCE_PROPERTY) === 'left' ? 'left' : 'right', prop(SECRET.HINT_PROPERTY) !== false);
         });
-        this.physics.add.collider(this.player, this.secrets.flatMap(s => s.barrier ? [s.barrier] : []), undefined, () => this.player.big);
         const found = loadFound(browserStore(), PROGRESS.TREASURES_KEY);
         this.treasures = this.physics.add.staticGroup(treasureObjects.map((o, i) => {
             const id = `${def.map}:${i}`;

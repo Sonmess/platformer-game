@@ -82,7 +82,8 @@
 
 - Secret rooms (`src/entities/Secret.ts`, Tiled rectangle `secret` + string property `entrance` left/right): the ground
   tiles inside keep their look but lose collision (`tile.setCollision(false…, true)`), fade to `SECRET.REVEAL_ALPHA`
-  while the cat is really inside (not just touching), and in a `tight` room (Tiled bool property, only level 2's) a zone at the entrance collides while the cat is big.
+  while the cat is really inside (not just touching). A big cat (yarn ball) gets in too: the `tight` property (a zone at
+  level 2's entrance that stopped a big cat) was removed 2026-12-20 at the user's wish.
   Treasures (`src/entities/Treasure.ts`, Tiled point `treasure`, a golden fish) sit at `DEPTH.TREASURE` (behind the
   tilemap, so the fake rock hides them); `state.treasures`/`treasuresTotal` per level, ids `<map>:<n>` saved with
   `saveFound()` under `PROGRESS.TREASURES_KEY`. Events `secret:reveal`, `treasure:collect`; test API `treasures`, `secrets`.

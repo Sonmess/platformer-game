@@ -3,12 +3,12 @@ import { AUDIO, PLAYER, PROGRESS, RESULTS, TILE, levelOf } from '../../src/confi
 import { landmarks } from './landmarks';
 
 // The secret room of level 2 (M4 step 11): fake rock inside the cliff, entered from the floor on its right through a
-// crack; a golden fish inside. Only a small cat gets in.
+// crack; a golden fish inside. A big cat gets in too (only a small one until 2026-12-20).
 const L = landmarks(2);
 const ROOM = L.SECRETS[0];
 const GROUND_Y = 15 * TILE - PLAYER.HEIGHT / 2;
 const OUTSIDE_X = ROOM.x + ROOM.width + 2.5 * TILE;                 // on the floor right of the crack
-const YARN = { x: 233.5 * TILE, y: 14.5 * TILE };                  // the cave's second yarn ball
+const YARN = { x: 112.5 * TILE, y: 12.5 * TILE };                  // the cave's yarn ball on every difficulty (section C)
 
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
 const wait = (page: Page, ms: number) => page.evaluate(m => window.__game!.wait(m), ms);
@@ -53,16 +53,18 @@ test('the wall looks solid; a small cat walks through the crack, the rock turns 
     expect((await state(page)).secrets[0]).toMatchObject({ inside: false, alpha: 1 });
 });
 
-test('a big cat (yarn ball) bumps into the crack and stays out', async ({ page }) => {
+test('a big cat (yarn ball) gets in too and takes the fish', async ({ page }) => {
     await teleport(page, YARN.x, YARN.y);
     await page.waitForFunction(() => window.__game!.getState().player!.big);
     await teleport(page, OUTSIDE_X);
     await page.waitForFunction(() => window.__game!.getState().player!.onGround);
-    await page.evaluate(() => window.__game!.press(['left'], 1200));
+    await page.evaluate(() => window.__game!.hold(['left']));
+    await page.waitForFunction(() => window.__game!.getState().treasures.found === 1);
+    await page.evaluate(() => window.__game!.release(['left']));
     const s = await state(page);
-    expect(s.player!.x).toBeGreaterThan(ROOM.x + ROOM.width);
-    expect(s.secrets[0].inside).toBe(false);
-    expect(s.treasures.found).toBe(0);
+    expect(s.player!.big).toBe(true);
+    expect(s.secrets[0].inside).toBe(true);
+    expect(s.deaths).toBe(0);
 });
 
 test('the results show the treasure; after a reload the fish is there again, already remembered', async ({ page }) => {
@@ -111,12 +113,12 @@ test('level 1: the plateau hides a room on its right, the fish inside', async ({
     expect(s.deaths).toBe(0);
 });
 
-test('level 3: its room by the vine is not tight, a big cat gets in too', async ({ page }) => {
+test('level 3: its room by the vine, a big cat gets in too', async ({ page }) => {
     const L3 = landmarks(levelOf('dusk'));
     const room = L3.SECRETS[0];
     await page.goto('/?play=dusk');
     await page.waitForFunction(n => window.__game?.getState().player?.onGround === true && window.__game.getState().levelNumber === n, levelOf('dusk'));
-    await teleport(page, 224.5 * TILE, 14.5 * TILE);                                  // the yarn ball past the bat grove (col 224 since 2026-12-12)
+    await teleport(page, 74.5 * TILE, 6.5 * TILE);                                    // the yarn ball on the ledge (col 224.5's is on easy only)
     await page.waitForFunction(() => window.__game!.getState().player!.big);
     // Like a player: onto the vine left of the room, level with it, then a little hop off it into the crack.
     const vine = L3.VINES.find(v => v.col === 168)!;
