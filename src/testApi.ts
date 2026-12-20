@@ -34,6 +34,10 @@ import { virtualKeys, type VirtualKey } from './systems/Input';
 import { audioLoad } from './systems/audioTrim';
 import type { LogoState } from './systems/Logo';
 import { devOverlay, type DevOverlayState } from './scenes/DevOverlay';
+import { badges } from './systems/Badges';
+import { wornSkin } from './systems/skins';
+import type { Toast, ToastPhase } from './scenes/Toast';
+import type { BadgeId } from './core/badges';
 
 // Dev-only contract between the game and automated checks (see references/qa.md).
 // Every new mechanic adds its observable state here, additively; never remove fields.
@@ -220,7 +224,9 @@ export interface GameState {
         /** The About screen (2026-12-18) while it is open: the page (author / contact / making / changes), the chosen link's
          *  id on the Contact page (else null) and its index, the page's scroll and how far it goes (px), the texts of the
          *  page now in view (top to bottom), and the game's version (the changelog's newest). */
-        about: { page: string; item: string | null; link: number; scroll: number; maxScroll: number; lines: string[]; version: string } | null } | null;
+        about: { page: string; item: string | null; link: number; scroll: number; maxScroll: number; lines: string[]; version: string } | null;
+        /** The Badges screen (M18): the open page, its chosen row, its first row in view (it scrolls), the lines shown. */
+        badges: { page: string; row: number; top: number; lines: string[] } | null } | null;
     /** Touch controls (M9): shown now (a touch screen, a level playing), and the keys the fingers hold. */
     /** `skipText`: the "Preskočiť" button's label (re-texted on `language:change`). */
     touch: { visible: boolean; held: string[]; mode: string; skipText: string };
@@ -229,7 +235,9 @@ export interface GameState {
     /** Sideways only (M9): upright with the touch controls on (the "turn the phone" overlay shows), full screen asked. */
     orientation: { portrait: boolean; fullscreenRequests: number };
     /** The player's settings (M8): music and sound volume in steps (0..SETTINGS.STEPS), touch controls (M9), language (M10), difficulty (2026-12-18). */
-    settings: { music: number; sfx: number; touch: string; language: string; difficulty: string };
+    settings: { music: number; sfx: number; touch: string; language: string; difficulty: string; skin: string };
+    /** Badges (M18): the earned ones (list order); the popups waiting; the one shown (phase, its text lines, its box). */
+    badges: { got: string[]; /** the skin worn now (M18) */ skin: string; /** points of the rainbow cat's trail in a platform level (null: none) */ trail: number | null; queue: string[]; toast: { id: string; phase: ToastPhase; lines: string[]; x: number; y: number; width: number; height: number } | null };
     /**
      * The level-tuning overlay (dev tools, 2026-12-09; G or `?grid`): shown or not; where the cat is (`label` "L1-C · st.
      * 152 · r. 12", the section letter, column and row of its feet; on the river / in the tunnel `along` = z, no column);
@@ -400,6 +408,9 @@ export interface GameTestApi {
     texts(): { scene: string; text: string; left: number; right: number; top: number; bottom: number }[];
     /** M11: the audio format loaded, how many MP3 buffers were trimmed, the rate sounds are decoded at, and every loaded
      *  sound's length in samples (at that rate), and the music loaded in the background (in order). */
+    /** Badges (M18): earns these (saved and announced, as if the game had); clears them all (as clearing the progress does). */
+    grantBadge(ids: BadgeId[]): BadgeId[];
+    clearBadges(): void;
     audio(): { format: string | null; trimmed: number; rate: number; lengths: Record<string, number>; background: string[] };
 }
 
@@ -581,8 +592,13 @@ export function installTestApi (game: Phaser.Game): void
                 pause: pause?.sys.isActive() ? { screen: pause.menu.screen, item: pause.menu.item, settingsRow: pause.menu.settings.item, kind: pause.kind, screenLines: pause.screenLines } : null,
                 title: title?.sys.isActive() ? { scrollX: title.scrollX, promptVisible: title.promptVisible, unlocked: title.unlocked, selected: title.selected, menu: { screen: title.menu.screen, item: title.menu.item }, screenLines: title.screenLines,
                     settings: { row: title.menu.settings.item, asking: title.menu.settings.asking, yes: title.menu.settings.yes }, backdrop: { ...title.backdrop }, logo: title.logoState,
-                    about: title.menu.screen === 'about' ? { ...title.aboutState, version: GAME_VERSION } : null } : null,
+                    about: title.menu.screen === 'about' ? { ...title.aboutState, version: GAME_VERSION } : null,
+                    badges: title.menu.screen === 'badges' ? title.badgesState : null } : null,
                 settings: { ...playerSettings },
+                badges: (() => {
+                    const toast = game.scene.getScene('Toast') as Toast | null;
+                    return { got: badges.earned, skin: wornSkin(), trail: g?.rainbow?.length ?? null, queue: [...(toast?.queue ?? [])], toast: toast?.shown ? { ...toast.shown, lines: [...toast.shown.lines] } : null };
+                })(),
                 devOverlay: { ...devOverlay, cursor: devOverlay.cursor && { ...devOverlay.cursor } },
                 touch: { visible: touch?.visible ?? false, held: touch?.held ?? [], mode: touch?.mode ?? 'level', skipText: touch?.skipText ?? '' },
                 taps: shownTapTargets(),
@@ -692,6 +708,8 @@ export function installTestApi (game: Phaser.Game): void
             const y = grid ? surfaceAt(grid, x, fromY) : null;
             return grid && y !== null ? { y, angle: slopeAt(grid, x, fromY)! } : null;
         },
+        grantBadge: ids => badges.grant(ids),
+        clearBadges: () => badges.clear(),
         audio: () => {
             const cache = window.__game!.game.cache.audio;
             const lengths: Record<string, number> = {};

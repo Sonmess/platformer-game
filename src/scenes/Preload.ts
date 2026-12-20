@@ -5,6 +5,9 @@ import { propKey } from '../entities/Props';
 import { audioFormats, chooseFormat, trimMp3Buffers } from '../systems/audioTrim';
 import { browserStore, migrateUnlocked } from '../core/progress';
 import { loadSettings, playerSettings } from '../core/settings';
+import { badges } from '../systems/Badges';
+import { BADGE_IDS } from '../core/badges';
+import { applySkin, chosenSkin, makeSkinPreviews } from '../systems/skins';
 import { syncPage } from '../systems/language';
 import { LEVEL_MAPS } from '../levels';
 import { bakeEffectTextures } from '../systems/Effects';
@@ -72,6 +75,7 @@ export class Preload extends Scene
         this.load.image(ASSETS.STALACTITE.key, ASSETS.STALACTITE.url);
         const { GOLDEN_FISH } = ASSETS;
         this.load.spritesheet(GOLDEN_FISH.key, GOLDEN_FISH.url, { frameWidth: GOLDEN_FISH.frameWidth, frameHeight: GOLDEN_FISH.frameHeight });
+        this.load.spritesheet(ASSETS.BADGES.key, ASSETS.BADGES.url, { frameWidth: ASSETS.BADGES.frameWidth, frameHeight: ASSETS.BADGES.frameHeight });
         this.load.image(ASSETS.SECRET_CRACK.key, ASSETS.SECRET_CRACK.url);
         const { BAT } = ASSETS;
         this.load.image(BAT.hang.key, BAT.hang.url);
@@ -138,12 +142,18 @@ export class Preload extends Scene
         Object.assign(playerSettings, loadSettings(browserStore(), SETTINGS.STORAGE_KEY, SETTINGS.STEPS, SETTINGS.DEFAULTS, navigator.languages ?? [navigator.language]));
         // A level put in between since the last visit (M13): the saved unlocked level moves on with the ones after it.
         migrateUnlocked(browserStore(), PROGRESS.STORAGE_KEY, PROGRESS.ORDER_KEY, PROGRESS.INSERTED);
+        badges.start();         // the badges earned so far (M18); from now on it listens to the bus
+        // Dev only: "?badges=all" earns every badge (and so every reward cat), quietly.
+        if (import.meta.env.DEV && new URLSearchParams(location.search).get(DEV_TOOLS.BADGES_PARAM) === DEV_TOOLS.BADGES_ALL) badges.grantQuietly(BADGE_IDS);
+        makeSkinPreviews(this.textures);
+        applySkin(this.textures, chosenSkin());     // the cat the player wears (M18), while its badge is earned
         syncPage();             // the page's language, the tab's title and the phone overlay follow the setting
         trimMp3Buffers(this.game, firstSounds());     // MP3: cut out the exact sounds, so loops have no gap (M11)
         this.createAnimations();
         bakeParallaxTextures(this.textures);
         bakeEffectTextures(this);
         this.scene.launch('MusicLoad');     // the levels' music, while the title shows
+        this.scene.launch('Toast');         // the badge popup (M18), over every scene from now on
         this.scene.launch('Touch');         // the touch buttons, over every scene from now on (they show only when needed)
         // Dev only: "?play" skips the title screen (e2e tests start in the level); "?play=2" starts level 2 (in its scene),
         // "?play=dusk" the level of that id (LEVEL_ORDER); "&at=C" starts at section C's checkpoint (src/core/sections.ts).

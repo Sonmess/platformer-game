@@ -57,8 +57,9 @@
   their scene; `title.spec` the flight, `home.spec` the ending's; `tests/unit/logo.test.ts`. Specs that use real keys wait
   ~60 ms between presses when the order matters. Play is the default item, so Enter on the title still starts the game.
 
-- About (2026-12-18): the main menu's fourth item (Play/Continue · Controls · Settings · About; `TITLE.MENU.ABOUT_Y`), so
-  "up from Play" now lands on About (specs that went up to Settings press up twice). `AboutMenu` in `src/core/menu.ts`
+- About (2026-12-18): the main menu's last item (Play/Continue · Controls · Settings · Badges · About since M18;
+  `TITLE.MENU.ABOUT_Y`), so "up from Play" lands on About, up twice on Badges, up three times on Settings. Badges (M18):
+  `BadgesMenu` / `src/systems/BadgesPanel.ts`, see `badges.md`. `AboutMenu` in `src/core/menu.ts`
   (pure; `ABOUT_PAGES` author · contact · making · changes; ← → turn the pages, wrapping; back closes; on Contact ↑ ↓ choose
   a link and confirm gives `{ kind: 'link', index }`; elsewhere ↑ ↓ scroll `TITLE.ABOUT.SCROLL_STEP` px within
   `setMaxScroll()`; `reset()` on every opening). Drawn by `src/systems/AboutPanel.ts` into `createScreen()`'s container:

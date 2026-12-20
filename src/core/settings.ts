@@ -1,6 +1,7 @@
 // The player's settings (M8; touch controls M9, language M10, difficulty 2026-12-18): music and sound volume, kept in the browser like the progress. Phaser-free; unit-tested
 // in tests/unit/settings.test.ts.
 import type { KeyValueStore } from './progress';
+import { isSkinId, type SkinId } from './skins';
 
 /** The touch controls (M9): shown on touch screens only, always (e.g. to try them with a mouse), or never. */
 export type TouchMode = 'auto' | 'always' | 'never';
@@ -24,7 +25,8 @@ export function onDifficulty (list: unknown, difficulty: Difficulty): boolean
     return list.split(',').map(d => d.trim()).includes(difficulty);
 }
 
-/** Volumes in steps (0 = silent … `steps` = full, the game's own mix), the touch controls, the language and the difficulty. */
+/** Volumes in steps (0 = silent … `steps` = full, the game's own mix), the touch controls, the language, the difficulty
+ *  and the cat worn (M18: a skin, worn only while its badge is earned). */
 export interface Settings
 {
     music: number;
@@ -32,6 +34,7 @@ export interface Settings
     touch: TouchMode;
     language: Language;
     difficulty: Difficulty;
+    skin: SkinId;
 }
 
 /**
@@ -62,7 +65,8 @@ export function loadSettings (store: KeyValueStore | null, key: string, steps: n
     const touch = TOUCH_MODES.includes(r.touch as TouchMode) ? r.touch as TouchMode : defaults.touch;
     const language = LANGUAGES.includes(r.language as Language) ? r.language as Language : preferred.length ? languageFor(preferred) : defaults.language;
     const difficulty = DIFFICULTIES.includes(r.difficulty as Difficulty) ? r.difficulty as Difficulty : defaults.difficulty;
-    return { music: read(r.music, defaults.music), sfx: read(r.sfx, defaults.sfx), touch, language, difficulty };
+    const skin = isSkinId(r.skin) ? r.skin : defaults.skin;
+    return { music: read(r.music, defaults.music), sfx: read(r.sfx, defaults.sfx), touch, language, difficulty, skin };
 }
 
 /** Stores the settings; a store that cannot be written changes nothing (they last for this visit only). */
@@ -113,4 +117,4 @@ export function clearProgress (store: KeyValueStore | null, keys: readonly strin
 }
 
 /** The settings in force (read once at the start, changed on the Settings screen); Music and Audio read them. */
-export const playerSettings: Settings = { music: 10, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal' };
+export const playerSettings: Settings = { music: 10, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey' };

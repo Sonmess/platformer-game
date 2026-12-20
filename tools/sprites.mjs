@@ -70,7 +70,10 @@ const PALETTE = {
     '!': '#5a3a26', // bear (its portrait, M13 step 8; the browns of tools/chase.mjs): fur
     '+': '#3e281a', //   dark fur, brows
     '%': '#a8845e', //   muzzle, inside the ears
-    '=': '#6a1a1e'  //   the open mouth (teeth w, nose n, eyes K with a gold V glint)
+    '=': '#6a1a1e', //   the open mouth (teeth w, nose n, eyes K with a gold V glint)
+    '~': '#2b2340', // badge (M18): the medal's face
+    '&': '#a8642c', //   bronze rim
+    '*': '#e6a466'  //   its lit half
 };
 
 // ── Cat: 32×22 frames, facing right, feet on the bottom row ────────────────────────────────
@@ -566,6 +569,129 @@ const FISH = [
     '................'
 ].map(r => r.padEnd(16, '.').slice(0, 16));
 const FISH_GLINT = FISH.map((r, y) => y === 2 ? r.slice(0, 5) + 'WW' + r.slice(7) : y === 3 ? r.slice(0, 7) + 'W' + r.slice(8) : r);
+
+// ── Badges (M18): 20×20 medals, one frame per badge in the list's order (src/core/badges.ts BADGE_IDS). A rim lit at
+// the top left around a dark face, a picture in the middle. The finished game on easy / normal / hard: bronze, silver,
+// gold. Not the cat's colours of a skin: the sheet is never recoloured (only the cat's textures are).
+const BADGE_RIMS = { gold: ['j', 'J'], silver: ['i', 'I'], bronze: ['*', '&'] };
+function medal (rim, picture, dy = 0)
+{
+    const [lit, shade] = BADGE_RIMS[rim];
+    const g = Array.from({ length: 20 }, (_, y) => Array.from({ length: 20 }, (_, x) => {
+        const d = Math.hypot(x - 9.5, y - 9.5);
+        return d < 7.2 ? '~' : d < 9.2 ? (x + y < 19 ? lit : shade) : '.';
+    }));
+    const ox = Math.floor((20 - picture[0].length) / 2), oy = Math.floor((20 - picture.length) / 2) + dy;
+    picture.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') g[oy + y][ox + x] = c; }));
+    return g.map(row => row.join(''));
+}
+const BADGE_PAW = [
+    '..%%...%%..',
+    '..%%...%%..',
+    '%%.......%%',
+    '%%.......%%',
+    '....%%%....',
+    '...%%%%%...',
+    '..%%%%%%%..',
+    '..%%%%%%%..',
+    '...%%.%%...'
+];
+const BADGE_HOME = [
+    '.....r.....',
+    '....rrr....',
+    '...rrrrr...',
+    '..rrrrrrr..',
+    '.rrrrrrrrr.',
+    '..lllllll..',
+    '..lYllkkl..',
+    '..lYllkkl..',
+    '..lllllkl..'
+];
+const BADGE_FISH = [
+    '..XXXX.....',
+    '.XVVVVX..XX',
+    'XVWKVVVX.XV',
+    'XVVVVVVVXVX',
+    'XVVVVVVX.XV',
+    '.XVVVVX..XX',
+    '..XXXX.....'
+];
+const BADGE_ALL_FISH = [
+    '.W.......W.',
+    'WWW.....WWW',
+    '.W.......W.',
+    '..XXXX.....',
+    '.XVVVVX..XX',
+    'XVWKVVVX.XV',
+    'XVVVVVVVXVX',
+    'XVVVVVVX.XV',
+    '.XVVVVX..XX',
+    '..XXXX.....'
+];
+const BADGE_SPLASH = [
+    '.....f.....',
+    '....fFf....',
+    '...fFFFf...',
+    '...FFFFF...',
+    '....FFF....',
+    '...........',
+    '.f.......f.',
+    'fFf.fff.fFf',
+    'FFFFFFFFFFF'
+];
+// The sled badge: a wooden sled from the side on silver runners curled up at the front, on snow, a snowflake.
+const BADGE_SLED = [
+    '.i......II.',
+    'iii....I..I',
+    '.i.....I...',
+    '.******I...',
+    '.&&&&&&I...',
+    '..I..I.I...',
+    'IIIIIIII...',
+    '...........',
+    'iiiiiiiiiii'
+];
+// The feathers badge: a blue feather like the ones the cat collects (FEATHER_TEMPLATE, smaller), with a white glint.
+const BADGE_FEATHER = [
+    '.........FF',
+    '........fFF',
+    '.......fFqF',
+    '......fFqFF',
+    '.....fFqFF.',
+    '....fFqFw..',
+    '...fFqFF...',
+    '...FqFF....',
+    '...qFF.....',
+    '..q........',
+    '.q.........'
+];
+// The 1001 points badge: the same feather in gold, with the all-fish badge's sparkles.
+const BADGE_GOLD_FEATHER = [
+    '.W.......JJ',
+    'WWW.....jJJ',
+    '.W.....jJqJ',
+    '......jJqJJ',
+    '.....jJqJJ.',
+    '....jJqJw..',
+    '...jJqJJ.W.',
+    '...JqJJ.WWW',
+    '...qJJ...W.',
+    '..q........',
+    '.q.........'
+];
+const BADGES = [
+    medal('gold', BADGE_PAW),                   // bear-clean
+    medal('gold', BADGE_SLED),                  // sled-clean
+    medal('bronze', BADGE_HOME),                // home-easy
+    medal('silver', BADGE_HOME),                // home-normal
+    medal('gold', BADGE_HOME),                  // home-hard
+    medal('gold', BADGE_FISH),                  // first-fish
+    medal('gold', BADGE_ALL_FISH),              // all-fish
+    medal('gold', HEAD, 1),                     // nine-lives: the cat's head (grey: badges are not recoloured)
+    medal('silver', BADGE_SPLASH),              // river-splash
+    medal('gold', BADGE_FEATHER),               // feathers-100
+    medal('gold', BADGE_GOLD_FEATHER)           // feathers-1001
+];
 
 // ── A crack in the cave rock (16×40, two and a half tiles tall), the only hint of a secret room behind a wall that is not really
 // there: a dark zigzag split that widens towards the floor, lit along its left lip, branching, with rubble at its foot. ──
@@ -1241,6 +1367,7 @@ write('feather-normal', FEATHER.normal, true);
 write('feather-silver', FEATHER.silver, true);
 write('feather-gold', FEATHER.gold, true);
 write('yarn', YARN, true);
+write('badges', BADGES, true);
 // HUD lives icon: the cat's head on its own, with a pixel of room on every side for the outline.
 write('cat-head', [['.'.repeat(12), ...HEAD.map(r => '.' + r + '.'), '.'.repeat(12)]], true);
 write('campfire-unlit', FIRE.unlit, true);

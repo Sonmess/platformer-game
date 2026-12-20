@@ -10,6 +10,8 @@ import type { SnowCapTuning } from '../core/snowcap';
 import type { CrosserKind, CrosserGait, CrosserSize, CrosserTuning } from '../core/crosser';
 import { texts } from './texts';
 import type { LogoKey } from '../core/logo';
+import type { BadgeId, BadgeRules } from '../core/badges';
+import type { CatColors, SkinId } from '../core/skins';
 import { LOGO_ART } from './logoArt';
 
 export const GAME = {
@@ -254,6 +256,7 @@ export const AUDIO = {
         LAND: { key: 'sfx-land', url: 'assets/own/sfx/land', volume: 0.5, detune: 80 },    // × impact strength
         COIN: { key: 'sfx-coin', url: 'assets/own/sfx/coin', volume: 0.45, detune: 0 },
         LIFE: { key: 'sfx-life', url: 'assets/own/sfx/life', volume: 0.5, detune: 0 },
+        BADGE: { key: 'sfx-badge', url: 'assets/own/sfx/badge', volume: 0.5, detune: 0 },     // M18: the popup's trill
         GROW: { key: 'sfx-grow', url: 'assets/own/sfx/grow', volume: 0.5, detune: 0 },
         SHRINK: { key: 'sfx-shrink', url: 'assets/own/sfx/shrink', volume: 0.5, detune: 0 },
         CHECKPOINT: { key: 'sfx-checkpoint', url: 'assets/own/sfx/checkpoint', volume: 0.5, detune: 0 },
@@ -2190,6 +2193,10 @@ export const HUD = {
  */
 export const DEV_TOOLS = {
     AT_PARAM: 'at',
+    // `?badges=all` (2026-12-20): every badge earned (saved, without popups), so every reward cat can be worn. Stays
+    // saved after the parameter is gone; Settings → clear progress takes it back.
+    BADGES_PARAM: 'badges',
+    BADGES_ALL: 'all',
     GRID_PARAM: 'grid',
     TOGGLE_KEY: 'G',
     // Not the game's font: in Pixelify a capital C reads as 0, and the section letters must not be mistaken.
@@ -2288,10 +2295,11 @@ export const TITLE = {
     },
     // The main menu (M8): items centred under the logo; the level choice sits under Play. About since 2026-12-18.
     MENU: {
-        PLAY_Y: 114, LEVEL_Y: 136, CONTROLS_Y: 164, SETTINGS_Y: 190, ABOUT_Y: 216,
+        // Badges (M18) between Settings and About: the rows under the level line 22 px apart (were 26).
+        PLAY_Y: 114, LEVEL_Y: 136, CONTROLS_Y: 160, SETTINGS_Y: 182, BADGES_Y: 204, ABOUT_Y: 226,
         COLOR: '#ffffff', CHOSEN_COLOR: '#ffe27a', DIM_ALPHA: 0.75,
         POINTER_GAP: 10,        // px between the pointer (a cat head) and the chosen item
-        TAP_W: 200, TAP_H: 26,  // tap zones over the items (the level line: its left and right halves choose)
+        TAP_W: 200, TAP_H: 22,  // tap zones over the items (the level line: its left and right halves choose)
         HINT_Y: 256
     },
     // Controls and Settings: a dark panel over the background (the name, the menu and the running cat step aside), the
@@ -2345,6 +2353,22 @@ export const TITLE = {
         ] as readonly { id: 'facebook' | 'instagram' | 'github' | 'repo'; url: string }[],
         FOOTER_Y: 252
     },
+    // The Badges screen (M18, src/systems/BadgesPanel.ts): the page names under the heading (as About's), then
+    // Badges: two columns of medals and titles, under them the chosen one's description and reward;
+    // Rewards: a row per cat (a little cat in its colours, its name, worn or which badge unlocks it).
+    BADGES: {
+        TABS_Y: 48, TAB_GAP: 24,
+        // One column of medal + title on the left, SHOWN rows at a time (scrolls: room for more badges; a medal's picture
+        // is 18 px tall, so STEP 26 leaves 8 px between them), the arrows right of it while there is more that way; the
+        // chosen one's title, description and reward on the right, one under the other (GAP apart). 2026-12-20.
+        LIST: { ICON_X: 38, TEXT_DX: 14, FIRST_Y: 72, STEP: 26, SHOWN: 7, TAP_W: 248, TAP_H: 24, ARROW_X: 290, LEFT: 16, RIGHT: 296 },
+        DESC: { LEFT: 300, RIGHT: 458, TOP: 58, GAP: 8, OUTLINE: 4 },   // OUTLINE: wrapped lines come out this much wider
+        LOCKED_TINT: 0x5a5670, LOCKED_ALPHA: 0.6,
+        // The status (worn / the badge it takes) under the cat's name: badge titles are long. SHOWN cats at a time: it scrolls
+        // like the badges (six cats since 2026-12-20), the arrows at ARROW_X.
+        REWARDS: { CAT_X: 60, NAME_X: 88, NAME_DY: -8, STATUS_DY: 9, FIRST_Y: 74, STEP: 34, SHOWN: 5, TAP_W: 420, TAP_H: 32, ARROW_X: 456, LEFT: 16, RIGHT: 464, LOCKED_TINT: 0x4a4560 },
+        FOOTER_Y: 252
+    },
     PANEL: { COLOR: 0x0d1410, ALPHA: 0.7, PADDING: 8 },
     // The language shortcut (M10) in the main menu's top right corner: "SK | EN", the one in force highlighted; a tap or
     // click on the other switches (keys: Settings → language). Each language named as its speakers write it.
@@ -2370,6 +2394,67 @@ export const PROGRESS = {
     // M16: the sled ride down the hill became level 8.
     INSERTED: [{ version: 2, at: 3 }, { version: 3, at: 5 }, { version: 4, at: 7 }, { version: 5, at: 8 }] as readonly { version: number; at: number }[],
     TREASURES_KEY: 'lost-cat:treasures'        // ids of the treasures (golden fish) ever found: "<map>:<n>"
+} as const;
+
+/**
+ * Badges (M18, ADR 0024; src/core/badges.ts, src/systems/Badges.ts): eight milestones, kept under STORAGE_KEY (cleared
+ * with the progress). A badge with a REWARD unlocks that cat (src/core/skins.ts). ICON = its frame in the badges sheet.
+ */
+export const BADGES = {
+    STORAGE_KEY: 'lost-cat:badges',
+    VERSION: 1,
+    RULES: { cleanLevels: { bear: 'bear-clean', sled: 'sled-clean' }, splashLevel: 'river', maxLives: LIVES.MAX, featherPoints: 100, allFeatherPoints: 1001 } as BadgeRules,
+    REWARD: { 'bear-clean': 'ginger', 'home-easy': 'brown', 'home-normal': 'siamese', 'home-hard': 'tuxedo', 'all-fish': 'rainbow' } as Partial<Record<BadgeId, SkinId>>,
+    /** Their titles and descriptions (texts.ts `badges`). */
+    get TEXT () { return texts().badges; }
+} as const;
+
+/**
+ * The badge popup (M18, src/scenes/Toast.ts): top left under the meow bar, slides in from the left, waits its turn.
+ * MAX_W keeps it in the free left column of the results screen, Y under its heading. A title wider than the text column
+ * wraps (taller panel).
+ */
+export const TOAST = {
+    X: 6, Y: 60,
+    MAX_W: 156,
+    PAD: 6,                 // around the icon and after the text
+    ICON: 20,               // the medal (ASSETS.BADGES)
+    GAP: 6,                 // icon → text
+    LINE_H: 17,             // 16px text
+    TEXT_Y: 3,              // the first line's top inside the panel
+    FILL: 0x0d1410, ALPHA: 0.88, EDGE: 0xffe27a,
+    HEAD_COLOR: '#ffe27a',  // "Odznak" / "Badge"
+    IN_MS: 250, HOLD_MS: 2600, OUT_MS: 250,
+    /** Scenes that cover the top left with their own big picture (the logo): the popup waits for the next screen. */
+    WAIT_IN: ['Title', 'Ending', 'Pause'] as readonly string[],
+    get TEXT () { return texts().badges; }
+} as const;
+
+/**
+ * The cat's colours by skin (M18; src/core/skins.ts). `grey` is the cat as the tools draw it: tests/unit/skins.test.ts
+ * keeps it equal to tools/sprites.mjs, chase.mjs and river.mjs. The others passed a contrast check against all nine
+ * levels (gameplan M18, "Mačky (skiny)": never under 83 % of the grey cat's).
+ */
+export const SKINS: Record<SkinId, CatColors> = {
+    grey: { fur: '#b9bcc6', stripes: '#7b7f8e', chest: '#f1eef2', ears: '#e893a6', eyes: '#5fcf6a', boatChest: '#e4e2ea' },
+    ginger: { fur: '#e8954a', stripes: '#b05a22', chest: '#f7ead8', ears: '#ec9aa8', eyes: '#6ccf5a', boatChest: '#ecdcc6' },
+    brown: { fur: '#a27b54', stripes: '#634632', chest: '#eadfcc', ears: '#e893a6', eyes: '#9ad35a', boatChest: '#ddd0bc' },
+    siamese: { fur: '#eadcc4', stripes: '#6e4c3a', chest: '#f8f2e6', ears: '#d98c9c', eyes: '#5aaaf2', boatChest: '#ece4d4' },
+    // 2026-12-20 (variant B of three mockups; instead of the white cat, too like the rainbow one): slate grey in a tuxedo,
+    // white chest and paws, yellow eyes. No light rim: it is the least visible cat in the night level (a choice).
+    tuxedo: { fur: '#4b4b5e', stripes: '#383849', chest: '#f4f2f8', ears: '#ef9ab0', eyes: '#ffd84a', boatChest: '#e6e3ee' },
+    // 2026-12-20 (variant A of three mockups): cream with pink stripes; in the platform levels a rainbow trails behind it
+    // while it moves (RAINBOW_TRAIL).
+    rainbow: { fur: '#f6eedd', stripes: '#e6a1c4', chest: '#ffffff', ears: '#ff8fb0', eyes: '#4ab2ff', boatChest: '#f3ead8' }
+};
+
+// The rainbow cat's trail (M18, 2026-12-20; src/core/rainbow.ts, src/systems/RainbowTrail.ts): in the platform levels,
+// while the cat runs (faster than MIN_SPEED px/s) or is in the air, six bands of BAND_H px (red to violet) from its back
+// (BACK_DX behind the sprite's foot point, BODY_DY up; scaled with a big cat) along the way it came, a pixel lower every
+// other STEP_PX columns (8-bit wave); a piece lives LIFE_MS, fading to 1 - FADE. Drawn BEHIND the cat sprite's depth.
+export const RAINBOW_TRAIL = {
+    COLORS: [0xff4b4b, 0xff9c33, 0xffe14a, 0x5fd35a, 0x4aa8ff, 0x9a6bff],
+    BAND_H: 2, BACK_DX: 9, BODY_DY: 9, STEP_PX: 4, MIN_SPEED: 20, LIFE_MS: 450, FADE: 0.7, BEHIND: 0.5
 } as const;
 
 // Touch controls (M9; src/core/touch.ts, src/scenes/Touch.ts): on a touch screen, while a level is played, a cross on
@@ -2445,7 +2530,7 @@ export const HOME_HINT = {
 export const SETTINGS = {
     STORAGE_KEY: 'lost-cat:settings',
     STEPS: 10,
-    DEFAULTS: { music: 10, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal' } as Settings     // language: when the browser says nothing
+    DEFAULTS: { music: 10, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey' } as Settings     // language: when the browser says nothing
 } as const;
 
 // Secret rooms (src/entities/Secret.ts): a Tiled rectangle of type "secret" marks rock that is not really there. Its
@@ -2521,6 +2606,8 @@ export const ASSETS = {
         branch: { key: 'bat-branch', url: 'assets/own/bat-branch.png' }
     },
     GOLDEN_FISH: { key: 'golden-fish', url: 'assets/own/golden-fish.png', frameWidth: 16, frameHeight: 12, frames: 2 },
+    // Badges (M18): one 20×20 medal per badge, in BADGE_IDS order (frame = index).
+    BADGES: { key: 'badges', url: 'assets/own/badges.png', frameWidth: 20, frameHeight: 20 },
     SECRET_CRACK: { key: 'secret-crack', url: 'assets/own/secret-crack.png' },        // 16×40, two and a half tiles tall
     CAMPFIRE: {
         frameWidth: 24, frameHeight: 24,

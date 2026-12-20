@@ -65,6 +65,8 @@ import { profileOf, surfaceAt, type SlopeGrid } from '../core/slope';
 import { SLED_THING_KINDS, sledMeets, sledOutcome, surfaceKindAt, type SledSurface, type SledSurfaceKind, type SledThing } from '../core/sled';
 import { SnowCapEntity } from '../entities/SnowCap';
 import { CrosserEntity } from '../entities/Crosser';
+import { RainbowTrail } from '../systems/RainbowTrail';
+import { wornSkin } from '../systems/skins';
 import { SledFx } from '../systems/SledFx';
 import type { CrosserKind } from '../core/crosser';
 
@@ -90,6 +92,8 @@ export class Game extends Scene
     effects: Effects;
     /** The sled ride's snow (M16 step 8): spray, bursts, the track, glints; null elsewhere. */
     sledFx: SledFx | null = null;
+    /** The rainbow cat's trail (M18), while that cat is worn. */
+    rainbow: RainbowTrail | null = null;
     /** px the sled has run on the ground since its last swish (SLED.SOUND). */
     private swishPx = 0;
     /** The sled ride's story (M16 step 10): the old sled standing without the cat (before the opening's board, after the
@@ -476,6 +480,7 @@ export class Game extends Scene
         // Juice and sound only listen to events; the game plays the same without them.
         new SoundEffects(this);
         this.effects = new Effects(this, this.player);
+        this.rainbow = wornSkin() === 'rainbow' ? new RainbowTrail(this, this.player) : null;
         this.sledFx = this.slopeGrid ? new SledFx(this, this.player, {
             surfaceAt: (x, fromY) => surfaceAt(this.slopeGrid!, x, fromY),
             snowAt: (x, y) => this.snowAt(x, y)

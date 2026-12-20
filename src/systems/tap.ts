@@ -13,7 +13,7 @@ export const touchScreen = (): boolean =>
  */
 export const touchControls = (): boolean => touchControlsOn(playerSettings.touch, touchScreen());
 
-type Tappable = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible & Phaser.GameObjects.Components.GetBounds
+export type Tappable = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible & Phaser.GameObjects.Components.GetBounds
     & { width: number; height: number; parentContainer: Phaser.GameObjects.Container | null };
 
 /** What can be tapped on each scene now, by name (for the test API: it taps their centres). */

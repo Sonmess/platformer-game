@@ -7,11 +7,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 A professional-looking 2D side-scrolling platformer for the browser, with parallax backgrounds: "Zatúlaná mačka" /
 "Lost Cat", nine levels, deployed on Vercel at https://lost-cat-game.vercel.app/.
 
-**Status:** Milestones 1–16 are complete (each has its ADR in `docs/decisions/`): M1 the core (2026-11-05) · M2 (ADR
+**Status:** Milestones 1–16 and 18 are complete (each has its ADR in `docs/decisions/`): M1 the core (2026-11-05) · M2 (ADR
 0007) · M3 game improvements (0008) · M4 the cave (0010) · M5 the dusk forest (0011) · M6 the boat ride (0012) · M7 the
 dawn, owl boss, cottage ending (0013) · M8 the title screen (0014) · M9 mobile (0015) · M10 Slovak / English (0016) · M11
 OGG + MP3 (0017) · M12 story (0018) · M13 the bear's run (0019) · M14 the night in the deep woods (0020) · M15 up the hill
-(0021) · M16 the sled ride (0022). Later: the pause menu (2026-12-12), the logo (2026-12-15), the iPhone home-screen hint
+(0021) · M16 the sled ride (0022) · M18 badges and reward cats (0024; 2026-12-20, version 2.0.0). Later: the pause menu (2026-12-12), the logo (2026-12-15), the iPhone home-screen hint
 and Android install card (2026-12-18), the language and difficulty in Settings (2026-12-18), the About screen with the
 changelog (2026-12-18; the game's version = the newest entry of `src/config/changelog.ts`), the level tuning of all nine
 levels one by one (2026-12-09 – 2026-12-20; per-level notes in `docs/reference/levels/`), the owl fight reworked
@@ -126,11 +126,14 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   platforms).
 - **Pause and menus:** level scenes launch `Pause` with `{ level: sceneKey }` and pause themselves; the title's and the
   pause's screens are drawn by `src/systems/MenuScreens.ts`, the menu logic is pure in `src/core/menu.ts`
-  (`TitleMenu`, `PauseMenu`, `SettingsMenu`, `AboutMenu`, `SETTINGS_ROWS`, `PAUSE_SETTINGS_ROWS`). Any scene that opens on
-  a key press calls `Input.reset()`. The title's main menu: Play/Continue · Controls · Settings · About (About:
-  `src/systems/AboutPanel.ts`, test API `title.about`).
+  (`TitleMenu`, `PauseMenu`, `SettingsMenu`, `AboutMenu`, `BadgesMenu`, `SETTINGS_ROWS`, `PAUSE_SETTINGS_ROWS`). Any scene that opens on
+  a key press calls `Input.reset()`. The title's main menu: Play/Continue · Controls · Settings · Badges · About (About:
+  `src/systems/AboutPanel.ts`, test API `title.about`; Badges: `src/systems/BadgesPanel.ts`, `title.badges`).
 - **Versions:** `src/config/changelog.ts` (`CHANGELOG`, newest first, sk + en lines for players) is the only changelog;
   a release = a new entry on top + `package.json` `version` bumped to it (a unit test keeps them equal). → `systems/menus.md`.
+- **Badges and skins (M18):** `src/systems/Badges.ts` listens to the bus and emits `badge:unlock`; the `Toast` scene shows
+  it (waits in pauses, scenes, title, ending). Skins recolour the cat's textures at runtime: `SKINS.grey` must match the
+  tools' cat palette (unit test). Clear progress also clears badges and the skin. → `systems/badges.md`.
 - **Touch:** the `Touch` scene (always running) draws the buttons when `touchControls()` (src/systems/tap.ts) is on;
   screens use `onTap()` / `tapButton()`, test API `taps` lists tappable centres by scene and name. → `systems/mobile.md`.
 - **Assets:** the repo is public: never add assets whose license forbids redistribution. Project-owned art, tiles and

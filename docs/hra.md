@@ -35,7 +35,8 @@ so sovou pred chalúpkou, kde mačka býva. Po krátkom epilógu (mačka pri mis
 Úvodná obrazovka má namiesto nadpisu **logo** — „Zatúlaná mačka“ po slovensky, „Lost Cat“ po anglicky — na ktorom sedí
 mačka a na ktoré pri prvom zobrazení priletí modrý vtáčik; potom ožijú (žmurkajú, vtáčik čviriká, mačka švihá chvostom).
 Pod logom je menu **Hrať / Pokračovať** (s výberom odomknutého levelu), **Ovládanie** (klávesy v skupinách s malými
-animovanými mačkami), **Nastavenia** (hlasitosť hudby a zvukov zvlášť, dotykové ovládanie, jazyk, obtiažnosť, vymazanie postupu)
+animovanými mačkami), **Nastavenia** (hlasitosť hudby a zvukov zvlášť, dotykové ovládanie, jazyk, obtiažnosť, vymazanie postupu),
+**Odznaky** (jedenásť odznakov s obrázkom, nadpisom a popiskom a stránka **Odmeny** s mačkami iných farieb)
 a **O hre** (štyri strany: autor s miestom na fotku mačky Luny, kontakt s odkazmi na Facebook, Instagram, GitHub a
 repozitár hry, ako hra vznikla a zoznam zmien; v päte obrazovky je verzia hry); v pozadí sa prelínajú lesy a jaskyňa zo všetkých plošinových levelov. Pauza (Esc alebo P) má vlastné menu
 **Pokračovať / Ovládanie / Nastavenia / Úvodná obrazovka**: ovládanie práve hraného druhu levelu (plošinovka, lodička,
@@ -43,6 +44,15 @@ repozitár hry, ako hra vznikla a zoznam zmien; v päte obrazovky je verzia hry)
 alebo opakovania po prehre). Hra si pamätá odomknuté levely a nastavenia. Mačka začína podľa obtiažnosti s 5 (ľahká),
 3 (normálna) alebo 1 (ťažká) životmi (pierkami si môže nazbierať až 9), má mňaukanie, pazúriky a klbko vlny ako power-up; životy a body sa
 prenášajú do ďalšieho levelu. Postup a rozhodnutia: [`gameplan.md`](gameplan.md).
+
+**Odznaky** (M18): za míľniky hry dostane hráč odznak — utiecť medveďovi a zísť na saniach bez straty života, dohrať hru na ľahkej,
+normálnej a ťažkej obtiažnosti (ťažšia dá aj ľahšie), nájsť prvú a všetkých osem zlatých rybičiek, mať naraz deväť
+životov, prvý raz prísť o život na rieke a nazbierať v jednej hre pierka za 100 a za viac ako 1000 bodov (celá hra
+ich má za 1037). Získaný odznak sa ukáže v okienku vľavo hore s krátkym trilkom (počká, kým je
+otvorená pauza alebo beží scénka). Päť odznakov odomkne mačku inej farby — ryšavú, hnedú, siamskú, mačku vo fraku a za všetky zlaté rybičky dúhovú, za ktorou
+v bežných leveloch pri behu a skoku ostáva dúha; vyberá sa na
+stránke **Odmeny** a platí všade (v leveloch, na lodičke, pri úteku, v HUD aj v rozhovoroch), logo ostáva sivé. Vymazanie
+postupu zmaže aj odznaky a vráti sivú mačku.
 
 Hra je po slovensky aj po anglicky (M10): pri prvej návšteve si jazyk vyberie podľa prehliadača (slovenčina a čeština →
 slovensky, inak anglicky), zmeniť sa dá v **Nastaveniach** (aj v pauze uprostred levelu) alebo skratkou „SK | EN“ na úvodnej obrazovke. Stránka hry

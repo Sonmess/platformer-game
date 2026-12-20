@@ -10,7 +10,7 @@ const press = (k: Partial<MenuKeys>): MenuKeys => ({ ...NONE, ...k });
 
 describe('the About screen', () => {
     it('is the main menu\'s last item; confirm opens it on the first page, back returns to the menu on About', () => {
-        expect(MENU_ITEMS).toEqual(['play', 'controls', 'settings', 'about']);
+        expect(MENU_ITEMS).toEqual(['play', 'controls', 'settings', 'badges', 'about']);       // Badges before it (M18)
         const m = new TitleMenu(new AboutMenu(4, 50));
         m.handle(press({ upPressed: true }));                   // wraps from Play to the last item
         expect(m.item).toBe('about');

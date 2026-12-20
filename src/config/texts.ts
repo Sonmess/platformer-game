@@ -1,4 +1,6 @@
 import { playerSettings, type Language } from '../core/settings';
+import type { BadgeId } from '../core/badges';
+import type { SkinId } from '../core/skins';
 
 /**
  * Every text the player sees (M10), in Slovak and English. Scenes read them through the `TEXT` getters in constants.ts
@@ -222,6 +224,35 @@ const sk = {
         ] as readonly ControlRow[]
     },
     // Title screen. Lines starting with a lowercase letter on purpose: carons on 16px capitals read as dots.
+    // Badges (M18): the popup, the Badges screen and its Rewards page (the cats). Lowercase small lines (16px).
+    badges: {
+        TOAST: 'Odznak',
+        heading: (got: number, total: number) => `odznaky ${got} / ${total}`,
+        PAGES: { badges: 'odznaky', rewards: 'odmeny' },
+        reward: (cat: string) => `odmena: ${cat}`,
+        lockedSkin: (badge: string) => `za odznak: ${badge}`,
+        WORN: 'nosíš',
+        HINT: 'šípky = výber a strana',
+        HINT_REWARDS: 'šípky = výber, Enter = obliecť',
+        HINT_TOUCH: 'ťukni na odznak alebo stranu',
+        HINT_REWARDS_TOUCH: 'ťukni na mačku',
+        SKINS: { grey: 'sivá mačka', ginger: 'ryšavá mačka', brown: 'hnedá mačka', siamese: 'siamská mačka', tuxedo: 'mačka vo fraku', rainbow: 'dúhová mačka' } as Record<SkinId, string>,
+        // PLACEHOLDER (2026-12-20): working titles and descriptions; the author writes the real (funny) ones. A title fits
+        // the popup in ~104 px of 16px text (a longer one wraps onto a second line).
+        LIST: {
+            'bear-clean': { title: 'Medveďku, daj labku', text: 'Uteč medveďovi (3. level) bez straty života.' },
+            'sled-clean': { title: 'Bláznivá jazda', text: 'Zíď na saniach (8. level) bez straty života.' },
+            'home-easy': { title: 'Domov, sladký domov', text: 'Dokonči hru na ľahkej obtiažnosti.' },
+            'home-normal': { title: 'Taká normálna chalúpka', text: 'Dokonči hru na normálnej obtiažnosti.' },
+            'home-hard': { title: 'Neohrozená', text: 'Dokonči hru na ťažkej obtiažnosti.' },
+            'first-fish': { title: 'Prvý úlovok', text: 'Nájdi prvú zlatú rybičku.' },
+            'all-fish': { title: 'Hotový poklad', text: 'Nájdi všetkých osem zlatých rybičiek.' },
+            'nine-lives': { title: 'Mačky majú 9 životov', text: 'Maj naraz deväť životov.' },
+            'river-splash': { title: 'Žbluňk', text: 'Prvý raz príď o život na rieke.' },
+            'feathers-100': { title: 'Pierok nie je nikdy dosť', text: 'Nazbieraj v jednej hre pierka za 100 bodov.' },
+            'feathers-1001': { title: 'Tisíc a jedno pierko', text: 'Nazbieraj v jednej hre pierka za viac ako 1000 bodov.' }
+        } as Record<BadgeId, { title: string; text: string }>
+    },
     title: {
         NAME: 'Zatúlaná mačka',     // the game's Slovak name (the English one is Lost Cat); the title shows it as the logo
         PLAY: 'Hrať',
@@ -232,6 +263,7 @@ const sk = {
         HINT_TOUCH: 'ťukni na položku',
         BACK: 'Esc = späť',
         BACK_TOUCH: '< späť',
+        BADGES_ITEM: 'Odznaky',
         ABOUT_ITEM: 'O hre',
         // The About screen (2026-12-18): four pages, ← → between them. A page's text is a list of paragraphs, each wrapped
         // to the page's width; one starting with "## " is a subheading (highlighted). Add paragraphs freely: a long page
@@ -311,7 +343,7 @@ const sk = {
         CLEAR_ROW: 'vymazať postup',
         BACK_ROW: 'späť',
         ASK: 'Naozaj vymazať postup?',
-        ASK_DETAIL: 'odomknuté levely aj nájdené zlaté rybičky',
+        ASK_DETAIL: 'levely, zlaté rybičky aj odznaky',
         YES: 'Áno',
         NO: 'Nie',
         CLEARED: 'Postup je vymazaný.',
@@ -509,6 +541,33 @@ const en: Texts = {
             { y: 178, text: 'jump rocks and stumps, a bump only slows you' }
         ]
     },
+    badges: {
+        TOAST: 'Badge',
+        heading: (got: number, total: number) => `badges ${got} / ${total}`,
+        PAGES: { badges: 'badges', rewards: 'rewards' },
+        reward: (cat: string) => `reward: ${cat}`,
+        lockedSkin: (badge: string) => `for the badge: ${badge}`,
+        WORN: 'worn',
+        HINT: 'arrows = choose and page',
+        HINT_REWARDS: 'arrows = choose, Enter = wear',
+        HINT_TOUCH: 'tap a badge or a page',
+        HINT_REWARDS_TOUCH: 'tap a cat',
+        SKINS: { grey: 'grey cat', ginger: 'ginger cat', brown: 'brown cat', siamese: 'Siamese cat', tuxedo: 'tuxedo cat', rainbow: 'rainbow cat' },
+        // PLACEHOLDER (2026-12-20), like the Slovak ones.
+        LIST: {
+            'bear-clean': { title: 'Paw, bear!', text: 'Outrun the bear (level 3) without losing a life.' },
+            'sled-clean': { title: 'Wild ride', text: 'Ride the sled down (level 8) without losing a life.' },
+            'home-easy': { title: 'Home, sweet home', text: 'Finish the game on easy.' },
+            'home-normal': { title: 'A perfectly normal cottage', text: 'Finish the game on normal.' },
+            'home-hard': { title: 'Fearless', text: 'Finish the game on hard.' },
+            'first-fish': { title: 'First catch', text: 'Find your first golden fish.' },
+            'all-fish': { title: 'A real treasure', text: 'Find all eight golden fish.' },
+            'nine-lives': { title: 'Cats have 9 lives', text: 'Have nine lives at once.' },
+            'river-splash': { title: 'Splash', text: 'Lose your first life on the river.' },
+            'feathers-100': { title: 'Never enough feathers', text: 'Collect feathers worth 100 points in one game.' },
+            'feathers-1001': { title: 'A thousand and one feathers', text: 'Collect feathers worth over 1000 points in one game.' }
+        }
+    },
     title: {
         NAME: 'Lost Cat',
         PLAY: 'Play',
@@ -519,6 +578,7 @@ const en: Texts = {
         HINT_TOUCH: 'tap an item',
         BACK: 'Esc = back',
         BACK_TOUCH: '< back',
+        BADGES_ITEM: 'Badges',
         ABOUT_ITEM: 'About',
         ABOUT: {
             PAGES: { author: 'author', contact: 'contact', making: 'how it was made', changes: 'changes' },
@@ -587,7 +647,7 @@ const en: Texts = {
         CLEAR_ROW: 'clear progress',
         BACK_ROW: 'back',
         ASK: 'Really clear progress?',
-        ASK_DETAIL: 'unlocked levels and golden fish found',
+        ASK_DETAIL: 'levels, golden fish and badges',
         YES: 'Yes',
         NO: 'No',
         CLEARED: 'Progress cleared.',

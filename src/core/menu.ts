@@ -1,12 +1,12 @@
 /**
- * The title screen's menu (M8): pure logic, no Phaser. The main menu lists Play (or Continue), Controls, Settings and
- * About (2026-12-18);
+ * The title screen's menu (M8): pure logic, no Phaser. The main menu lists Play (or Continue), Controls, Settings,
+ * Badges (M18) and About (2026-12-18);
  * up/down moves the selection (wrapping around), confirm on Play starts the chosen level and on the others opens that
  * screen; back closes a screen (the main menu stays where it was). Left/right choose the level only on the Play row.
  */
-export const MENU_ITEMS = ['play', 'controls', 'settings', 'about'] as const;
+export const MENU_ITEMS = ['play', 'controls', 'settings', 'badges', 'about'] as const;
 export type MenuItem = typeof MENU_ITEMS[number];
-export type TitleScreen = 'menu' | 'controls' | 'settings' | 'about';
+export type TitleScreen = 'menu' | 'controls' | 'settings' | 'badges' | 'about';
 
 export interface MenuKeys
 {
@@ -51,7 +51,9 @@ export type MenuAction =
     // The About screen (2026-12-18): turned the page, scrolled it, opened the link of that index.
     | { kind: 'page' }
     | { kind: 'scroll' }
-    | { kind: 'link'; index: number };
+    | { kind: 'link'; index: number }
+    // The Badges screen (M18): put on the cat of that row of the Rewards page (the scene checks it is unlocked).
+    | { kind: 'wear'; index: number };
 
 /** What the pause menu's keys did: the same as the title's, plus going on and leaving to the title. */
 export type PauseAction = MenuAction | { kind: 'resume' } | { kind: 'quit' };
@@ -224,6 +226,121 @@ export class AboutMenu
     }
 }
 
+/** The Badges screen's pages (M18): the badges, and the cats they reward. */
+export const BADGE_PAGES = ['badges', 'rewards'] as const;
+export type BadgePage = typeof BADGE_PAGES[number];
+
+/**
+ * The Badges screen (M18, pure): left/right turn the page (wrapping), up/down choose a row of the open page (wrapping;
+ * every page keeps its row while the screen is open), confirm on a Rewards row asks to wear that cat, back closes.
+ * A page shows `shown` rows at a time from `top` (2026-12-20: more badges than fit): choosing a row out of view scrolls
+ * to it; scrolling (wheel, swipe, the arrows) keeps the chosen row in view.
+ */
+export class BadgesMenu
+{
+    /** Index into BADGE_PAGES. */
+    page = 0;
+    private readonly rows: number[] = BADGE_PAGES.map(() => 0);
+    private readonly tops: number[] = BADGE_PAGES.map(() => 0);
+
+    /** How many rows each page has (badges, cats), and how many it shows at a time (all when left out). */
+    constructor (readonly counts: Readonly<Record<BadgePage, number>>, private readonly shownRows: Partial<Record<BadgePage, number>> = {}) {}
+
+    /** How many rows of the open page are in view at a time. */
+    get shown (): number
+    {
+        const n = this.counts[this.item];
+        return Math.max(1, Math.min(n, this.shownRows[this.item] ?? n));
+    }
+
+    /** The first row of the open page in view. */
+    get top (): number
+    {
+        return this.tops[this.page];
+    }
+
+    /** The furthest `top` can go. */
+    get maxTop (): number
+    {
+        return Math.max(0, this.counts[this.item] - this.shown);
+    }
+
+    /** Scrolls the open page by `rows` (clamped), the chosen row kept in view; false when nothing moved. */
+    scrollBy (rows: number): boolean
+    {
+        const top = Math.max(0, Math.min(this.maxTop, this.top + Math.round(rows)));
+        if (top === this.top) return false;
+        this.tops[this.page] = top;
+        this.rows[this.page] = Math.max(top, Math.min(top + this.shown - 1, this.row));
+        return true;
+    }
+
+    /** Scrolls just enough to show the chosen row. */
+    private follow (): void
+    {
+        const r = this.row, top = this.top;
+        if (r < top) this.tops[this.page] = r;
+        else if (r >= top + this.shown) this.tops[this.page] = r - this.shown + 1;
+    }
+
+    get item (): BadgePage
+    {
+        return BADGE_PAGES[this.page];
+    }
+
+    /** The chosen row of the open page. */
+    get row (): number
+    {
+        return this.rows[this.page];
+    }
+
+    /** Back to the start: the badges page, every page on its first row. */
+    reset (): void
+    {
+        this.page = 0;
+        this.rows.fill(0);
+        this.tops.fill(0);
+    }
+
+    /** Opens `page` (a tap on its name); false when it is open already. */
+    turnTo (page: BadgePage): boolean
+    {
+        const i = BADGE_PAGES.indexOf(page);
+        if (i < 0 || i === this.page) return false;
+        this.page = i;
+        return true;
+    }
+
+    /** Chooses `row` of the open page (a tap on it); false when it was chosen already or is out of range. */
+    choose (row: number): boolean
+    {
+        if (row < 0 || row >= this.counts[this.item] || row === this.row) return false;
+        this.rows[this.page] = row;
+        this.follow();
+        return true;
+    }
+
+    handle (keys: MenuKeys): MenuAction[]
+    {
+        if (keys.backPressed) return [{ kind: 'close' }];
+        const actions: MenuAction[] = [];
+        const dir = (keys.rightPressed ? 1 : 0) - (keys.leftPressed ? 1 : 0);
+        if (dir !== 0) {
+            this.page = (this.page + dir + BADGE_PAGES.length) % BADGE_PAGES.length;
+            actions.push({ kind: 'page' });
+        }
+        const step = (keys.downPressed ? 1 : 0) - (keys.upPressed ? 1 : 0);
+        const n = this.counts[this.item];
+        if (step !== 0 && n > 1) {
+            this.rows[this.page] = (this.row + step + n) % n;
+            this.follow();
+            actions.push({ kind: 'move' });
+        }
+        if (keys.confirmPressed && this.item === 'rewards' && n > 0) actions.push({ kind: 'wear', index: this.row });
+        return actions;
+    }
+}
+
 export class TitleMenu
 {
     screen: TitleScreen = 'menu';
@@ -231,8 +348,9 @@ export class TitleMenu
     selected = 0;
     readonly settings = new SettingsMenu();
 
-    /** `about`: the About screen's pages (the scene gives it its number of links and its scroll step). */
-    constructor (readonly about: AboutMenu = new AboutMenu(0, 0)) {}
+    /** `about`: the About screen's pages (the scene gives it its number of links and its scroll step); `badges`: the
+     *  Badges screen's (the scene gives it its numbers of badges and cats). */
+    constructor (readonly about: AboutMenu = new AboutMenu(0, 0), readonly badges: BadgesMenu = new BadgesMenu({ badges: 0, rewards: 0 })) {}
 
     get item (): MenuItem
     {
@@ -250,8 +368,8 @@ export class TitleMenu
             if (actions.some(a => a.kind === 'close')) this.screen = 'menu';
             return actions;
         }
-        if (this.screen === 'about') {
-            const actions = this.about.handle(keys);
+        if (this.screen === 'about' || this.screen === 'badges') {
+            const actions = this[this.screen].handle(keys);
             if (actions.some(a => a.kind === 'close')) this.screen = 'menu';
             return actions;
         }
@@ -274,6 +392,7 @@ export class TitleMenu
                 this.screen = this.item;
                 if (this.item === 'settings') this.settings.reset();
                 if (this.item === 'about') this.about.reset();
+                if (this.item === 'badges') this.badges.reset();
                 actions.push({ kind: 'open', screen: this.item });
             }
         }

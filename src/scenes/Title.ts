@@ -1,9 +1,10 @@
 import Phaser, { Scene } from 'phaser';
 import { ANIM, ASSETS, AUDIO, GAME, GROUND_TILES, LEVELS, PLATFORM_LEVELS, PROGRESS, SETTINGS, TILE, TITLE, levelDef, type PlatformLevelDef } from '../config/constants';
 import { EV, events } from '../core/events';
-import { AboutMenu, MENU_ITEMS, NO_KEYS, TitleMenu, type MenuAction, type MenuKeys, type TitleScreen } from '../core/menu';
+import { AboutMenu, BadgesMenu, MENU_ITEMS, NO_KEYS, TitleMenu, type MenuAction, type MenuKeys, type TitleScreen } from '../core/menu';
 import { backdropAt } from '../core/backdrop';
 import { clearProgress, LANGUAGES, playerSettings, stepLanguage, stepVolume, type Language } from '../core/settings';
+import { badges } from '../systems/Badges';
 import { setLanguage } from '../systems/language';
 import { tileVariant } from '../core/tiles';
 import { browserStore, loadUnlocked, stepLevel } from '../core/progress';
@@ -16,6 +17,11 @@ import { goFullscreen } from '../systems/orientation';
 import { Logo, type LogoState } from '../systems/Logo';
 import { ControlsPanel, createScreen, menuStyle, screenLines, SettingsPanel, setVolume, stepDifficultySetting, stepTouch } from '../systems/MenuScreens';
 import { AboutPanel, openLink } from '../systems/AboutPanel';
+import { BadgesPanel } from '../systems/BadgesPanel';
+import { applySkin, wearSkin, wornSkin } from '../systems/skins';
+import { BADGE_IDS } from '../core/badges';
+import { SKIN_IDS } from '../core/skins';
+import { saveSettings } from '../core/settings';
 import { startLevel } from './Story';
 
 /** The bird has flown onto the logo once since the page loaded: a restarted title (a language switch, back from a level) has it sitting there. */
@@ -37,7 +43,8 @@ export class Title extends Scene
     backdrop = { level: 1, next: 1, t: 0 };
     /** World column of the strip's first tile (the variants scroll along with the ground). */
     private groundCol = -1;
-    readonly menu = new TitleMenu(new AboutMenu(TITLE.ABOUT.LINKS.length, TITLE.ABOUT.SCROLL_STEP));
+    readonly menu = new TitleMenu(new AboutMenu(TITLE.ABOUT.LINKS.length, TITLE.ABOUT.SCROLL_STEP),
+        new BadgesMenu({ badges: BADGE_IDS.length, rewards: SKIN_IDS.length }, { badges: TITLE.BADGES.LIST.SHOWN, rewards: TITLE.BADGES.REWARDS.SHOWN }));
     private items: Record<(typeof MENU_ITEMS)[number], Phaser.GameObjects.Text>;
     private levelText: Phaser.GameObjects.Text;
     private pointer: Phaser.GameObjects.Image;
@@ -57,6 +64,8 @@ export class Title extends Scene
     private controlsPanel!: ControlsPanel;
     /** The About screen's pages (src/systems/AboutPanel.ts). */
     private aboutPanel!: AboutPanel;
+    /** The Badges screen's pages (M18, src/systems/BadgesPanel.ts). */
+    private badgesPanel!: BadgesPanel;
     /**
      * Enter (or R) on the About screen's Contact page is handled in the key's own event, so the link opens from a user
      * gesture (a popup outside one is blocked); the confirm the next frame reads from the same press is dropped.
@@ -118,6 +127,7 @@ export class Title extends Scene
             play: this.add.text(cx, M.PLAY_Y, '', menuStyle(TITLE.ITEM_SIZE)).setOrigin(0.5),
             controls: this.add.text(cx, M.CONTROLS_Y, TITLE.TEXT.CONTROLS_ITEM, menuStyle(TITLE.ITEM_SIZE)).setOrigin(0.5),
             settings: this.add.text(cx, M.SETTINGS_Y, TITLE.TEXT.SETTINGS_ITEM, menuStyle(TITLE.ITEM_SIZE)).setOrigin(0.5),
+            badges: this.add.text(cx, M.BADGES_Y, TITLE.TEXT.BADGES_ITEM, menuStyle(TITLE.ITEM_SIZE)).setOrigin(0.5),
             about: this.add.text(cx, M.ABOUT_Y, TITLE.TEXT.ABOUT_ITEM, menuStyle(TITLE.ITEM_SIZE)).setOrigin(0.5)
         };
         this.levelText = this.add.text(cx, M.LEVEL_Y, '', menuStyle(TITLE.LINE_SIZE)).setOrigin(0.5);
@@ -140,6 +150,7 @@ export class Title extends Scene
         this.screens = {
             controls: this.createControlsScreen(),
             settings: this.createSettingsScreen(),
+            badges: this.createBadgesScreen(),
             about: this.createAboutScreen()
         };
         this.showMenu();
@@ -195,6 +206,7 @@ export class Title extends Scene
         if (this.menu.screen === 'controls') this.controlsPanel.actOut(this.shownMs);
         if (this.menu.screen === 'settings') this.renderSettings();
         if (this.menu.screen === 'about') this.aboutPanel.render(this.shownMs);
+        if (this.menu.screen === 'badges') this.badgesPanel.render(this.shownMs);
 
         let input = this.controls.read();
         if (this.confirmedByKey) {
@@ -266,6 +278,10 @@ export class Title extends Scene
                 openLink(TITLE.ABOUT.LINKS[action.index].url);
                 events.emit(EV.MENU_SELECT, {});
                 break;
+            case 'wear':
+                // A locked cat: nothing (only the pointer is there).
+                if (wearSkin(this.textures, SKIN_IDS[action.index])) events.emit(EV.MENU_SELECT, {});
+                break;
             case 'volume':
                 setVolume(action.which, stepVolume(playerSettings[action.which], action.dir, SETTINGS.STEPS));
                 break;
@@ -283,6 +299,12 @@ export class Title extends Scene
                 break;
             case 'clear':
                 clearProgress(browserStore(), [PROGRESS.STORAGE_KEY, PROGRESS.TREASURES_KEY]);
+                badges.clear();         // the badges go with the progress (M18), and the cats they gave
+                if (playerSettings.skin !== 'grey') {
+                    playerSettings.skin = 'grey';
+                    saveSettings(browserStore(), SETTINGS.STORAGE_KEY, playerSettings);
+                }
+                if (wornSkin() !== 'grey') applySkin(this.textures, 'grey');
                 this.unlocked = 1;
                 this.selected = 1;
                 this.settingsPanel.statusUntil = this.shownMs + TITLE.SETTINGS.STATUS_MS;
@@ -348,6 +370,25 @@ export class Title extends Scene
         for (const [key, screen] of Object.entries(this.screens)) screen.setVisible(this.menu.screen === key);
         if (this.menu.screen === 'settings') this.renderSettings();
         if (this.menu.screen === 'about') this.aboutPanel.render(this.shownMs);
+        if (this.menu.screen === 'badges') this.badgesPanel.render(this.shownMs);
+    }
+
+    /** Badges (M18): the badges earned and to earn, and the cats they reward — the pages of BadgesPanel. */
+    private createBadgesScreen (): Phaser.GameObjects.Container
+    {
+        const screen = this.createScreen(TITLE.TEXT.BADGES_ITEM);
+        this.badgesPanel = new BadgesPanel(this, screen, this.menu.badges, {
+            open: () => this.menu.screen === 'badges' && this.ready(),
+            tap: keys => this.tap(keys)
+        }, this.touch);
+        return screen;
+    }
+
+    /** The Badges screen's open page, chosen row and the lines shown; for the test API. */
+    get badgesState (): { page: string; row: number; top: number; lines: string[] }
+    {
+        const b = this.menu.badges;
+        return { page: b.item, row: b.row, top: b.top, lines: this.badgesPanel.shownLines };
     }
 
     /** About (2026-12-18): the author, contact links, how the game was made, the changes — the pages of AboutPanel. */

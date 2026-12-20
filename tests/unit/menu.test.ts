@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MENU_ITEMS, NO_PAUSE_KEYS, PAUSE_ITEMS, PAUSE_SETTINGS_ROWS, PauseMenu, SettingsMenu, TitleMenu, type MenuKeys, type PauseKeys, SETTINGS_ROWS } from '../../src/core/menu';
+import { BadgesMenu, MENU_ITEMS, NO_PAUSE_KEYS, PAUSE_ITEMS, PAUSE_SETTINGS_ROWS, PauseMenu, SettingsMenu, TitleMenu, type MenuKeys, type PauseKeys, SETTINGS_ROWS } from '../../src/core/menu';
 
 const NONE: MenuKeys = { upPressed: false, downPressed: false, leftPressed: false, rightPressed: false, confirmPressed: false, backPressed: false };
 const press = (k: Partial<MenuKeys>): MenuKeys => ({ ...NONE, ...k });
@@ -17,6 +17,8 @@ describe('the title menu', () => {
         expect(m.item).toBe('controls');
         m.handle(press({ downPressed: true }));
         expect(m.item).toBe('settings');
+        m.handle(press({ downPressed: true }));
+        expect(m.item).toBe('badges');
         m.handle(press({ downPressed: true }));
         expect(m.item).toBe('about');
         m.handle(press({ downPressed: true }));
@@ -53,7 +55,8 @@ describe('the title menu', () => {
 
     it('Settings opens on its first row each time, and back closes it to the menu on Settings', () => {
         const m = new TitleMenu();
-        m.handle(press({ upPressed: true }));                   // About is the last item since 2026-12-18
+        m.handle(press({ upPressed: true }));                   // About is the last item since 2026-12-18, Badges before it (M18)
+        m.handle(press({ upPressed: true }));
         m.handle(press({ upPressed: true }));
         m.handle(press({ confirmPressed: true }));
         expect(m.screen).toBe('settings');
@@ -75,6 +78,85 @@ describe('the title menu', () => {
         const m = new TitleMenu();
         expect(m.handle(press({ backPressed: true }))).toEqual([]);
         expect(m.screen).toBe('menu');
+    });
+});
+
+describe('the Badges screen scrolls (2026-12-20)', () => {
+    const keys = press;
+    it('shows a window of rows; moving out of it scrolls just enough, wrapping too', () => {
+        const m = new BadgesMenu({ badges: 10, rewards: 5 }, { badges: 7 });
+        expect([m.shown, m.top, m.maxTop]).toEqual([7, 0, 3]);
+        for (let i = 0; i < 6; i++) m.handle(keys({ downPressed: true }));
+        expect([m.row, m.top]).toEqual([6, 0]);
+        m.handle(keys({ downPressed: true }));
+        expect([m.row, m.top]).toEqual([7, 1]);
+        m.handle(keys({ upPressed: true }));
+        expect([m.row, m.top]).toEqual([6, 1]);
+        m.reset();
+        m.handle(keys({ upPressed: true }));                    // wraps to the last: the window goes to the end
+        expect([m.row, m.top]).toEqual([9, 3]);
+        m.handle(keys({ downPressed: true }));
+        expect([m.row, m.top]).toEqual([0, 0]);
+        expect(m.choose(9)).toBe(true);                         // a tap on a row (only rows in view are tappable)
+        expect(m.top).toBe(3);
+    });
+    it('scrolling keeps within the list and the chosen row in view; a page without more rows does not scroll', () => {
+        const m = new BadgesMenu({ badges: 10, rewards: 5 }, { badges: 7 });
+        expect(m.scrollBy(-1)).toBe(false);
+        expect(m.scrollBy(2)).toBe(true);
+        expect([m.top, m.row]).toEqual([2, 2]);                 // row 0 left the view: the first row in view is chosen
+        expect(m.scrollBy(10)).toBe(true);
+        expect([m.top, m.row]).toEqual([3, 3]);
+        expect(m.choose(9)).toBe(true);
+        expect(m.scrollBy(-3)).toBe(true);
+        expect([m.top, m.row]).toEqual([0, 6]);                 // the last row in view
+        m.turnTo('rewards');
+        expect([m.shown, m.maxTop, m.scrollBy(1)]).toEqual([5, 0, false]);
+    });
+});
+
+describe('the Badges screen (M18)', () => {
+    const open = () => {
+        const m = new TitleMenu(undefined, new BadgesMenu({ badges: 8, rewards: 5 }));
+        m.selected = MENU_ITEMS.indexOf('badges');
+        expect(m.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'open', screen: 'badges' }]);
+        return m;
+    };
+
+    it('opens on the badges page, first row; up and down choose a row, wrapping', () => {
+        const m = open();
+        expect(m.badges).toMatchObject({ item: 'badges', row: 0 });
+        expect(m.handle(press({ upPressed: true }))).toEqual([{ kind: 'move' }]);
+        expect(m.badges.row).toBe(7);
+        m.handle(press({ downPressed: true }));
+        expect(m.badges.row).toBe(0);
+        expect(m.handle(press({ confirmPressed: true }))).toEqual([]);           // nothing to wear on the badges page
+    });
+
+    it('left and right turn to the rewards page; each page keeps its row; confirm there asks to wear that cat', () => {
+        const m = open();
+        m.handle(press({ downPressed: true }));
+        expect(m.handle(press({ rightPressed: true }))).toEqual([{ kind: 'page' }]);
+        expect(m.badges).toMatchObject({ item: 'rewards', row: 0 });
+        m.handle(press({ downPressed: true }));
+        m.handle(press({ downPressed: true }));
+        expect(m.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'wear', index: 2 }]);
+        m.handle(press({ leftPressed: true }));
+        expect(m.badges).toMatchObject({ item: 'badges', row: 1 });
+        m.handle(press({ leftPressed: true }));
+        expect(m.badges.item).toBe('rewards');                                   // round and round
+    });
+
+    it('a tap turns to a page or chooses a row; back closes the screen, and it opens afresh', () => {
+        const m = open();
+        expect(m.badges.turnTo('rewards')).toBe(true);
+        expect(m.badges.turnTo('rewards')).toBe(false);
+        expect(m.badges.choose(4)).toBe(true);
+        expect(m.badges.choose(5)).toBe(false);
+        expect(m.handle(press({ backPressed: true }))).toEqual([{ kind: 'close' }]);
+        expect(m).toMatchObject({ screen: 'menu', item: 'badges' });
+        m.handle(press({ confirmPressed: true }));
+        expect(m.badges).toMatchObject({ item: 'badges', row: 0 });
     });
 });
 

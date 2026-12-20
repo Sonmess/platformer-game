@@ -3,7 +3,7 @@
  * The single source of truth: the About screen's "Zmeny / Changelog" page shows it, its first entry is the game's
  * current version (shown in that screen's footer), and `package.json`'s `version` must match it (a unit test checks).
  *
- * Versions are major.minor.patch: 1.0.0 = the game playable from start to end (M7); a minor for a new level or a big
+ * Versions are major.minor.patch: 1.0.0 = the game playable from start to end (M7), 2.0.0 = badges and reward cats (M18); a minor for a new level or a big
  * feature, a patch for fixes and tuning. A new release = a new entry on top (and `package.json` bumped to it).
  * Lines are short and for players (no file names); 16px on screen, so no capitals with carons and no capital C.
  */
@@ -17,6 +17,36 @@ export interface ChangelogEntry
 }
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+    {
+        version: '2.0.0', date: '2026-12-20',
+        sk: [
+            'odznaky: jedenásť odznakov za úspechy v hre, nová položka v menu',
+            'po získaní odznaku sa ukáže okienko s trilkom',
+            'odmeny: za niektoré odznaky mačky iných farieb, vyberajú sa na stránke odmeny',
+            'dúhová mačka za všetky zlaté rybičky, za ňou pri behu ostáva dúha'
+        ],
+        en: [
+            'badges: eleven badges for feats in the game, a new menu item',
+            'a popup with a little trill when a badge is earned',
+            'rewards: cats in other colours for some badges, chosen on the rewards page',
+            'a rainbow cat for all the golden fish, a rainbow trails behind it'
+        ]
+    },
+    {
+        version: '1.12.1', date: '2026-12-20',
+        sk: [
+            'na ľahkej obtiažnosti pribudli klbká v lese, v jaskyni a v lese za súmraku',
+            'klbko z ľahkej obtiažnosti sa po smrti vráti na svoje miesto',
+            'nové klbko v jaskyni medzi netopiermi',
+            'do tajnej miestnosti v jaskyni sa dostane aj veľká mačka s klbkom'
+        ],
+        en: [
+            'on easy, more yarn balls in the forest, the cave and the forest at dusk',
+            'an easy yarn ball comes back after a death',
+            'a new yarn ball in the cave, between the bats',
+            'a big cat with a yarn ball gets into the secret room in the cave too'
+        ]
+    },
     {
         version: '1.12.0', date: '2026-12-20',
         sk: [

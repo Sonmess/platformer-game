@@ -141,7 +141,8 @@ export const EV = {
     SWARM_ARRIVE: 'swarm:arrive',       // { x, y } (the firefly's swarm comes at the night's end)
     FIREFLY_PERCH: 'firefly:perch',     // { x, y } (it flies to the boat's lantern)
     FIREFLY_LEAVE: 'firefly:leave',     // { x, y } (it flies home to its swarm at the hill's foot, M15)
-    GLOW_KINDLE: 'glow:kindle'          // { x, y, checkpoint } (glowing mushrooms start to glow: the firefly came near, or a night checkpoint)
+    GLOW_KINDLE: 'glow:kindle',         // { x, y, checkpoint } (glowing mushrooms start to glow: the firefly came near, or a night checkpoint)
+    BADGE_UNLOCK: 'badge:unlock'        // { id } (a badge earned, M18: src/systems/Badges.ts; the Toast scene shows it)
 } as const;
 
 export type DeathCause = 'pit' | 'spikes' | 'enemy' | 'poison' | 'stalactite' | 'crash' | 'bear' | 'boulder' | 'crack' | 'owl';

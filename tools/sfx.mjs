@@ -8,7 +8,7 @@ import { WAV_DIR, encodeGroup } from './encode.mjs';
 
 // ── Sounds ───────────────────────────────────────────────────────────────────────────────────
 // Musical pitches (Hz) for the jingles.
-const C5 = 523.25, E5 = 659.25, G5 = 783.99, B5 = 987.77, C6 = 1046.5, E6 = 1318.5, G6 = 1568;
+const C5 = 523.25, E5 = 659.25, G5 = 783.99, B5 = 987.77, C6 = 1046.5, E6 = 1318.5, FS6 = 1479.98, G6 = 1568;
 const E4 = 329.63, F4 = 349.23, A4 = 440;
 
 /**
@@ -176,6 +176,13 @@ const SFX = {
     shrink: [
         note({ from: 700, to: 220, dur: 0.3, vol: 0.26, duty: 0.25, decay: 1, vibrato: [18, 0.04] }),
         note({ wave: 'noise', from: 3000, to: 900, dur: 0.22, vol: 0.2, decay: 2 })
+    ],
+    // A badge earned (M18): a quick trill of two neighbouring notes (E6 ↔ F♯6, like a bird), then a little bell B5 → E6.
+    badge: [
+        ...[0, 1, 2, 3, 4, 5].map(i => note({ from: i % 2 ? FS6 : E6, at: i * 0.045, dur: 0.05, vol: 0.13, duty: 0.25, attack: 0.003, decay: 0.4 })),
+        note({ wave: 'triangle', from: B5, at: 0.29, dur: 0.12, vol: 0.32, attack: 0.003, decay: 1.4 }),
+        note({ wave: 'triangle', from: E6, at: 0.38, dur: 0.34, vol: 0.34, attack: 0.003, decay: 1.5, vibrato: [7, 0.008] }),
+        note({ from: E6 * 2, at: 0.38, dur: 0.18, vol: 0.04, duty: 0.25, attack: 0.003, decay: 2 })
     ],
     // A life won back: a quick, bright rising run that ends on a held high note.
     life: [

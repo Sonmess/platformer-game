@@ -21,5 +21,7 @@ ADR 0019) complete (2026-12-06; the playtest of the whole game is still to come)
 level 5 between the dusk forest and the river, pitch dark under the canopy, a firefly lights the way; ADR 0020) complete
 (2026-12-06; the playtest of the whole game is still to come). Milestone 15 (up the hill at first light: a new, tall
 level 7 between the river and the dawn, the owl attacking from afar, wind on the ridge; ADR 0021) complete (2026-12-08; the playtest of the whole game is still to come). Milestone 16 (the sled ride down the hill: a new
-level 8 between the hill and the dawn, side view, snow turning into the forest; ADR 0022) complete (2026-12-13; the playtest of the whole game is still to come) Other ideas are in `docs/backlog.md`. Checklists in
+level 8 between the hill and the dawn, side view, snow turning into the forest; ADR 0022) complete (2026-12-13; the playtest of the whole game is still to come). Milestone 18 (badges: eleven badges with a popup
+and a trill, the Badges screen on the title with a Rewards page of cats in other colours, the rainbow cat with its trail;
+ADR 0024) complete (2026-12-20, version 2.0.0). Other ideas are in `docs/backlog.md`. Checklists in
 `docs/gameplan.md`.

@@ -201,10 +201,16 @@ export class SoundEffects
 
     private play (sfx: Sfx, volumeScale = 1, detune = 0): void
     {
-        const spread = sfx.detune ? Phaser.Math.Between(-sfx.detune, sfx.detune) : 0;
-        const level = volumeFactor(playerSettings.sfx, SETTINGS.STEPS);         // the player's sound setting
-        if (level > 0) this.scene.sound.play(sfx.key, { volume: sfx.volume * volumeScale * level, detune: detune + spread });
-        sfxLog.push(sfx.key);
-        if (sfxLog.length > AUDIO.LOG_SIZE) sfxLog.shift();
+        playSfx(this.scene, sfx, volumeScale, detune);
     }
+}
+
+/** Plays a sound effect at the player's sound volume and logs it (also for scenes that play their own, e.g. Toast). */
+export function playSfx (scene: Phaser.Scene, sfx: Sfx, volumeScale = 1, detune = 0): void
+{
+    const spread = sfx.detune ? Phaser.Math.Between(-sfx.detune, sfx.detune) : 0;
+    const level = volumeFactor(playerSettings.sfx, SETTINGS.STEPS);         // the player's sound setting
+    if (level > 0) scene.sound.play(sfx.key, { volume: sfx.volume * volumeScale * level, detune: detune + spread });
+    sfxLog.push(sfx.key);
+    if (sfxLog.length > AUDIO.LOG_SIZE) sfxLog.shift();
 }

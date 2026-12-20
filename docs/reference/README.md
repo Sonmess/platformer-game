@@ -23,6 +23,7 @@ Add a line to `CLAUDE.md` only for a rule that every session must know.
 - [systems/mechanics.md](systems/mechanics.md): feathers, yarn ball, meow, claw, enemies (hedgehog, crow, snake, bat), moving platforms and their physics-step gotchas, climbing, stalactites, secret rooms, crumbling platforms.
 - [systems/story.md](systems/story.md): story scenes between levels, the epilogue, little scenes inside levels (`Cutscene`, dialogue box, speakers, birds, named places).
 - [systems/menus.md](systems/menus.md): the title menu and Settings, the logo, the pause menu, languages (`texts.ts`, `setLanguage()`, `language:change`, fit check).
+- [systems/badges.md](systems/badges.md): badges (M18): the rules, `Badges` on the bus, the `Toast` popup, the Badges / Rewards screen, cat skins by runtime recolouring (`applySkin`), storage, test API.
 - [systems/mobile.md](systems/mobile.md): touch controls, tapping, touch mode and the portrait overlay, visible area on iPhone, home-screen hint and Android install card, production build and deployment.
 - [systems/art-and-audio.md](systems/art-and-audio.md): pixel art and sound generators (`tools/*.mjs`), OGG/MP3 encoding and loop trimming, background music loading, parallax, juice, ground tiles, the font.
 - [history.md](history.md): the milestone-by-milestone status paragraph as it stood on 2026-12-18.

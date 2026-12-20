@@ -84,7 +84,7 @@ const menu = async (page: Page) => (await state(page)).title!.menu;
 /** A real key press, then a moment for the menu to read it (one menu action per frame). */
 const key = async (page: Page, k: string) => { await page.keyboard.press(k); await wait(page, 60); };
 
-test('the menu starts on Play; up and down move through Play, Controls, Settings and About (wrapping), with a click', async ({ page }) => {
+test('the menu starts on Play; up and down move through Play, Controls, Settings, Badges and About (wrapping), with a click', async ({ page }) => {
     await wait(page, TITLE.INPUT_DELAY_MS);
     expect(await menu(page)).toEqual({ screen: 'menu', item: 'play' });
     await key(page, 'ArrowDown');
@@ -92,6 +92,8 @@ test('the menu starts on Play; up and down move through Play, Controls, Settings
     expect((await state(page)).sfx).toContain('sfx-menu-move');
     await key(page, 'ArrowDown');
     expect((await menu(page)).item).toBe('settings');
+    await key(page, 'ArrowDown');
+    expect((await menu(page)).item).toBe('badges');
     await key(page, 'ArrowDown');
     expect((await menu(page)).item).toBe('about');
     await key(page, 'ArrowDown');
@@ -162,7 +164,8 @@ async function openSettings (page: Page)
 {
     await wait(page, TITLE.INPUT_DELAY_MS);
     await key(page, 'ArrowUp');
-    await key(page, 'ArrowUp');                                                // About is the last item (2026-12-18)
+    await key(page, 'ArrowUp');
+    await key(page, 'ArrowUp');                                                // About is the last item (2026-12-18), Badges before it (M18)
     await key(page, 'Enter');
     expect((await state(page)).title!.menu.screen).toBe('settings');
 }
@@ -189,7 +192,7 @@ test('Settings: left and right change the music and sound volume (heard at once)
     await page.reload();
     await waitForScene(page, 'Title');
     s = await state(page);
-    expect(s.settings).toEqual({ music: SETTINGS.DEFAULTS.music - 3, sfx: 1, touch: 'auto', language: 'sk', difficulty: 'normal' });
+    expect(s.settings).toEqual({ music: SETTINGS.DEFAULTS.music - 3, sfx: 1, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey' });
     expect(s.music.volume).toBeCloseTo(AUDIO.TITLE_MUSIC.volume * s.settings.music / SETTINGS.STEPS, 5);
 });
 
@@ -219,7 +222,7 @@ test('Settings: clearing the progress asks first; No keeps it, Yes clears the le
     expect(s.title!.unlocked).toBe(1);
     expect(s.title!.selected).toBe(1);
     expect(s.treasures.saved).toEqual([]);
-    expect(s.settings).toEqual({ music: 5, sfx: 6, touch: 'auto', language: 'sk', difficulty: 'normal' });
+    expect(s.settings).toEqual({ music: 5, sfx: 6, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey' });
     const stored = await page.evaluate(() => ({ ...localStorage }));
     // The level list's version stays (M13): without it the next visit would take a new unlock for an old save.
     expect(stored).toEqual({ [SETTINGS.STORAGE_KEY]: JSON.stringify({ music: 5, sfx: 6 }), [PROGRESS.ORDER_KEY]: String(PROGRESS.INSERTED.at(-1)!.version) });
@@ -261,7 +264,8 @@ test('Settings: the difficulty steps normal → hard → easy (saved), and Play 
     expect(await page.evaluate(k => JSON.parse(localStorage.getItem(k)!).difficulty, SETTINGS.STORAGE_KEY)).toBe('hard');
 
     await key(page, 'Escape');
-    await key(page, 'ArrowDown');                                              // Settings → About → Play
+    await key(page, 'ArrowDown');                                              // Settings → Badges → About → Play
+    await key(page, 'ArrowDown');
     await key(page, 'ArrowDown');
     await key(page, 'Enter');
     await waitForPlaying(page);
@@ -452,7 +456,8 @@ for (const row of ['language', 'touch'] as const) {
         expect((await menu(page)).screen).toBe('settings');                         // redrawn on that row, as before
         await key(page, 'Escape');
         expect((await menu(page)).screen).toBe('menu');
-        await key(page, 'ArrowDown');                                               // from Settings over About round to Play
+        await key(page, 'ArrowDown');                                               // from Settings over Badges and About round to Play
+        await key(page, 'ArrowDown');
         await key(page, 'ArrowDown');
         expect((await menu(page)).item).toBe('play');
         await key(page, 'Enter');

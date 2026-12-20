@@ -63,6 +63,11 @@
       "preroll": 2048,
       "postroll": 2048
     },
+    "assets/own/sfx/badge": {
+      "samples": 15876,
+      "preroll": 0,
+      "postroll": 1024
+    },
     "assets/own/sfx/bat": {
       "samples": 10143,
       "preroll": 0,
