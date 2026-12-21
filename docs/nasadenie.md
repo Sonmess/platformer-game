@@ -127,6 +127,20 @@ node tools/promo-video.mjs render             # len zloží videá z nasnímaný
 node tools/promo-video.mjs sheet sled         # kontaktný list záberu (každá 12. snímka) na kontrolu
 ```
 
+**Promo obrázky** (2026-12-21): `tools/promo-stills.mjs` sníma obrázky 16:9 z každého levelu (3 varianty na level,
+v každom leveli iná farba mačky, na úsvite dúhová so svojou stopou). Snímky hry (480 × 270) zväčší ×4 na 1920 × 1080
+bez rozmazania, bez HUD. Zábery sú v poli `STILLS` (miesto, klávesy, `pick` = vybraná snímka); výstup je v
+`tools/out/promo/stills/` (`<level>-<1..3>.png`, prehľad `prehlad.png`). Vybrané varianty (pole `CHOSEN`) sú v
+`promo/shots/level-<n>-<level>.png` (v gite):
+
+```bash
+node tools/promo-stills.mjs                   # nasníma a vyrenderuje všetky obrázky
+node tools/promo-stills.mjs capture dawn-2    # nasníma znova tieto (podľa začiatku mena)
+node tools/promo-stills.mjs render            # znova vyrenderuje vybrané snímky (po zmene `pick`)
+node tools/promo-stills.mjs keep              # vybrané varianty → promo/shots/
+node tools/promo-stills.mjs survey night      # prieskum: krátky beh z každej sekcie levelu ako kontaktné listy
+```
+
 ## Na telefóne
 
 Na dotykovom zariadení sa samé zobrazia dotykové tlačidlá (v Nastaveniach sa dá zvoliť *vždy / nikdy*). Hra sa hrá na

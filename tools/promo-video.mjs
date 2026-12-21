@@ -16,6 +16,7 @@
 // logged with its frame and mixed in again from public/assets/own/sfx/ over the music.
 import { mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync, existsSync, copyFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 import { HOME_AT, LENGTH } from './promo-music.mjs';
 
@@ -85,10 +86,11 @@ const dirOf = shot => `${OUT}/frames/${shot.name}`;
 
 // ---------------------------------------------------------------- capture
 
-async function capture (names)
+/** Captures shots (the trailer's, or tools/promo-stills.mjs's): `dirFor(shot)` gets the frames, `framesFor(shot)` = how many. */
+export async function capture (shots, dirFor = dirOf, framesFor = shotFrames)
 {
     const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'] });
-    for (const shot of SHOTS.filter(s => !names.length || names.includes(s.name))) {
+    for (const shot of shots) {
         const page = await browser.newPage({ viewport: { width: GAME.WIDTH * 2, height: GAME.HEIGHT * 2 }, locale: 'sk-SK' });
         const errors = [];
         page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !m.text().includes('GL Driver')) errors.push(m.text()); });
@@ -117,6 +119,7 @@ async function capture (names)
             await page.evaluate(() => window.__game.press(['back'], 50));
             await page.waitForFunction(() => window.__game.getState().cutscene === null);
         }
+        if (prep.eval) await page.evaluate(prep.eval);                          // anything else (e.g. the camera, a state)
         if (prep.until) await page.waitForFunction(expr => { try { return new Function('s', `return (${expr});`)(window.__game.getState()); } catch { return false; } }, prep.until, { polling: 'raf', timeout: prep.timeoutMs ?? 30_000 });
         if (prep.hold) await page.evaluate(keys => window.__game.release(keys), prep.hold);
         await page.evaluate(bot => {
@@ -152,10 +155,10 @@ async function capture (names)
                 return g.canvas.toDataURL('image/png');
             };
         }, shot.bot ?? false);
-        const dir = dirOf(shot);
+        const dir = dirFor(shot);
         rmSync(dir, { recursive: true, force: true });
         mkdirSync(dir, { recursive: true });
-        const frames = shotFrames(shot);
+        const frames = framesFor(shot);
         const inputs = [...shot.inputs], xInputs = [...(shot.xInputs ?? [])];
         let stopped = false;
         for (let f = 0; f < frames; f++) {
@@ -188,7 +191,7 @@ async function capture (names)
 
 // ---------------------------------------------------------------- render
 
-function ffmpeg (args, input)
+export function ffmpeg (args, input)
 {
     const r = spawnSync('ffmpeg', ['-nostdin', '-hide_banner', '-loglevel', process.env.FFLOG ? 'info' : 'error', ...(process.env.FFLOG ? ['-stats'] : []), '-y', ...args], { input, maxBuffer: 1 << 30, stdio: [input ? 'pipe' : 'ignore', 'inherit', 'inherit'] });
     if (r.status !== 0) throw new Error(`ffmpeg failed (${r.status})`);
@@ -355,10 +358,12 @@ function sheet (name)
     console.log(file);
 }
 
-const [command = 'all', ...names] = process.argv.slice(2);
-if (command === 'all') { await capture([]); render(); }
-else if (command === 'capture') { await capture(names); render(); }
-else if (command === 'shots') await capture(names);
+const [command = 'all', ...names] = import.meta.url === pathToFileURL(process.argv[1]).href ? process.argv.slice(2) : ['none'];
+const chosen = SHOTS.filter(s => !names.length || names.includes(s.name));
+if (command === 'none') { /* imported */ }
+else if (command === 'all') { await capture(SHOTS); render(); }
+else if (command === 'capture') { await capture(chosen); render(); }
+else if (command === 'shots') await capture(chosen);
 else if (command === 'render') render();
 else if (command === 'sheet') for (const n of names.length ? names : SHOTS.map(s => s.name)) sheet(n);
 else throw new Error(`unknown command "${command}" (all, capture, shots, render, sheet)`);
