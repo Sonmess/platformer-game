@@ -18,6 +18,19 @@ export interface ChangelogEntry
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
     {
+        version: '2.1.0', date: '2026-12-21',
+        sk: [
+            'anonymné štatistiky o hraní ukážu, kde je hra priťažká',
+            'štatistiky sa dajú vypnúť v nastaveniach, aj v pauze',
+            'o hre: odsek o tom, čo štatistiky posielajú a čo nie'
+        ],
+        en: [
+            'anonymous play statistics show where the game is too hard',
+            'statistics can be turned off in settings, in the pause too',
+            'about: a paragraph on what the statistics send and what not'
+        ]
+    },
+    {
         version: '2.0.0', date: '2026-12-20',
         sk: [
             'odznaky: jedenásť odznakov za úspechy v hre, nová položka v menu',

@@ -28,8 +28,8 @@
   { choice: 'retry' | 'title' } (GameOver).
 - Sink (step 5): `AnalyticsSink` in `src/core/posthog.ts` = `send(batch): Promise<boolean>` (fetch; false = put back)
   and `beacon(batch): boolean` (page hiding). `pickSink()`: `MemorySink` in dev (counts batches; nothing ever leaves
-  dev or the e2e tests); production `PostHogSink(ANALYTICS.ENDPOINT = '/ingest/batch' (no trailing slash: Vercel 404s it), VITE_POSTHOG_KEY, browser
-  transport)` only when the build has the key (Vercel Production variable), else none and the system does not start.
+  dev or the e2e tests); production `PostHogSink(ANALYTICS.ENDPOINT, VITE_POSTHOG_KEY, browser transport)` (endpoint
+  `/ingest/batch`, no trailing slash: Vercel 404s `/ingest/batch/`, a unit test guards it) only when the build has the key (Vercel Production variable), else none and the system does not start.
   Body `posthogBody()`: `{ api_key, batch: [{ event, properties: { ...props, distinct_id: sid,
   $process_person_profile: false } }] }`, no timestamp. `outcomeOf()`: 2xx sent, 408/429/5xx retry, other 4xx dropped.
   Offline nothing is tried. Flush: hiding → all batches by beacon; otherwise one fetch at a time (`sending`); a
@@ -51,3 +51,11 @@
   bear's run death in a crack (z; `setChaseThings`), the cave's golden fish (`treasure`, firstTime true, then false after
   a reload: the found ids are in localStorage), the cottage door (`ending`). `treasure` comes only from Game (fish are
   only in platform levels); `ending` from `home:door-shut` while the last level is still up.
+- Deployed (step 6, 2026-12-20): PostHog EU project (IP discarded, no session replay), `VITE_POSTHOG_KEY` as a Vercel
+  Production variable (type Config: the `phc_` key is public); verified live (`200 {"status":"Ok"}`, Live events, a
+  phone sends `device: mobile`). Custom properties show only in an event's detail, PostHog's own columns (device type,
+  browser, URL) stay empty on purpose.
+- Dashboards (step 7): one PostHog dashboard "Zatúlaná mačka" with 8 SQL insights; the SQL lives in `docs/vyvoj.md`
+  ("Štatistiky") with `{filters}` (dashboard period / property filters). Order within a session by `t` (a batch has one
+  server timestamp). Every `indexOf([...])` level list there must equal `LEVEL_ORDER` (unit test in `posthog.test.ts`):
+  a new level means updating them. The death map (step 8) is deferred to `docs/backlog.md`.

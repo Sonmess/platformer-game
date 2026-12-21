@@ -50,6 +50,172 @@ posúva sama, takže sa dajú pridávať ďalšie odseky. Text o autorovi je zat
 do `public/` (napr. `public/assets/about/luna.png`) a jeho cestu do `TITLE.ABOUT.PHOTO.URL` v `src/config/constants.ts`;
 kým je `null`, rámik ukazuje hlávku mačky a meno.
 
+## Štatistiky
+
+Hra v ostrej verzii posiela anonymné štatistiky do PostHogu v EÚ (M17, ADR 0023). Zoznam udalostí a ich vlastností je
+v `docs/gameplan.md` (M17, „Katalóg udalostí“), nastavenie projektu a Vercelu v [nasadenie.md](nasadenie.md). Vo vývoji
+ani v testoch sa nič neposiela.
+
+**Prehľad „Zatúlaná mačka“:** v PostHogu otvor **SQL editor**, vlož dotaz, spusti ho (*Run*), vyber zobrazenie (tabuľka
+alebo stĺpcový graf) a ulož ho ako insight (*Save as insight*) do prehľadu (*Add to dashboard*). Na dashboarde sa tak
+dá meniť obdobie a pridať filter.
+
+- `{filters}` v dotaze dosadí obdobie a filtre dashboardu. Filtrom `v` = verzia (napr. `2.0.1`) vidno, či sa po úprave
+  levelu v ňom umiera menej (graf 7).
+- Vlastnosti majú krátke anglické mená: `sid` = relácia (jedno načítanie stránky), `t` = ms od začiatku relácie.
+  Čas udalosti od servera je pre všetky udalosti jednej dávky rovnaký, preto sa poradie v relácii berie podľa `t`.
+- Levely sú podľa id. Poradie v hre dáva `indexOf(…)` so zoznamom `LEVEL_ORDER` (pri novom leveli ho treba doplniť
+  do všetkých dotazov).
+- Hra rozdelená na viac dní sa ráta ako viac relácií (hra nemá ID). Preto sú pri grafe 1 obidva pohľady: relácie
+  aj celkové počty.
+
+**1a. Kam sa hráči dostanú (počty).** Štarty a dokončenia levelov, aj koľko relácií level dokončilo.
+
+```sql
+SELECT properties.level AS level,
+       countIf(event = 'level_start') AS starty,
+       countIf(event = 'level_complete') AS dokoncenia,
+       uniqIf(properties.sid, event = 'level_complete') AS relacie_s_dokoncenim
+FROM events
+WHERE event IN ('level_start', 'level_complete') AND {filters}
+GROUP BY level
+ORDER BY indexOf(['forest', 'cave', 'bear', 'dusk', 'night', 'river', 'hill', 'sled', 'dawn'], level)
+```
+
+**1b. Kam sa hráči dostanú (relácia).** Najďalší dokončený level v jednej relácii: 0 = nedokončil ani prvý level,
+1–9 = číslo levelu, 10 = záverečná scéna. Hráč, ktorý pokračuje z uloženého postupu, sa ráta podľa najďalšieho levelu,
+ktorý v tej relácii dokončil.
+
+```sql
+SELECT najdalej, count() AS relacie
+FROM (
+    SELECT properties.sid AS sid,
+           if(countIf(event = 'ending') > 0, 10,
+              max(if(event = 'level_complete',
+                     indexOf(['forest', 'cave', 'bear', 'dusk', 'night', 'river', 'hill', 'sled', 'dawn'], properties.level),
+                     0))) AS najdalej
+    FROM events
+    WHERE event IN ('game_start', 'level_complete', 'ending') AND {filters}
+    GROUP BY sid
+)
+GROUP BY najdalej
+ORDER BY najdalej
+```
+
+**2a. Kde odchádzajú.** Posledný odchod relácie (`game_leave`, alebo `level_quit` = „ukončiť“ v pauze) podľa levelu,
+úseku a obrazovky. Prázdny level = mimo levelu (úvod, príbeh, záver).
+
+```sql
+SELECT level, usek, obrazovka, count() AS relacie
+FROM (
+    SELECT properties.sid AS sid,
+           argMax(properties.level, toFloat(properties.t)) AS level,
+           argMax(properties.section, toFloat(properties.t)) AS usek,
+           argMax(if(event = 'level_quit', 'ukoncil v pauze', properties.scene), toFloat(properties.t)) AS obrazovka
+    FROM events
+    WHERE event IN ('game_leave', 'level_quit') AND {filters}
+    GROUP BY sid
+)
+GROUP BY level, usek, obrazovka
+ORDER BY relacie DESC
+LIMIT 50
+```
+
+**2b. Úspešnosť levelu.** Dokončenia na štart levelu, so štartmi podľa toho, ako level začal (`new` nová hra,
+`next` ďalší level, `replay` znova z výberu, `retry` po game over).
+
+```sql
+SELECT properties.level AS level,
+       countIf(event = 'level_start') AS starty,
+       countIf(event = 'level_start' AND properties.entry = 'next') AS dalsi,
+       countIf(event = 'level_start' AND properties.entry = 'retry') AS po_game_over,
+       countIf(event = 'level_start' AND properties.entry IN ('new', 'replay')) AS nova_alebo_znova,
+       countIf(event = 'level_complete') AS dokoncenia,
+       round(100 * countIf(event = 'level_complete') / nullIf(countIf(event = 'level_start'), 0)) AS uspesnost_pct
+FROM events
+WHERE event IN ('level_start', 'level_complete') AND {filters}
+GROUP BY level
+ORDER BY indexOf(['forest', 'cave', 'bear', 'dusk', 'night', 'river', 'hill', 'sled', 'dawn'], level)
+```
+
+**3. Smrti podľa úseku.** Smrti podľa levelu, úseku (A, B, …) a príčiny. Na game over stačí zameniť `'death'` za
+`'game_over'` a riadok s `cause` vynechať.
+
+```sql
+SELECT properties.level AS level, properties.section AS usek, properties.cause AS pricina, count() AS smrti
+FROM events
+WHERE event = 'death' AND {filters}
+GROUP BY level, usek, pricina
+ORDER BY indexOf(['forest', 'cave', 'bear', 'dusk', 'night', 'river', 'hill', 'sled', 'dawn'], level), usek, smrti DESC
+```
+
+**4. Čas a smrti na level.** Z dokončených levelov, podľa obťažnosti.
+
+```sql
+SELECT properties.level AS level, properties.diff AS obtiaznost, count() AS dokoncenia,
+       round(quantile(0.5)(toFloat(properties.timeMs)) / 60000, 1) AS median_min,
+       round(avg(toFloat(properties.timeMs)) / 60000, 1) AS priemer_min,
+       quantile(0.5)(toFloat(properties.deaths)) AS median_smrti,
+       round(avg(toFloat(properties.deaths)), 1) AS priemer_smrti
+FROM events
+WHERE event = 'level_complete' AND {filters}
+GROUP BY level, obtiaznost
+ORDER BY indexOf(['forest', 'cave', 'bear', 'dusk', 'night', 'river', 'hill', 'sled', 'dawn'], level), obtiaznost
+```
+
+**5. Obťažnosť.** Koľko relácií hrá na ktorej obťažnosti a koľko pri nej dokončení a smrtí.
+
+```sql
+SELECT properties.diff AS obtiaznost,
+       uniq(properties.sid) AS relacie,
+       countIf(event = 'level_complete') AS dokoncenia,
+       countIf(event = 'death') AS smrti
+FROM events
+WHERE event IN ('game_start', 'level_start', 'level_complete', 'death') AND {filters}
+GROUP BY obtiaznost
+ORDER BY relacie DESC
+```
+
+**6. Jazyk a zariadenie.** Napríklad či sa na mobile umiera viac (smrti na jedno dokončenie levelu).
+
+```sql
+SELECT properties.device AS zariadenie, properties.lang AS jazyk,
+       uniq(properties.sid) AS relacie,
+       countIf(event = 'level_complete') AS dokoncenia,
+       countIf(event = 'death') AS smrti,
+       round(countIf(event = 'death') / nullIf(countIf(event = 'level_complete'), 0), 1) AS smrti_na_dokoncenie
+FROM events
+WHERE event IN ('game_start', 'level_complete', 'death') AND {filters}
+GROUP BY zariadenie, jazyk
+ORDER BY relacie DESC
+```
+
+**7. Verzie.** Smrti na dokončenie levelu podľa verzie hry (po úprave levelu by mali klesnúť).
+
+```sql
+SELECT properties.v AS verzia, properties.level AS level,
+       countIf(event = 'level_complete') AS dokoncenia,
+       round(countIf(event = 'death') / nullIf(countIf(event = 'level_complete'), 0), 1) AS smrti_na_dokoncenie
+FROM events
+WHERE event IN ('level_complete', 'death') AND {filters}
+GROUP BY verzia, level
+ORDER BY indexOf(['forest', 'cave', 'bear', 'dusk', 'night', 'river', 'hill', 'sled', 'dawn'], level), verzia
+```
+
+**8. Zlaté rybičky.** Ktoré rybičky sa nachádzajú (`prvykrat` = v tej relácii ešte neboli nájdené na tomto prehliadači).
+Rybička, ktorá v tabuľke chýba, ešte nikto nenašiel (zoznam všetkých je v mapách levelov, id `<mapa>:<n>`).
+
+```sql
+SELECT properties.level AS level, properties.id AS rybicka,
+       countIf(toString(properties.firstTime) = 'true') AS prvykrat,
+       count() AS spolu,
+       uniq(properties.sid) AS relacie
+FROM events
+WHERE event = 'treasure' AND {filters}
+GROUP BY level, rybicka
+ORDER BY indexOf(['forest', 'cave', 'bear', 'dusk', 'night', 'river', 'hill', 'sled', 'dawn'], level), rybicka
+```
+
 ## Štruktúra repozitára
 
 | Cesta | Obsah |

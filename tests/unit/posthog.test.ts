@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PostHogSink, outcomeOf, posthogBody, type Transport } from '../../src/core/posthog';
 import type { AnalyticsRecord } from '../../src/core/analytics';
-import { ANALYTICS } from '../../src/config/constants';
+import { ANALYTICS, LEVEL_ORDER } from '../../src/config/constants';
 
 // Where the statistics go (M17 step 5): PostHog's batch API through /ingest, with fetch while the page is up and
 // sendBeacon as it hides. The transport is a fake here: no network.
@@ -98,5 +98,14 @@ describe('PostHog: the address on Vercel', () => {
         expect(ANALYTICS.ENDPOINT.startsWith('/ingest/')).toBe(true);
         // "/ingest/batch/" is not rewritten by Vercel (404 on the live site, 2026-12-20); "/ingest/batch" reaches PostHog.
         expect(ANALYTICS.ENDPOINT.endsWith('/')).toBe(false);
+    });
+});
+
+describe('PostHog: the dashboard queries (docs/vyvoj.md, M17 step 7)', () => {
+    it('every level list in the SQL is LEVEL_ORDER, so a new level is not left out of a chart', () => {
+        const doc = readFileSync('docs/vyvoj.md', 'utf8');
+        const lists = [...doc.matchAll(/indexOf\(\[([^\]]*)\]/g)].map(m => m[1].split(',').map(s => s.trim().replace(/'/g, '')));
+        expect(lists.length).toBeGreaterThanOrEqual(7);
+        for (const list of lists) expect(list).toEqual([...LEVEL_ORDER]);
     });
 });

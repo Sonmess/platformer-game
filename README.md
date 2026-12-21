@@ -109,6 +109,14 @@ npm test         # unit + end-to-end tests (run once before: npx playwright inst
 | [`docs/gameplan.md`](docs/gameplan.md), [`docs/backlog.md`](docs/backlog.md) | the plan by milestones, ideas for later |
 | [`CLAUDE.md`](CLAUDE.md), [`docs/reference/`](docs/reference/) | notes for Claude Code (in English) |
 
+## Privacy
+
+The game on [lost-cat-game.vercel.app](https://lost-cat-game.vercel.app/) sends anonymous play statistics (levels,
+deaths, time, the game's language, computer or phone) to PostHog in the EU, so the author can see where it is too hard.
+No player ID, no cookies, nothing stored for it in the browser, IP addresses discarded. Turn it off in *Settings →
+statistics*; browsers with Global Privacy Control or Do Not Track start with it off. The dev server and the tests send
+nothing.
+
 ## Author
 
 **Matej Boháč** (Sonmess) · [Facebook](https://www.facebook.com/Messkun) · [Instagram](https://www.instagram.com/sonmess90/) ·

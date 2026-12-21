@@ -355,10 +355,11 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
     svojej miske.“ / „Na parapet priletel modrý vtáčik, mačkin nový kamarát.“). Súboj so sovou prerobila samostatná
     úloha (pozri „Súboj so sovou — prestavba“ v `docs/gameplan.md`).
 
-- [ ] **Herná analytika (návrh, odložené, 2026-12-11)** — **2026-12-19: rozpracované do plánu Milestone 17
+- [x] **Herná analytika (návrh, odložené, 2026-12-11)** — **Hotové v M17 (2026-12-21)**, okrem mapy smrtí (vlastná
+  položka nižšie). **2026-12-19: rozpracované do plánu Milestone 17
   „Štatistiky“** v `docs/gameplan.md` (katalóg udalostí, kroky, rozhodnuté otázky) a [ADR 0023](decisions/0023-rozsah-m17-analytika.md)
   (porovnanie služieb, súhlas podľa § 109 ods. 8 zákona č. 452/2021, architektúra), schválené 2026-12-19, všetky
-  otázky rozhodnuté (PostHog EU, len nutné udalosti + zlatá rybička), čaká na implementáciu. Podľa stanoviska
+  otázky rozhodnuté (PostHog EU, len nutné udalosti + zlatá rybička). Podľa stanoviska
   slovenského úradu (11/2025) a EDPB potrebuje súhlas aj analytika bez cookies. Používateľ 2026-12-19 rozhodol:
   štatistiky zapnuté predvolene, vypínač v Nastaveniach, bez lišty a otázky (malé riziko vedome prijaté), bez ID
   hráča, o zariadení len desktop / mobile. Pôvodný návrh: anonymne merať, ako hru hrajú iní: lievik (koľko ľudí spustilo
@@ -378,6 +379,13 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   - Počítať s blokovačmi reklám (časť hráčov chýba, pomôže posielanie cez vlastnú adresu na Verceli) a pri malom počte
     hráčov čítať čísla len ako náznaky.
   - Pozor: `log.js` zo šablóny (telemetria pre autorov Phasera) bol odstránený zámerne; toto je iné, vlastné rozhodnutie.
+- [ ] **Mapa smrtí zo štatistík (odložený krok 8 M17, 2026-12-21)** — `tools/analytics-export.mjs` stiahne cez
+  PostHog Query API záznamy `death` jedného levelu od zvolenej verzie (osobný kľúč `phx_…` v `.env.local`, v `.gitignore`
+  pod `.env.*`) do `tools/out/analytics/deaths-<id>.json`. `node tools/level-maps.mjs <id> --deaths <súbor>` nakreslí do
+  pásov úsekov červené body (`col`, `row`) a pod pás tepelný prúžok podľa stĺpcov; rieka a útek podľa `z`. Pozície
+  patria k verzii mapy, preto filtrovať `v` od poslednej zmeny levelu. Test: unit na prevod záznamov na stĺpce (čistá
+  funkcia v `tools/`), vzorový súbor s vymyslenými smrťami → obrázok skontrolovať okom. Používateľ ho odložil, kým
+  nebude dosť dát; dovtedy stačí graf 3 (smrti podľa úseku) v PostHogu. Podrobnosti v `docs/gameplan.md`, M17.
 - [ ] Obchodník (v niektorom leveli): mačka vymení nájdené poklady (zlaté rybičky) za kozmetiku (2026-11-20)
 - [ ] Ďalšie spôsoby skrytia tajných miestností: vchod nad stropom cez koreň (2026-11-20)
 

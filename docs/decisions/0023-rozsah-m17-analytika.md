@@ -2,6 +2,7 @@
 
 - Stav: prijaté (2026-12-19). Súhlas a rozsah údajov rozhodol používateľ 2026-12-19 (pozri „Rozhodnutie
   používateľa o súhlase“), ostatné otázky tiež (`docs/gameplan.md`, Milestone 17, „Rozhodnuté otázky M17“).
+  Zrealizované 2026-12-21 (kroky 1–7 a 9; mapa smrtí odložená do `docs/backlog.md`).
 
 ## Kontext
 Hra má deväť levelov a je verejne na https://lost-cat-game.vercel.app/. Autor chce vidieť, ako ju hrajú iní: koľko

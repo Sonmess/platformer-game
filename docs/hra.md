@@ -35,12 +35,12 @@ so sovou pred chalúpkou, kde mačka býva. Po krátkom epilógu (mačka pri mis
 Úvodná obrazovka má namiesto nadpisu **logo** — „Zatúlaná mačka“ po slovensky, „Lost Cat“ po anglicky — na ktorom sedí
 mačka a na ktoré pri prvom zobrazení priletí modrý vtáčik; potom ožijú (žmurkajú, vtáčik čviriká, mačka švihá chvostom).
 Pod logom je menu **Hrať / Pokračovať** (s výberom odomknutého levelu), **Ovládanie** (klávesy v skupinách s malými
-animovanými mačkami), **Nastavenia** (hlasitosť hudby a zvukov zvlášť, dotykové ovládanie, jazyk, obtiažnosť, vymazanie postupu),
+animovanými mačkami), **Nastavenia** (hlasitosť hudby a zvukov zvlášť, dotykové ovládanie, jazyk, obtiažnosť, štatistiky, vymazanie postupu),
 **Odznaky** (jedenásť odznakov s obrázkom, nadpisom a popiskom a stránka **Odmeny** s mačkami iných farieb)
 a **O hre** (štyri strany: autor s miestom na fotku mačky Luny, kontakt s odkazmi na Facebook, Instagram, GitHub a
 repozitár hry, ako hra vznikla a zoznam zmien; v päte obrazovky je verzia hry); v pozadí sa prelínajú lesy a jaskyňa zo všetkých plošinových levelov. Pauza (Esc alebo P) má vlastné menu
 **Pokračovať / Ovládanie / Nastavenia / Úvodná obrazovka**: ovládanie práve hraného druhu levelu (plošinovka, lodička,
-útek, sane) a nastavenia bez vymazania postupu (hlasitosť, dotykové ovládanie a jazyk platia hneď, obtiažnosť od novej hry
+útek, sane) a nastavenia bez vymazania postupu (hlasitosť, dotykové ovládanie, jazyk a štatistiky platia hneď, obtiažnosť od novej hry
 alebo opakovania po prehre). Hra si pamätá odomknuté levely a nastavenia. Mačka začína podľa obtiažnosti s 5 (ľahká),
 3 (normálna) alebo 1 (ťažká) životmi (pierkami si môže nazbierať až 9), má mňaukanie, pazúriky a klbko vlny ako power-up; životy a body sa
 prenášajú do ďalšieho levelu. Postup a rozhodnutia: [`gameplan.md`](gameplan.md).
@@ -53,6 +53,16 @@ otvorená pauza alebo beží scénka). Päť odznakov odomkne mačku inej farby 
 v bežných leveloch pri behu a skoku ostáva dúha; vyberá sa na
 stránke **Odmeny** a platí všade (v leveloch, na lodičke, pri úteku, v HUD aj v rozhovoroch), logo ostáva sivé. Vymazanie
 postupu zmaže aj odznaky a vráti sivú mačku.
+
+**Štatistiky a súkromie** (M17): aby autor videl, kde je hra priťažká, posiela hra anonymné štatistiky o hraní
+(levely, smrti a kde v leveli, kde hráči odchádzajú, čas, nájdené zlaté rybičky, jazyk, obtiažnosť a či sa hrá na
+počítači alebo na mobile) do služby PostHog v EÚ. Nemá žiadne ID hráča ani cookies a na štatistiky si do prehliadača
+nič neukladá: každé načítanie stránky je samostatná relácia s náhodným číslom len v pamäti. O zariadení neposiela nič
+okrem „počítač / mobil“, IP adresy PostHog zahadzuje. Štatistiky sú zapnuté predvolene a vypnú sa v **Nastaveniach**
+(riadok *štatistiky: posielať / neposielať*, aj v pauze). Prehliadaču so signálom „nesledovať“ (Global Privacy Control
+alebo Do Not Track) sú predvolene vypnuté. Posiela len hra na [lost-cat-game.vercel.app](https://lost-cat-game.vercel.app/),
+nie vývojový server, testy ani iné nasadenia. Krátko to vysvetľuje aj hra (**O hre → Ako hra vznikla**). Rozhodnutie a dôvody:
+[ADR 0023](decisions/0023-rozsah-m17-analytika.md).
 
 Hra je po slovensky aj po anglicky (M10): pri prvej návšteve si jazyk vyberie podľa prehliadača (slovenčina a čeština →
 slovensky, inak anglicky), zmeniť sa dá v **Nastaveniach** (aj v pauze uprostred levelu) alebo skratkou „SK | EN“ na úvodnej obrazovke. Stránka hry

@@ -45,7 +45,9 @@ test('holds ~60 FPS during the owl boss fight', async ({ page }) => {
         }
         return { fps: samples.slice(4), phases: [...seen] };
     });
-    expect(phases).toContain('diving');                                         // the fight really ran (a hit on the cat may reset it)
+    // The fight really ran: the owl attacked at least once, a dive or (since the 2026-12-20 rework, which may open with
+    // swoops) a swoop low over the ground. A hit on the cat may reset it.
+    expect(phases.some(p => p === 'diving' || p === 'swooping'), phases.join(', ')).toBe(true);
     expect(Math.min(...fps)).toBeGreaterThan(55);
 });
 

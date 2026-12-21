@@ -2867,7 +2867,8 @@ Dohodnuté 2026-12-12 (všetky otvorené otázky podľa návrhu):
 
 ## Milestone 17 — „Štatistiky“
 
-> Stav: **SCHVÁLENÝ** (2026-12-19), všetky otvorené otázky rozhodnuté (nižšie), čaká na implementáciu. Rozsah,
+> Stav: **HOTOVÝ** (2026-12-21; schválený 2026-12-19). Kroky 1–7 a 9 hotové, krok 8 (mapa smrtí) odložený do
+> `docs/backlog.md`. Rozsah,
 > porovnanie služieb a súkromie: [ADR 0023](decisions/0023-rozsah-m17-analytika.md). Vychádza z odloženého návrhu
 > v `docs/backlog.md` („Herná analytika“, 2026-12-11).
 
@@ -3105,19 +3106,44 @@ značky podľa `z`. Pozície patria k verzii mapy, preto export filtruje `v` od 
     `/ingest/batch/` vrátil **404**: pravidlo `/ingest/:path*` adresu s lomkou na konci neprepíše. `/ingest/batch` bez
     lomky prejde až do PostHogu (prázdna dávka dostane rovnakú odpoveď ako priamo na `eu.i.posthog.com`).
   - Oprava: `ANALYTICS.ENDPOINT` = `/ingest/batch` a unit test, ktorý lomku na konci nedovolí. `test:prod` 4/4.
-  - Čaká: nasadenie opravy, nová kontrola (odpoveď 200 a udalosti v Live events), počítač, telefón (aj z ikony na
-    ploche), s blokovačom reklám aj bez neho.
+  - Oprava nasadená (commit 7c7e083). Nová kontrola: skrytie stránky pošle dávku cez beacon na `/ingest/batch`, PostHog
+    odpovie `200 {"status":"Ok"}`.
+  - Používateľ udalosti vidí v PostHog Live events (2026-12-20).
+  - Telefón: udalosti prišli s `device: mobile` (vidno v detaile udalosti; stĺpce PostHogu ako „Device type“ zostávajú
+    prázdne, tie plní len ich knižnica).
+  - Čaká (ručne, používateľ): hra spustená z ikony na ploche, s blokovačom reklám.
 
 ### Fáza D — prehľady a mapa smrtí
 
-- [ ] **7. Prehľad v PostHogu** — grafy 1–8 zo zoznamu vyššie, SQL dotazy (úsek odchodu, úspešnosť levelu) uložené
+- [x] **7. Prehľad v PostHogu** — grafy 1–8 zo zoznamu vyššie, SQL dotazy (úsek odchodu, úspešnosť levelu) uložené
   v `docs/vyvoj.md` („Štatistiky“), aby sa dali znovu vytvoriť. Test: grafy ukazujú dáta z kroku 6.
-- [ ] **8. Mapa smrtí** — `tools/analytics-export.mjs` + prepínač `--deaths` v `tools/level-maps.mjs` (body
+  **Stav (2026-12-21):** hotové.
+  - Všetkých 8 grafov je SQL (HogQL) v `docs/vyvoj.md`, sekcia „Štatistiky“: 1a / 1b (počty a najďalší level
+    v relácii), 2a / 2b (posledný odchod relácie, úspešnosť levelu so štartmi podľa `entry`), 3 až 8. Každý má
+    `{filters}`, takže na dashboarde platí obdobie a filter (napr. `v`).
+  - Poradie v relácii sa berie podľa `t`, nie podľa času servera (dávka bez `timestamp` má jeden čas).
+  - `level_complete` nemá `entry`, preto úspešnosť (2b) je dokončenia / štarty levelu a štarty sú rozpísané podľa
+    `entry`. Nie je to úspešnosť zvlášť pre každý spôsob štartu.
+  - Unit test (`posthog.test.ts`) stráži, že zoznam levelov v každom dotaze = `LEVEL_ORDER`.
+  - Používateľ všetky vložil do PostHogu ako insighty na jeden dashboard „Zatúlaná mačka“, všetky prešli (2026-12-21).
+    Pri zmene dotazu ho opraviť aj v dokumente.
+- [ ] **8. Mapa smrtí** — **odložené do `docs/backlog.md` (2026-12-21, rozhodnutie používateľa: kým nebude dosť
+  dát; smrti podľa úseku ukazuje graf 3).** `tools/analytics-export.mjs` + prepínač `--deaths` v `tools/level-maps.mjs` (body
   a tepelný prúžok, rieka a útek podľa `z`). Test: unit na prevod záznamov na stĺpce (čistá funkcia v `tools/`),
   vzorový súbor s vymyslenými smrťami → obrázok `tools/out/maps/L1-forest-deaths.png` skontrolovať okom.
-- [ ] **9. Dokumentácia** — `docs/reference/systems/analytics.md` (katalóg, test API, adaptéry), riadok v
+- [x] **9. Dokumentácia** — `docs/reference/systems/analytics.md` (katalóg, test API, adaptéry), riadok v
   `CLAUDE.md`, ochrana súkromia v `docs/hra.md`, krátka zmienka v README (Privacy). Záznam do changelogu len na
   požiadanie. Test: celá sada `npm test` + `npm run test:prod`.
+  **Stav (2026-12-21):** hotové.
+  - `CLAUDE.md` (stav M1–18 a pravidlo „Statistics“), `docs/hra.md` (odsek „Štatistiky a súkromie“, riadok
+    štatistiky v Nastaveniach), README (sekcia Privacy), referencia (nasadenie, dashboard, zoznamy levelov v SQL),
+    ADR 0023 a backlog označené ako hotové. Changelog a verzia sa nemenili (len na požiadanie).
+  - Testy: unit 535/535, typecheck, `test:prod` 4/4, e2e 598 prešlo a 1 zlyhal: `performance.spec.ts` „holds ~60 FPS
+    during the owl boss fight“. Sova v meranom okne len krúžila a zlietala nízko (`swooping`), strmhlavý útok
+    (`diving`), ktorý test čaká, neprišiel ani pri opakovaní. Súvisí so zmenou súboja so sovou (2026-12-20), nie
+    so štatistikami. FPS sa pre to vôbec nekontrolovali.
+    Oprava (2026-12-21): test prijme strmhlavý útok aj nízky zlet (`diving` alebo `swooping`). `performance.spec.ts`
+    18/18, FPS pri súboji nad 55.
 
 ### Návrhy textov (sk / en)
 
