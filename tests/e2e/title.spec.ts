@@ -174,7 +174,7 @@ test('Settings: left and right change the music and sound volume (heard at once)
     await openSettings(page);
     let s = await state(page);
     expect(s.settings).toEqual(SETTINGS.DEFAULTS);
-    expect(s.title!.settings).toEqual({ row: 'music', asking: false, yes: false });
+    expect(s.title!.settings).toEqual({ row: 'music', top: 0, asking: false, yes: false });
     for (let i = 0; i < 4; i++) await key(page, 'ArrowLeft');
     s = await state(page);
     expect(s.settings.music).toBe(SETTINGS.DEFAULTS.music - 4);
@@ -192,7 +192,7 @@ test('Settings: left and right change the music and sound volume (heard at once)
     await page.reload();
     await waitForScene(page, 'Title');
     s = await state(page);
-    expect(s.settings).toEqual({ music: SETTINGS.DEFAULTS.music - 3, sfx: 1, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true });
+    expect(s.settings).toEqual({ music: SETTINGS.DEFAULTS.music - 3, sfx: 1, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true, vibrate: true, touchLook: 'glass', dpad: 'fixed' });
     expect(s.music.volume).toBeCloseTo(AUDIO.TITLE_MUSIC.volume * s.settings.music / SETTINGS.STEPS, 5);
 });
 
@@ -208,7 +208,7 @@ test('Settings: clearing the progress asks first; No keeps it, Yes clears the le
     for (let i = 0; i < 6; i++) await key(page, 'ArrowDown');                // music, sounds, touch controls, language, difficulty, statistics, clear
     await key(page, 'Enter');
     let s = await state(page);
-    expect(s.title!.settings).toEqual({ row: 'clear', asking: true, yes: false });
+    expect(s.title!.settings).toEqual({ row: 'clear', top: 0, asking: true, yes: false });
     expect(s.title!.screenLines).toContain(TITLE.TEXT.ASK);
     await key(page, 'Enter');                                                  // No: nothing happens
     s = await state(page);
@@ -222,7 +222,7 @@ test('Settings: clearing the progress asks first; No keeps it, Yes clears the le
     expect(s.title!.unlocked).toBe(1);
     expect(s.title!.selected).toBe(1);
     expect(s.treasures.saved).toEqual([]);
-    expect(s.settings).toEqual({ music: 5, sfx: 6, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true });
+    expect(s.settings).toEqual({ music: 5, sfx: 6, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true, vibrate: true, touchLook: 'glass', dpad: 'fixed' });
     const stored = await page.evaluate(() => ({ ...localStorage }));
     // The level list's version stays (M13): without it the next visit would take a new unlock for an old save.
     expect(stored).toEqual({ [SETTINGS.STORAGE_KEY]: JSON.stringify({ music: 5, sfx: 6 }), [PROGRESS.ORDER_KEY]: String(PROGRESS.INSERTED.at(-1)!.version) });

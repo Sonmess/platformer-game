@@ -15,7 +15,8 @@ import { Parallax } from '../systems/Parallax';
 import { onTap, touchControls } from '../systems/tap';
 import { goFullscreen } from '../systems/orientation';
 import { Logo, type LogoState } from '../systems/Logo';
-import { ControlsPanel, createScreen, menuStyle, screenLines, SettingsPanel, setVolume, stepDifficultySetting, stepTouch, toggleStats } from '../systems/MenuScreens';
+import { ControlsPanel, createScreen, menuStyle, screenLines, SettingsPanel, setVolume, stepDifficultySetting, stepTouch, stepTouchLookSetting, toggleDpad, toggleStats, toggleVibrate } from '../systems/MenuScreens';
+import { deviceRows } from '../systems/haptics';
 import { AboutPanel, openLink } from '../systems/AboutPanel';
 import { BadgesPanel } from '../systems/BadgesPanel';
 import { applySkin, wearSkin, wornSkin } from '../systems/skins';
@@ -44,7 +45,7 @@ export class Title extends Scene
     /** World column of the strip's first tile (the variants scroll along with the ground). */
     private groundCol = -1;
     readonly menu = new TitleMenu(new AboutMenu(TITLE.ABOUT.LINKS.length, TITLE.ABOUT.SCROLL_STEP),
-        new BadgesMenu({ badges: BADGE_IDS.length, rewards: SKIN_IDS.length }, { badges: TITLE.BADGES.LIST.SHOWN, rewards: TITLE.BADGES.REWARDS.SHOWN }));
+        new BadgesMenu({ badges: BADGE_IDS.length, rewards: SKIN_IDS.length }, { badges: TITLE.BADGES.LIST.SHOWN, rewards: TITLE.BADGES.REWARDS.SHOWN }), deviceRows());
     private items: Record<(typeof MENU_ITEMS)[number], Phaser.GameObjects.Text>;
     private levelText: Phaser.GameObjects.Text;
     private pointer: Phaser.GameObjects.Image;
@@ -56,6 +57,11 @@ export class Title extends Scene
     private touch = false;
     /** Tap zones over the main menu's items and the level line's halves (shown only with the menu). */
     private menuZones: Phaser.GameObjects.Zone[] = [];
+    /** On a touch screen (M19): the buttons' panels behind the items, and the level line's arrow buttons. */
+    private menuPanels: Phaser.GameObjects.Graphics[] = [];
+    /** On a touch screen: the line under the chosen item (TITLE.MENU.TOUCH.LOOK). */
+    private underline: Phaser.GameObjects.Graphics | null = null;
+    private levelArrows: { left: Phaser.GameObjects.GameObject[]; right: Phaser.GameObjects.GameObject[] } = { left: [], right: [] };
     /** The "SK | EN" shortcut in the main menu's corner (M10). */
     private languageShortcut: Phaser.GameObjects.Text[] = [];
     /** The Settings screen's rows (src/systems/MenuScreens.ts, shared with the pause). */
@@ -134,18 +140,60 @@ export class Title extends Scene
         this.pointer = this.add.image(0, 0, ASSETS.CAT.head.key).setOrigin(1, 0.5);
         this.hint = this.add.text(cx, M.HINT_Y, this.touch ? TITLE.TEXT.HINT_TOUCH : TITLE.TEXT.HINT, menuStyle(TITLE.LINE_SIZE)).setOrigin(0.5);
         // Taps: an item is chosen and confirmed at once; the level line's left half steps back, its right half on.
-        const zone = (x: number, y: number, w: number, name: string, fn: () => void) => {
-            const z = this.add.zone(x, y, w, M.TAP_H);
+        this.menuZones = [];
+        this.menuPanels = [];
+        this.levelArrows = { left: [], right: [] };
+        this.underline = null;
+        const zone = (x: number, y: number, w: number, name: string, fn: () => void, h: number = M.TAP_H) => {
+            const z = this.add.zone(x, y, w, h);
             onTap(this, z, name, fn, 0);
             this.menuZones.push(z);
+            return z;
         };
-        MENU_ITEMS.forEach((item, i) => zone(cx, this.items[item].y, M.TAP_W, item, () => {
+        const choose = (i: number) => () => {
             if (this.menu.screen !== 'menu') return;
             this.menu.selected = i;
             this.tap({ confirmPressed: true });
-        }));
-        zone(cx - M.TAP_W / 4, M.LEVEL_Y, M.TAP_W / 2, 'level-left', () => { this.menu.selected = 0; this.tap({ leftPressed: true }); });
-        zone(cx + M.TAP_W / 4, M.LEVEL_Y, M.TAP_W / 2, 'level-right', () => { this.menu.selected = 0; this.tap({ rightPressed: true }); });
+        };
+        const stepLevel = (keys: Partial<MenuKeys>) => () => { this.menu.selected = 0; this.tap(keys); };
+        if (this.touch) {
+            // M19: buttons for thumbs (see TITLE.MENU.TOUCH): Play big, the level's arrows beside its line, a 2 × 2 grid.
+            // The look (TITLE.MENU.TOUCH.LOOK): Play on a soft pill, the arrows on discs, the other items plain text.
+            const T = M.TOUCH, G = T.GRID, L = T.LOOK;
+            const panel = (x: number, y: number, w: number, h: number, role: 'play' | 'arrow') => {
+                const p = this.add.graphics({ x, y }).fillStyle(L.FILL, L.ALPHA);
+                if (role === 'play') p.fillRoundedRect(-w / 2, -h / 2, w, h, Math.min(L.RADIUS, h / 2));
+                else p.fillCircle(0, 0, h / 2 + 1);
+                this.menuPanels.push(p);
+                return p;
+            };
+            const at: Record<(typeof MENU_ITEMS)[number], [number, number, number, number]> = {
+                play: [cx, T.PLAY.Y, T.PLAY.W, T.PLAY.H],
+                controls: [cx - G.DX, G.ROWS_Y[0], G.W, G.H], settings: [cx + G.DX, G.ROWS_Y[0], G.W, G.H],
+                badges: [cx - G.DX, G.ROWS_Y[1], G.W, G.H], about: [cx + G.DX, G.ROWS_Y[1], G.W, G.H]
+            };
+            MENU_ITEMS.forEach((item, i) => {
+                const [x, y, w, h] = at[item];
+                if (item === 'play') panel(x, y, w, h, 'play');
+                this.items[item].setPosition(x, y);
+                zone(x, y, w, item, choose(i), h);
+            });
+            this.levelText.setY(T.LEVEL_Y);
+            for (const [side, dx, keys] of [['left', -1, { leftPressed: true }], ['right', 1, { rightPressed: true }]] as const) {
+                const x = cx + dx * T.ARROW.DX;
+                const p = panel(x, T.LEVEL_Y, T.ARROW.W, T.ARROW.H, 'arrow');
+                const t = this.add.text(x, T.LEVEL_Y, side === 'left' ? '<' : '>', menuStyle(TITLE.ITEM_SIZE)).setOrigin(0.5);
+                const z = zone(x, T.LEVEL_Y, T.ARROW.W, `level-${side}`, stepLevel(keys), T.ARROW.H);
+                this.levelArrows[side] = [p, t, z];
+            }
+            for (const t of [...Object.values(this.items), this.levelText]) this.children.bringToTop(t);
+            for (const side of ['left', 'right'] as const) this.children.bringToTop(this.levelArrows[side][1]);
+            this.underline = this.add.graphics();
+        } else {
+            MENU_ITEMS.forEach((item, i) => zone(cx, this.items[item].y, M.TAP_W, item, choose(i)));
+            zone(cx - M.TAP_W / 4, M.LEVEL_Y, M.TAP_W / 2, 'level-left', stepLevel({ leftPressed: true }));
+            zone(cx + M.TAP_W / 4, M.LEVEL_Y, M.TAP_W / 2, 'level-right', stepLevel({ rightPressed: true }));
+        }
         this.languageShortcut = this.createLanguageShortcut();
         this.screens = {
             controls: this.createControlsScreen(),
@@ -201,7 +249,8 @@ export class Title extends Scene
         }
         this.paintGround(Math.floor(Math.round(this.scrollX) / TILE));
         this.showBackdrop();
-        this.pointer.setVisible(this.menu.screen === 'menu' && Math.floor(this.shownMs / TITLE.PROMPT_BLINK_MS) % 2 === 0);
+        // On a touch screen the items are buttons: the chosen one shows by its colour, without the pointer.
+        this.pointer.setVisible(!this.touch && this.menu.screen === 'menu' && Math.floor(this.shownMs / TITLE.PROMPT_BLINK_MS) % 2 === 0);
         this.logo.update(this.shownMs);
         if (this.menu.screen === 'controls') this.controlsPanel.actOut(this.shownMs);
         if (this.menu.screen === 'settings') this.renderSettings();
@@ -300,6 +349,15 @@ export class Title extends Scene
             case 'stats':
                 toggleStats();
                 break;
+            case 'vibrate':
+                toggleVibrate();
+                break;
+            case 'dpad':
+                toggleDpad();
+                break;
+            case 'look':
+                stepTouchLookSetting(action.dir);
+                break;
             case 'clear':
                 clearProgress(browserStore(), [PROGRESS.STORAGE_KEY, PROGRESS.TREASURES_KEY]);
                 badges.clear();         // the badges go with the progress (M18), and the cats they gave
@@ -357,15 +415,25 @@ export class Title extends Scene
         const M = TITLE.MENU, inMenu = this.menu.screen === 'menu';
         const n = this.selected, onPlay = this.menu.item === 'play';
         this.items.play.setText(this.unlocked > 1 && n === this.unlocked ? TITLE.TEXT.CONTINUE : TITLE.TEXT.PLAY);
-        this.levelText.setText(TITLE.TEXT.level(n, levelDef(n).name, onPlay && n > 1, onPlay && n < this.unlocked));
+        // On a touch screen the arrows are buttons of their own (shown while there is a level that way).
+        this.levelText.setText(TITLE.TEXT.level(n, levelDef(n).name, !this.touch && onPlay && n > 1, !this.touch && onPlay && n < this.unlocked));
         for (const [key, text] of Object.entries(this.items) as [keyof typeof this.items, Phaser.GameObjects.Text][]) {
             const chosen = key === this.menu.item;
             text.setVisible(inMenu).setColor(chosen ? M.CHOSEN_COLOR : M.COLOR).setAlpha(chosen ? 1 : M.DIM_ALPHA);
         }
         this.levelText.setVisible(inMenu).setAlpha(onPlay ? 1 : M.DIM_ALPHA);
+        if (this.underline) {
+            const at = this.items[this.menu.item], L = M.TOUCH.LOOK;
+            this.underline.clear().setVisible(inMenu && !onPlay).fillStyle(L.UNDERLINE)
+                .fillRect(at.x - at.width / 2, at.y + at.height / 2 - 1, at.width, L.UNDERLINE_H);
+        }
         this.hint.setVisible(inMenu);
         for (const t of this.languageShortcut) t.setVisible(inMenu);
         for (const z of this.menuZones) z.setVisible(inMenu);
+        for (const p of this.menuPanels) p.setVisible(inMenu);
+        for (const [side, can] of [['left', n > 1], ['right', n < this.unlocked]] as const) {
+            for (const o of this.levelArrows[side]) (o as Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible).setVisible(inMenu && can);
+        }
         this.logo.setVisible(inMenu);
         this.runner.setVisible(inMenu);
         const at = this.items[this.menu.item];

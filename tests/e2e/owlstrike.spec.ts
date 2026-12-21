@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
-import { ASSETS, AUDIO, DEPTH, OWL_STRIKE, PLAYER, TILE, TOUCH, levelOf } from '../../src/config/constants';
+import { ASSETS, AUDIO, DEPTH, GAME, OWL_STRIKE, PLAYER, TILE, TOUCH, levelOf } from '../../src/config/constants';
+import { fitScreen, touchLayout } from '../../src/core/touchLayout';
 import { landmarks } from './landmarks';
 
 // The owl attacking from afar on the hill (M15 step 4): in an open stretch (Tiled `owl-sky`) it circles, hoots and aims
@@ -14,6 +15,8 @@ import { landmarks } from './landmarks';
 const HILL = levelOf('hill');
 const L = landmarks(HILL);
 const FOOT = 61;                                   // the foot's floor (row), flat from col 8 to 29
+/** Phones held sideways (CSS px): iPhone SE, Galaxy S24, iPhone 15, a wide Android (M19 screenshots). */
+const PHONES: [number, number][] = [[667, 375], [780, 360], [852, 393], [915, 412]];
 const FOOT_SKY = { x: 8 * TILE, y: 50 * TILE, width: 22 * TILE, height: 11 * TILE };
 
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
@@ -220,8 +223,12 @@ test('an arrow at the view\'s edge shows where it will come from, behind the cat
 });
 
 test('on the map the arrow stays under the HUD row and clear of the touch buttons (facing either way, climbing)', async ({ page }) => {
-    // M15 step 11: the phone's buttons are in game px, so this holds on a phone too. Each attack is meowed off at the lock.
-    const L7 = TOUCH.LAYOUT, circles = [L7.dpad, ...Object.values(L7.buttons)];
+    // M15 step 11; since M19 the buttons sit by the screen's corners in CSS px, so their place in game px depends on the
+    // phone: checked against the layouts of the phones of the M19 screenshots. Each attack is meowed off at the lock.
+    const circles = PHONES.flatMap(([w, h]) => {
+        const L7 = touchLayout(TOUCH.SPEC, fitScreen(w, h, GAME.WIDTH, GAME.HEIGHT));
+        return [L7.dpad, ...Object.values(L7.buttons)];
+    });
     const spots: [number, number, 'left' | 'right', boolean][] = [[62, 50, 'left', false], [58, 50, 'right', false], [116, 27, 'left', false], [L.VINES[0].col + 0.5, 45, 'right', true]];
     let seen = 0;
     for (const [col, row, face, climb] of spots) {

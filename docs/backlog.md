@@ -408,6 +408,10 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   strany) — širší výhľad v leveli by ich zaplnil, ale mení dizajn levelov (2026-12-13)
 - [ ] iPhone: ak sa ukáže, že spodný okraj podľa bezpečnej oblasti (~21 px kvôli domovskej lište) zbytočne zmenšuje hru,
   dá sa hra kresliť až po spodok a len dotykové tlačidlá posunúť nad lištu (2026-12-13)
+- [ ] Dotykové ovládanie: nastavenie veľkosti tlačidiel (malé / stredné / veľké) a ich priehľadnosti v Nastaveniach
+  (M19, rozhodnutie 2026-12-21: najprv veľkosť naladiť playtestom)
+- [ ] Dotykové ovládanie: rozloženie pre ľavákov (kríž vpravo, skok a akcie vľavo) (M19, 2026-12-21)
+- [ ] Dotykové ovládanie: presúvanie tlačidiel hráčom (M19, 2026-12-21; plávajúci kríž je hotový v M19, krok 5b)
 - [ ] Playtest M11: zvuk a hudba po prekódovaní (kvalita, švy slučiek, hlavne na iPhone, kde sa hrá MP3)
 - [ ] Playtest M10 v angličtine (znenie textov, či sa všetko zmestí aj na telefóne, prepínanie SK | EN)
 - [x] *(hotové v M11, ADR 0017)* Menší build: hudbu a zvuky z WAV prekódovať do OGG/MP3 (build má ~13 MB, väčšinu tvorí hudba) — rýchlejšie načítanie na mobile.

@@ -6,7 +6,8 @@ import { EV, events } from '../core/events';
 import { NO_PAUSE_KEYS, PAUSE_ITEMS, PauseMenu, type PauseAction, type PauseItem, type PauseKeys, type SettingsRow } from '../core/menu';
 import { playerSettings, stepLanguage, stepVolume } from '../core/settings';
 import { Input } from '../systems/Input';
-import { ControlsPanel, createScreen, menuStyle, screenLines, SettingsPanel, setVolume, stepDifficultySetting, stepTouch, toggleStats } from '../systems/MenuScreens';
+import { ControlsPanel, createScreen, menuStyle, screenLines, SettingsPanel, setVolume, stepDifficultySetting, stepTouch, stepTouchLookSetting, toggleDpad, toggleStats, toggleVibrate } from '../systems/MenuScreens';
+import { deviceRows } from '../systems/haptics';
 import { setLanguage } from '../systems/language';
 import { music } from '../systems/Music';
 import { onTap, tapButton, touchControls } from '../systems/tap';
@@ -28,7 +29,7 @@ export class Pause extends Scene
     private controls: Input;
     /** The paused scene underneath. */
     level = 'Game';
-    readonly menu = new PauseMenu();
+    readonly menu = new PauseMenu(deviceRows());
     /** Buttons and tapping hints instead of keys (the touch controls are on). */
     private touch = false;
     private shownMs = 0;
@@ -78,8 +79,8 @@ export class Pause extends Scene
             const B = PAUSE.BUTTONS;
             this.menuParts.push(this.add.text(cx, B.TITLE_Y, PAUSE.TEXT.TITLE, menuStyle(PAUSE.TITLE_SIZE)).setOrigin(0.5));
             PAUSE_ITEMS.forEach((item, i) => {
-                const button = tapButton(this, cx, B.FIRST_Y + i * B.STEP, labels[item], item, () => this.choose(i));
-                this.items.push({ item, label: button.list[1] as Phaser.GameObjects.Text });
+                const button = tapButton(this, cx, B.FIRST_Y + i * B.STEP, labels[item], item, () => this.choose(i), 0, item === 'resume');
+                this.items.push({ item, label: button.getByName('label') as Phaser.GameObjects.Text });
                 this.menuParts.push(button);
             });
         } else {
@@ -197,6 +198,15 @@ export class Pause extends Scene
                 break;
             case 'stats':
                 toggleStats();
+                break;
+            case 'vibrate':
+                toggleVibrate();
+                break;
+            case 'dpad':
+                toggleDpad();
+                break;
+            case 'look':
+                stepTouchLookSetting(action.dir);
                 break;
             case 'resume':
                 this.resume();

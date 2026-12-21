@@ -18,6 +18,23 @@ export interface ChangelogEntry
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
     {
+        version: '2.2.0', date: '2026-12-21',
+        sk: [
+            'dotykové tlačidlá sú väčšie a bližšie k okrajom, aj v čiernych pruhoch',
+            'nastavenia: tri vzhľady tlačidiel, vibrácie a plávajúci kríž',
+            'plávajúci kríž sa objaví tam, kam položíš palec',
+            'na telefóne väčšie tlačidlá v menu, v pauze a po leveli',
+            'po leveli je ďalej vpravo a znova vľavo, preskočenie je malá ikona'
+        ],
+        en: [
+            'touch buttons are bigger and nearer the edges, in the black bars too',
+            'settings: three button styles, vibration and a floating d-pad',
+            'the floating d-pad comes where you put your thumb',
+            'on a phone, bigger buttons in the menu, the pause and after a level',
+            'after a level, next is on the right and again on the left; skip is an icon'
+        ]
+    },
+    {
         version: '2.1.0', date: '2026-12-21',
         sk: [
             'anonymné štatistiky o hraní ukážu, kde je hra priťažká',

@@ -347,7 +347,7 @@ test('the badge list scrolls: moving past the view, the wheel, a drag and the ar
     expect(await badgesNow()).toMatchObject({ row: L.SHOWN - 2, top: 1 });
     // The arrows: up scrolls back to the start.
     const up = (await taps())['badges-up'];
-    const box = (await page.locator('canvas').boundingBox())!, scale = box.width / GAME.WIDTH;
+    const box = (await page.locator('canvas').first().boundingBox())!, scale = box.width / GAME.WIDTH;
     await page.mouse.click(box.x + up.x * scale, box.y + up.y * scale);
     await wait(page, 80);
     expect((await badgesNow()).top).toBe(0);

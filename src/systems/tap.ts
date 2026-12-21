@@ -57,28 +57,46 @@ export function shownTapTargets (): Record<string, Record<string, { x: number; y
     return out;
 }
 
-/** A button for fingers: a label on a dark panel with a bright edge; tapping it calls `fn`. */
-export function tapButton (scene: Phaser.Scene, x: number, y: number, label: string, name: string, fn: () => void, depth = 0): Phaser.GameObjects.Container
+/**
+ * A button for fingers: a label over a tap area (an invisible rectangle, the container's first child); tapping it calls
+ * `fn`. The screen's `main` button: gold text on a soft pill (TAP.BUTTON). The label is the child named `label`.
+ */
+export function tapButton (scene: Phaser.Scene, x: number, y: number, label: string, name: string, fn: () => void, depth = 0, main = false): Phaser.GameObjects.Container
 {
-    const B = TAP.BUTTON;
+    const B = TAP.BUTTON, P = B.PILL;
     const text = scene.add.text(0, 0, label, {
-        fontFamily: HUD.FONT_FAMILY, fontSize: B.FONT_SIZE, color: HUD.TEXT_COLOR, stroke: HUD.TEXT_STROKE,
+        fontFamily: HUD.FONT_FAMILY, fontSize: B.FONT_SIZE, color: main ? B.MAIN_COLOR : HUD.TEXT_COLOR, stroke: HUD.TEXT_STROKE,
         strokeThickness: HUD.TEXT_STROKE_WIDTH, testString: HUD.TEXT_METRICS
-    }).setOrigin(0.5);
+    }).setOrigin(0.5).setName('label');
     const w = Math.max(B.MIN_W, text.width + 2 * B.PAD_X), h = text.height + 2 * B.PAD_Y;
-    const panel = scene.add.rectangle(0, 0, w, h, B.FILL, B.ALPHA).setStrokeStyle(1, B.EDGE, B.EDGE_ALPHA);
-    const button = scene.add.container(x, y, [panel, text]).setDepth(depth);
-    onTap(scene, panel as unknown as Tappable, name, fn);
+    const area = scene.add.rectangle(0, 0, w, h, 0x000000, 0);
+    const pill = scene.add.graphics();
+    if (main) pill.fillStyle(P.FILL, P.ALPHA).fillRoundedRect(-w / 2, -h / 2, w, h, Math.min(P.RADIUS, h / 2));
+    const button = scene.add.container(x, y, [area, pill, text]).setDepth(depth);
+    onTap(scene, area as unknown as Tappable, name, fn);
     return button;
 }
 
+/** Moves a `tapButton` in from the screen's side edges so that it keeps `margin` px from them (M19 step 5). */
+export function keepOnScreen (button: Phaser.GameObjects.Container, margin: number): Phaser.GameObjects.Container
+{
+    const half = (button.list[0] as Phaser.GameObjects.Rectangle).width / 2;
+    return button.setX(Phaser.Math.Clamp(button.x, margin + half, GAME.WIDTH - margin - half));
+}
+
 /**
- * "Preskočiť" (M12 step 11): a button in the screen's top-right corner, its top at `top`; tapping it calls `fn`. Listed
- * for the test API as `skip`.
+ * Skip (M12 step 11; an icon since M19 step 5): a small button with ▶▶| in the screen's top-right corner, its top at
+ * `top`; tapping it calls `fn`. Listed for the test API as `skip`.
  */
 export function skipButton (scene: Phaser.Scene, top: number, fn: () => void, depth = 0): Phaser.GameObjects.Container
 {
-    const button = tapButton(scene, 0, 0, TAP.SKIP.TEXT, 'skip', fn, depth);
-    const panel = button.list[0] as Phaser.GameObjects.Rectangle;
-    return button.setPosition(GAME.WIDTH - TAP.SKIP.MARGIN - panel.width / 2, top + panel.height / 2);
+    const S = TAP.SKIP, P = S.PILL, I = S.ICON;
+    const panel = scene.add.rectangle(0, 0, S.W, S.H, 0x000000, 0);
+    const icon = scene.add.graphics().fillStyle(P.FILL, P.ALPHA).fillRoundedRect(-S.W / 2, -S.H / 2, S.W, S.H, Math.min(P.RADIUS, S.H / 2)).fillStyle(I.COLOR);
+    const left = -(2 * I.W + I.BAR + 1) / 2, h = I.H / 2;
+    for (const x of [left, left + I.W]) icon.fillTriangle(x, -h, x, h, x + I.W, 0);
+    icon.fillRect(left + 2 * I.W + 1, -h, I.BAR, I.H);
+    const button = scene.add.container(GAME.WIDTH - S.MARGIN - S.W / 2, top + S.H / 2, [panel, icon]).setDepth(depth);
+    onTap(scene, panel as unknown as Tappable, 'skip', fn, S.TAP_PAD);
+    return button;
 }

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AUDIO, GAME, PAUSE, SETTINGS, TITLE, TOUCH, levelOf } from '../../src/config/constants';
-import { PAUSE_SETTINGS_ROWS } from '../../src/core/menu';
+import { NO_DEVICE_ROWS, PAUSE_SETTINGS_ROWS, settingsRows } from '../../src/core/menu';
 import { TEXTS } from '../../src/config/texts';
 import { skipStory } from './flow';
 
@@ -76,8 +76,8 @@ test.describe('in a platform level', () => {
         await key(page, 'ArrowDown');                                       // sounds
         await key(page, 'ArrowLeft');
         expect((await state(page)).settings.sfx).toBe(SETTINGS.DEFAULTS.sfx - 1);
-        for (let i = 0; i < PAUSE_SETTINGS_ROWS.length; i++) await key(page, 'ArrowDown');
-        expect((await state(page)).pause!.settingsRow).toBe('sfx');        // wrapped round the seven rows
+        for (let i = 0; i < settingsRows(PAUSE_SETTINGS_ROWS, NO_DEVICE_ROWS).length; i++) await key(page, 'ArrowDown');
+        expect((await state(page)).pause!.settingsRow).toBe('sfx');        // wrapped round the seven rows (no vibration on a computer)
 
         await key(page, 'Escape');                                          // back to the menu, on Settings
         expect((await state(page)).pause).toMatchObject({ screen: 'menu', item: 'settings' });
@@ -123,7 +123,7 @@ test.describe('in a platform level', () => {
         expect((await state(page)).paused).toBe(false);
     });
 
-    test('switching the language in the pause re-texts the pause, the HUD and the skip button; the level stays as it was', async ({ page }) => {
+    test('switching the language in the pause re-texts the pause and the HUD; the level stays as it was', async ({ page }) => {
         // Something to keep: a few steps right (where the cat stands, the time gone by).
         await page.evaluate(() => window.__game!.hold(['right']));
         await wait(page, 500);
@@ -131,7 +131,6 @@ test.describe('in a platform level', () => {
         await wait(page, 300);
         let s = await state(page);
         expect(s.hud!.meowLabel).toBe(TEXTS.sk.hud.MEOW_LABEL);
-        expect(s.touch.skipText).toBe(TEXTS.sk.skip);
         await openPause(page);
         const before = await state(page);
         await openItem(page, 2);
@@ -146,7 +145,6 @@ test.describe('in a platform level', () => {
             `<  ${TITLE.LANGUAGE.NAMES.en}  >`]));
         expect(s.pause!.screenLines).not.toContain(TEXTS.sk.title.MUSIC_ROW);
         expect(s.hud!.meowLabel).toBe(en.hud.MEOW_LABEL);                  // the HUD, paused underneath
-        expect(s.touch.skipText).toBe(en.skip);
         expect(await page.evaluate(() => [document.documentElement.lang, document.title])).toEqual(['en', en.pageTitle]);
         expect(await page.evaluate(k => JSON.parse(localStorage.getItem(k)!).language, SETTINGS.STORAGE_KEY)).toBe('en');
         // The level underneath was not touched: the same cat, lives, points, time, and still paused.
@@ -174,7 +172,6 @@ test.describe('in a platform level', () => {
         await page.waitForFunction(() => window.__game!.getState().settings.language === 'sk');
         s = await state(page);
         expect(s.hud!.meowLabel).toBe(TEXTS.sk.hud.MEOW_LABEL);
-        expect(s.touch.skipText).toBe(TEXTS.sk.skip);
     });
 
     test('switching the touch controls in the pause redraws it on that row, and the level shows the buttons after', async ({ page }) => {
@@ -288,7 +285,7 @@ test.describe('on a phone', () => {
         await page.goto('/?play');
         await page.waitForFunction(() => window.__game?.getState().player?.onGround === true && !window.__game!.getState().music.waiting);
         await page.waitForFunction(() => !window.__game!.getState().music.fading);
-        const B = TOUCH.LAYOUT.buttons;
+        const B = { pause: TOUCH.SPEC.pause };          // game px, where it was since M9
         await tapAt(page, B.pause.x, B.pause.y);
         await page.waitForFunction(() => window.__game!.getState().pause?.screen === 'menu');
 
@@ -322,7 +319,7 @@ test.describe('on a phone', () => {
         await page.goto('/?play');
         await page.waitForFunction(() => window.__game?.getState().player?.onGround === true && window.__game!.getState().hud !== null);
         expect((await state(page)).hud!.meowLabel).toBe(TEXTS.sk.hud.MEOW_LABEL_TOUCH);
-        const B = TOUCH.LAYOUT.buttons;
+        const B = { pause: TOUCH.SPEC.pause };          // game px, where it was since M9
         await tapAt(page, B.pause.x, B.pause.y);
         await page.waitForFunction(() => window.__game!.getState().pause?.screen === 'menu');
         await tap(page, 'settings');
@@ -341,7 +338,6 @@ test.describe('on a phone', () => {
         s = await state(page);
         expect(s.pause!.screenLines).toEqual(expect.arrayContaining([TEXTS.en.title.SETTINGS_HINT_TOUCH, TEXTS.en.title.BACK_TOUCH]));
         expect(s.hud!.meowLabel).toBe(TEXTS.en.hud.MEOW_LABEL_TOUCH);
-        expect(s.touch.skipText).toBe(TEXTS.en.skip);
         await tap(page, `back-${TEXTS.en.title.SETTINGS_ITEM}`);
         await page.waitForFunction(() => window.__game!.getState().pause?.screen === 'menu');
         await tap(page, 'resume');

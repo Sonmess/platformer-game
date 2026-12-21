@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { DIALOGUE, ENDING, GAME, PAUSE, STORY, TITLE, levelOf } from '../../src/config/constants';
+import { DIALOGUE, ENDING, GAME, PAUSE, STORY, TAP, TITLE, levelOf } from '../../src/config/constants';
 import { TEXTS } from '../../src/config/texts';
 import { ABOUT_PAGES } from '../../src/core/menu';
 
@@ -89,8 +89,20 @@ for (const [language, locale] of [['sk', 'sk-SK'], ['en', 'en-US']] as const) fo
             await key(page, 'ArrowDown');
             await key(page, 'Enter');
             out.push(...await sticking(page, 'settings', true));
-            for (let i = 0; i < 4; i++) await key(page, 'ArrowDown');
-            expect((await page.evaluate(() => window.__game!.getState().title))?.settings.row).toBe('difficulty');
+            // Down to the difficulty; on a phone past the buttons' look and the vibration (M19), all their values.
+            const titleRow = async () => (await page.evaluate(() => window.__game!.getState().title))?.settings.row;
+            for (let i = 0; i < 8 && await titleRow() !== 'difficulty'; i++) {
+                await key(page, 'ArrowDown');
+                if (await titleRow() === 'vibrate') for (let j = 0; j < 2; j++) {
+                    out.push(...await sticking(page, 'settings vibration', true));
+                    await key(page, 'ArrowRight');
+                }
+                if (await titleRow() === 'look') for (let j = 0; j < 3; j++) {         // every look's name (M19), round to the first
+                    out.push(...await sticking(page, 'settings buttons\' look', true));
+                    await key(page, 'ArrowRight');
+                }
+            }
+            expect(await titleRow()).toBe('difficulty');
             for (let i = 0; i < 3; i++) {                                   // every difficulty's name (2026-12-18)
                 out.push(...await sticking(page, 'settings difficulty', true));
                 await key(page, 'ArrowRight');
@@ -120,8 +132,9 @@ for (const [language, locale] of [['sk', 'sk-SK'], ['en', 'en-US']] as const) fo
             await key(page, 'Enter');
             expect((await page.evaluate(() => window.__game!.getState().pause))?.screen).toBe('settings');
             out.push(...await sticking(page, 'pause settings', true));
-            for (let i = 0; i < 4; i++) await key(page, 'ArrowDown');       // the difficulty and its note (2026-12-18)
-            expect((await page.evaluate(() => window.__game!.getState().pause))?.settingsRow).toBe('difficulty');
+            const pauseRow = async () => (await page.evaluate(() => window.__game!.getState().pause))?.settingsRow;
+            for (let i = 0; i < 8 && await pauseRow() !== 'difficulty'; i++) await key(page, 'ArrowDown');     // the difficulty and its note
+            expect(await pauseRow()).toBe('difficulty');
             out.push(...await sticking(page, 'pause settings difficulty', true));
             await key(page, 'ArrowDown');
             expect((await page.evaluate(() => window.__game!.getState().pause))?.settingsRow).toBe('stats');
@@ -212,7 +225,7 @@ for (const [language, locale] of [['sk', 'sk-SK'], ['en', 'en-US']] as const) fo
                     const sentence = boxes.find(b => b.scene === 'Story' && flat(b.text) === lines[i]);
                     expect(sentence, `story ${id} ${i + 1} is on screen`).toBeTruthy();
                     out.push(...inside(sentence!, `story ${id} ${i + 1}`, { left: 0, right: GAME.WIDTH, top: STORY.BAND.Y, bottom: GAME.HEIGHT }));
-                    if (device === 'phone') expect(boxes.some(b => b.scene === 'Story' && b.text === T.skip), 'the skip button').toBe(true);
+                    if (device === 'phone') expect(await page.evaluate(() => !!window.__game!.getState().taps.Story?.skip), 'the skip button').toBe(true);
                     if (i < lines.length - 1) await page.evaluate(() => window.__game!.press(['confirm'], 50));
                 }
             }
@@ -232,9 +245,10 @@ for (const [language, locale] of [['sk', 'sk-SK'], ['en', 'en-US']] as const) fo
                 expect(said, `line ${key} is on screen`).toBeTruthy();
                 out.push(...inside(said!, `line ${key}`, { left: B.X, right: B.X + B.W, top: B.Y, bottom: B.Y + B.H }));
                 if (device === 'phone') {
-                    const skip = boxes.find(b => b.scene === 'Touch' && b.text === T.skip);
+                    // The skip button (an icon since M19): its centre, half its height below the box at least.
+                    const skip = await page.evaluate(() => window.__game!.getState().taps.Touch?.skip);
                     expect(skip, 'the skip button').toBeTruthy();
-                    expect(skip!.top, 'the skip button under the box').toBeGreaterThan(B.Y + B.H);
+                    expect(skip!.y - TAP.SKIP.H / 2, 'the skip button under the box').toBeGreaterThan(B.Y + B.H);
                 }
                 await page.evaluate(() => window.__game!.press(['back'], 50));
                 await page.waitForFunction(() => window.__game!.getState().cutscene === null);

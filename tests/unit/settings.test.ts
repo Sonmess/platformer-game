@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { clearProgress, easierOf, trackingRefused, languageFor, onDifficulty, loadSettings, saveSettings, stepDifficulty, stepLanguage, stepTouchMode, stepVolume, touchControlsOn, volumeFactor } from '../../src/core/settings';
+import { clearProgress, easierOf, trackingRefused, languageFor, onDifficulty, loadSettings, saveSettings, stepDifficulty, stepLanguage, stepTouchLook, stepTouchMode, stepVolume, touchControlsOn, volumeFactor } from '../../src/core/settings';
 import { TEXTS } from '../../src/config/texts';
 import type { KeyValueStore } from '../../src/core/progress';
 
-const KEY = 'settings', DEFAULTS = { music: 10, sfx: 10, touch: 'auto' as const, language: 'sk' as const, difficulty: 'normal' as const, skin: 'grey' as const, stats: true };
+const KEY = 'settings', DEFAULTS = { music: 10, sfx: 10, touch: 'auto' as const, language: 'sk' as const, difficulty: 'normal' as const, skin: 'grey' as const, stats: true, vibrate: true, touchLook: 'glass' as const, dpad: 'fixed' as const };
 function fakeStore (init: Record<string, string> = {}): KeyValueStore & { data: Record<string, string> }
 {
     const data = { ...init };
@@ -20,12 +20,12 @@ describe('settings', () => {
 
     it('are saved and read back; values out of range or not whole steps fall back one by one', () => {
         const store = fakeStore();
-        saveSettings(store, KEY, { music: 4, sfx: 0, touch: 'never', language: 'en', difficulty: 'hard', skin: 'siamese', stats: false });
-        expect(loadSettings(store, KEY, 10, DEFAULTS)).toEqual({ music: 4, sfx: 0, touch: 'never', language: 'en', difficulty: 'hard', skin: 'siamese', stats: false });
+        saveSettings(store, KEY, { music: 4, sfx: 0, touch: 'never', language: 'en', difficulty: 'hard', skin: 'siamese', stats: false, vibrate: false, touchLook: 'outline', dpad: 'float' });
+        expect(loadSettings(store, KEY, 10, DEFAULTS)).toEqual({ music: 4, sfx: 0, touch: 'never', language: 'en', difficulty: 'hard', skin: 'siamese', stats: false, vibrate: false, touchLook: 'outline', dpad: 'float' });
         store.data[KEY] = JSON.stringify({ music: 12, sfx: 2.5 });
         expect(loadSettings(store, KEY, 10, DEFAULTS)).toEqual(DEFAULTS);
         store.data[KEY] = JSON.stringify({ music: 3, touch: 'sometimes' });
-        expect(loadSettings(store, KEY, 10, DEFAULTS)).toEqual({ music: 3, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true });
+        expect(loadSettings(store, KEY, 10, DEFAULTS)).toEqual({ music: 3, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true, vibrate: true, touchLook: 'glass' as const, dpad: 'fixed' as const });
         store.data[KEY] = JSON.stringify({ difficulty: 'nightmare' });
         expect(loadSettings(store, KEY, 10, DEFAULTS).difficulty).toBe('normal');       // also settings saved before the difficulty
         store.data[KEY] = JSON.stringify({ skin: 'calico' });
@@ -44,6 +44,36 @@ describe('settings', () => {
         expect(loadSettings(store, KEY, 10, DEFAULTS).stats).toBe(true);
     });
 
+    it('the vibration (M19): on by default (also settings saved before it), a saved choice wins, garbage falls back', () => {
+        const store = fakeStore();
+        expect(loadSettings(store, KEY, 10, DEFAULTS).vibrate).toBe(true);
+        store.data[KEY] = JSON.stringify({ vibrate: false });
+        expect(loadSettings(store, KEY, 10, DEFAULTS).vibrate).toBe(false);
+        store.data[KEY] = JSON.stringify({ vibrate: 1 });
+        expect(loadSettings(store, KEY, 10, DEFAULTS).vibrate).toBe(true);
+    });
+
+    it('the buttons\' look (M19): sklo by default, a saved one wins, an unknown one falls back; it steps round', () => {
+        const store = fakeStore();
+        expect(loadSettings(store, KEY, 10, DEFAULTS).touchLook).toBe('glass');
+        store.data[KEY] = JSON.stringify({ touchLook: 'panel' });
+        expect(loadSettings(store, KEY, 10, DEFAULTS).touchLook).toBe('panel');
+        store.data[KEY] = JSON.stringify({ touchLook: 'neon' });
+        expect(loadSettings(store, KEY, 10, DEFAULTS).touchLook).toBe('glass');
+        expect(stepTouchLook('glass', 1)).toBe('panel');
+        expect(stepTouchLook('outline', 1)).toBe('glass');
+        expect(stepTouchLook('glass', -1)).toBe('outline');
+    });
+
+    it('the cross (M19 step 5b): fixed by default, floating kept, anything else fixed', () => {
+        const store = fakeStore();
+        expect(loadSettings(store, KEY, 10, DEFAULTS).dpad).toBe('fixed');
+        store.data[KEY] = JSON.stringify({ dpad: 'float' });
+        expect(loadSettings(store, KEY, 10, DEFAULTS).dpad).toBe('float');
+        store.data[KEY] = JSON.stringify({ dpad: 'joystick' });
+        expect(loadSettings(store, KEY, 10, DEFAULTS).dpad).toBe('fixed');
+    });
+
     it('a browser asks not to be tracked by Global Privacy Control (true) or Do Not Track ("1", old Firefox "yes")', () => {
         expect(trackingRefused({})).toBe(false);
         expect(trackingRefused({ gpc: true })).toBe(true);
@@ -56,7 +86,7 @@ describe('settings', () => {
 
     it('a store that cannot be written changes nothing and throws nothing', () => {
         const broken: KeyValueStore = { getItem: () => null, setItem: () => { throw new Error('full'); } };
-        expect(() => saveSettings(broken, KEY, { music: 1, sfx: 1, touch: 'auto', language: 'sk', difficulty: 'easy', skin: 'grey', stats: true })).not.toThrow();
+        expect(() => saveSettings(broken, KEY, { music: 1, sfx: 1, touch: 'auto', language: 'sk', difficulty: 'easy', skin: 'grey', stats: true, vibrate: true, touchLook: 'glass' as const, dpad: 'fixed' as const })).not.toThrow();
     });
 
     it('volume steps stay within 0..steps; the factor is the share of full', () => {

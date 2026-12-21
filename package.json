@@ -1,7 +1,7 @@
 {
   "name": "platformer-game",
   "description": "2D side-scrolling platformer for the browser (Phaser 4, TypeScript, Vite).",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
   "scripts": {

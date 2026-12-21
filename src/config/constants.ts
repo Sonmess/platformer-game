@@ -1,6 +1,6 @@
 // All tunable values live here (see CLAUDE.md). Logical resolution per docs/decisions/0002.
 // Texts the player sees are in src/config/texts.ts (Slovak and English, M10); the `TEXT` getters here pick the language.
-import type { Difficulty, Settings } from '../core/settings';
+import type { Difficulty, Settings, TouchLook } from '../core/settings';
 import type { BossPace, OwlAttack } from '../core/owlBoss';
 import type { BeatDef } from '../core/story';
 import type { ScriptStep } from '../core/cutscene';
@@ -2229,6 +2229,11 @@ export const RESULTS = {
     TITLE_Y: 40,
     LINES_Y: 84,                // first result line; hints follow the lines
     HINT_GAP: 12,
+    // On a touch screen (M19 step 5): two buttons, at cx ± BUTTONS_DX (toward the thumbs): again on the left, on (or a new
+    // game) on the right; no "title" (pressed by mistake it ended the run: the pause in the next level leads there).
+    // Game over the same: the title on the left, try again on the right.
+    BUTTONS_DX: 150,
+    BUTTONS_MARGIN: 24,         // a long label ("Skúsiť znova") moves its button in, to keep this far from the edge
     /** The texts in the language in force (src/config/texts.ts). */
     get TEXT () { return texts().results; }
 } as const;
@@ -2256,9 +2261,10 @@ export const PAUSE = {
     BUTTONS: { TITLE_Y: 40, FIRST_Y: 90, STEP: 48 },
     // Controls and Settings: the title's panel, its "back" moved left of the touch pause button (top right, still shown).
     SCREEN: { TOP: 4, BOTTOM: 268, WIDTH: 456, HEADING_Y: 8, BACK_INSET: 40, BACK_Y: 14 },
-    // The pause's Settings rows (`PAUSE_SETTINGS_ROWS`), at the title's x positions (`TITLE.SETTINGS`); NOTE_Y: the line
-    // "counts from a new game …" while the difficulty is chosen (2026-12-18).
-    SETTINGS: { ROWS_Y: { music: 44, sfx: 64, touch: 84, language: 104, difficulty: 124, stats: 144, back: 170 }, NOTE_Y: 196, HINT_Y: 250 },
+    // The pause's Settings rows (`PAUSE_SETTINGS_ROWS`), at the title's x positions (`TITLE.SETTINGS`), as a list as the
+    // title's (FIRST_Y, STEP, SHOWN at a time, scroll arrows at ARROW_X: M19); NOTE_Y: the line "counts from a new game …"
+    // while the difficulty is chosen (2026-12-18).
+    SETTINGS: { FIRST_Y: 52, STEP: 22, SHOWN: 8, ARROW_X: 440, NOTE_Y: 228, HINT_Y: 250 },
     /** The texts in the language in force (src/config/texts.ts). */
     get TEXT () { return texts().pause; }
 } as const;
@@ -2300,7 +2306,20 @@ export const TITLE = {
         COLOR: '#ffffff', CHOSEN_COLOR: '#ffe27a', DIM_ALPHA: 0.75,
         POINTER_GAP: 10,        // px between the pointer (a cat head) and the chosen item
         TAP_W: 200, TAP_H: 22,  // tap zones over the items (the level line: its left and right halves choose)
-        HINT_Y: 256
+        HINT_Y: 256,
+        // On a touch screen (M19, 2026-12-21: "Hrať" took several tries on a Galaxy S24, its zone was 5.4 mm high and the
+        // level line's halves right under it): Play a big button (≈ 8.3 mm on an S24), the level chosen by two arrow
+        // buttons beside its line, the other four items in a 2 × 2 grid (≈ 6.8 mm high zones).
+        TOUCH: {
+            PLAY: { Y: 114, W: 200, H: 34 },
+            LEVEL_Y: 146,
+            ARROW: { DX: 124, W: 34, H: 26 },       // centres at cx ± DX
+            GRID: { ROWS_Y: [182, 214], DX: 82, W: 156, H: 28 },    // columns at cx ± DX; Controls, Settings / Badges, About
+            // The look (2026-12-21, the player chose "minimal" of four proposals — gold-edged panels, wooden signs, a
+            // gold Play): almost the old menu. Play on a soft dark pill (corners RADIUS), the arrows on dark discs, the
+            // four items plain text over zones as big as the buttons were, the chosen item gold and underlined.
+            LOOK: { FILL: 0x0d1410, ALPHA: 0.45, RADIUS: 12, UNDERLINE: 0xffe27a, UNDERLINE_H: 2 }
+        }
     },
     // Controls and Settings: a dark panel over the background (the name, the menu and the running cat step aside), the
     // screen's name on top, "back" at the top right.
@@ -2319,10 +2338,13 @@ export const TITLE = {
     SETTINGS: {
         LABEL_X: 112, BAR_X: 196, PERCENT_X: 352,
         VALUE_X: 290,           // the touch controls' mode, the language, the difficulty and the statistics, between arrows (right of their labels)
-        ROWS_Y: { music: 40, sfx: 60, touch: 80, language: 100, difficulty: 120, stats: 140, clear: 162, back: 182 },
+        // The rows (M19, 2026-12-21): a list from FIRST_Y, STEP apart, SHOWN at a time; more (a phone has the buttons' look
+        // and the vibration too) scroll as the Badges screen's, the arrows at ARROW_X (right of the values).
+        FIRST_Y: 52, STEP: 22, SHOWN: 8, ARROW_X: 440,
         CELL: { W: 12, H: 10, GAP: 2, ON: 0xffe27a, OFF: 0x3a4a3e, EDGE: 0x000000 },
-        ASK_Y: 202, ASK_DETAIL_Y: 218, ANSWERS_Y: 236, ANSWER_DX: 44,
-        STATUS_Y: 206, STATUS_MS: 2500,
+        // "Really clear the progress?" stands in for the list while it is asked (M19: the list fills the screen now).
+        ASK_Y: 104, ASK_DETAIL_Y: 124, ANSWERS_Y: 156, ANSWER_DX: 44,
+        STATUS_Y: 228, STATUS_MS: 2500,
         HINT_Y: 252
     },
     // The About screen (2026-12-18; src/systems/AboutPanel.ts): the page names in a row under the heading (TAB_GAP px
@@ -2457,39 +2479,92 @@ export const RAINBOW_TRAIL = {
     BAND_H: 2, BACK_DX: 9, BODY_DY: 9, STEP_PX: 4, MIN_SPEED: 20, LIFE_MS: 450, FADE: 0.7, BEHIND: 0.5
 } as const;
 
+/** The touch buttons' looks (M19 step 4; `playerSettings.touchLook`). */
+export interface TouchLookSpec
+{
+    fill: number; fillAlpha: number; pressedFill: number; pressedFillAlpha: number;
+    edge: number; edgeAlpha: number; pressedEdgeAlpha: number; edgeW: number;
+    icon: number; iconAlpha: number; pressedIcon: number; iconW: number;
+    arm: number; armAlpha: number; pressedArmAlpha: number; pressedScale: number;
+}
+
 // Touch controls (M9; src/core/touch.ts, src/scenes/Touch.ts): on a touch screen, while a level is played, a cross on
-// the left (run, climb) and buttons on the right (jump, meow, claw) plus pause top right, in game pixels. Translucent;
-// held ones light up. Several fingers at once.
+// the left (run, climb) and buttons on the right (jump, meow, claw) plus pause top right. Translucent; held ones light
+// up. Several fingers at once. Drawn on their own layer over the whole screen (M19, src/systems/TouchLayer.ts).
 export const TOUCH = {
-    LAYOUT: {
-        dpad: { x: 54, y: 210, r: 38, hitR: 62, dead: 7 },
-        buttons: {
-            jump: { x: 436, y: 222, r: 24 },
-            meow: { x: 398, y: 182, r: 15 },
-            claw: { x: 380, y: 228, r: 15 },
-            pause: { x: 462, y: 44, r: 11 }
-        },
-        slop: 1.3
+    // M19 step 2 (src/core/touchLayout.ts): sizes and places in CSS px on the whole screen (the black bars beside the game
+    // included); a CSS px is ~0.16–0.18 mm on a phone. On a Galaxy S24 (780 × 360): meow and claw ~9.5 mm, jump ~14.3 mm
+    // (~12.5 until the S24 playtest asked it 15 % bigger, 2026-12-21), the cross ~20.5 mm. The cross in the bottom-left corner, the jump in the bottom-right one, meow and claw round it.
+    SPEC: {
+        edge: { side: 10, bottom: 8 },
+        dpad: { r: 56, hitR: 92, dead: 10 },
+        jump: { r: 39 },
+        small: { r: 26, gap: 20, meowAngle: 230, clawAngle: 176 },
+        pause: { x: 462, y: 44, r: 11 },        // game px: under the lives, where it was since M9
+        slop: 1.3,
+        // M19 step 5b, the floating cross: the left 45 % of the screen below its top quarter (the HUD), the centre follows a
+        // finger past ~8 mm, only sideways within 30° of level. After the S24 playtest (2026-12-21: "too twitchy", a thumb
+        // put back stopped the cat a moment, the bear's run swerved at a twitch): a dead centre of ~3.5 mm (was ~2), and
+        // the cross stays where it was last used; a thumb landing near it takes it as it is: within ~20 mm since the second
+        // playtest (a thumb put back a little off still had to slide before the cat went; it was ~12 mm).
+        float: { zone: 0.45, top: 0.25, follow: 44, dead: 19, sideHalf: 30, reuse: 110 }
     },
     POINTERS: 4,                // fingers tracked at once (Phaser has one by default)
-    FILL: 0xffffff, ALPHA: 0.16, PRESSED_ALPHA: 0.42,
-    EDGE: 0xffffff, EDGE_ALPHA: 0.45, PRESSED_EDGE_ALPHA: 0.9,
-    ICON: 0xffffff, ICON_ALPHA: 0.75,
-    ARM_W: 22                   // the cross's arms, px wide
+    FLOAT_REST_ALPHA: 0.35,     // M19 step 5b: the floating cross with no thumb on it (where it was last used), faint
+    // M19 step 4: three looks, the player picks one in Settings ("vzhľad tlačidiel", `playerSettings.touchLook`).
+    // fill / edge / icon: colour + alpha, up and pressed; arm = the cross's arms; edgeW and iconW in game px at the M9
+    // sizes (they grow with the button); pressedScale = how much a pressed button shrinks.
+    LOOKS: {
+        // A "Sklo": today's see-through white, bolder icons; pressed lights up and shrinks a little.
+        glass: {
+            fill: 0xffffff, fillAlpha: 0.18, pressedFill: 0xffffff, pressedFillAlpha: 0.5,
+            edge: 0xffffff, edgeAlpha: 0.6, pressedEdgeAlpha: 1, edgeW: 1.5,
+            icon: 0xffffff, iconAlpha: 0.95, pressedIcon: 0xffffff, iconW: 3,
+            arm: 0xffffff, armAlpha: 0.26, pressedArmAlpha: 0.65, pressedScale: 0.92
+        },
+        // B "Herný panel": dark discs with a gold edge, like the menu's and the pause's buttons (TAP.BUTTON), gold icons.
+        panel: {
+            fill: 0x0d1410, fillAlpha: 0.6, pressedFill: 0xffe27a, pressedFillAlpha: 0.55,
+            edge: 0xffe27a, edgeAlpha: 0.85, pressedEdgeAlpha: 1, edgeW: 2,
+            icon: 0xffe27a, iconAlpha: 0.95, pressedIcon: 0x0d1410, iconW: 2.5,
+            arm: 0x0d1410, armAlpha: 0.55, pressedArmAlpha: 0.9, pressedScale: 0.95
+        },
+        // C "Obrys": only a thin outline and the icon, nearly invisible; filled only while the thumb presses it.
+        outline: {
+            fill: 0xffffff, fillAlpha: 0, pressedFill: 0xffffff, pressedFillAlpha: 0.4,
+            edge: 0xffffff, edgeAlpha: 0.35, pressedEdgeAlpha: 0.95, edgeW: 1,
+            icon: 0xffffff, iconAlpha: 0.45, pressedIcon: 0xffffff, iconW: 2,
+            arm: 0xffffff, armAlpha: 0, pressedArmAlpha: 0.4, pressedScale: 1
+        }
+    } as Record<TouchLook, TouchLookSpec>,
+    ARM_W: 22,                  // the cross's arms, px wide at ICON_BASE.dpad (they grow with the cross)
+    VIBRATE_MS: 15,             // M19: the buzz when a button (not the cross) is pressed, where the browser can vibrate
+    // The radii (game px) the icons were drawn for in M9: an icon grows with its button by r / ICON_BASE.
+    ICON_BASE: { dpad: 38, jump: 24, small: 15, pause: 11 }
 } as const;
 
 // Tapping on touch screens (M9 step 3; src/systems/tap.ts): every tappable text reaches PAD px around it; buttons for
-// fingers (pause, results, game over) are labels on a dark panel.
+// fingers (pause, results, game over) are labels over a tap area of MIN_W × (text + 2 PAD_Y) at least.
+// The look (M19, 2026-12-21, as the title's "minimal"; were dark panels with a gold edge): the screen's main button (go on,
+// next, try again) gold text on a soft light pill (PILL: the screens behind are dark), the others plain text.
 export const TAP = {
     PAD: 6,
-    BUTTON: { FONT_SIZE: '24px', PAD_X: 12, PAD_Y: 3, MIN_W: 96, FILL: 0x0d1410, ALPHA: 0.75, EDGE: 0xffe27a, EDGE_ALPHA: 0.8, GAP: 12, ROW_DX: 134 },
+    BUTTON: {
+        FONT_SIZE: '24px', PAD_X: 12, PAD_Y: 3, MIN_W: 96,
+        PILL: { FILL: 0xffffff, ALPHA: 0.12, RADIUS: 12 },
+        MAIN_COLOR: '#ffe27a'
+    },
     // "Preskočiť" (M12 step 11): a button in the top-right corner of a story scene (over the sky) and of a little scene in a
     // level (under the dialogue box); a tap anywhere else = Enter (the whole line / the next one). Tops in game px.
+    // M19 step 5: no longer a word ("Preskočiť" was big and long) but a small button with a skip icon (▶▶|), W × H, its
+    // tap area TAP_PAD px around it; ICON: the triangles' width and height and the bar's width, game px.
     SKIP: {
         MARGIN: 8,              // from the screen's right edge
         STORY_TOP: 8,
         LEVEL_TOP: DIALOGUE.BOX.Y + DIALOGUE.BOX.H + 6,
-        get TEXT () { return texts().skip; }
+        W: 36, H: 24, TAP_PAD: 8,
+        PILL: { FILL: 0x0d1410, ALPHA: 0.45, RADIUS: 12 },      // as the title's touch Play: it sits over bright scenes
+        ICON: { W: 7, H: 10, BAR: 2, COLOR: 0xffffff }
     }
 } as const;
 
@@ -2530,7 +2605,7 @@ export const HOME_HINT = {
 export const SETTINGS = {
     STORAGE_KEY: 'lost-cat:settings',
     STEPS: 10,
-    DEFAULTS: { music: 10, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true } as Settings     // language: when the browser says nothing; stats off when it asks not to be tracked (M17)
+    DEFAULTS: { music: 10, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true, vibrate: true, touchLook: 'glass', dpad: 'fixed' } as Settings     // language: when the browser says nothing; stats off when it asks not to be tracked (M17)
 } as const;
 
 // Anonymous play statistics (M17, ADR 0023): src/core/analytics.ts (pure: records, queue, batches) and

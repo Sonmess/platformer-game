@@ -21,8 +21,10 @@ export interface MenuKeys
 /** No key pressed (a tap builds its keys on top of this). */
 export const NO_KEYS: Readonly<MenuKeys> = { upPressed: false, downPressed: false, leftPressed: false, rightPressed: false, confirmPressed: false, backPressed: false };
 
-/** The Settings screen's rows, top to bottom (the difficulty since 2026-12-18, the statistics since M17). */
-export const SETTINGS_ROWS = ['music', 'sfx', 'touch', 'language', 'difficulty', 'stats', 'clear', 'back'] as const;
+/** The Settings screen's rows, top to bottom (the difficulty since 2026-12-18, the statistics since M17, the cross, the
+ *  buttons' look and the vibration since M19: only on a touch screen, the vibration only where the browser can, see
+ *  `settingsRows`). */
+export const SETTINGS_ROWS = ['music', 'sfx', 'touch', 'dpad', 'look', 'vibrate', 'language', 'difficulty', 'stats', 'clear', 'back'] as const;
 export type SettingsRow = typeof SETTINGS_ROWS[number];
 /**
  * The pause's Settings rows (2026-12-12): all of the title's but clearing the progress (not in the middle of a level).
@@ -30,7 +32,17 @@ export type SettingsRow = typeof SETTINGS_ROWS[number];
  * too, counting from the next new game or retry after the game was over (the lives of this run stay); the statistics
  * (M17), in force at once.
  */
-export const PAUSE_SETTINGS_ROWS = ['music', 'sfx', 'touch', 'language', 'difficulty', 'stats', 'back'] as const satisfies readonly SettingsRow[];
+export const PAUSE_SETTINGS_ROWS = ['music', 'sfx', 'touch', 'dpad', 'look', 'vibrate', 'language', 'difficulty', 'stats', 'back'] as const satisfies readonly SettingsRow[];
+
+/** What the device has, for the rows that only some show (M19): a touch screen (the cross, the buttons' look), a vibration motor. */
+export interface DeviceRows { look: boolean; vibrate: boolean }
+export const NO_DEVICE_ROWS: Readonly<DeviceRows> = { look: false, vibrate: false };
+
+/** The rows this device shows: without the cross and the buttons' look on a computer, without the vibration where it
+ *  cannot vibrate. */
+export const settingsRows = (rows: readonly SettingsRow[], has: Readonly<DeviceRows>): SettingsRow[] =>
+    rows.filter(r => ((r !== 'look' && r !== 'dpad') || has.look) && (r !== 'vibrate' || has.vibrate));
+
 
 /**
  * What one frame's keys did: moved the selection, chose a level, started the game, opened or closed a screen; on the
@@ -47,6 +59,9 @@ export type MenuAction =
     | { kind: 'language'; dir: 1 | -1 }
     | { kind: 'difficulty'; dir: 1 | -1 }
     | { kind: 'stats' }
+    | { kind: 'vibrate' }
+    | { kind: 'dpad' }
+    | { kind: 'look'; dir: 1 | -1 }
     | { kind: 'ask' }
     | { kind: 'clear' }
     | { kind: 'cancel' }
@@ -66,32 +81,75 @@ export type PauseAction = MenuAction | { kind: 'resume' } | { kind: 'quit' };
  * too) or switch the statistics on or off (left, right and confirm all switch them), confirm
  * on "Clear progress" asks first (left/right choose Yes or No, No to start with; confirm answers, back takes it back),
  * confirm on Back or back anywhere else closes the screen.
+ * M19: the screen shows `shown` rows at a time from `top` (a phone has more rows than fit): choosing a row out of view
+ * scrolls to it; scrolling (wheel, swipe, the arrows) keeps the chosen row in view — as the Badges screen.
  */
 export class SettingsMenu
 {
     row = 0;
+    /** The first row in view. */
+    top = 0;
+    private shownRows = Infinity;
     /** The "really clear the progress?" question is showing; `yes` = Yes is chosen. */
     asking = false;
     yes = false;
 
     /** `rows`: the rows this screen has, top to bottom (the title's all of them, the pause's fewer). */
-    constructor (readonly rows: readonly SettingsRow[] = SETTINGS_ROWS) {}
+    constructor (readonly rows: readonly SettingsRow[] = settingsRows(SETTINGS_ROWS, NO_DEVICE_ROWS)) {}
 
     get item (): SettingsRow
     {
         return this.rows[this.row];
     }
 
-    /** Chooses `row` (if this screen has it). */
+    /** How many rows are in view at a time (the panel says how many fit). */
+    get shown (): number
+    {
+        return Math.max(1, Math.min(this.rows.length, this.shownRows));
+    }
+
+    set shown (n: number)
+    {
+        this.shownRows = n;
+        this.follow();
+    }
+
+    /** The furthest `top` can go. */
+    get maxTop (): number
+    {
+        return this.rows.length - this.shown;
+    }
+
+    /** Scrolls by `rows` (clamped), the chosen row kept in view; false when nothing moved. */
+    scrollBy (rows: number): boolean
+    {
+        const top = Math.max(0, Math.min(this.maxTop, this.top + Math.round(rows)));
+        if (top === this.top) return false;
+        this.top = top;
+        this.row = Math.max(top, Math.min(top + this.shown - 1, this.row));
+        return true;
+    }
+
+    /** Scrolls just enough to show the chosen row. */
+    follow (): void
+    {
+        if (this.row < this.top) this.top = this.row;
+        else if (this.row >= this.top + this.shown) this.top = this.row - this.shown + 1;
+        this.top = Math.max(0, Math.min(this.maxTop, this.top));
+    }
+
+    /** Chooses `row` (if this screen has it), scrolled into view. */
     select (row: SettingsRow): void
     {
         const i = this.rows.indexOf(row);
         if (i >= 0) this.row = i;
+        this.follow();
     }
 
     reset (): void
     {
         this.row = 0;
+        this.top = 0;
         this.asking = false;
         this.yes = false;
     }
@@ -116,6 +174,7 @@ export class SettingsMenu
         const step = (keys.downPressed ? 1 : 0) - (keys.upPressed ? 1 : 0);
         if (step !== 0) {
             this.row = (this.row + step + this.rows.length) % this.rows.length;
+            this.follow();
             actions.push({ kind: 'move' });
         }
         const dir = (keys.rightPressed ? 1 : 0) - (keys.leftPressed ? 1 : 0);
@@ -127,6 +186,10 @@ export class SettingsMenu
         if (dir !== 0 && this.item === 'difficulty') actions.push({ kind: 'difficulty', dir: dir as 1 | -1 });
         if (keys.confirmPressed && this.item === 'difficulty') actions.push({ kind: 'difficulty', dir: 1 });
         if ((dir !== 0 || keys.confirmPressed) && this.item === 'stats') actions.push({ kind: 'stats' });
+        if ((dir !== 0 || keys.confirmPressed) && this.item === 'vibrate') actions.push({ kind: 'vibrate' });
+        if ((dir !== 0 || keys.confirmPressed) && this.item === 'dpad') actions.push({ kind: 'dpad' });
+        if (dir !== 0 && this.item === 'look') actions.push({ kind: 'look', dir: dir as 1 | -1 });
+        if (keys.confirmPressed && this.item === 'look') actions.push({ kind: 'look', dir: 1 });
         if (keys.confirmPressed) {
             if (this.item === 'clear') { this.asking = true; this.yes = false; actions.push({ kind: 'ask' }); }
             if (this.item === 'back') actions.push({ kind: 'close' });
@@ -350,11 +413,15 @@ export class TitleMenu
     screen: TitleScreen = 'menu';
     /** Index into MENU_ITEMS. */
     selected = 0;
-    readonly settings = new SettingsMenu();
+    readonly settings: SettingsMenu;
 
     /** `about`: the About screen's pages (the scene gives it its number of links and its scroll step); `badges`: the
      *  Badges screen's (the scene gives it its numbers of badges and cats). */
-    constructor (readonly about: AboutMenu = new AboutMenu(0, 0), readonly badges: BadgesMenu = new BadgesMenu({ badges: 0, rewards: 0 })) {}
+    /** `device`: what the device has, for Settings' buttons' look and vibration rows (M19). */
+    constructor (readonly about: AboutMenu = new AboutMenu(0, 0), readonly badges: BadgesMenu = new BadgesMenu({ badges: 0, rewards: 0 }), device: Readonly<DeviceRows> = NO_DEVICE_ROWS)
+    {
+        this.settings = new SettingsMenu(settingsRows(SETTINGS_ROWS, device));
+    }
 
     get item (): MenuItem
     {
@@ -429,7 +496,13 @@ export class PauseMenu
     screen: PauseScreen = 'menu';
     /** Index into PAUSE_ITEMS. */
     selected = 0;
-    readonly settings = new SettingsMenu(PAUSE_SETTINGS_ROWS);
+    readonly settings: SettingsMenu;
+
+    /** `device`: what the device has, for Settings' buttons' look and vibration rows (M19). */
+    constructor (device: Readonly<DeviceRows> = NO_DEVICE_ROWS)
+    {
+        this.settings = new SettingsMenu(settingsRows(PAUSE_SETTINGS_ROWS, device));
+    }
 
     get item (): PauseItem
     {

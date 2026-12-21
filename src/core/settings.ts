@@ -7,6 +7,15 @@ import { isSkinId, type SkinId } from './skins';
 export type TouchMode = 'auto' | 'always' | 'never';
 export const TOUCH_MODES: readonly TouchMode[] = ['auto', 'always', 'never'];
 
+/** How the touch buttons look (M19 step 4: all three liked, so the player picks): see-through white, dark with a gold
+ *  edge like the menu's buttons, or only an outline. */
+export type TouchLook = 'glass' | 'panel' | 'outline';
+export const TOUCH_LOOKS: readonly TouchLook[] = ['glass', 'panel', 'outline'];
+
+/** Where the touch cross is (M19 step 5b): fixed in the bottom-left corner, or floating (where the thumb lands). */
+export type DpadMode = 'fixed' | 'float';
+export const DPAD_MODES: readonly DpadMode[] = ['fixed', 'float'];
+
 /** The game's languages (M10). */
 export type Language = 'sk' | 'en';
 export const LANGUAGES: readonly Language[] = ['sk', 'en'];
@@ -26,7 +35,8 @@ export function onDifficulty (list: unknown, difficulty: Difficulty): boolean
 }
 
 /** Volumes in steps (0 = silent … `steps` = full, the game's own mix), the touch controls, the language, the difficulty,
- *  the cat worn (M18: a skin, worn only while its badge is earned) and whether anonymous statistics are sent (M17). */
+ *  the cat worn (M18: a skin, worn only while its badge is earned), whether anonymous statistics are sent (M17) and whether
+ *  the touch buttons give a short buzz when pressed (M19, where the browser can vibrate), their look and where the cross is. */
 export interface Settings
 {
     music: number;
@@ -36,6 +46,9 @@ export interface Settings
     difficulty: Difficulty;
     skin: SkinId;
     stats: boolean;
+    vibrate: boolean;
+    touchLook: TouchLook;
+    dpad: DpadMode;
 }
 
 /** What the browser says about tracking: Global Privacy Control (`navigator.globalPrivacyControl`) and Do Not Track
@@ -85,7 +98,10 @@ export function loadSettings (store: KeyValueStore | null, key: string, steps: n
     const difficulty = DIFFICULTIES.includes(r.difficulty as Difficulty) ? r.difficulty as Difficulty : defaults.difficulty;
     const skin = isSkinId(r.skin) ? r.skin : defaults.skin;
     const stats = typeof r.stats === 'boolean' ? r.stats : defaults.stats;
-    return { music: read(r.music, defaults.music), sfx: read(r.sfx, defaults.sfx), touch, language, difficulty, skin, stats };
+    const vibrate = typeof r.vibrate === 'boolean' ? r.vibrate : defaults.vibrate;
+    const touchLook = TOUCH_LOOKS.includes(r.touchLook as TouchLook) ? r.touchLook as TouchLook : defaults.touchLook;
+    const dpad = DPAD_MODES.includes(r.dpad as DpadMode) ? r.dpad as DpadMode : defaults.dpad;
+    return { music: read(r.music, defaults.music), sfx: read(r.sfx, defaults.sfx), touch, language, difficulty, skin, stats, vibrate, touchLook, dpad };
 }
 
 /** Stores the settings; a store that cannot be written changes nothing (they last for this visit only). */
@@ -110,6 +126,10 @@ export const stepLanguage = (language: Language, dir: number): Language =>
     LANGUAGES[(LANGUAGES.indexOf(language) + dir + LANGUAGES.length) % LANGUAGES.length];
 
 /** The next difficulty after `difficulty` going `dir` (round and round, for the Settings arrows and Enter). */
+/** The next (dir 1) or previous (-1) touch buttons' look, wrapping around (M19). */
+export const stepTouchLook = (look: TouchLook, dir: number): TouchLook =>
+    TOUCH_LOOKS[(TOUCH_LOOKS.indexOf(look) + dir + TOUCH_LOOKS.length) % TOUCH_LOOKS.length];
+
 export const stepDifficulty = (difficulty: Difficulty, dir: number): Difficulty =>
     DIFFICULTIES[(DIFFICULTIES.indexOf(difficulty) + dir + DIFFICULTIES.length) % DIFFICULTIES.length];
 
@@ -136,4 +156,4 @@ export function clearProgress (store: KeyValueStore | null, keys: readonly strin
 }
 
 /** The settings in force (read once at the start, changed on the Settings screen); Music and Audio read them. */
-export const playerSettings: Settings = { music: 10, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true };
+export const playerSettings: Settings = { music: 10, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true, vibrate: true, touchLook: 'glass', dpad: 'fixed' };

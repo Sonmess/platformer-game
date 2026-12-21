@@ -34,6 +34,11 @@ keď sa hra pridá na plochu ako aplikácia — potom sa otvára bez lišty preh
 - [ ] Kartička „Hraj na celú obrazovku“ sa tu už **nemá** ukázať.
 - [ ] Spusti level a zahraj si aspoň minútu: dajú sa pohodlne stláčať šípky, skok, mňau, pazúriky a pauza? Nestáva sa, že
   pri šípkach dole vľavo telefón omylom odíde na plochu (gesto z dolného okraja)?
+- [ ] Ovládanie (od verzie s „Ovládaním na mobile 2“, 2026-12-21): šípky sú pri ľavom dolnom rohu, skok, mňau a
+  pazúriky pri pravom dolnom, aj v čiernych pruhoch po stranách. Nezasahuje žiadne tlačidlo pod výrez (notch / Dynamic
+  Island), do zaoblených rohov ani k spodnej čiarke na návrat na plochu? (screenshot levelu s tlačidlami)
+- [ ] V Nastaveniach skús riadok „vzhľad tlačidiel“ (sklo / herný panel / obrys): ktorý sa ti na iPhone hrá najlepšie?
+  Riadok „vibrácie“ tam byť nemá (iPhone v prehliadači vibrovať nevie).
 - [ ] Otoč telefón na výšku a späť: ukáže sa „Otoč telefón na šírku“, hra sa pozastaví a po otočení späť sa dá pokračovať?
   Nie je potom niekde biely alebo prázdny pruh?
 - [ ] Ide zvuk a hudba?

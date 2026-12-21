@@ -30,6 +30,7 @@ import { driftSpeed } from './core/river';
 import { slopeAt, surfaceAt } from './core/slope';
 import { GAME_VERSION } from './config/changelog';
 import type { MeowWave } from './core/meow';
+import type { TouchLayout } from './core/touch';
 import { virtualKeys, type VirtualKey } from './systems/Input';
 import { audioLoad } from './systems/audioTrim';
 import type { LogoState } from './systems/Logo';
@@ -208,14 +209,15 @@ export interface GameState {
      * chosen Settings row, the kind of level paused (platform / boat / run: which keys Controls lists), and the open
      * screen's text lines.
      */
-    pause: { screen: string; item: string; settingsRow: string; kind: string; screenLines: string[] } | null;
+    /** settingsTop: the Settings list's first row in view (M19: it scrolls on a phone). */
+    pause: { screen: string; item: string; settingsRow: string; settingsTop: number; kind: string; screenLines: string[] } | null;
     /**
      * While the title screen is shown: background scroll (px), the blinking pointer at the chosen item, the levels
      * unlocked / chosen, and the menu (M8): the screen shown and the chosen item.
      */
     title: { scrollX: number; promptVisible: boolean; unlocked: number; selected: number; menu: { screen: string; item: string }; screenLines: string[];
         /** The Settings screen: the chosen row, and whether it asks "really clear the progress?" (with Yes chosen). */
-        settings: { row: string; asking: boolean; yes: boolean };
+        settings: { row: string; top: number; asking: boolean; yes: boolean };
         /** The background (M8): the level shown, the next one, and how far it has faded in (0..1). */
         backdrop: { level: number; next: number; t: number };
         /** The logo (2026-12-15): its texture (logo-sk / logo-en), the box round the letters, the cat and the bird on them
@@ -229,14 +231,15 @@ export interface GameState {
         /** The Badges screen (M18): the open page, its chosen row, its first row in view (it scrolls), the lines shown. */
         badges: { page: string; row: number; top: number; lines: string[] } | null } | null;
     /** Touch controls (M9): shown now (a touch screen, a level playing), and the keys the fingers hold. */
-    /** `skipText`: the "Preskočiť" button's label (re-texted on `language:change`). */
-    touch: { visible: boolean; held: string[]; mode: string; skipText: string };
+    /** `layout` (M19 step 2): where the buttons sit on this screen, in game px (outside 0..WIDTH in the black bars beside
+     *  the game) and `layoutCss` the same in the touch layer's CSS px (null before the Touch scene has measured it). */
+    touch: { visible: boolean; held: string[]; mode: string; floatAt: { x: number; y: number } | null; layout: TouchLayout | null; layoutCss: TouchLayout | null; look: string };
     /** Everything that can be tapped now (M9), by scene and name: its centre in game pixels. */
     taps: Record<string, Record<string, { x: number; y: number }>>;
     /** Sideways only (M9): upright with the touch controls on (the "turn the phone" overlay shows), full screen asked. */
     orientation: { portrait: boolean; fullscreenRequests: number };
     /** The player's settings (M8): music and sound volume in steps (0..SETTINGS.STEPS), touch controls (M9), language (M10), difficulty (2026-12-18). */
-    settings: { music: number; sfx: number; touch: string; language: string; difficulty: string; skin: string; stats: boolean };
+    settings: { music: number; sfx: number; touch: string; language: string; difficulty: string; skin: string; stats: boolean; vibrate: boolean; touchLook: string; dpad: string };
     /** Badges (M18): the earned ones (list order); the popups waiting; the one shown (phase, its text lines, its box). */
     badges: { got: string[]; /** the skin worn now (M18) */ skin: string; /** points of the rainbow cat's trail in a platform level (null: none) */ trail: number | null; queue: string[]; toast: { id: string; phase: ToastPhase; lines: string[]; x: number; y: number; width: number; height: number } | null };
     /**
@@ -595,9 +598,9 @@ export function installTestApi (game: Phaser.Game): void
                 sfx: [...sfxLog],
                 music: { ...music.state, instances: game.sound.getAll(music.state.track).length },
                 paused: (gs?.sys.isPaused() || rs?.sys.isPaused() || cs?.sys.isPaused()) ?? false,
-                pause: pause?.sys.isActive() ? { screen: pause.menu.screen, item: pause.menu.item, settingsRow: pause.menu.settings.item, kind: pause.kind, screenLines: pause.screenLines } : null,
+                pause: pause?.sys.isActive() ? { screen: pause.menu.screen, item: pause.menu.item, settingsRow: pause.menu.settings.item, settingsTop: pause.menu.settings.top, kind: pause.kind, screenLines: pause.screenLines } : null,
                 title: title?.sys.isActive() ? { scrollX: title.scrollX, promptVisible: title.promptVisible, unlocked: title.unlocked, selected: title.selected, menu: { screen: title.menu.screen, item: title.menu.item }, screenLines: title.screenLines,
-                    settings: { row: title.menu.settings.item, asking: title.menu.settings.asking, yes: title.menu.settings.yes }, backdrop: { ...title.backdrop }, logo: title.logoState,
+                    settings: { row: title.menu.settings.item, top: title.menu.settings.top, asking: title.menu.settings.asking, yes: title.menu.settings.yes }, backdrop: { ...title.backdrop }, logo: title.logoState,
                     about: title.menu.screen === 'about' ? { ...title.aboutState, version: GAME_VERSION } : null,
                     badges: title.menu.screen === 'badges' ? title.badgesState : null } : null,
                 settings: { ...playerSettings },
@@ -607,7 +610,8 @@ export function installTestApi (game: Phaser.Game): void
                 })(),
                 devOverlay: { ...devOverlay, cursor: devOverlay.cursor && { ...devOverlay.cursor } },
                 analytics: { on: analytics.on, enabled: analytics.enabled, records: analytics.log.map(r => ({ event: r.event, props: { ...r.props } })), queued: analytics.queued, batches: analytics.batches, dropped: analytics.dropped },
-                touch: { visible: touch?.visible ?? false, held: touch?.held ?? [], mode: touch?.mode ?? 'level', skipText: touch?.skipText ?? '' },
+                touch: { visible: touch?.visible ?? false, held: touch?.held ?? [], mode: touch?.mode ?? 'level', floatAt: touch?.floatAt ?? null,
+                    layout: touch?.layout ? structuredClone(touch.layout) : null, layoutCss: touch?.layout ? touch.layoutCss : null, look: playerSettings.touchLook },
                 taps: shownTapTargets(),
                 orientation: { portrait: isPortrait(), fullscreenRequests: fullscreenRequests() },
                 results: results?.sys.isActive() ? [...results.lines] : null,

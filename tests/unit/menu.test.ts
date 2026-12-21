@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BadgesMenu, MENU_ITEMS, NO_PAUSE_KEYS, PAUSE_ITEMS, PAUSE_SETTINGS_ROWS, PauseMenu, SettingsMenu, TitleMenu, type MenuKeys, type PauseKeys, SETTINGS_ROWS } from '../../src/core/menu';
+import { BadgesMenu, MENU_ITEMS, NO_PAUSE_KEYS, PAUSE_ITEMS, PAUSE_SETTINGS_ROWS, PauseMenu, SettingsMenu, TitleMenu, type MenuKeys, type PauseKeys, SETTINGS_ROWS, NO_DEVICE_ROWS, settingsRows } from '../../src/core/menu';
 
 const NONE: MenuKeys = { upPressed: false, downPressed: false, leftPressed: false, rightPressed: false, confirmPressed: false, backPressed: false };
 const press = (k: Partial<MenuKeys>): MenuKeys => ({ ...NONE, ...k });
@@ -195,7 +195,7 @@ describe('the Settings screen', () => {
 
     it('clearing the progress asks first, with No chosen; left picks Yes, confirm clears', () => {
         const s = new SettingsMenu();
-        s.row = SETTINGS_ROWS.indexOf('clear');
+        s.row = s.rows.indexOf('clear');
         expect(s.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'ask' }]);
         expect(s).toMatchObject({ asking: true, yes: false });
         expect(s.handle(press({ downPressed: true }))).toEqual([]);                 // the rows wait while it asks
@@ -207,7 +207,7 @@ describe('the Settings screen', () => {
 
     it('No, or back, takes the question back without clearing', () => {
         const s = new SettingsMenu();
-        s.row = SETTINGS_ROWS.indexOf('clear');
+        s.row = s.rows.indexOf('clear');
         s.handle(press({ confirmPressed: true }));
         expect(s.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'cancel' }]);
         s.handle(press({ confirmPressed: true }));
@@ -219,7 +219,7 @@ describe('the Settings screen', () => {
     it('confirm on Back, or back on any row, closes the screen', () => {
         const s = new SettingsMenu();
         expect(s.handle(press({ backPressed: true }))).toEqual([{ kind: 'close' }]);
-        s.row = SETTINGS_ROWS.indexOf('back');
+        s.row = s.rows.indexOf('back');
         expect(s.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'close' }]);
     });
 });
@@ -268,7 +268,7 @@ describe('the pause menu', () => {
         m.handle(key({ downPressed: true }));
         m.handle(key({ downPressed: true }));
         expect(m.handle(key({ confirmPressed: true }))).toEqual([{ kind: 'open', screen: 'settings' }]);
-        expect(m.settings.rows).toEqual(PAUSE_SETTINGS_ROWS);
+        expect(m.settings.rows).toEqual(settingsRows(PAUSE_SETTINGS_ROWS, NO_DEVICE_ROWS));
         expect(m.settings.item).toBe('music');
         expect(m.handle(key({ leftPressed: true }))).toEqual([{ kind: 'volume', which: 'music', dir: -1 }]);
         m.handle(key({ downPressed: true }));
@@ -321,6 +321,93 @@ describe('a Settings screen with fewer rows', () => {
         expect(s.item).toBe('back');
         s.select('clear');
         expect(s.item).toBe('back');
-        expect(new SettingsMenu().rows).toEqual(SETTINGS_ROWS);
+        expect(new SettingsMenu().rows).toEqual(settingsRows(SETTINGS_ROWS, NO_DEVICE_ROWS));
+    });
+});
+
+describe('the touch screen\'s rows (M19): the cross, the buttons\' look and the vibration', () => {
+    it('only on a touch screen (the vibration only where it can vibrate), right under the touch controls', () => {
+        for (const m of [new TitleMenu().settings, new PauseMenu().settings]) {
+            expect(m.rows).not.toContain('look');
+            expect(m.rows).not.toContain('dpad');
+            expect(m.rows).not.toContain('vibrate');
+        }
+        const iphone = { look: true, vibrate: false }, android = { look: true, vibrate: true };
+        expect(new PauseMenu(iphone).settings.rows).toEqual(['music', 'sfx', 'touch', 'dpad', 'look', 'language', 'difficulty', 'stats', 'back']);
+        expect(new TitleMenu(undefined, undefined, android).settings.rows).toEqual(SETTINGS_ROWS);
+        expect(new PauseMenu(android).settings.rows).toEqual(PAUSE_SETTINGS_ROWS);
+    });
+
+    it('the vibration: left, right and Enter all switch it', () => {
+        const s = new SettingsMenu(SETTINGS_ROWS);
+        s.select('vibrate');
+        expect(s.handle(press({ rightPressed: true }))).toEqual([{ kind: 'vibrate' }]);
+        expect(s.handle(press({ leftPressed: true }))).toEqual([{ kind: 'vibrate' }]);
+        expect(s.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'vibrate' }]);
+        s.handle(press({ downPressed: true }));
+        expect(s.item).toBe('language');
+    });
+
+    it('the cross (M19 step 5b): left, right and Enter all switch it', () => {
+        const s = new SettingsMenu(SETTINGS_ROWS);
+        s.select('dpad');
+        expect(s.handle(press({ rightPressed: true }))).toEqual([{ kind: 'dpad' }]);
+        expect(s.handle(press({ leftPressed: true }))).toEqual([{ kind: 'dpad' }]);
+        expect(s.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'dpad' }]);
+        s.handle(press({ downPressed: true }));
+        expect(s.item).toBe('look');
+    });
+
+    it('the look: left and right step it either way, Enter on', () => {
+        const s = new SettingsMenu(SETTINGS_ROWS);
+        s.select('look');
+        expect(s.handle(press({ rightPressed: true }))).toEqual([{ kind: 'look', dir: 1 }]);
+        expect(s.handle(press({ leftPressed: true }))).toEqual([{ kind: 'look', dir: -1 }]);
+        expect(s.handle(press({ confirmPressed: true }))).toEqual([{ kind: 'look', dir: 1 }]);
+    });
+
+});
+
+describe('the Settings list scrolls (M19: a phone has more rows than fit)', () => {
+    const phone = () => { const m = new SettingsMenu(SETTINGS_ROWS); m.shown = 7; return m; };
+
+    it('shows all rows when they fit: nothing to scroll', () => {
+        const m = new SettingsMenu(settingsRows(PAUSE_SETTINGS_ROWS, NO_DEVICE_ROWS));
+        m.shown = 7;
+        expect(m.shown).toBe(7);
+        expect(m.maxTop).toBe(0);
+        expect(m.scrollBy(1)).toBe(false);
+    });
+
+    it('choosing a row out of view scrolls just enough to show it; wrapping round jumps to the other end', () => {
+        const m = phone();
+        expect(m.maxTop).toBe(SETTINGS_ROWS.length - 7);
+        for (let i = 0; i < 6; i++) m.handle(press({ downPressed: true }));
+        expect([m.row, m.top]).toEqual([6, 0]);
+        m.handle(press({ downPressed: true }));
+        expect([m.row, m.top]).toEqual([7, 1]);
+        m.handle(press({ upPressed: true }));
+        expect([m.row, m.top]).toEqual([6, 1]);                 // in view: no scroll
+        m.reset();
+        m.handle(press({ upPressed: true }));                   // from the first row round to "back"
+        expect(m.item).toBe('back');
+        expect(m.top).toBe(m.maxTop);
+        m.handle(press({ downPressed: true }));
+        expect([m.row, m.top]).toEqual([0, 0]);
+    });
+
+    it('scrolling keeps the chosen row in view and stops at the ends; select() scrolls to its row', () => {
+        const m = phone();
+        expect(m.scrollBy(-1)).toBe(false);
+        expect(m.scrollBy(2)).toBe(true);
+        expect([m.top, m.row]).toEqual([2, 2]);                 // the chosen row was pushed down into view
+        expect(m.scrollBy(10)).toBe(true);
+        expect(m.top).toBe(m.maxTop);
+        m.select('music');
+        expect(m.top).toBe(0);
+        m.select('back');
+        expect(m.top).toBe(m.maxTop);
+        m.reset();
+        expect([m.row, m.top]).toEqual([0, 0]);
     });
 });

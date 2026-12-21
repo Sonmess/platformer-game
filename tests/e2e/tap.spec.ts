@@ -34,10 +34,43 @@ test.beforeEach(async ({ page }) => {
     await wait(page, TITLE.INPUT_DELAY_MS);
 });
 
+test('the title for thumbs (M19): Play a big button, the level by its arrow buttons only, the rest a 2 × 2 grid', async ({ page }) => {
+    await page.evaluate(([k, v]) => localStorage.setItem(k, v), [PROGRESS.STORAGE_KEY, '4']);
+    await page.reload();
+    await page.waitForFunction(() => window.__game?.getState().scene === 'Title');
+    await wait(page, TITLE.INPUT_DELAY_MS);
+    const T = TITLE.MENU.TOUCH, cx = GAME.WIDTH / 2;
+    let s = await state(page);
+    const t = s.taps.Title;
+    expect(t.play).toEqual({ x: cx, y: T.PLAY.Y });
+    expect(t.controls.y).toBe(t.settings.y);
+    expect(t.badges.y).toBe(t.about.y);
+    expect(t.badges.y).toBeGreaterThan(t.controls.y);
+    expect(t.controls.x).toBeLessThan(cx);
+    expect(t.settings.x).toBeGreaterThan(cx);
+    expect(t['level-left'].x).toBeLessThan(cx - T.PLAY.W / 2 + T.ARROW.W);
+    expect(t['level-right']).toBeUndefined();                           // on the last level open
+    // Play is at least ~8 mm high on a phone (CSS px ≈ 0.18 mm): 44 CSS px.
+    const scale = await page.evaluate(() => document.querySelector('canvas')!.getBoundingClientRect().height) / GAME.HEIGHT;
+    expect(T.PLAY.H * scale).toBeGreaterThanOrEqual(44);
+    // The level line between the arrows is no button: a tap there changes nothing.
+    await tapAt(page, cx, T.LEVEL_Y);
+    s = await state(page);
+    expect(s.title!.selected).toBe(4);
+    expect(s.scene).toBe('Title');
+    await tap(page, 'Title', 'level-left');
+    expect((await state(page)).title!.selected).toBe(3);
+    // A tap near Play's bottom edge (where the level line's halves were) still plays.
+    await tapAt(page, cx + T.PLAY.W / 2 - 6, T.PLAY.Y + T.PLAY.H / 2 - 3);
+    await page.waitForFunction(() => window.__game!.getState().scene !== 'Title');
+});
+
 test('the title by tapping: an item opens at once, the level line steps the level, the hints speak of tapping', async ({ page }) => {
     let s = await state(page);
     expect(s.title!.screenLines).toEqual([]);
-    expect(Object.keys(s.taps.Title)).toEqual(expect.arrayContaining(['play', 'controls', 'settings', 'level-left', 'level-right']));
+    expect(Object.keys(s.taps.Title)).toEqual(expect.arrayContaining(['play', 'controls', 'settings', 'badges', 'about']));
+    expect(s.taps.Title['level-left']).toBeUndefined();                 // one level open: no arrows (M19)
+    expect(s.taps.Title['level-right']).toBeUndefined();
 
     await tap(page, 'Title', 'controls');
     s = await state(page);
@@ -125,11 +158,12 @@ test('Settings by tapping: a bar sets the volume where it is tapped; clearing as
     await tapAt(page, x0 + (SETTINGS.STEPS - 0.5) * (C.W + C.GAP), sfx.y);     // the last cell: full
     expect((await state(page)).settings.sfx).toBe(SETTINGS.STEPS);
 
+    // On a phone the rows are more than fit (M19): the arrow scrolls the last ones into view.
+    while ((await state(page)).taps.Title['settings-down']) await tap(page, 'Title', 'settings-down');
     await tap(page, 'Title', 'settings-stats');                                // the statistics (M17): a tap switches them
     expect((await state(page)).settings.stats).toBe(false);
     await tap(page, 'Title', 'stats-value');
     expect((await state(page)).settings.stats).toBe(true);
-
     await tap(page, 'Title', 'settings-clear');
     expect((await state(page)).title!.settings).toMatchObject({ asking: true, yes: false });
     await tap(page, 'Title', 'no');
@@ -147,7 +181,7 @@ test('in a level: the HUD says just "mňau"; the pause has buttons to go on and 
     await tap(page, 'Title', 'play');
     await skipStory(page);
     await page.waitForFunction(() => window.__game!.getState().player?.onGround === true);
-    const B = TOUCH.LAYOUT.buttons;
+    const B = { pause: TOUCH.SPEC.pause };          // game px, where it was since M9
     await tapAt(page, B.pause.x, B.pause.y);
     await page.waitForFunction(() => window.__game!.getState().paused);
     expect(Object.keys((await state(page)).taps.Pause ?? {})).toEqual(expect.arrayContaining(['resume', 'quit']));
@@ -161,7 +195,7 @@ test('in a level: the HUD says just "mňau"; the pause has buttons to go on and 
     expect(HUD.MEOW_LABEL_TOUCH).toBe('mňau');
 });
 
-test('the results by tapping: on, again, or the title', async ({ page }) => {
+test('the results by tapping (M19): again on the left, on on the right, no title (the pause leads there)', async ({ page }) => {
     const L1 = landmarks(1);
     await tap(page, 'Title', 'play');
     await skipStory(page);
@@ -172,6 +206,10 @@ test('the results by tapping: on, again, or the title', async ({ page }) => {
         await wait(page, RESULTS.INPUT_DELAY_MS);
     };
     await finish();
+    let t = (await state(page)).taps.LevelComplete;
+    expect(Object.keys(t).sort()).toEqual(['next', 'replay']);
+    expect(t.replay.x).toBeLessThan(GAME.WIDTH / 2);
+    expect(t.next.x).toBeGreaterThan(GAME.WIDTH / 2);
     await tap(page, 'LevelComplete', 'replay');
     await page.waitForFunction(() => window.__game!.getState().scene === 'Game' && window.__game!.getState().levelNumber === 1);
     await finish();
@@ -181,7 +219,9 @@ test('the results by tapping: on, again, or the title', async ({ page }) => {
     await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [landmarks(2).GOAL.x, landmarks(2).GOAL.y]);
     await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');
     await wait(page, RESULTS.INPUT_DELAY_MS);
-    await tap(page, 'LevelComplete', 'title');
+    t = (await state(page)).taps.LevelComplete;
+    expect(t.title).toBeUndefined();
+    await page.keyboard.press('Escape');                                       // Esc still leads to the title
     await page.waitForFunction(() => window.__game!.getState().scene === 'Title');
 });
 
@@ -201,6 +241,9 @@ test('game over by tapping: try again, or the title', async ({ page }) => {
         await wait(page, GAME_OVER.INPUT_DELAY_MS);
     };
     await gameOver();
+    const t = (await state(page)).taps.GameOver;
+    expect(t.title.x).toBeLessThan(GAME.WIDTH / 2);                            // M19: try again under the right thumb
+    expect(t.retry.x).toBeGreaterThan(GAME.WIDTH / 2);
     await tap(page, 'GameOver', 'retry');
     await page.waitForFunction(() => window.__game!.getState().scene === 'Game' && window.__game!.getState().lives === 3);
     await page.waitForFunction(() => window.__game!.getState().player?.onGround === true);

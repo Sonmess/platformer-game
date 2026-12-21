@@ -3586,7 +3586,7 @@ v pauze, štatistiky odznakov (patrí do M17).
 
 ## Milestone 19 — „Ovládanie na mobile 2“
 
-> Stav: **NÁVRH** (2026-12-20), čaká na schválenie a odpovede na otázky ❓ nižšie. Rozsah a zvážené možnosti:
+> Stav: **HOTOVÉ** (2026-12-21; ostáva iPhone, ak ho kamarát stihne), otázky rozhodnuté (nižšie „Rozhodnuté otázky M19“). Rozsah a zvážené možnosti:
 > [ADR 0025](decisions/0025-rozsah-m19-dotykove-ovladanie.md). Používateľ to volal „milestone 18“, ale M17 (štatistiky)
 > a M18 (odznaky) už sú obsadené.
 
@@ -3632,62 +3632,173 @@ Kríž vľavo dole leží na zemi, kde mačka začína level 1 (mačka je pod n�
 - **Rozloženie počíta čistá funkcia** v `src/core/` z veľkosti obrazovky, polohy hry a výrezu displeja (unit testy). Hra
   ostáva 480 × 270; nič iné sa nemení.
 - **Výsledky levelu na dotyk:** „Opakovať“ vľavo, „Ďalej“ (po poslednom leveli „Od začiatku“) vpravo, „Úvod“ nie je.
-  Na klávesnici sa nič nemení.
+  Na klávesnici sa nič nemení. Koniec hry: „Skúsiť znova“ vpravo, „Úvod“ vľavo.
+- **Vibrácie:** krátke cvaknutie pri stlačení tlačidla, kde to prehliadač vie (Android); vypínač v Nastaveniach.
 
 ### Fáza A — rozloženie
 
-- [ ] **1. Vrstva ovládania cez celú obrazovku** — scéna `Touch` ďalej rozhoduje, čo sa ukazuje (režimy level / lodička
+- [x] **1. Vrstva ovládania cez celú obrazovku** — scéna `Touch` ďalej rozhoduje, čo sa ukazuje (režimy level / lodička
   / útek / sane / scénka, pauza) a zapisuje stlačené klávesy do `touchHeld`, ale tlačidlá kreslí do vlastného
-  priehľadného plátna nad celým `#app` (ostré aj na displeji 3×) a prsty berie z dotykov na celej obrazovke, nielen
+  priehľadného plátna nad celou plochou hry aj s pruhmi (ostré aj na displeji 3×) a prsty berie z dotykov na celej obrazovke, nielen
   z plátna hry. Vzhľad a rozloženie zatiaľ rovnaké ako dnes (len prepočítané), aby sa dal porovnať.
   Test: celý `touch.spec` prejde bez zmeny správania (prsty cez CDP); dotyk v čiernom pruhu sa zaráta; na počítači
   bez dotyku vrstva nič nezachytáva a menu sa dá ďalej klikať.
-- [ ] **2. Nové rozloženie** — kríž k ľavému dolnému rohu (nižšie a ďalej vľavo), skok, mňau a pazúriky k pravému
+  **Stav (2026-12-21):** hotové. `src/systems/TouchLayer.ts`: priehľadné 2D plátno `#touch-layer` cez celý
+  `#game-container` (prvok, ktorý ide na celú obrazovku), za plátnom hry, `pointer-events: none`, kreslí v rozlíšení
+  displeja (na 3× ostrejšie ako predtým, kruhy sú hladké). Prsty berie z pointer udalostí celého okna (dotyk aj myš pri
+  „vždy“), polohy prepočíta do herných px (v pruhoch mimo 0..480). Scéna `Touch` kreslí ďalej to isté (tvary prenesené
+  z Phaser Graphics na 2D plátno, hlávka mačky ako obrázok); scénky („Preskočiť“, ťuk = Enter) idú ďalej cez vstup
+  Phaseru. Nové testy v `touch.spec` (vrstva je nad celou obrazovkou a nezachytáva dotyky, prst v pruhu vľavo pri kríži
+  riadi doľava; na počítači `pointer-events: none`). Prešli `touch`, `tap`, `orientation`, `boot`, `pausemenu`,
+  `language`, `performance`, `viewport` (stlmené, vlastný server bez HMR). Test „dlhší skok tlačidlom je vyšší“ raz
+  z troch behov pod záťažou dvoch procesov nameral krátky skok skoro plný (známa nestabilita z M9); samotný prešiel 4×.
+- [x] **2. Nové rozloženie** — kríž k ľavému dolnému rohu (nižšie a ďalej vľavo), skok, mňau a pazúriky k pravému
   dolnému, mňau a pazúriky väčšie (~9 mm), veľkosti v CSS px; okraje rešpektujú výrez displeja. Test API `touch.layout`
   (stredy a polomery v herných px aj v CSS px).
   Test: unit testy rozloženia (S24 780 × 360, iPhone SE 667 × 375, iPhone 15 852 × 393, tablet 4:3): všetko je na
   obrazovke, tlačidlá sa neprekrývajú ani zásahovými plochami, mňau a pazúriky majú aspoň 48 CSS px, kríž je bližšie
   k rohu ako dnes. E2e: na S24 sú kríž aj skok z väčšej časti v čiernych pruhoch; na začiatku levelu 1 kríž nezakrýva
   mačku (všetky tri veľkosti); beh + skok + mňau naraz funguje. Screenshoty S24, SE, iPhone 15 a tvoj playtest na S24.
+  **Stav (2026-12-21):** hotové, čaká na playtest na S24. Čistá funkcia `touchLayout()` v `src/core/touchLayout.ts`
+  (aj `layoutInCss()`, `fitScreen()`); konštanty `TOUCH.SPEC` v CSS px (`TOUCH.LAYOUT` v herných px zanikol): okraj
+  10 px od boku a 8 px od spodku obrazovky (pôvodný návrh 14 / 10 by na S24 zakryl chvost mačky o 2 px), kríž polomer 56
+  (zásah 92, mŕtvy stred 10), skok 34, mňau a pazúriky 26 s medzerou 20 okolo skoku (mňau pod uhlom 230°, pazúriky 176°;
+  pri 172° trčali pazúriky pod okraj), pauza ostáva v herných px (462, 44). Na S24: mňau a pazúriky ~9,5 mm, skok
+  ~12,5 mm, kríž ~20,5 mm. Ikony rastú s tlačidlami (`TOUCH.ICON_BASE` = polomery z M9). Scéna `Touch` rozloženie
+  prepočíta pri zmene veľkosti obrazovky. Test API `touch.layout` (herné px) a `touch.layoutCss`.
+  Testy: `tests/unit/touchLayout.test.ts` (S24, SE, iPhone 15, široký Android, tablet 4:3); `touch.spec` počíta
+  rozloženie pre svoje okno 844 × 390 a nový test na troch telefónoch (rohy, veľkosť, beh + skok + mňau naraz, mačka na
+  začiatku levelu 1 mimo kríža na S24 a iPhone 15); `owlstrike.spec` overí šípku sovy voči rozloženiu štyroch telefónov;
+  `tap`, `pausemenu`, `tests/prod/build.spec` berú pauzu z `TOUCH.SPEC.pause`. Prešli `touch`, `tap`, `boot`,
+  `orientation`, `pausemenu`, `owlstrike`, `language`, `performance` (FPS na kopci na počítači raz na druhý pokus,
+  s dotykom nesúvisí) a 568 unit testov. Na telefóne 16:9 bez pruhov (iPhone SE) kríž mačku na začiatku levelu 1 stále
+  prekrýva: level začína pri ľavom okraji a kríž inde byť nemôže.
+  **Oprava po playteste na S24 (2026-12-21):** tlačidlá fungovali, ale neboli vidno. Príčina: prvé ťuknutie na úvode zapne
+  celú obrazovku a Phaser pri tom presunie plátno hry do nového prvku a na celú obrazovku dá len ten; vrstva tlačidiel
+  ostala mimo neho (dotyky sa čítajú z celého okna, preto fungovali). Headless testy celú obrazovku nikdy nezapnú.
+  `TouchLayer` teraz ide vždy za plátnom hry (pri každom meraní, aj späť po odchode z celej obrazovky). Nový test
+  v `touch.spec` urobí to isté presunutie ako Phaser (tam a späť) a overí, že vrstva je pri plátne a kríž je nakreslený;
+  bez opravy zlyhá. Prešli `touch`, `tap`, `orientation`, `boot`.
+- [x] **3. Vibrácie** — pri stlačení skoku, mňau, pazúrikov a pauzy krátke cvaknutie (`navigator.vibrate`, dĺžka
+  v `TOUCH`); kríž nie (palec ho drží stále). Nový riadok Nastavení (aj v pauze) **vibrácie** < zapnuté / vypnuté >,
+  predvolene zapnuté, uložený ako ostatné nastavenia; ukáže sa len tam, kde prehliadač vibrovať vie a dotykové ovládanie
+  je zapnuté (na iPhone v prehliadači nie). Texty sk aj en.
+  Test: unit (nastavenie sa uloží a načíta, kedy sa riadok ukazuje); e2e s podvrhnutým `navigator.vibrate`: stlačenie
+  tlačidla raz zavibruje, podržanie nie znova, kríž nie, „vypnuté“ nevibruje; bez `navigator.vibrate` riadok nie je.
+  Playtest na S24.
+  **Stav (2026-12-21):** hotové, čaká na playtest na S24. Cvaknutie `TOUCH.VIBRATE_MS` = 15 ms
+  (`src/systems/haptics.ts`, `buzz()`); ktoré tlačidlá cvakajú, rieši čistá logika `buzzButtons()` / `newlyPressed()`
+  v `src/core/touch.ts` (na saniach kríž hore síce skáče, ale necvaká; v scénkach nič). Riadok **vibrácie** je hneď pod
+  dotykovým ovládaním, na úvode aj v pauze (riadky tam bližšie k sebe, `COMPACT` v kroku 4); ukazuje sa, kde je
+  `navigator.vibrate` a dotyková obrazovka (`canVibrate()`), nie podľa režimu dotykového ovládania — zoznam riadkov sa
+  tak pri prepínaní nemení. Na počítači a na iPhone riadok nie je. Zapnutie vibrácií raz cvakne ako ukážka.
+  Testy: unit (`settings`, `menu`, `touch`), e2e `vibrate.spec.ts` (4 testy).
 
 ### Fáza B — vzhľad
 
-- [ ] **3. Tri návrhy vzhľadu** — makety v skutočnej hre (S24, les, rieka, útek), každý návrh aj so stlačeným tlačidlom:
+- [x] **4. Tri návrhy vzhľadu** — makety v skutočnej hre (S24, les, rieka, útek), každý návrh aj so stlačeným tlačidlom:
   - **A „Sklo“:** dnešné polopriesvitné biele kruhy, výraznejšie a hrubšie ikony, stlačené sa rozsvieti a trochu zmenší.
   - **B „Herný panel“:** tmavé kruhy so zlatým okrajom ako tlačidlá v menu a pauze (`TAP.BUTTON`), zlaté ikony.
   - **C „Obrys“:** len tenký obrys a ikona, skoro neviditeľné; vyplní sa, až keď ho palec stlačí.
   Vyberieš jeden (alebo kombináciu); ten sa urobí a ostatné odpadnú.
   Test: screenshoty; vybraný vzhľad overený playtestom na S24.
+  **Stav (2026-12-21):** hotové. Všetky tri sa páčili, preto ostali všetky ako voľba v Nastaveniach: riadok
+  **vzhľad tlačidiel** < sklo / herný panel / obrys > (aj v pauze), predvolene sklo, uložený ako ostatné nastavenia
+  (`playerSettings.touchLook`, vzhľady v `TOUCH.LOOKS`). Ukazuje sa na každej dotykovej obrazovke (aj na iPhone), na
+  počítači nie. Zmena v pauze prekreslí tlačidlo pauzy hneď. Ikona mňau (hlava mačky) ostáva farebná vo všetkých troch.
+  S riadkami vzhľadu a vibrácií majú Nastavenia na telefóne 10 riadkov (pauza 9). Najprv boli bližšie k sebe (16 px),
+  ale boli nalepené na sebe aj na nadpise, preto sú Nastavenia odteraz zoznam ako Odznaky: riadky 22 px od seba, prvý
+  ďalej od nadpisu, naraz 8 (`FIRST_Y`, `STEP`, `SHOWN` v `TITLE.SETTINGS` a `PAUSE.SETTINGS`); ostatné sa
+  odscrollujú šípkami, ťahom prsta, kolieskom alebo pohybom výberu (`SettingsMenu.top` / `scrollBy()`). Na počítači sa
+  zmestí všetko (8 riadkov úvod, 7 pauza). Otázka „Naozaj vymazať postup?“ sa ukáže namiesto zoznamu. Test:
+  `settingsscroll.spec.ts`, `vibrate.spec.ts` (vzhľad sa prepína, ukladá a
+  kreslí), `language.spec` (všetky názvy sa zmestia). Playtest na S24.
 
 ### Fáza C — obrazovky
 
-- [ ] **4. Výsledky levelu bez „Úvodu“** — na dotyk dve tlačidlá: „Opakovať“ vľavo, „Ďalej“ / „Od začiatku“ vpravo,
-  bližšie ku krajom (pre palce). Klávesnica bez zmeny. Podľa odpovede na ❓ 2 aj koniec hry.
-  Test: `tap.spec` (výsledky majú len `next` a `replay`, `next` je v pravej polovici), `language.spec` (texty sa zmestia).
+- [x] **4b. Hlavné menu pre palce** (pridané 2026-12-21: „Hrať“ sa na S24 trafilo až na niekoľký pokus; jeho plocha mala
+  5,4 mm na výšku a hneď pod ňou boli polovice riadku levelu) — len na dotyk, klávesnica bez zmeny: „Hrať“ /
+  „Pokračovať“ veľké tlačidlo s rámikom (34 bodov ≈ 8,3 mm na S24 na celej obrazovke), level sa vyberá iba dvoma
+  tlačidlami ‹ › po stranách jeho riadku (ukážu sa, len keď je level tým smerom), Ovládanie / Nastavenia / Odznaky / O hre
+  v mriežke 2 × 2 (plochy 28 bodov ≈ 6,8 mm). Rozmery v `TITLE.MENU.TOUCH`. Bez ukazovateľa (hlavy mačky).
+  Vzhľad: z návrhov (tmavé panely so zlatým okrajom ako v pauze, drevené tabuľky, zlaté „Hrať“, minimálny) si
+  používateľ vybral **minimálny** — „Hrať“ na jemnej tmavej priesvitnej podložke, šípky levelu na tmavých kruhoch, ostatné
+  štyri položky len text (plochy na ťuk ostali rovnako veľké), vybraná položka zlatá a podčiarknutá
+  (`TITLE.MENU.TOUCH.LOOK`). Na želanie používateľa rovnako aj tlačidlá na ostatných obrazovkách (`tapButton()`, `TAP.BUTTON`):
+  hlavné tlačidlo obrazovky (Pokračovať v pauze, Ďalej, Skúsiť znova) zlaté písmo na jemnej svetlej podložke (obrazovky
+  za ním sú tmavé), ostatné len text; preskočenie ▶▶| na tmavej podložke bez rámika.
+  Test: `tap.spec` („the title for thumbs“). Playtest na S24.
+
+- [x] **5. Výsledky levelu bez „Úvodu“** — na dotyk dve tlačidlá: „Opakovať“ vľavo, „Ďalej“ / „Od začiatku“ vpravo,
+  bližšie ku krajom (pre palce). Klávesnica bez zmeny (Esc ďalej vedie na úvod). Koniec hry: „Úvod“ vľavo, „Skúsiť
+  znova“ vpravo.
+  Pridané (používateľ, 2026-12-21): tlačidlo **„Preskočiť“** bolo veľké a dlhé → malé tlačidlo s ikonou ▶▶| (36 × 24
+  bodov, dotyková plocha o 8 bodov väčšia na každú stranu) v príbehu aj pod dialógom v leveli; text „Preskočiť“ zmizol.
+  Test: `tap.spec` (výsledky majú len `next` a `replay`, `next` je v pravej polovici; koniec hry má `retry` vpravo),
+  `language.spec` (texty sa zmestia, preskočenie je pod dialógom).
+  **Stav (2026-12-21):** hotové; tlačidlá pri krajoch (`RESULTS.BUTTONS_DX` 150), dlhé tlačidlo („Skúsiť znova“) sa
+  odsunie od okraja (`BUTTONS_MARGIN` 24). Playtest na S24.
 
 ### Fáza D — záver
 
-- [ ] **5. Finálna kontrola M19** — dotknuté testy a smoke, výkon na emulovanom telefóne (`performance.spec` „on a
+- [x] **5b. Plávajúci kríž ako voľba** (pridané na želanie používateľa 2026-12-21) — v Nastaveniach riadok **„kríž“:
+  pevný / plávajúci** (len na dotykovej obrazovke, predvolene pevný; `playerSettings.dpad`). Plávajúci: palec položený
+  v ľavej časti obrazovky (ľavých 45 % šírky, pod hornou štvrtinou s HUD, nie na tlačidle) určí stred kríža, kríž sa tam
+  nakreslí; smer = posun palca od stredu (mŕtvy stred ~2 mm, len doľava / doprava do 30° od vodorovnej, aby beh omylom
+  nezapol „dole“); keď palec odíde ďalej než ~7 mm, stred ide za ním, takže otočenie smeru je vždy krátky posun späť.
+  Bez palca kríž slabo odpočíva v rohu (`FLOAT_REST_ALPHA`). Platí aj na lodičke, úteku a saniach (je to ten istý kríž).
+  Čistá logika v `src/core/touch.ts` (`landsInFloat`, `followAnchor`, `dpadKeys(…, sideHalf)`), zóna v `TOUCH.SPEC.float`.
+  Test: unit (`touch.test`, `touchLayout.test`, `settings.test`, `menu.test`), e2e `floatdpad.spec` (položenie,
+  ťahanie, stred ide za palcom, nie z HUD ani sprava, skok popri ňom, pevný kríž bez zmeny, riadok v Nastaveniach).
+  Playtest na S24: porovnať pevný a plávajúci, ktorý ostane predvolený.
+  **Úprava po playteste (používateľ, 2026-12-21):** plávajúci bol „labilný“: po zdvihnutí palca skočil kríž do rohu a po
+  novom položení chvíľu nereagoval (nový stred, treba sa posunúť), cez prekážky a skoky sa ťažko prechádzalo; na úteku
+  pred medveďom stačil malý pohyb palca a mačka uhla. Teraz kríž **ostane tam, kde bol naposledy** (slabý); palec
+  položený do ~12 mm od neho ho vezme taký, aký je (položený napravo od stredu = hneď doprava, ako pevný kríž); ďalej
+  v zóne sa kríž presunie pod palec. Mŕtvy stred väčší (~3,5 mm, bol ~2), stred ide za palcom až po ~8 mm (bolo ~7).
+  Na začiatku levelu a po zmene veľkosti obrazovky je znova v rohu. Test `floatdpad.spec` (položený späť = hneď smer,
+  trhnutie palcom pri strede nič). Playtest na S24 znova.
+  **Druhý playtest (2026-12-21):** lepšie, ale palec položený späť trochu vedľa ešte musel posunúť, kým mačka išla →
+  kríž sa berie taký, aký je, do ~20 mm od neho (bolo ~12). Zároveň **skok o 15 % väčší** (polomer 39 CSS px, ~14,3 mm
+  na S24; bol ~12,5 mm), mňau a pazúriky sa posunuli s ním.
+
+- [x] **6. Finálna kontrola M19** — dotknuté testy a smoke, výkon na emulovanom telefóne (`performance.spec` „on a
   phone“), `docs/reference/systems/mobile.md`, tento gameplan. Tvoj playtest na S24; iPhone, ak ho kamarát stihne
-  (`docs/test-iphone.md`).
+  (`docs/test-iphone.md`, doplnený o ovládanie M19).
+  **Stav (2026-12-21):** unit 586 prešlo; celé e2e 615 prešlo, `performance.spec` padol len v celom behu pri súčasne
+  bežiacej inej session (vyťažený počítač) a samostatne prešiel celý (18, aj telefón s tlačidlami); produkčný build 4
+  prešli (`build.spec` hľadá prvý `canvas`: na telefóne sú dva). Playtest na S24: úvod, obrazovky, plávajúci kríž (po
+  dvoch úpravách „úplne fantastické“) a väčší skok potvrdené používateľom. iPhone ostáva na kamaráta.
+  **Playtest na S24** (lokálny server alebo po nasadení; na celej obrazovke):
+  - [ ] Úvod: „Hrať“ / „Pokračovať“ sa trafí na prvý raz; šípky ‹ › menia level; Ovládanie, Nastavenia, Odznaky, O hre
+    sa otvoria na prvé ťuknutie; prvé ťuknutie prepne na celú obrazovku a nič sa pritom nespustí omylom.
+  - [ ] Nastavenia: zoznam sa posúva šípkami aj ťahaním prstom, ťahanie nič neprepne; „vzhľad tlačidiel“ prepína sklo /
+    herný panel / obrys a tlačidlá v leveli sa hneď zmenia; „vibrácie“ zapnúť / vypnúť (pri zapnutí krátko zabzučí).
+  - [ ] Level: kríž pri ľavom dolnom rohu nezakrýva mačku na začiatku levelu; skok, mňau, pazúriky pri pravom dolnom rohu
+    sa dajú stláčať bez pozerania; mňau a pazúriky sú dosť veľké; pri stlačení krátko zabzučí (a pri vypnutých
+    vibráciách nie); pauza funguje.
+  - [ ] Všetky tri vzhľady: ktorý sa hrá najlepšie (ostáva predvolené sklo, alebo zmeniť?).
+  - [ ] Kríž pevný vs. plávajúci: plávajúci sa objaví pod palcom, otočenie smeru je krátky posun; ktorý ostane predvolený?
+  - [ ] Lodička, útek a sane: ovládanie sedí ako predtým.
+  - [ ] Scénky a príbeh: ▶▶| ich preskočí, ťuk inam ide ďalej.
+  - [ ] Výsledky: „Znova“ vľavo, „Ďalej“ vpravo, „Úvod“ nie je; koniec hry: „Úvod“ vľavo, „Skúsiť znova“ vpravo; pauza:
+    „Pokračovať“ zlaté.
+  - [ ] Výkon: hra nesekne ani s tlačidlami na celej obrazovke.
 
-### Otázky ❓
+### Rozhodnuté otázky M19 (používateľ, 2026-12-21)
 
-1. ❓ **„Úvod“ na výsledkoch:** odstrániť len na dotyku (Esc na klávesnici ostane)? Návrh: áno.
-2. ❓ **Koniec hry** („Skúsiť znova“ / „Úvod“): dať „Skúsiť znova“ doprava a „Úvod“ nechať vľavo? Návrh: áno (po konci
-   hry niet čo stratiť).
-3. ❓ **Vibrácie** pri stlačení tlačidla (na Androide áno, na iPhone v prehliadači nie): pridať krátke cvaknutie
-   s prepínačom v Nastaveniach? Návrh: nie, do backlogu.
-4. ❓ **Nastavenie veľkosti tlačidiel** (malé / stredné / veľké) alebo priehľadnosti v Nastaveniach? Návrh: nie, do backlogu;
-   veľkosť naladíme po tvojom playteste.
-5. ❓ **Pauza:** nechať, kde je (pod životmi), alebo ju tiež posunúť do pravého horného rohu obrazovky (na S24 do pruhu)?
-   Návrh: nechať.
-6. ❓ **Rozloženie pre ľavákov** (prehodené strany): návrh: nie, do backlogu.
+1. **„Úvod“ na výsledkoch:** preč len pri dotykovom ovládaní; Esc na klávesnici ostane.
+2. **Koniec hry:** „Skúsiť znova“ vpravo, „Úvod“ ostane vľavo.
+3. **Vibrácie:** áno, krátke cvaknutie pri stlačení tlačidla, s vypínačom v Nastaveniach (krok 3).
+4. **Nastavenie veľkosti / priehľadnosti tlačidiel:** do backlogu; veľkosť naladíme playtestom.
+5. **Pauza:** ostane, kde je (pod životmi), veľkosť bez zmeny.
+6. **Rozloženie pre ľavákov:** do backlogu.
 
 ### Mimo rozsahu M19
 
-Plávajúci kríž (joystick tam, kam položíš palec), širší pohľad hry na širokých telefónoch (hra by videla viac sveta
-namiesto pruhov), gamepad, prispôsobiteľné rozloženie (presúvanie tlačidiel).
+Širší pohľad hry na širokých telefónoch (hra by videla viac sveta
+namiesto pruhov), gamepad, prispôsobiteľné rozloženie (presúvanie tlačidiel), nastavenie veľkosti a priehľadnosti
+tlačidiel, rozloženie pre ľavákov (všetko v backlogu).
 
 ## Rozhodnutia
 
@@ -3722,6 +3833,7 @@ namiesto pruhov), gamepad, prispôsobiteľné rozloženie (presúvanie tlačidie
 | 27 | Rozsah M16 | Nový level 8 „Zjazd na saniach“ medzi kopcom a svitaním (svitanie bude 9): bočný pohľad, kamera bez zmeny, `PlatformLevelDef` s režimom sánok v `Game`, svahy z dlaždíc s profilom výšky, rýchlosť zo sklonu, skok / prikrčenie / brzda, prekážky a zvieratá na trati; sneh hore, les dole | [0022](decisions/0022-rozsah-m16.md) |
 | 28 | Rozsah M17 | Anonymné štatistiky: systém `Analytics` len počúva zbernicu, len nutné udalosti (spustenie, odchod, level začal / dokončený / ukončený, smrť s úsekom, stĺpcom a riadkom, game over a voľba po ňom, kontrolné body, zlatá rybička, záver hry), náhodné ID relácie len v pamäti, rešpektuje „nesledovať“, PostHog Cloud EU bez knižnice cez `/ingest` na Verceli, len produkcia; zapnuté predvolene, vypínač v Nastaveniach, bez lišty a otázky (rozhodnuté 2026-12-19, vedome prijaté riziko); bez ID hráča, o zariadení len desktop / mobile; mapa smrtí v `tools/level-maps.mjs` | [0023](decisions/0023-rozsah-m17-analytika.md) |
 | 29 | Rozsah M18 | Odznaky: 11 (uteč medveďovi a zíď na saniach bez straty života, dokonči hru na ľahkej / normálnej / ťažkej, prvá a všetky zlaté rybičky, 9 životov, prvá smrť na rieke, pierka za 100 a za 1001 bodov v jednej hre), systém `Badges` len počúva zbernicu; upozornenie vľavo hore pod lištou mňau s trilokom; obrazovka Odznaky s podsekciou Odmeny na úvode; odmeny = mačky iných farieb (ryšavá, hnedá, siamská, vo fraku, dúhová s dúhovou stopou) prefarbením za behu, overené kontrastom na všetkých leveloch; vymazanie postupu zmaže aj odznaky | [0024](decisions/0024-rozsah-m18-odznaky.md) |
+| 30 | Rozsah M19 | Dotykové ovládanie 2 (po playteste na S24): vrstva ovládania cez celú obrazovku aj s čiernymi pruhmi, pevný kríž k ľavému dolnému rohu, skok / mňau / pazúriky k pravému dolnému, veľkosti v CSS px (mňau a pazúriky ~9 mm), vibrácie s vypínačom, tri návrhy vzhľadu na výber; výsledky levelu bez „Úvodu“ s „Ďalej“ vpravo, koniec hry „Skúsiť znova“ vpravo; veľkosť v nastaveniach a ľaváci do backlogu | [0025](decisions/0025-rozsah-m19-dotykove-ovladanie.md) |
 
 ## Mimo rozsahu M1
 

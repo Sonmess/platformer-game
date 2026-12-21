@@ -63,7 +63,7 @@ test('G shows and hides the overlay; ?grid shows it from the start; it names the
 
     await page.goto('/?play=forest&grid');
     await playing(page, 'Game');
-    const box = (await page.locator('canvas').boundingBox())!;
+    const box = (await page.locator('canvas').first().boundingBox())!;
     const at = (gx: number, gy: number) => page.mouse.move(box.x + box.width * gx / GAME.WIDTH, box.y + box.height * gy / GAME.HEIGHT);
     await at(100, 100);
     await page.evaluate(() => window.__game!.wait(50));

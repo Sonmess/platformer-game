@@ -2,6 +2,7 @@ import { readdirSync } from 'node:fs';
 import { test, expect, type CDPSession, type Page } from '@playwright/test';
 import { GAME, TAP, TITLE, TOUCH } from '../../src/config/constants';
 import { TEXTS } from '../../src/config/texts';
+import { fitScreen, touchLayout } from '../../src/core/touchLayout';
 import { PROD_BASE } from '../../playwright.prod.config';
 
 // The production build as a player gets it (M9 step 5): served from a sub-folder, on a phone held sideways. There is no
@@ -44,7 +45,7 @@ test('the production build starts from a sub-folder and plays the start of level
 
     await page.goto(PROD_BASE);
     await expect(page).toHaveTitle(TEXTS.sk.pageTitle);        // the game runs in Slovak here (locale sk-SK) and names the tab so
-    await expect(page.locator('canvas')).toBeVisible();
+    await expect(page.locator('canvas').first()).toBeVisible();
     expect(await page.evaluate(() => 'window.__game' in window || '__game' in window)).toBe(false);   // dev only
     for (const rel of ['icon', 'apple-touch-icon']) {
         const href = await page.locator(`link[rel="${rel}"]`).getAttribute('href');
@@ -115,16 +116,16 @@ test('the production build starts from a sub-folder and plays the start of level
         await page.waitForTimeout(300);
     }
     await page.waitForTimeout(1500);
-    // Level 1's opening (the cat wakes up in the thicket): "Preskočiť" in the top-right corner skips it (M12 step 11).
+    // Level 1's opening (the cat wakes up in the thicket): the skip button (▶▶|, M19) in the top-right corner skips it.
     await page.screenshot({ path: info.outputPath('opening.png') });
     await info.attach('opening', { path: info.outputPath('opening.png'), contentType: 'image/png' });
-    const skip = await toPage(page, GAME.WIDTH - TAP.SKIP.MARGIN - TAP.BUTTON.MIN_W / 4, TAP.SKIP.LEVEL_TOP + TAP.BUTTON.PAD_Y + 4);
+    const skip = await toPage(page, GAME.WIDTH - TAP.SKIP.MARGIN - TAP.SKIP.W / 2, TAP.SKIP.LEVEL_TOP + TAP.SKIP.H / 2);
     await page.touchscreen.tap(skip.x, skip.y);
     await page.waitForTimeout(1000);
 
     // Run right on the cross, jump on the way.
     const cdp = await page.context().newCDPSession(page);
-    const { dpad, buttons } = TOUCH.LAYOUT;
+    const { dpad, buttons } = touchLayout(TOUCH.SPEC, fitScreen(844, 390, GAME.WIDTH, GAME.HEIGHT));     // the viewport above
     const right = { x: dpad.x + dpad.r * 0.75, y: dpad.y }, jump = { x: buttons.jump.x, y: buttons.jump.y };
     await fingers(page, cdp, [right], 'touchStart');
     await page.waitForTimeout(800);

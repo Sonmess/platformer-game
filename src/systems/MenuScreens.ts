@@ -4,9 +4,10 @@ import type { ControlRow } from '../config/texts';
 import { EV, events } from '../core/events';
 import type { MenuKeys, SettingsMenu, SettingsRow } from '../core/menu';
 import { browserStore } from '../core/progress';
-import { playerSettings, saveSettings, stepDifficulty, stepTouchMode } from '../core/settings';
+import { playerSettings, saveSettings, stepDifficulty, stepTouchLook, stepTouchMode } from '../core/settings';
 import { analytics } from './Analytics';
 import { music } from './Music';
+import { buzz } from './haptics';
 import { onTap } from './tap';
 
 /**
@@ -143,14 +144,21 @@ export interface SettingsHost
     tap (keys: Partial<MenuKeys>): void;
 }
 
-/** Where a Settings panel's rows sit (game px): one y per row it has, and its hint line; NOTE_Y: a line shown while the
- *  difficulty is chosen, saying when it counts (the pause's). */
+/** Where a Settings panel's rows sit (game px): a list from FIRST_Y, STEP apart, SHOWN rows at a time (more scroll, the
+ *  arrows at ARROW_X: M19), and its hint line; NOTE_Y: a line shown while the difficulty is chosen, saying when it counts
+ *  (the pause's). */
 export interface SettingsLayout
 {
-    ROWS_Y: Partial<Record<SettingsRow, number>>;
+    FIRST_Y: number;
+    STEP: number;
+    SHOWN: number;
+    ARROW_X: number;
     HINT_Y: number;
     NOTE_Y?: number;
 }
+
+/** What a Settings row moves when the list scrolls: its label, value, volume bar and tap zones. */
+type RowPart = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform & Phaser.GameObjects.Components.Visible;
 
 /** The statistics switched on or off (M17), saved; switching them off drops what waits to be sent. */
 export function toggleStats (): void
@@ -158,6 +166,31 @@ export function toggleStats (): void
     playerSettings.stats = !playerSettings.stats;
     saveSettings(browserStore(), SETTINGS.STORAGE_KEY, playerSettings);
     analytics.refresh();
+    events.emit(EV.MENU_MOVE, {});
+}
+
+/** The touch buttons' look stepped on (M19), saved; the Touch scene draws them anew at once (the pause's button shows it). */
+export function stepTouchLookSetting (dir: 1 | -1): void
+{
+    playerSettings.touchLook = stepTouchLook(playerSettings.touchLook, dir);
+    saveSettings(browserStore(), SETTINGS.STORAGE_KEY, playerSettings);
+    events.emit(EV.MENU_MOVE, {});
+}
+
+/** The touch buttons' buzz switched on or off (M19), saved; switched on, it buzzes once (as a sample). */
+export function toggleVibrate (): void
+{
+    playerSettings.vibrate = !playerSettings.vibrate;
+    saveSettings(browserStore(), SETTINGS.STORAGE_KEY, playerSettings);
+    buzz();
+    events.emit(EV.MENU_MOVE, {});
+}
+
+/** The cross fixed or floating (M19 step 5b), saved; the Touch scene uses it at once. */
+export function toggleDpad (): void
+{
+    playerSettings.dpad = playerSettings.dpad === 'fixed' ? 'float' : 'fixed';
+    saveSettings(browserStore(), SETTINGS.STORAGE_KEY, playerSettings);
     events.emit(EV.MENU_MOVE, {});
 }
 
@@ -180,30 +213,44 @@ export class SettingsPanel
     private status?: Phaser.GameObjects.Text;
     private difficulty?: Phaser.GameObjects.Text;
     private stats?: Phaser.GameObjects.Text;
+    private vibrate?: Phaser.GameObjects.Text;
+    private dpad?: Phaser.GameObjects.Text;
+    private look?: Phaser.GameObjects.Text;
     private note?: Phaser.GameObjects.Text;
     private readonly pointer: Phaser.GameObjects.Image;
+    /** Everything that scrolls with its row (M19). */
+    private readonly parts: [SettingsRow, RowPart][] = [];
+    private readonly up: Phaser.GameObjects.Triangle;
+    private readonly down: Phaser.GameObjects.Triangle;
+    /** A finger (or the mouse) dragging the list: where it went down and the list's top then. */
+    private drag: { y: number; top: number } | null = null;
+    /** The finger down now has scrolled the list: lifting it is not a tap on a row. */
+    private dragged = false;
 
     constructor (scene: Phaser.Scene, screen: Phaser.GameObjects.Container, private readonly menu: SettingsMenu,
-        private readonly host: SettingsHost, layout: SettingsLayout, touch: boolean)
+        private readonly host: SettingsHost, private readonly layout: SettingsLayout, touch: boolean)
     {
         const S = TITLE.SETTINGS, T = TITLE.TEXT, cx = GAME.WIDTH / 2, has = (r: SettingsRow) => menu.rows.includes(r);
-        const y = (r: SettingsRow) => layout.ROWS_Y[r] ?? 0;
+        menu.shown = layout.SHOWN;
+        // Placed for now; render() puts every row where the scrolled list has it (and hides the ones out of view).
+        const y = (r: SettingsRow) => layout.FIRST_Y + menu.rows.indexOf(r) * layout.STEP;
         const line = (x: number, ly: number, text: string, originX = 0) => {
             const t = scene.add.text(x, ly, text, menuStyle(TITLE.LINE_SIZE)).setOrigin(originX, 0.5);
             screen.add(t);
             return t;
         };
+        const part = <O extends RowPart>(r: SettingsRow, o: O): O => { this.parts.push([r, o]); return o; };
         const labels: Record<SettingsRow, string> = {
-            music: T.MUSIC_ROW, sfx: T.SFX_ROW, touch: T.TOUCH_ROW, language: T.LANGUAGE_ROW, difficulty: T.DIFFICULTY_ROW, stats: T.STATS_ROW, clear: T.CLEAR_ROW, back: T.BACK_ROW
+            music: T.MUSIC_ROW, sfx: T.SFX_ROW, touch: T.TOUCH_ROW, dpad: T.DPAD_ROW, look: T.LOOK_ROW, vibrate: T.VIBRATE_ROW, language: T.LANGUAGE_ROW, difficulty: T.DIFFICULTY_ROW, stats: T.STATS_ROW, clear: T.CLEAR_ROW, back: T.BACK_ROW
         };
-        for (const r of menu.rows) this.rows[r] = line(S.LABEL_X, y(r), labels[r]);
+        for (const r of menu.rows) this.rows[r] = part(r, line(S.LABEL_X, y(r), labels[r]));
         const C = S.CELL;
-        const bar = (by: number) => Array.from({ length: SETTINGS.STEPS }, (_, i) => {
-            const cell = scene.add.rectangle(S.BAR_X + i * (C.W + C.GAP), by, C.W, C.H, C.OFF).setOrigin(0, 0.5).setStrokeStyle(1, C.EDGE);
+        const bar = (r: 'music' | 'sfx') => Array.from({ length: SETTINGS.STEPS }, (_, i) => {
+            const cell = scene.add.rectangle(S.BAR_X + i * (C.W + C.GAP), y(r), C.W, C.H, C.OFF).setOrigin(0, 0.5).setStrokeStyle(1, C.EDGE);
             screen.add(cell);
-            return cell;
+            return part(r, cell);
         });
-        for (const which of ['music', 'sfx'] as const) if (has(which)) this.cells[which] = bar(y(which));
+        for (const which of ['music', 'sfx'] as const) if (has(which)) this.cells[which] = bar(which);
         menu.rows.forEach((r, i) => onTap(scene, this.rows[r]!, `settings-${r}`, () => {
             if (!this.taking()) return;
             if (menu.row !== i) { menu.row = i; events.emit(EV.MENU_MOVE, {}); this.render(this.ms); }
@@ -212,7 +259,7 @@ export class SettingsPanel
         for (const which of ['music', 'sfx'] as const) {
             if (!has(which)) continue;
             const w = SETTINGS.STEPS * (C.W + C.GAP);
-            const z = scene.add.zone(S.BAR_X + w / 2, y(which), w + C.W, C.H + 2 * C.GAP + 8);
+            const z = part(which, scene.add.zone(S.BAR_X + w / 2, y(which), w + C.W, C.H + 2 * C.GAP + 8));
             screen.add(z);
             onTap(scene, z, `bar-${which}`, pointer => {
                 if (!this.taking()) return;
@@ -220,11 +267,11 @@ export class SettingsPanel
                 setVolume(which, Math.min(SETTINGS.STEPS, Math.max(0, Math.ceil((pointer.x - S.BAR_X) / (C.W + C.GAP)))));
                 this.render(this.ms);
             }, 0);
-            this.percent[which] = line(S.PERCENT_X, y(which), '');
+            this.percent[which] = part(which, line(S.PERCENT_X, y(which), ''));
         }
         // A tap on a value between arrows steps it on, as Enter does.
         const value = (row: SettingsRow, text: string, name: string) => {
-            const t = line(S.VALUE_X, y(row), text);
+            const t = part(row, line(S.VALUE_X, y(row), text));
             onTap(scene, t, name, () => {
                 if (!this.taking()) return;
                 menu.select(row);
@@ -236,6 +283,9 @@ export class SettingsPanel
         if (has('language')) value('language', `<  ${TITLE.LANGUAGE.NAMES[playerSettings.language]}  >`, 'language-value');
         if (has('difficulty')) this.difficulty = value('difficulty', this.difficultyText(), 'difficulty-value');
         if (has('stats')) this.stats = value('stats', this.statsText(), 'stats-value');
+        if (has('vibrate')) this.vibrate = value('vibrate', this.vibrateText(), 'vibrate-value');
+        if (has('dpad')) this.dpad = value('dpad', this.dpadText(), 'dpad-value');
+        if (has('look')) this.look = value('look', this.lookText(), 'look-value');
         if (has('difficulty') && layout.NOTE_Y !== undefined) this.note = line(cx, layout.NOTE_Y, T.DIFFICULTY_NOTE, 0.5);
         if (has('clear')) {
             this.ask.push(line(cx, S.ASK_Y, T.ASK, 0.5), line(cx, S.ASK_DETAIL_Y, T.ASK_DETAIL, 0.5));
@@ -253,6 +303,48 @@ export class SettingsPanel
         line(cx, layout.HINT_Y, touch ? T.SETTINGS_HINT_TOUCH : T.SETTINGS_HINT, 0.5);
         this.pointer = scene.add.image(0, 0, ASSETS.CAT.head.key).setOrigin(1, 0.5);
         screen.add(this.pointer);
+
+        // More rows than fit (M19: a phone): scroll arrows (as the Badges screen's; a tap scrolls a row), a swipe or a
+        // mouse drag over the list, the mouse wheel.
+        const A = TITLE.ABOUT.ARROW;
+        this.up = scene.add.triangle(layout.ARROW_X, layout.FIRST_Y, 0, A.SIZE, A.SIZE, 0, 2 * A.SIZE, A.SIZE, A.COLOR);
+        this.down = scene.add.triangle(layout.ARROW_X, layout.FIRST_Y + (menu.shown - 1) * layout.STEP, 0, 0, 2 * A.SIZE, 0, A.SIZE, A.SIZE, A.COLOR);
+        screen.add([this.up, this.down]);
+        const scroll = (rows: number) => {
+            if (!this.taking() || !menu.scrollBy(rows)) return;
+            events.emit(EV.MENU_MOVE, {});
+            this.render(this.ms);
+        };
+        onTap(scene, this.up, 'settings-up', () => scroll(-1), A.TAP_PAD);
+        onTap(scene, this.down, 'settings-down', () => scroll(1), A.TAP_PAD);
+        const inList = (p: Phaser.Input.Pointer) =>
+            p.y >= layout.FIRST_Y - layout.STEP / 2 && p.y <= layout.FIRST_Y + (menu.shown - 0.5) * layout.STEP;
+        const input = scene.input;
+        const onDown = (p: Phaser.Input.Pointer) => {
+            this.dragged = false;
+            this.drag = this.taking() && inList(p) && menu.maxTop > 0 ? { y: p.y, top: menu.top } : null;
+        };
+        const onMove = (p: Phaser.Input.Pointer) => {
+            if (!this.drag || !p.isDown || !host.open() || menu.asking) return;
+            if (menu.scrollBy(this.drag.top + Math.round((this.drag.y - p.y) / layout.STEP) - menu.top)) {
+                this.dragged = true;
+                this.render(this.ms);
+            }
+        };
+        const onUp = () => { this.drag = null; };
+        const onWheel = (p: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => {
+            if (dy !== 0 && inList(p)) scroll(Math.sign(dy));
+        };
+        input.on(Phaser.Input.Events.POINTER_DOWN, onDown);
+        input.on(Phaser.Input.Events.POINTER_MOVE, onMove);
+        input.on(Phaser.Input.Events.POINTER_UP, onUp);
+        input.on(Phaser.Input.Events.POINTER_WHEEL, onWheel);
+        scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+            input.off(Phaser.Input.Events.POINTER_DOWN, onDown);
+            input.off(Phaser.Input.Events.POINTER_MOVE, onMove);
+            input.off(Phaser.Input.Events.POINTER_UP, onUp);
+            input.off(Phaser.Input.Events.POINTER_WHEEL, onWheel);
+        });
     }
 
     /** The difficulty in force between arrows. */
@@ -267,17 +359,43 @@ export class SettingsPanel
         return `<  ${TITLE.TEXT.STATS[playerSettings.stats ? 'on' : 'off']}  >`;
     }
 
-    /** Taps on rows and bars count: the screen is open and no question is asked. */
+    /** The cross fixed or floating, between arrows (M19 step 5b). */
+    private dpadText (): string
+    {
+        return `<  ${TITLE.TEXT.DPAD[playerSettings.dpad]}  >`;
+    }
+
+    /** The buzz on or off, between arrows (M19). */
+    private vibrateText (): string
+    {
+        return `<  ${TITLE.TEXT.VIBRATE[playerSettings.vibrate ? 'on' : 'off']}  >`;
+    }
+
+    /** The buttons' look, between arrows (M19). */
+    private lookText (): string
+    {
+        return `<  ${TITLE.TEXT.LOOKS[playerSettings.touchLook]}  >`;
+    }
+
+    /** Taps on rows and bars count: the screen is open, no question is asked, and the finger did not scroll the list. */
     private taking (): boolean
     {
-        return this.host.open() && !this.menu.asking;
+        return this.host.open() && !this.menu.asking && !this.dragged;
     }
 
     /** The panel as it stands at `ms` (the scene's shown time): the chosen row (or answer) with the pointer, the volumes. */
     render (ms: number): void
     {
         this.ms = ms;
-        const M = TITLE.MENU, S = TITLE.SETTINGS, st = this.menu;
+        const M = TITLE.MENU, S = TITLE.SETTINGS, st = this.menu, L = this.layout;
+        st.follow();
+        for (const [r, o] of this.parts) {
+            const slot = st.rows.indexOf(r) - st.top;
+            o.setY(L.FIRST_Y + slot * L.STEP).setVisible(!st.asking && slot >= 0 && slot < st.shown);
+        }
+        // While "really clear the progress?" is asked, it stands in for the list.
+        this.up.setVisible(!st.asking && st.top > 0);
+        this.down.setVisible(!st.asking && st.top < st.maxTop);
         for (const r of st.rows) {
             const chosen = !st.asking && st.item === r;
             this.rows[r]!.setColor(chosen ? M.CHOSEN_COLOR : M.COLOR).setAlpha(chosen || st.asking && r === 'clear' ? 1 : M.DIM_ALPHA);
@@ -300,6 +418,9 @@ export class SettingsPanel
         };
         retext(this.difficulty, this.difficultyText());
         retext(this.stats, this.statsText());
+        retext(this.vibrate, this.vibrateText());
+        retext(this.dpad, this.dpadText());
+        retext(this.look, this.lookText());
         this.note?.setVisible(!st.asking && st.item === 'difficulty');
         const at = st.asking && this.yes && this.no ? (st.yes ? this.yes : this.no) : this.rows[st.item]!;
         const left = at.x - at.width * at.originX;

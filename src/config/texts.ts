@@ -48,8 +48,6 @@ const sk = {
         installButton: 'Inštalovať',
         installLater: 'Teraz nie'
     },
-    // The button that skips a story scene or a little scene in a level (M12 step 11), on a touch screen.
-    skip: 'Preskočiť',
     // The story (M12): the scenes between the levels, one sentence per page (24px, it wraps into at most two rows).
     // Lines spoken in the dialogue box in the little scenes inside the levels (CUTSCENES): two rows at most.
     dialogue: {
@@ -337,6 +335,15 @@ const sk = {
         MUSIC_ROW: 'hudba',              // lowercase like the Controls rows
         SFX_ROW: 'zvuky',
         TOUCH_ROW: 'dotykové ovládanie',
+        // M19: a short buzz when a touch button is pressed (only where the browser can vibrate: Android, not an iPhone).
+        // M19 step 5b: the cross fixed in the corner, or floating (it comes where the thumb lands on the left).
+        DPAD_ROW: 'kríž',
+        DPAD: { fixed: 'pevný', float: 'plávajúci' } as Record<'fixed' | 'float', string>,
+        VIBRATE_ROW: 'vibrácie',
+        VIBRATE: { on: 'zapnuté', off: 'vypnuté' } as Record<'on' | 'off', string>,
+        // M19: how the touch buttons look (see-through, dark with a gold edge, only an outline).
+        LOOK_ROW: 'vzhľad tlačidiel',
+        LOOKS: { glass: 'sklo', panel: 'herný panel', outline: 'obrys' } as Record<'glass' | 'panel' | 'outline', string>,
         LANGUAGE_ROW: 'jazyk / language',     // both words: a foreign player finds it too
         touchMode: (mode: 'auto' | 'always' | 'never') => `<  ${({ auto: 'automaticky', always: 'vždy', never: 'nikdy' })[mode]}  >`,
         // The difficulty (2026-12-18): the lives of a new game and of a retry after the game was over (5 / 3 / 1).
@@ -386,7 +393,6 @@ const en: Texts = {
         installButton: 'Install',
         installLater: 'Not now'
     },
-    skip: 'Skip',
     dialogue: {
         wake: "Where did I wake up? I'm scared. I want to go home to my bed.",
         owlPrey: 'Hoo-hoo, I see easy prey, hoo-hooo.',
@@ -650,6 +656,12 @@ const en: Texts = {
         MUSIC_ROW: 'music',
         SFX_ROW: 'sounds',
         TOUCH_ROW: 'touch controls',
+        DPAD_ROW: 'd-pad',
+        DPAD: { fixed: 'fixed', float: 'floating' },
+        VIBRATE_ROW: 'vibration',
+        VIBRATE: { on: 'on', off: 'off' },
+        LOOK_ROW: 'button style',
+        LOOKS: { glass: 'glass', panel: 'game panel', outline: 'outline' },
         LANGUAGE_ROW: 'language / jazyk',
         touchMode: mode => `<  ${({ auto: 'automatic', always: 'always', never: 'never' })[mode]}  >`,
         DIFFICULTY_ROW: 'difficulty',

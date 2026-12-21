@@ -1,6 +1,7 @@
 # ADR 0025: Rozsah Milestone 19 — dotykové ovládanie 2
 
-- Stav: **návrh** (2026-12-20), čaká na schválenie a odpovede na otázky v `docs/gameplan.md` (Milestone 19, „Otázky ❓“).
+- Stav: **prijaté** (2026-12-21), **hotové** (2026-12-21; ostáva playtest na S24 a iPhone). Otázky rozhodol používateľ
+  2026-12-21 (`docs/gameplan.md`, Milestone 19, „Rozhodnuté otázky M19“).
 - Upravuje: ADR 0015 (M9), časť „Krížový ovládač + tlačidlá“.
 
 ## Kontext
@@ -31,12 +32,13 @@ tlačidlá nemôžu do pruhov a ich veľkosť rastie s hrou (herné px). Na S24 
 
 ### Kríž
 1. **Pevný (vybraté, používateľ).** Jednoduchý, vždy na tom istom mieste.
-2. Plávajúci (objaví sa tam, kam položíš palec). Do backlogu.
+2. Plávajúci (objaví sa tam, kam položíš palec). Pôvodne do backlogu; počas M19 pridaný ako voľba (nižšie).
 
-## Rozhodnutie (návrh)
+## Rozhodnutie
 - **M19 „Ovládanie na mobile 2“**, kroky v `docs/gameplan.md`: vrstva cez celú obrazovku, nové rozloženie (kríž
   k ľavému dolnému rohu, akcie k pravému dolnému, veľkosti v CSS px, výrez displeja), tri návrhy vzhľadu na výber,
-  výsledky levelu bez „Úvodu“ s „Ďalej“ vpravo.
+  vibrácie s vypínačom v Nastaveniach (len kde prehliadač vibrovať vie), výsledky levelu bez „Úvodu“ (len na dotyk)
+  s „Ďalej“ vpravo, koniec hry so „Skúsiť znova“ vpravo. Pauza ostáva, kde je.
 - **Rozloženie počíta čistá funkcia** v `src/core/` (unit testy na S24, iPhone SE, iPhone 15 a tablete 4:3); konštanty
   v `TOUCH` (`src/config/constants.ts`).
 - **Testy:** e2e na emulovanom telefóne (Chromium, CDP dotyky) aj v čiernych pruhoch; test API `touch.layout`.
@@ -49,6 +51,19 @@ tlačidlá nemôžu do pruhov a ich veľkosť rastie s hrou (herné px). Na S24 
 - Klávesnica a správanie tlačidiel (podržanie, viac prstov, režimy) sa nemenia.
 - Výrez displeja na iPhone sa v Chromiu emulovať nedá; overí ho len skutočný telefón.
 
+## Doplnené počas M19 (používateľ, 2026-12-21)
+- **Vzhľad ovládania:** z troch návrhov (sklo, herný panel, obrys) sa používateľovi páčili všetky, preto sú voľbou
+  „vzhľad tlačidiel“ v Nastaveniach (`playerSettings.touchLook`, riadok len na dotykovej obrazovke).
+- **Nastavenia:** riadkov pribudlo (vzhľad, vibrácie), preto je zoznam posúvateľný ako Odznaky (šípky, ťahanie,
+  koliesko) a riadky majú väčšie rozostupy.
+- **Úvod pre palce:** „Hrať“ sa na S24 trafilo až na niekoľký pokus (plocha 5,4 mm). Na dotyk je „Hrať“ veľké, level sa
+  vyberá šípkami po stranách a ostatné položky sú v mriežke 2 × 2 s väčšími plochami.
+- **Vzhľad tlačidiel na obrazovkách:** z návrhov (zlatý rámik, drevo, zlaté „Hrať“, minimálny) vybral používateľ
+  minimálny: hlavné tlačidlo zlaté na jemnej podložke, ostatné len text; platí pre úvod, pauzu, výsledky a koniec hry.
+- **Preskočenie:** namiesto dlhého nápisu „Preskočiť“ malé tlačidlo s ikonou ▶▶|.
+- **Plávajúci kríž:** voľba „kríž: pevný / plávajúci“ v Nastaveniach (predvolene pevný, playtest rozhodne). Stred kríža
+  tam, kde palec dopadne v ľavej časti obrazovky, smer podľa posunu, stred ide za palcom, ktorý zájde ďaleko.
+
 ## Mimo rozsahu
-Plávajúci kríž, širší pohľad hry (`EXPAND`), gamepad, presúvanie tlačidiel hráčom; podľa odpovedí aj vibrácie,
-nastavenie veľkosti / priehľadnosti a rozloženie pre ľavákov.
+Širší pohľad hry (`EXPAND`), gamepad, presúvanie tlačidiel hráčom, nastavenie veľkosti / priehľadnosti
+tlačidiel a rozloženie pre ľavákov (backlog).
