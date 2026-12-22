@@ -4,10 +4,10 @@ import { NO_DEVICE_ROWS, PAUSE_SETTINGS_ROWS, settingsRows } from '../../src/cor
 import { TEXTS } from '../../src/config/texts';
 import { skipStory } from './flow';
 
-// The pause menu (2026-12-12): Pokračovať · Ovládanie · Nastavenia · Úvodná obrazovka. Up/down + Enter, Esc/P resume
-// (and go back from a screen), Q leaves; Settings = music, sounds, touch controls, language, difficulty (the title's panel,
-// applied at once and saved; 2026-12-18 the language and the difficulty); Controls = the keys of the kind of level paused.
-// On a phone every item is a button.
+// The pause menu (2026-12-12): Pokračovať · Ovládanie · Nastavenia · Level odznova (2026-12-22, its specs in
+// restart.spec.ts) · Úvodná obrazovka. Up/down + Enter, Esc/P resume (and go back from a screen), Q leaves; Settings =
+// music, sounds, touch controls, language, difficulty (the title's panel, applied at once and saved; 2026-12-18 the
+// language and the difficulty); Controls = the keys of the kind of level paused. On a phone every item is a button.
 
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
 const wait = (page: Page, ms: number) => page.evaluate(m => window.__game!.wait(m), ms);
@@ -39,7 +39,7 @@ test.describe('in a platform level', () => {
         await openPause(page);
         let s = await state(page);
         expect(s.pause).toMatchObject({ screen: 'menu', item: 'resume', kind: 'platform', screenLines: [] });
-        expect(Object.keys(s.taps.Pause)).toEqual(['resume', 'controls', 'settings', 'quit']);     // a click works too
+        expect(Object.keys(s.taps.Pause)).toEqual(['resume', 'controls', 'settings', 'restart', 'quit']);     // a click works too
         await key(page, 'ArrowDown');
         expect((await state(page)).pause!.item).toBe('controls');
         await key(page, 'ArrowUp');

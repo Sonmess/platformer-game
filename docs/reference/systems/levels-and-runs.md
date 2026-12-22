@@ -51,7 +51,8 @@
 
 - Moving between levels: `Game.init({ level, entry })` calls `state.enter(entry)` — 'new' (title, final screen, `?play`:
   the difficulty's lives, no points), 'next' (results Enter: lives kept, the level's points added to `state.runPoints`), 'replay'
-  (results R: lives and run points as the level started, `state.levelStart`), 'retry' (game over: the difficulty's lives, earlier
+  (results R, and since 2026-12-22 "Level odznova" in the pause after its question: lives and run points as the level
+  started, `state.levelStart`; no story scene, no opening), 'retry' (game over: the difficulty's lives, earlier
   levels' points kept). `state.reset()` in `Game.create` clears only per-level fields. The HUD and extra lives use
   `state.totalPoints` (run + level). R is a confirm key too, so the results check `replayPressed` first; virtual key
   `replay` in specs. After the last level the results are the final screen (`finalScreen` in the test API).

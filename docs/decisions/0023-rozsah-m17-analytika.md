@@ -116,7 +116,8 @@ sa posiela len to najnutnejšie:
   ~200 záznamov, najstaršie vypadnú) a pošle sa pri `online`. Na disk sa nič neukladá.
 - **Súhlas a údaje:** zapnuté predvolene, vypínač `stats` v Nastaveniach, bez otázky a bez lišty; len údaje o hre
   a `device` desktop | mobile (pozri „Rozhodnutie používateľa o súhlase“). Návratnosť hráčov sa nemeria.
-- **Texty** (riadok v Nastaveniach, odsek v O hre) sú v `texts.ts` po slovensky aj po anglicky.
+- **Texty** (riadok v Nastaveniach, odsek v O hre) sú v `texts.ts` po slovensky aj po anglicky. Od 2026-12-22 odsek na
+  želanie autora už neuvádza, kam dáta idú (veta „Idú do služby PostHog v EÚ.“).
 
 ## Dôsledky
 - Na zbernicu pribudne niekoľko udalostí bez vplyvu na hrateľnosť a `player:die` dostane polia navyše. Existujúci

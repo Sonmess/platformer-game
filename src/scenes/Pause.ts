@@ -11,6 +11,7 @@ import { deviceRows } from '../systems/haptics';
 import { setLanguage } from '../systems/language';
 import { music } from '../systems/Music';
 import { onTap, tapButton, touchControls } from '../systems/tap';
+import { startLevel } from './Story';
 
 /** Which kind of level is paused: its Controls screen lists only the keys that work there. */
 export type PauseKind = 'platform' | 'boat' | 'run' | 'sled';
@@ -19,7 +20,9 @@ export type PauseKind = 'platform' | 'boat' | 'run' | 'sled';
  * Overlay launched by the level's scene (Game, River or Chase, passed as `level`), which pauses itself underneath
  * (physics, timers, tweens, animations and particles all stop with it). A small menu (2026-12-12, `PauseMenu` in
  * src/core/menu.ts): Resume, Controls (the keys of this kind of level), Settings (music, sounds, touch controls, language,
- * difficulty — the title's panel, src/systems/MenuScreens.ts), Title screen. A language switch here (2026-12-18) draws the
+ * difficulty — the title's panel, src/systems/MenuScreens.ts), Level again (2026-12-22: after "Začať level odznova?",
+ * the level from its start through `startLevel(…, 'replay')`, as R on the results: lives and run points as it began, no
+ * story scene), Title screen. A language switch here (2026-12-18) draws the
  * pause again and emits `language:change` (setLanguage), so the Hud and the Touch scene re-text themselves; the level
  * underneath stays as it is, paused. A difficulty change counts from the next new game or retry (this run's lives stay). Up/down + Enter choose; Esc/P resume (and go back from a
  * screen), Q leaves, M mutes. On a touch screen the items are buttons (and the touch pause button resumes too).
@@ -39,6 +42,10 @@ export class Pause extends Scene
     /** Everything of the menu itself (hidden while Controls or Settings is open). */
     private menuParts: Phaser.GameObjects.GameObject[] = [];
     private screens!: Record<'controls' | 'settings', Phaser.GameObjects.Container>;
+    /** "Start the level again?": the question and its line (texts), shown instead of the menu. */
+    private askParts: Phaser.GameObjects.GameObject[] = [];
+    /** Its answers' labels (texts with keys, the buttons' labels on a touch screen). */
+    private answers?: { yes: Phaser.GameObjects.Text; no: Phaser.GameObjects.Text };
     private controlsPanel!: ControlsPanel;
     private settingsPanel!: SettingsPanel;
 
@@ -54,6 +61,8 @@ export class Pause extends Scene
         this.shownMs = 0;
         this.items = [];
         this.menuParts = [];
+        this.askParts = [];
+        this.answers = undefined;
         this.pointer = undefined;
         this.menu.reset();
         if (data?.settingsRow) this.menu.openSettings(data.settingsRow);
@@ -73,7 +82,8 @@ export class Pause extends Scene
         this.touch = touchControls();
         this.add.rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, PAUSE.OVERLAY_COLOR, PAUSE.OVERLAY_ALPHA).setOrigin(0);
         const labels: Record<PauseItem, string> = {
-            resume: PAUSE.TEXT.RESUME_BUTTON, controls: TITLE.TEXT.CONTROLS_ITEM, settings: TITLE.TEXT.SETTINGS_ITEM, quit: PAUSE.TEXT.QUIT_BUTTON
+            resume: PAUSE.TEXT.RESUME_BUTTON, controls: TITLE.TEXT.CONTROLS_ITEM, settings: TITLE.TEXT.SETTINGS_ITEM,
+            restart: PAUSE.TEXT.RESTART_BUTTON, quit: PAUSE.TEXT.QUIT_BUTTON
         };
         if (this.touch) {
             const B = PAUSE.BUTTONS;
@@ -101,6 +111,7 @@ export class Pause extends Scene
                 this.add.text(cx, M.KEYS_Y, PAUSE.TEXT.KEYS, menuStyle(PAUSE.LINE_SIZE)).setOrigin(0.5)
             );
         }
+        this.createAsk();
         const back = () => this.tap({ backPressed: true });
         this.screens = {
             controls: createScreen(this, TITLE.TEXT.CONTROLS_ITEM, this.touch, back, PAUSE.SCREEN),
@@ -123,7 +134,8 @@ export class Pause extends Scene
     {
         // Count from deltas: the scene clock's `now` is stale inside create() of a freshly started scene.
         this.shownMs += delta;
-        this.pointer?.setVisible(this.menu.screen === 'menu' && Math.floor(this.shownMs / TITLE.PROMPT_BLINK_MS) % 2 === 0);
+        const pointed = this.menu.screen === 'menu' || this.menu.screen === 'restart';
+        this.pointer?.setVisible(pointed && Math.floor(this.shownMs / TITLE.PROMPT_BLINK_MS) % 2 === 0);
         if (this.menu.screen === 'controls') this.controlsPanel.actOut(this.shownMs);
         if (this.menu.screen === 'settings') this.settingsPanel.render(this.shownMs);
 
@@ -135,7 +147,37 @@ export class Pause extends Scene
     /** The open screen's text lines (top to bottom), or none in the menu; exposed to the test API. */
     get screenLines (): string[]
     {
+        if (this.menu.screen === 'restart') return [PAUSE.TEXT.RESTART_ASK, PAUSE.TEXT.RESTART_DETAIL, ...(this.answers ? [this.answers.yes.text, this.answers.no.text] : [])];
         return this.menu.screen === 'menu' ? [] : screenLines(this.screens[this.menu.screen]);
+    }
+
+    /** "Začať level odznova?" (hidden until asked): the question, what it means, Yes and No (buttons on a touch screen). */
+    private createAsk (): void
+    {
+        const cx = GAME.WIDTH / 2, A = PAUSE.ASK, T = PAUSE.TEXT;
+        this.askParts.push(
+            this.add.text(cx, A.Y, T.RESTART_ASK, menuStyle(PAUSE.ITEM_SIZE)).setOrigin(0.5),
+            this.add.text(cx, A.DETAIL_Y, T.RESTART_DETAIL, menuStyle(PAUSE.LINE_SIZE)).setOrigin(0.5)
+        );
+        const answer = (yes: boolean) => () => {
+            if (this.menu.screen !== 'restart') return;
+            this.menu.yes = yes;
+            this.tap({ confirmPressed: true });
+        };
+        const at = (yes: boolean) => cx + (yes ? -A.ANSWER_DX : A.ANSWER_DX);
+        if (this.touch) {
+            const yes = tapButton(this, at(true), A.ANSWERS_Y, TITLE.TEXT.YES, 'restart-yes', answer(true));
+            const no = tapButton(this, at(false), A.ANSWERS_Y, TITLE.TEXT.NO, 'restart-no', answer(false), 0, true);
+            this.answers = { yes: yes.getByName('label') as Phaser.GameObjects.Text, no: no.getByName('label') as Phaser.GameObjects.Text };
+            this.askParts.push(yes, no);
+        } else {
+            const yes = this.add.text(at(true), A.ANSWERS_Y, TITLE.TEXT.YES, menuStyle(PAUSE.ITEM_SIZE)).setOrigin(0.5);
+            const no = this.add.text(at(false), A.ANSWERS_Y, TITLE.TEXT.NO, menuStyle(PAUSE.ITEM_SIZE)).setOrigin(0.5);
+            onTap(this, yes, 'restart-yes', answer(true), 10);
+            onTap(this, no, 'restart-no', answer(false), 10);
+            this.answers = { yes, no };
+            this.askParts.push(yes, no);
+        }
     }
 
     /** The keys of this kind of level: a platform level's are the title's (without the boat's row); the boat and the
@@ -176,6 +218,7 @@ export class Pause extends Scene
                 events.emit(EV.MENU_MOVE, {});
                 break;
             case 'open':
+            case 'ask':
             case 'close':
                 events.emit(EV.MENU_SELECT, {});
                 break;
@@ -211,6 +254,9 @@ export class Pause extends Scene
             case 'resume':
                 this.resume();
                 return;
+            case 'restart':
+                this.restart();
+                return;
             case 'quit':
                 this.quit();
                 return;
@@ -225,12 +271,23 @@ export class Pause extends Scene
     {
         const M = TITLE.MENU, inMenu = this.menu.screen === 'menu';
         for (const part of this.menuParts) (part as unknown as Phaser.GameObjects.Components.Visible).setVisible(inMenu);
+        const asking = this.menu.screen === 'restart';
+        for (const part of this.askParts) (part as unknown as Phaser.GameObjects.Components.Visible).setVisible(asking);
+        if (this.answers) {
+            const { yes } = this.menu;
+            this.answers.yes.setColor(yes ? M.CHOSEN_COLOR : M.COLOR);
+            this.answers.no.setColor(yes ? M.COLOR : M.CHOSEN_COLOR);
+            if (!this.touch) {
+                this.answers.yes.setAlpha(yes ? 1 : M.DIM_ALPHA);
+                this.answers.no.setAlpha(yes ? M.DIM_ALPHA : 1);
+            }
+        }
         for (const { item, label } of this.items) {
             const chosen = item === this.menu.item;
             label.setColor(chosen ? M.CHOSEN_COLOR : M.COLOR);
             if (!this.touch) label.setAlpha(chosen ? 1 : M.DIM_ALPHA);
         }
-        const at = this.items.find(i => i.item === this.menu.item)?.label;
+        const at = asking ? (this.menu.yes ? this.answers?.yes : this.answers?.no) : this.items.find(i => i.item === this.menu.item)?.label;
         if (at && this.pointer) this.pointer.setPosition(at.x - at.width / 2 - M.POINTER_GAP, at.y);
         this.screens.controls.setVisible(this.menu.screen === 'controls');
         this.screens.settings.setVisible(this.menu.screen === 'settings');
@@ -242,6 +299,15 @@ export class Pause extends Scene
         this.scene.resume(this.level);
         this.scene.resume('Hud');
         this.scene.stop();
+    }
+
+    /** The level again from its start (as R on the results: `state.enter('replay')`, no story scene before it). */
+    private restart (): void
+    {
+        events.emit(EV.LEVEL_RESTART, {});  // the level is still up (paused): the statistics read where the cat was
+        this.scene.stop('Hud');
+        this.scene.stop(this.level);
+        startLevel(this, state.level, 'replay');    // stops the pause too
     }
 
     private quit (): void

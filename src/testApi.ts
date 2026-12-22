@@ -209,8 +209,9 @@ export interface GameState {
      * chosen Settings row, the kind of level paused (platform / boat / run: which keys Controls lists), and the open
      * screen's text lines.
      */
-    /** settingsTop: the Settings list's first row in view (M19: it scrolls on a phone). */
-    pause: { screen: string; item: string; settingsRow: string; settingsTop: number; kind: string; screenLines: string[] } | null;
+    /** settingsTop: the Settings list's first row in view (M19: it scrolls on a phone). screen 'restart' = "Začať level
+     *  odznova?" (2026-12-22), `yes`: Yes chosen there. */
+    pause: { screen: string; item: string; settingsRow: string; settingsTop: number; kind: string; screenLines: string[]; yes: boolean } | null;
     /**
      * While the title screen is shown: background scroll (px), the blinking pointer at the chosen item, the levels
      * unlocked / chosen, and the menu (M8): the screen shown and the chosen item.
@@ -598,7 +599,7 @@ export function installTestApi (game: Phaser.Game): void
                 sfx: [...sfxLog],
                 music: { ...music.state, instances: game.sound.getAll(music.state.track).length },
                 paused: (gs?.sys.isPaused() || rs?.sys.isPaused() || cs?.sys.isPaused()) ?? false,
-                pause: pause?.sys.isActive() ? { screen: pause.menu.screen, item: pause.menu.item, settingsRow: pause.menu.settings.item, settingsTop: pause.menu.settings.top, kind: pause.kind, screenLines: pause.screenLines } : null,
+                pause: pause?.sys.isActive() ? { screen: pause.menu.screen, item: pause.menu.item, settingsRow: pause.menu.settings.item, settingsTop: pause.menu.settings.top, kind: pause.kind, screenLines: pause.screenLines, yes: pause.menu.yes } : null,
                 title: title?.sys.isActive() ? { scrollX: title.scrollX, promptVisible: title.promptVisible, unlocked: title.unlocked, selected: title.selected, menu: { screen: title.menu.screen, item: title.menu.item }, screenLines: title.screenLines,
                     settings: { row: title.menu.settings.item, top: title.menu.settings.top, asking: title.menu.settings.asking, yes: title.menu.settings.yes }, backdrop: { ...title.backdrop }, logo: title.logoState,
                     about: title.menu.screen === 'about' ? { ...title.aboutState, version: GAME_VERSION } : null,

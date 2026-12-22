@@ -61,13 +61,14 @@ describe('statistics: which bus events become which records', () => {
         expect(props).not.toHaveProperty('col');
     });
 
-    it('game over, its choice, checkpoints, quitting from the pause', () => {
+    it('game over, its choice, checkpoints, quitting from the pause, the level again from the pause', () => {
         expect(recordFor('game:over', { timeMs: 50000 }, SNAP)).toEqual({ event: 'game_over', props: { level: 'forest', section: 'B', timeMs: 50000, deaths: 2 } });
         expect(recordFor('gameover:choice', { choice: 'retry' }, SNAP)).toEqual({ event: 'game_over_choice', props: { level: 'forest', choice: 'retry' } });
         expect(recordFor('gameover:choice', { choice: 'something' }, SNAP)).toBeNull();
         const where = { level: 'forest', section: 'B', levelMs: 42000, deaths: 2 };
         for (const event of ['checkpoint:reach', 'buoy:pass', 'chase:checkpoint'] as const) expect(recordFor(event, { x: 1, y: 2 }, SNAP)).toEqual({ event: 'checkpoint', props: where });
         expect(recordFor('level:quit', {}, SNAP)).toEqual({ event: 'level_quit', props: where });
+        expect(recordFor('level:restart', {}, SNAP)).toEqual({ event: 'level_restart', props: where });
     });
 
     it('the ending: the whole run', () => {

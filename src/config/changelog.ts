@@ -18,6 +18,19 @@ export interface ChangelogEntry
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
     {
+        version: '2.3.1', date: '2026-12-22',
+        sk: [
+            'pauza: level odznova, so životmi a pierkami ako na začiatku levelu',
+            'jazda na saniach: jama zabije aj veľkú mačku, už sa nezasekne v stene',
+            'na telefóne je predvolený plávajúci kríž'
+        ],
+        en: [
+            'the pause: restart the level, with the lives and feathers it began with',
+            'the sled ride: a pit stops a big cat too, no more getting stuck in its wall',
+            'on a phone the floating d-pad is the default'
+        ]
+    },
+    {
         version: '2.3.0', date: '2026-12-22',
         sk: [
             'výstup do kopca: jama pri sutine má na dne bodce, mačka sa v nej už nezasekne',

@@ -78,7 +78,7 @@ slovensky, inak anglicky), zmeniť sa dá v **Nastaveniach** (aj v pauze uprostr
 | Medzerník pri šplhaní | so smerom = odraz do strany, bez smeru = pustiť sa |
 | X | mňau (vystraší nepriateľov pred mačkou; potom ~2 s nabíjanie) |
 | C | útok pazúrikmi (zasiahnutý nepriateľ utečie z levelu) |
-| Esc alebo P | pauza s menu Pokračovať / Ovládanie / Nastavenia / Úvodná obrazovka (v pauze Esc / P = pokračovať, Q = úvodná obrazovka) |
+| Esc alebo P | pauza s menu Pokračovať / Ovládanie / Nastavenia / Level odznova / Úvodná obrazovka (v pauze Esc / P = pokračovať, Q = úvodná obrazovka). Level odznova sa najprv spýta (Áno / Nie); začne level od začiatku so životmi a pierkami, aké mačka mala pri vstupe doň |
 | M | hudba zapnúť / vypnúť |
 | ↑ ↓ (W S) | výber položky v menu úvodnej obrazovky a v nastaveniach |
 | Enter | potvrdiť: hrať / pokračovať, otvoriť Ovládanie, Nastavenia alebo O hre (na úvodnej obrazovke); otvoriť vybraný odkaz (O hre → kontakt) |

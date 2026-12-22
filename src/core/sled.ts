@@ -351,7 +351,9 @@ export class Sled
             // ledge assist above the runners, else a wall.
             const reach = Math.abs(nx - this.x) + LOOK_UP_PX + t.LEDGE_ASSIST_PX;
             const top = surfaceAt(this.grid, nx, Math.min(this.y, ny) - reach);
-            if (top === null || top > ny || top < Math.min(this.y, ny) - reach) {
+            // A top with ground right above it is a tile inside the face, not its surface (2026-12-22: falling into a
+            // pit's far side, the sled landed on one and stuck inside the wall): a wall too.
+            if (top === null || top > ny || top < Math.min(this.y, ny) - reach || solidAt(this.grid, nx, top - 1)) {
                 this.walled = true;
                 this.wallImpact = Math.max(this.wallImpact, Math.abs(this.airVx));
                 this.airVx = 0;

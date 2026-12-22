@@ -32,6 +32,7 @@ export const EV = {
     GAME_READY: 'game:ready',           // {} (Preload is done: the settings are loaded, the first screen comes next; M17)
     LEVEL_START: 'level:start',         // { entry, kind, starts } (end of a level scene's create; starts = its sectionStarts; M17)
     LEVEL_QUIT: 'level:quit',           // {} ("quit" in the pause: back to the title, the level left unfinished; M17)
+    LEVEL_RESTART: 'level:restart',     // {} (the level again from the pause, 2026-12-22; then level:start with entry 'replay')
     LIVES_CHANGE: 'lives:change',       // { lives }
     PLAYER_RESPAWN: 'player:respawn',   // { x, y }
     CHECKPOINT_REACH: 'checkpoint:reach', // { x, y }

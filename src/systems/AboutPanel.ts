@@ -5,6 +5,7 @@ import { EV, events } from '../core/events';
 import { ABOUT_PAGES, type AboutMenu, type AboutPage, type MenuKeys } from '../core/menu';
 import { playerSettings } from '../core/settings';
 import { menuStyle } from './MenuScreens';
+import { SharpImage } from './SharpImage';
 import { onTap } from './tap';
 
 /** What the About panel needs from its scene: whether its taps count now, and the menu fed the keys a tap stands for. */
@@ -34,7 +35,7 @@ const shownUrl = (url: string): string => url.replace(/^https?:\/\/(www\.)?/, ''
 /**
  * The About screen (2026-12-18) on the title: the four page names under the heading (the open one highlighted, a tap
  * turns to it), the open page's body, and a footer with the hint and the game's version. Author: the photo frame (Luna's
- * photo once `TITLE.ABOUT.PHOTO.URL` is set, else a placeholder) and the text beside it. Contact: the links with the cat
+ * photo, a sharp HTML image over the canvas; a placeholder until it is loaded) and the text beside it. Contact: the links with the cat
  * head pointer at the chosen one; a tap or Enter opens it. How it was made and Changes: text that scrolls when longer
  * than the view (keys, the arrows, a swipe, the mouse wheel); lines not wholly in the view are hidden.
  */
@@ -113,21 +114,19 @@ export class AboutPanel
         });
     }
 
-    /** The author's photo: Luna's picture fitted in the frame once it is loaded, else an empty frame with her name. */
+    /** The author's photo: a frame with the cat head and her name, which Luna's picture (`SharpImage`) covers once loaded. */
     private photo (): Phaser.GameObjects.GameObject[]
     {
         const P = TITLE.ABOUT.PHOTO, s = this.scene, cx = P.X + P.W / 2, cy = P.Y + P.H / 2;
-        const frame = s.add.rectangle(cx, cy, P.W, P.H, P.FILL, P.FILL_ALPHA).setStrokeStyle(P.EDGE_WIDTH, P.EDGE);
-        const out: Phaser.GameObjects.GameObject[] = [frame];
-        if (P.URL && s.textures.exists(P.KEY)) {
-            const img = s.add.image(cx, cy, P.KEY);
-            img.setScale(Math.min((P.W - 2 * P.EDGE_WIDTH) / img.width, (P.H - 2 * P.EDGE_WIDTH) / img.height));
-            out.push(img);
-        } else {
-            out.push(s.add.image(cx, cy - P.LABEL_DY, ASSETS.CAT.head.key).setScale(P.HEAD_SCALE),
-                s.add.text(cx, cy + P.LABEL_DY, TITLE.TEXT.ABOUT.PHOTO_LABEL, menuStyle(TITLE.LINE_SIZE)).setOrigin(0.5).setAlpha(TITLE.MENU.DIM_ALPHA));
-        }
+        const out = [
+            s.add.rectangle(cx, cy, P.W, P.H, P.FILL, P.FILL_ALPHA).setStrokeStyle(P.EDGE_WIDTH, P.EDGE),
+            s.add.image(cx, cy - P.LABEL_DY, ASSETS.CAT.head.key).setScale(P.HEAD_SCALE),
+            s.add.text(cx, cy + P.LABEL_DY, TITLE.TEXT.ABOUT.PHOTO_LABEL, menuStyle(TITLE.LINE_SIZE)).setOrigin(0.5).setAlpha(TITLE.MENU.DIM_ALPHA)
+        ];
         for (const o of out) this.screen.add(o);
+        const e = P.EDGE_WIDTH;
+        new SharpImage(s, P.ELEMENT_ID, P.URL, TITLE.TEXT.ABOUT.PHOTO_LABEL, { x: P.X + e, y: P.Y + e, w: P.W - 2 * e, h: P.H - 2 * e },
+            () => this.screen.visible && this.menu.item === 'author');
         return out;
     }
 

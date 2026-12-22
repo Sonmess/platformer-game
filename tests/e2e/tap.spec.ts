@@ -280,7 +280,7 @@ test('About by tapping: the page names turn the pages, a link opens, the arrows 
     expect(s.title!.menu).toEqual({ screen: 'about', item: 'about' });
     expect(s.title!.screenLines).toContain(TITLE.TEXT.BACK_TOUCH);
     expect(s.title!.screenLines).toContain(TITLE.TEXT.ABOUT.HINT_TOUCH);
-    expect(s.title!.about!.lines).toContain(TITLE.TEXT.ABOUT.PHOTO_LABEL);      // the empty photo frame, until there is a photo
+    expect(s.title!.about!.lines).toContain(TITLE.TEXT.ABOUT.PHOTO_LABEL);      // in the frame, under Luna's photo (title.spec)
 
     await tap(page, 'Title', 'about-contact');
     s = await state(page);

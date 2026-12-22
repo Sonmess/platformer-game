@@ -249,6 +249,35 @@ describe('the pause menu', () => {
         expect(m.handle(key({ confirmPressed: true }))).toEqual([{ kind: 'quit' }]);
     });
 
+    it('Level again (2026-12-22) asks first: No chosen; left = Yes, confirm restarts; No, Esc or P go back to the menu', () => {
+        const m = new PauseMenu();
+        expect(PAUSE_ITEMS).toEqual(['resume', 'controls', 'settings', 'restart', 'quit']);
+        for (let i = 0; i < 3; i++) m.handle(key({ downPressed: true }));
+        expect(m.item).toBe('restart');
+        expect(m.handle(key({ confirmPressed: true }))).toEqual([{ kind: 'ask' }]);
+        expect(m).toMatchObject({ screen: 'restart', yes: false });
+        expect(m.handle(key({ downPressed: true }))).toEqual([]);           // up and down do nothing here
+        expect(m.handle(key({ confirmPressed: true }))).toEqual([{ kind: 'cancel' }]);
+        expect(m).toMatchObject({ screen: 'menu', item: 'restart' });
+        m.handle(key({ confirmPressed: true }));
+        expect(m.handle(key({ leftPressed: true }))).toEqual([{ kind: 'move' }]);
+        expect(m.yes).toBe(true);
+        expect(m.handle(key({ leftPressed: true }))).toEqual([]);           // already on Yes
+        expect(m.handle(ESC)).toEqual([{ kind: 'cancel' }]);
+        expect(m.screen).toBe('menu');
+        m.handle(key({ confirmPressed: true }));
+        expect(m.yes).toBe(false);                                          // asked again: No again
+        m.handle(key({ leftPressed: true }));
+        m.handle(key({ rightPressed: true }));
+        expect(m.yes).toBe(false);
+        expect(m.handle(key({ pausePressed: true }))).toEqual([{ kind: 'cancel' }]);
+        m.handle(key({ confirmPressed: true }));
+        m.handle(key({ leftPressed: true }));
+        expect(m.handle(key({ confirmPressed: true }))).toEqual([{ kind: 'restart' }]);
+        m.handle(key({ confirmPressed: true }));
+        expect(m.handle(key({ quitPressed: true }))).toEqual([{ kind: 'quit' }]);    // Q leaves from the question too
+    });
+
     it('Controls opens its screen; Esc, P or Enter go back to the menu, still on Controls', () => {
         const m = new PauseMenu();
         m.handle(key({ downPressed: true }));

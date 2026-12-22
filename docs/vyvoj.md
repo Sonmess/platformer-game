@@ -76,9 +76,9 @@ vec = vyššie *minor*, opravy a ladenie = *patch*. Pri novej verzii pribudne z�
 `version` v `package.json` (unit test `tests/unit/about.test.ts` stráži, že sa zhodujú). Osobitný `CHANGELOG.md` nie je.
 
 Texty obrazovky O hre sú v `src/config/texts.ts` (`title.ABOUT`): odsek začínajúci `## ` je podnadpis a dlhá strana sa
-posúva sama, takže sa dajú pridávať ďalšie odseky. Text o autorovi je zatiaľ ukážka (`PLACEHOLDER`). Fotka Luny: súbor
-do `public/` (napr. `public/assets/about/luna.png`) a jeho cestu do `TITLE.ABOUT.PHOTO.URL` v `src/config/constants.ts`;
-kým je `null`, rámik ukazuje hlávku mačky a meno.
+posúva sama, takže sa dajú pridávať ďalšie odseky. Fotka Luny je `public/assets/about/luna.jpg`
+(cesta v `TITLE.ABOUT.PHOTO.URL`, `src/config/constants.ts`), štvorec 736 × 736 px. Nekreslí ju hra (v 480 × 270 by bola
+pixelovitá), ale prehliadač ako obrázok nad plátnom (`src/systems/SharpImage.ts`). Stiahne sa až pri otvorení O hre.
 
 ## Štatistiky
 

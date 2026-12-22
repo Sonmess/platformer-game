@@ -66,8 +66,10 @@
   the page names under the heading (taps `about-<page>`), each page's paragraphs wrapped into one Text per line (`## ` =
   subheading), lines not wholly inside `TITLE.ABOUT.BODY` hidden (no masks), scroll arrows (taps `scroll-up` /
   `scroll-down`, shown only when there is more), a swipe or mouse drag over the body and the wheel scroll too; footer =
-  hint (left) + `version` (right). Author: `TITLE.ABOUT.PHOTO` frame (an image only when `PHOTO.URL` is set, loaded in
-  Preload; else the cat head and "Luna") and `title.ABOUT.AUTHOR` (a PLACEHOLDER until the author writes it). Contact:
+  hint (left) + `version` (right). Author: `TITLE.ABOUT.PHOTO` frame with
+  Luna's photo (`public/assets/about/luna.jpg`, 736 px, since 2026-12-22): `src/systems/SharpImage.ts` lays an HTML
+  `<img id="about-photo">` over the canvas (a photo drawn in 480 × 270 turns to coarse pixels), follows the canvas each
+  frame (resize, full screen) and is fetched at the first opening; under it the frame holds the cat head and "Luna" and `title.ABOUT.AUTHOR` (the author's own words). Contact:
   `TITLE.ABOUT.LINKS` (ids facebook · instagram · github · repo; names in texts), one tap zone per row (`link-<id>`).
   Links open with `openLink()` = `window.open(url, '_blank', 'noopener,noreferrer')` from inside a user gesture: a tap
   runs in Phaser's pointer handler (Phaser handles DOM input events synchronously), and Enter / R on Contact is caught in
@@ -86,8 +88,13 @@
   `getState()` keeps reading the level while it is paused (`paused: true`, `scene: 'Pause'`). The pause also
   pauses `Hud` (its tweens, e.g. the meow refill bar, run on the Hud clock).
   The pause menu (2026-12-12): every level scene launches `Pause` with `{ level: sceneKey }` (`Pause.init` drops the data
-  after use); `PauseMenu` in `src/core/menu.ts` (pure; `PAUSE_ITEMS` resume · controls · settings · quit; Esc/P resume
-  from the menu and go back from a screen, Q quits from any screen, M mutes). Controls = the rows of the level's kind
+  after use); `PauseMenu` in `src/core/menu.ts` (pure; `PAUSE_ITEMS` resume · controls · settings · restart · quit; Esc/P resume
+  from the menu and go back from a screen, Q quits from any screen, M mutes). Restart (2026-12-22, after a playtest: stuck
+  in a wall, the title was the only way out and lost the run): screen `restart` asks `PAUSE.TEXT.RESTART_ASK` /
+  `RESTART_DETAIL` with Yes left / No right (`PauseMenu.yes`, No first; ←/→, Enter answers, Esc/P = No; layout `PAUSE.ASK`;
+  taps `restart-yes` / `restart-no`, buttons on a touch screen); Yes = `Pause.restart()`: `level:restart`, stop Hud and the
+  level, `startLevel(…, 'replay')` (lives and run points as the level began, no story scene or opening; every kind of level).
+  Test API `pause.yes`; specs `tests/e2e/restart.spec.ts` (incl. 3× restart = the same start). Controls = the rows of the level's kind
   (`Pause.kind` platform | boat | run): a platform level shows `TITLE.TEXT.CONTROLS` without the row tagged `boat`, the
   boat / the bear's run show `PAUSE.TEXT.CONTROLS_BOAT|RUN` (+ `_TOUCH`) plus the title's rows tagged `common`. Settings
   = `SettingsMenu(PAUSE_SETTINGS_ROWS)` (music · sfx · touch · language · difficulty · stats · back; no clearing); a change

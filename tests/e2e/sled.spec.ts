@@ -19,6 +19,9 @@ const topRow = (col: number) => { for (let r = 0; r < MAP.height; r++) if (groun
  *  columns with no ground), the first long 1:2 slope (eight columns or more). */
 const gapCols = Array.from({ length: MAP.width }, (_, c) => c).filter(c => topRow(c) === null);
 const KICK_GAP = { from: gapCols[0], to: gapCols.find((c, i) => gapCols[i + 1] !== c + 1)! };
+/** The pit by gauntlet 3 (the last gap but one; the last is by the leaves): its first gap column. */
+const gapStarts = gapCols.filter((c, i) => gapCols[i - 1] !== c - 1);
+const PIT = { from: gapStarts[gapStarts.length - 2] };
 const halfSlope = (col: number) => { const p = SLOPE.PROFILES[ground[topRow(col)! * MAP.width + col]]; return p !== undefined && p[1] - p[0] === TILE / 2; };
 const LONG_SLOPE = Array.from({ length: MAP.width }, (_, c) => c).find(c => Array.from({ length: 8 }, (_, i) => c + i).every(halfSlope))!;
 /** Seven columns into the fifth checkpoint's flat (after a short 1:1 drop; read from the tiles and the checkpoint, so the
@@ -292,6 +295,30 @@ test('a big cat only shrinks in a crash and rides on through the rock, blinking'
     s = await state(page);
     expect(s.deaths).toBe(0);
     expect(s.sled!.log.crashes).toBe(1);
+});
+
+// 2026-12-22 playtest: a big cat rode into the pit by gauntlet 3 (8 columns, 1 row down), hit its far side, only shrank
+// and stuck inside the wall (the sled landed on a tile inside the face). A pit is the end even for a big cat.
+test('into the pit\'s far side a big cat is down too, and a blinking one falls on down the pit: never stuck in the wall', async ({ page }) => {
+    await riding(page);
+    await page.evaluate(() => { window.__game!.setSledThings([]); window.__game!.setCrossers([]); });
+    for (const blinking of [false, true]) {
+        const deaths = (await state(page)).deaths;
+        await placeAt(page, PIT.from - 22);                                  // down the slope before it: fast enough to hit the face
+        await page.evaluate(() => (window.__game!.game.scene.getScene('Game') as unknown as { player: { grow(): void } }).player.grow());
+        await page.evaluate(() => window.__game!.hold(['right']));
+        if (blinking) {                                                      // shrunk at the edge: it blinks into the pit
+            await page.waitForFunction(x => window.__game!.getState().sled!.x > x, PIT.from * TILE);
+            await page.evaluate(() => (window.__game!.game.scene.getScene('Game') as unknown as { player: { shrink(): void } }).player.shrink());
+        }
+        await page.waitForFunction(n => window.__game!.getState().deaths > n, deaths, { timeout: 10_000 });
+        await page.evaluate(() => window.__game!.release(['right']));
+        const s = await state(page);
+        expect(s.player!.dying).toBe(true);
+        if (!blinking) expect(s.sled).toBeNull();                            // off the sled at the face, not later at the map's bottom
+        await page.waitForFunction(() => !window.__game!.getState().player!.dying);
+        expect((await state(page)).player!.big).toBe(false);
+    }
 });
 
 test('a bump trips the sled: slower, the cat wobbles, no life lost; it trips again only after a respawn', async ({ page }) => {

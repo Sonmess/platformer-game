@@ -43,7 +43,10 @@ cat at the start and after each respawn; `CameraRig` leads by the sled's speed (
 test API `sled`, `camera.leadX`; `tests/e2e/sled.spec.ts`. Jump, duck, crashes (step 4): jump 2 tiles (buffer + coyote), ↓ ducks; Tiled
 rectangles `sled-rock` / `stump` / `log` (jump), `branch` (duck), `bump` (stumble) → `Game.sledThings` (`sledMeets()`); a thing or a wall
 faster than `SLED.CRASH_SPEED` = `killPlayer('crash')` (in the air, a face whose top is at most
-`SLED_FEEL.ledgeAssistPx` (10) above the runners is landed on instead: the ledge assist, 2026-12-19); test API `setSledThings()`, `sled.things`; landmarks `SLED_THINGS`; sled.spec's
+`SLED_FEEL.ledgeAssistPx` (10) above the runners is landed on instead: the ledge assist, 2026-12-19; a "top" with ground
+right above it is a tile inside the face, a wall too: 2026-12-22, a sled falling into the pit's far side landed on one and
+stuck in the wall; into a pit's far side, no ground under the sled, even a big cat is down, `Game.crashSled()`; sled.spec
+"into the pit's far side …"); test API `setSledThings()`, `sled.things`; landmarks `SLED_THINGS`; sled.spec's
 in-page `rider()` jumps and ducks. Put things before a checkpoint, never right after (a respawned sled only creeps). Meow, claw, touch (step 5):
 riding ignores the claw key; `levelIsSled()` / `levelHasClaw()`; Touch mode 'sled' (`keysForMode()` in touch.ts: no claw, the cross's up
 jumps); Pause kind 'sled' (`PAUSE.TEXT.CONTROLS_SLED` / `_TOUCH`). Surfaces and snow (step 6): Tiled `surface` (property `kind`

@@ -438,5 +438,5 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   sprava s rovnými ramenami). Pazúriky v Ovládaní ostali malé „c“ (klávesy sú tam písané malými písmenami).
 - [ ] Písmo: v slove „firmy“ (O hre → ako hra vznikla) vyzerá „fi“ ako jedno zvláštne písmeno — Pixelify má ligatúry
   (`liga`) a canvas ich kreslí; overiť a prípadne vypnúť (2026-12-19)
-- [ ] Obrazovka O hre: vlastný text o autorovi (teraz ukážka, `PLACEHOLDER` v `src/config/texts.ts`) a fotka Luny
-  (`TITLE.ABOUT.PHOTO.URL`, zapísať do `public/assets/CREDITS.md`) (2026-12-18)
+- [x] Obrazovka O hre: vlastný text o autorovi a fotka Luny (`public/assets/about/luna.jpg`) (2026-12-18, hotové
+  2026-12-22)

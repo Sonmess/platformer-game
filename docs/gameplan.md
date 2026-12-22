@@ -2921,13 +2921,14 @@ hard), `device` (desktop | mobile: `matchMedia('(pointer: coarse)')`, tablet = m
 |---|---|---|---|---|
 | `game_start` | hra sa načítala (po Preload) a štatistiky nie sú vypnuté | `music`, `sfx` (kroky hlasitosti v hre) | **nová** `game:ready` (Preload) | N |
 | `game_leave` | stránka sa skryla alebo zatvára (zatvorenie karty, prepnutie aplikácie, zamknutý telefón) | `playMs` (čas, keď bola hra viditeľná), `scene`, `level`, `section`, `reason` (hidden / pagehide). Môže prísť viackrát, platí posledný v relácii | DOM `visibilitychange`, `pagehide` | N |
-| `level_start` | level naozaj začal (po scéne príbehu) | `level` (id), `n` (číslo), `entry` (new / next / replay / retry), `lives`, `runPoints` | **nová** `level:start` (create v Game / River / Chase, po `state.enter`) | N |
+| `level_start` | level naozaj začal (po scéne príbehu) | `level` (id), `n` (číslo), `entry` (new / next / replay / retry; replay aj po „Level odznova“ v pauze, pred ním `level_restart`), `lives`, `runPoints` | **nová** `level:start` (create v Game / River / Chase, po `state.enter`) | N |
 | `level_complete` | cieľ levelu | `level`, `timeMs`, `deaths`, `feathers` / `feathersTotal`, `points`, `treasures` / `treasuresTotal` (v leveli), `lives`, `livesStart` | `level:complete` + `state` | N |
 | `death` | mačka prišla o život | `level`, `section` (A, B, …), `col`, `row` (plošinové levely) alebo `z` (rieka, útek), `cause` (`DeathCause`), `lives` (zostali), `levelMs` | `player:die` + **nové polia** `section`, `col`, `row` | N |
 | `game_over` | posledný život | `level`, `section`, `timeMs`, `deaths` | `game:over` | N |
 | `game_over_choice` | voľba na obrazovke Koniec hry | `level`, `choice` (retry / title) | **nová** `gameover:choice` (GameOver) | N |
 | `checkpoint` | mačka dosiahla kontrolný bod (bójka, kontrolný bod v úteku) | `level`, `section` (nový úsek), `levelMs`, `deaths` (doteraz) | `checkpoint:reach`, `buoy:pass`, `chase:checkpoint` | N |
 | `level_quit` | „ukončiť“ v pauze (späť na úvod) | `level`, `section`, `levelMs`, `deaths` | **nová** `level:quit` (Pause) | N |
+| `level_restart` | „Level odznova“ v pauze, potvrdené (2026-12-22: kde hráči uviaznu alebo to vzdajú) | `level`, `section`, `levelMs`, `deaths` | **nová** `level:restart` (Pause) | N |
 | `ending` | mačka je doma (záverečná scéna) | `runTimeMs`, `runDiff` (najľahšia obťažnosť behu, `state.difficulty`), `runPoints`, `lives` | `home:door-shut` + `state` | N |
 | `pause_open` | pauza otvorená | `level`, `section` | **nová** `pause:open` | D |
 | `story_skip` | scéna príbehu preskočená (Esc / „Preskočiť“) | `story` (id), `line` / `lines` (pri ktorej vete) | **nová** `story:skip` (Story) | D |
@@ -3759,7 +3760,8 @@ Kríž vľavo dole leží na zemi, kde mačka začína level 1 (mačka je pod n�
   Čistá logika v `src/core/touch.ts` (`landsInFloat`, `followAnchor`, `dpadKeys(…, sideHalf)`), zóna v `TOUCH.SPEC.float`.
   Test: unit (`touch.test`, `touchLayout.test`, `settings.test`, `menu.test`), e2e `floatdpad.spec` (položenie,
   ťahanie, stred ide za palcom, nie z HUD ani sprava, skok popri ňom, pevný kríž bez zmeny, riadok v Nastaveniach).
-  Playtest na S24: porovnať pevný a plávajúci, ktorý ostane predvolený.
+  Playtest na S24: porovnať pevný a plávajúci, ktorý ostane predvolený. **2026-12-22: predvolený je plávajúci**
+  (želanie používateľa; kto si nastavenia už uložil, má svoj kríž ďalej).
   **Úprava po playteste (používateľ, 2026-12-21):** plávajúci bol „labilný“: po zdvihnutí palca skočil kríž do rohu a po
   novom položení chvíľu nereagoval (nový stred, treba sa posunúť), cez prekážky a skoky sa ťažko prechádzalo; na úteku
   pred medveďom stačil malý pohyb palca a mačka uhla. Teraz kríž **ostane tam, kde bol naposledy** (slabý); palec
@@ -3808,6 +3810,23 @@ Kríž vľavo dole leží na zemi, kde mačka začína level 1 (mačka je pod n�
 Širší pohľad hry na širokých telefónoch (hra by videla viac sveta
 namiesto pruhov), gamepad, prispôsobiteľné rozloženie (presúvanie tlačidiel), nastavenie veľkosti a priehľadnosti
 tlačidiel, rozloženie pre ľavákov (všetko v backlogu).
+
+## Po playteste 2026-12-22: Level odznova v pauze, jama na saniach
+
+Hráč uviazol v textúre a jediná cesta von bola úvodná obrazovka, čo zahodilo celý beh. Na saniach (L8) veľká mačka
+(klbko) spadla do jamy pri 3. slalome, len sa zmenšila a ostala zaseknutá v stene jamy.
+
+- [x] Pauza: riadok **Level odznova** (medzi Nastaveniami a Úvodnou obrazovkou), najprv otázka „Začať level odznova?“
+  (Áno vľavo / Nie vpravo, predvolené Nie, Esc = Nie; na mobile tlačidlá). Áno = level od začiatku cez `startLevel(…,
+  'replay')`: životy a body behu ako pri vstupe do levelu (ako R na výsledkoch; rozhodol používateľ), bez scény
+  príbehu aj úvodnej scénky, odomknuté levely ostávajú. Všetky druhy levelov (plošinové, lodička, útek, sane, aréna sovy).
+- [x] Štatistiky: nová udalosť `level_restart` (katalóg M17), za ňou `level_start` s `entry` replay. Odznaky: reštart
+  vynuluje smrti levelu (level bez straty života sa dá získať aj po reštarte), body behu sa vrátia na začiatok levelu
+  aj so životmi (pierka ani život za 50 bodov sa nedajú nazbierať dvakrát).
+- [x] Sane: náraz do protiľahlej steny jamy (pod saňami nie je zem) zabije aj veľkú mačku; sane už nepristanú na dlaždici
+  vo vnútri steny (`Sled.airStep`), padajú ďalej do jamy.
+- [x] Testy: unit (menu, sled, analytics), e2e `restart.spec.ts` (3× reštart = rovnaký začiatok), `sled.spec` (jama).
+- [ ] Overené playtestom (aj na telefóne).
 
 ## Rozhodnutia
 

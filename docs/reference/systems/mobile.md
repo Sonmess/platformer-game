@@ -68,7 +68,7 @@
   taps them with `page.touchscreen.tap`. The Touch scene also counts quick taps (down and up within one frame).
 
 - Floating cross (M19 step 5b): Settings row `dpad` ("kríž", touch screens only like `look`), `playerSettings.dpad`
-  'fixed' (default) | 'float'. Float: a finger landing in `layout.float` (left `TOUCH.SPEC.float.zone` of the layer's
+  'fixed' | 'float' (default since 2026-12-22, the user's wish; was 'fixed'; saved settings keep their choice). Float: a finger landing in `layout.float` (left `TOUCH.SPEC.float.zone` of the layer's
   width, below its top `top` part, not on a button: `landsInFloat`) keeps an `anchor` (Touch `fingers` map); keys from
   `dpadKeys(dx, dy, float.dead, float.sideHalf)` (side-only within 30°); `followAnchor` drags the anchor after a finger
   past `follow` CSS px. Drawn at the anchor. After the S24 playtest (2026-12-21, "twitchy"): the cross stays where it was

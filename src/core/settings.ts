@@ -156,4 +156,4 @@ export function clearProgress (store: KeyValueStore | null, keys: readonly strin
 }
 
 /** The settings in force (read once at the start, changed on the Settings screen); Music and Audio read them. */
-export const playerSettings: Settings = { music: 10, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true, vibrate: true, touchLook: 'glass', dpad: 'fixed' };
+export const playerSettings: Settings = { music: 10, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true, vibrate: true, touchLook: 'glass', dpad: 'float' };

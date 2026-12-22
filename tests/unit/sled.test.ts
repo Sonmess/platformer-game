@@ -327,6 +327,22 @@ describe('jump, duck and things on the track (step 4)', () => {
         expect(speeds.some(v => fly(SLED, v).walled)).toBe(true);                    // slower, far under the top: a wall
     });
 
+    it('falling into a pit\'s far side under its top is a wall: it slides down the face, never onto a tile inside it', () => {
+        // 2026-12-22 playtest (L8's pit, 8 columns, 1 row down): the sled found a tile inside the face as "the top" and
+        // stuck in the wall. Every speed that hits the face goes on down the bottomless pit.
+        const g = course([['flat', 20], ['gap', 8, 1], ['flat', 20]]);
+        for (let v = 60; v <= 400; v += 10) {
+            const s = new Sled(g, SLED, 19 * T, 20 * T, { left: 9, right: g.cols * T - 9 });
+            s.speed = v;
+            let walled = false;
+            for (let i = 0; i < 240 && s.y < 100 * T; i++) { s.update(1 / 60, NONE); if (s.wallImpact > 0) walled = true; }
+            if (!walled) continue;
+            expect(s.onGround, `${v} px/s`).toBe(false);
+            expect(s.x, `${v} px/s`).toBeLessThanOrEqual(28 * T);
+            expect(s.y, `${v} px/s`).toBeGreaterThan(40 * T);
+        }
+    });
+
     it('a wall records how fast it was hit', () => {
         const g = course([['flat', 20], ['wall', 10, 3]]);
         const sled = sledOn(g, 18);

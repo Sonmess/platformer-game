@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { AUDIO, LEVELS, LIVES, PLATFORM_LEVELS, PROGRESS, RESULTS, SETTINGS, TITLE } from '../../src/config/constants';
+import { GAME, AUDIO, LEVELS, LIVES, PLATFORM_LEVELS, PROGRESS, RESULTS, SETTINGS, TITLE } from '../../src/config/constants';
 import { GOAL } from './landmarks';
 import { TEXTS } from '../../src/config/texts';
 import { skipStory } from './flow';
@@ -192,7 +192,7 @@ test('Settings: left and right change the music and sound volume (heard at once)
     await page.reload();
     await waitForScene(page, 'Title');
     s = await state(page);
-    expect(s.settings).toEqual({ music: SETTINGS.DEFAULTS.music - 3, sfx: 1, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true, vibrate: true, touchLook: 'glass', dpad: 'fixed' });
+    expect(s.settings).toEqual({ music: SETTINGS.DEFAULTS.music - 3, sfx: 1, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true, vibrate: true, touchLook: 'glass', dpad: 'float' });
     expect(s.music.volume).toBeCloseTo(AUDIO.TITLE_MUSIC.volume * s.settings.music / SETTINGS.STEPS, 5);
 });
 
@@ -222,7 +222,7 @@ test('Settings: clearing the progress asks first; No keeps it, Yes clears the le
     expect(s.title!.unlocked).toBe(1);
     expect(s.title!.selected).toBe(1);
     expect(s.treasures.saved).toEqual([]);
-    expect(s.settings).toEqual({ music: 5, sfx: 6, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true, vibrate: true, touchLook: 'glass', dpad: 'fixed' });
+    expect(s.settings).toEqual({ music: 5, sfx: 6, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true, vibrate: true, touchLook: 'glass', dpad: 'float' });
     const stored = await page.evaluate(() => ({ ...localStorage }));
     // The level list's version stays (M13): without it the next visit would take a new unlock for an old save.
     expect(stored).toEqual({ [SETTINGS.STORAGE_KEY]: JSON.stringify({ music: 5, sfx: 6 }), [PROGRESS.ORDER_KEY]: String(PROGRESS.INSERTED.at(-1)!.version) });
@@ -527,6 +527,39 @@ test('About: Enter opens it on the author page; left and right turn the pages (w
     expect((await state(page)).title!.about).toBeNull();
     await key(page, 'Enter');                                                  // opened again: from the first page
     expect((await about(page)).page).toBe('author');
+});
+
+test('About, author: Luna\'s photo lies sharp over its frame, on any window size, only on that page; gone with the title', async ({ page }) => {
+    const photo = page.locator(`#${TITLE.ABOUT.PHOTO.ELEMENT_ID}`), P = TITLE.ABOUT.PHOTO;
+    /** Where the photo is, in game px (null = not shown). */
+    const place = async () => {
+        const at = await photo.boundingBox(), game = (await page.locator('canvas').first().boundingBox())!, k = game.width / GAME.WIDTH;
+        return at && { x: (at.x - game.x) / k, y: (at.y - game.y) / k, w: at.width / k, h: at.height / k };
+    };
+    const inFrame = async () => {
+        await expect(photo).toBeVisible();
+        const at = (await place())!;
+        for (const [value, wanted] of [[at.x, P.X + P.EDGE_WIDTH], [at.y, P.Y + P.EDGE_WIDTH], [at.w, P.W - 2 * P.EDGE_WIDTH], [at.h, P.H - 2 * P.EDGE_WIDTH]]) {
+            expect(Math.abs(value - wanted)).toBeLessThan(0.5);
+        }
+    };
+    await expect(photo).toHaveCount(0);                                         // not even fetched before the screen opens
+    await openAbout(page);
+    await inFrame();
+    expect(await photo.evaluate(i => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(P.W * 4);
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await wait(page, 700);                                                      // Phaser fits the game anew
+    await inFrame();
+    await key(page, 'ArrowRight');
+    await expect(photo).toBeHidden();
+    await key(page, 'ArrowLeft');
+    await inFrame();
+    await key(page, 'Escape');
+    await expect(photo).toBeHidden();
+    await key(page, 'ArrowDown');                                               // wraps to Play
+    await key(page, 'Enter');
+    await page.waitForFunction(() => window.__game!.getState().scene !== 'Title');
+    await expect(photo).toHaveCount(0);
 });
 
 test('About, contact: up and down choose a link; Enter opens it in a new tab, once per press', async ({ page }) => {

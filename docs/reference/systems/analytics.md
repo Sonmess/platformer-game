@@ -7,9 +7,9 @@
   2026-12-19 (ADR 0023): on by default with a Settings switch (step 4), no banner, no player id, nothing about the device
   but desktop | mobile, only the must-have events plus the golden fish; PostHog Cloud EU via `/ingest` on Vercel (step 5).
   Nothing is ever sent from the dev server or tests.
-- Pure core `src/core/analytics.ts` (no Phaser; `tests/unit/analytics.test.ts`): `ANALYTICS_EVENTS` (the 11 records:
+- Pure core `src/core/analytics.ts` (no Phaser; `tests/unit/analytics.test.ts`): `ANALYTICS_EVENTS` (the 12 records:
   game_start, game_leave, level_start, level_complete, death, game_over, game_over_choice, checkpoint, level_quit,
-  ending, treasure), `ANALYTICS_BUS_EVENTS` (bus names as strings, like `BADGE_EVENTS`: `events.ts` needs Phaser),
+  level_restart (2026-12-22), ending, treasure), `ANALYTICS_BUS_EVENTS` (bus names as strings, like `BADGE_EVENTS`: `events.ts` needs Phaser),
   `recordFor(busEvent, payload, snapshot)`, `leaveRecord()`, `stamp()` (common props `sid` `v` `lang` `diff` `device` +
   `t` = ms since the session began; numbers rounded, strings cut to `ANALYTICS.MAX_STRING`), `AnalyticsQueue` (batches
   of `BATCH_SIZE`, due after `FLUSH_MS`, `putBack()` when a send fails, oldest dropped over `MAX_QUEUE`), `sessionId()`,
@@ -24,7 +24,8 @@
   `col` and `row` (platform: tiles of the hitbox centre) or z (river / run: `player:die` y) come from the death's
   position, computed in the system (the scenes' `player:die` payload is unchanged).
 - New bus events (`EV`): `game:ready` (Preload), `level:start` { entry, kind, starts } (end of Game / River / Chase
-  `create()`; River now keeps `entry`), `level:quit` (Pause `quit()`, before it stops the level), `gameover:choice`
+  `create()`; River now keeps `entry`), `level:quit` (Pause `quit()`, before it stops the level), `level:restart` (2026-12-22: Pause `restart()`, the same
+  props as `level_quit`; the level_start after it has entry `replay`), `gameover:choice`
   { choice: 'retry' | 'title' } (GameOver).
 - Sink (step 5): `AnalyticsSink` in `src/core/posthog.ts` = `send(batch): Promise<boolean>` (fetch; false = put back)
   and `beacon(batch): boolean` (page hiding). `pickSink()`: `MemorySink` in dev (counts batches; nothing ever leaves
@@ -43,7 +44,8 @@
   `PAUSE_SETTINGS_ROWS` (after difficulty; left / right / Enter / tap all toggle: `{ kind: 'stats' }`), drawn by
   `SettingsPanel` (`stats-value`), `toggleStats()` in MenuScreens saves and calls `analytics.refresh()` (off → queue
   cleared). Off: `add()` makes nothing, `flush()` clears; `level:start` still stores the section starts. The About page
-  "making" ends with the statistics paragraph (`TEXTS.*.title.ABOUT.MAKING`). Specs that walk the Settings rows with
+  "making" ends with the statistics paragraph (`TEXTS.*.title.ABOUT.MAKING`; without naming PostHog since 2026-12-22, the
+  author's wish). Specs that walk the Settings rows with
   arrows count it (clear progress is 6 downs from music).
 - Test API `analytics`: { on, enabled, records (all made, as sent, newest last, max `DEV_LOG_MAX`), queued, batches, dropped }.
   `tests/e2e/analytics.spec.ts`: start, death (section A, col, pit), checkpoint (B), level complete, game over → retry,

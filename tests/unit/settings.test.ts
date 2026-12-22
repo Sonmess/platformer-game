@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { clearProgress, easierOf, trackingRefused, languageFor, onDifficulty, loadSettings, saveSettings, stepDifficulty, stepLanguage, stepTouchLook, stepTouchMode, stepVolume, touchControlsOn, volumeFactor } from '../../src/core/settings';
 import { TEXTS } from '../../src/config/texts';
 import type { KeyValueStore } from '../../src/core/progress';
+import { SETTINGS } from '../../src/config/constants';
 
-const KEY = 'settings', DEFAULTS = { music: 10, sfx: 10, touch: 'auto' as const, language: 'sk' as const, difficulty: 'normal' as const, skin: 'grey' as const, stats: true, vibrate: true, touchLook: 'glass' as const, dpad: 'fixed' as const };
+const KEY = 'settings', DEFAULTS = { music: 10, sfx: 10, touch: 'auto' as const, language: 'sk' as const, difficulty: 'normal' as const, skin: 'grey' as const, stats: true, vibrate: true, touchLook: 'glass' as const, dpad: 'float' as const };
 function fakeStore (init: Record<string, string> = {}): KeyValueStore & { data: Record<string, string> }
 {
     const data = { ...init };
@@ -25,7 +26,7 @@ describe('settings', () => {
         store.data[KEY] = JSON.stringify({ music: 12, sfx: 2.5 });
         expect(loadSettings(store, KEY, 10, DEFAULTS)).toEqual(DEFAULTS);
         store.data[KEY] = JSON.stringify({ music: 3, touch: 'sometimes' });
-        expect(loadSettings(store, KEY, 10, DEFAULTS)).toEqual({ music: 3, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true, vibrate: true, touchLook: 'glass' as const, dpad: 'fixed' as const });
+        expect(loadSettings(store, KEY, 10, DEFAULTS)).toEqual({ music: 3, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true, vibrate: true, touchLook: 'glass' as const, dpad: 'float' as const });
         store.data[KEY] = JSON.stringify({ difficulty: 'nightmare' });
         expect(loadSettings(store, KEY, 10, DEFAULTS).difficulty).toBe('normal');       // also settings saved before the difficulty
         store.data[KEY] = JSON.stringify({ skin: 'calico' });
@@ -65,13 +66,14 @@ describe('settings', () => {
         expect(stepTouchLook('glass', -1)).toBe('outline');
     });
 
-    it('the cross (M19 step 5b): fixed by default, floating kept, anything else fixed', () => {
+    it('the cross (M19 step 5b): floating by default (2026-12-22), fixed kept, anything else floating', () => {
         const store = fakeStore();
-        expect(loadSettings(store, KEY, 10, DEFAULTS).dpad).toBe('fixed');
-        store.data[KEY] = JSON.stringify({ dpad: 'float' });
+        expect(SETTINGS.DEFAULTS.dpad).toBe('float');
         expect(loadSettings(store, KEY, 10, DEFAULTS).dpad).toBe('float');
-        store.data[KEY] = JSON.stringify({ dpad: 'joystick' });
+        store.data[KEY] = JSON.stringify({ dpad: 'fixed' });
         expect(loadSettings(store, KEY, 10, DEFAULTS).dpad).toBe('fixed');
+        store.data[KEY] = JSON.stringify({ dpad: 'joystick' });
+        expect(loadSettings(store, KEY, 10, DEFAULTS).dpad).toBe('float');
     });
 
     it('a browser asks not to be tracked by Global Privacy Control (true) or Do Not Track ("1", old Firefox "yes")', () => {

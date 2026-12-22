@@ -1,5 +1,5 @@
 import { Scene } from 'phaser';
-import { ANIM, ASSETS, AUDIO, BOULDER, CAVE_SIGNS, audioUrls, BIRD_ANIMS, FEATHER_SHEET, FEATHERS, HOME, LEVEL_ORDER, PLATFORM_LEVELS, PROGRESS, RIVER, SETTINGS, TREASURE, levelOf, levelScene, type LevelId, CHASE, FIREFLY, WEB, HOLLOW, MOTHS, GLOW, TOAD, SPIDER, HILL, DEV_TOOLS, SLED_ART, sledArtKey, TITLE } from '../config/constants';
+import { ANIM, ASSETS, AUDIO, BOULDER, CAVE_SIGNS, audioUrls, BIRD_ANIMS, FEATHER_SHEET, FEATHERS, HOME, LEVEL_ORDER, PLATFORM_LEVELS, PROGRESS, RIVER, SETTINGS, TREASURE, levelOf, levelScene, type LevelId, CHASE, FIREFLY, WEB, HOLLOW, MOTHS, GLOW, TOAD, SPIDER, HILL, DEV_TOOLS, SLED_ART, sledArtKey } from '../config/constants';
 import { parseSection } from '../core/sections';
 import { propKey } from '../entities/Props';
 import { audioFormats, chooseFormat, trimMp3Buffers } from '../systems/audioTrim';
@@ -71,8 +71,6 @@ export class Preload extends Scene
         this.load.image(LOGO.sk.key, LOGO.sk.url);
         this.load.image(LOGO.en.key, LOGO.en.url);
         this.load.spritesheet(LOGO.CAT.key, LOGO.CAT.url, { frameWidth: LOGO.CAT.frameWidth, frameHeight: LOGO.CAT.frameHeight });
-        const { PHOTO } = TITLE.ABOUT;      // the About screen's photo of Luna, once there is one (else an empty frame)
-        if (PHOTO.URL) this.load.image(PHOTO.KEY, PHOTO.URL);
         this.load.image(ASSETS.YARN.key, ASSETS.YARN.url);
         this.load.image(ASSETS.STALACTITE.key, ASSETS.STALACTITE.url);
         const { GOLDEN_FISH } = ASSETS;

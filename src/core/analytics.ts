@@ -10,7 +10,7 @@ import type { Difficulty, Language } from './settings';
 
 /** The records the game sends (the must-have events of the catalogue and the golden fish). */
 export const ANALYTICS_EVENTS = ['game_start', 'game_leave', 'level_start', 'level_complete', 'death', 'game_over', 'game_over_choice',
-    'checkpoint', 'level_quit', 'ending', 'treasure'] as const;
+    'checkpoint', 'level_quit', 'level_restart', 'ending', 'treasure'] as const;
 export type AnalyticsEvent = typeof ANALYTICS_EVENTS[number];
 
 /**
@@ -18,9 +18,9 @@ export type AnalyticsEvent = typeof ANALYTICS_EVENTS[number];
  * from the page (`visibilitychange`, `pagehide`), not from the bus: `leaveRecord()`.
  */
 export type AnalyticsBusEvent = 'game:ready' | 'level:start' | 'level:complete' | 'player:die' | 'game:over' | 'gameover:choice'
-    | 'checkpoint:reach' | 'buoy:pass' | 'chase:checkpoint' | 'level:quit' | 'home:door-shut' | 'treasure:collect';
+    | 'checkpoint:reach' | 'buoy:pass' | 'chase:checkpoint' | 'level:quit' | 'level:restart' | 'home:door-shut' | 'treasure:collect';
 export const ANALYTICS_BUS_EVENTS: readonly AnalyticsBusEvent[] = ['game:ready', 'level:start', 'level:complete', 'player:die', 'game:over',
-    'gameover:choice', 'checkpoint:reach', 'buoy:pass', 'chase:checkpoint', 'level:quit', 'home:door-shut', 'treasure:collect'];
+    'gameover:choice', 'checkpoint:reach', 'buoy:pass', 'chase:checkpoint', 'level:quit', 'level:restart', 'home:door-shut', 'treasure:collect'];
 
 export type PropValue = string | number | boolean | null;
 export type Props = Record<string, PropValue>;
@@ -130,6 +130,8 @@ export function recordFor (event: AnalyticsBusEvent, payload: Record<string, unk
         return { event: 'checkpoint', props: where };
     case 'level:quit':
         return { event: 'level_quit', props: where };
+    case 'level:restart':
+        return { event: 'level_restart', props: where };
     case 'home:door-shut':
         return { event: 'ending', props: { runTimeMs: snap.runTimeMs, runDiff: snap.runDiff, runPoints: snap.runPoints, lives: snap.lives } };
     case 'treasure:collect':

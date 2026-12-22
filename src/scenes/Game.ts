@@ -1341,20 +1341,27 @@ export class Game extends Scene
         }
     }
 
-    /** A crash on the sled: a big cat shrinks (and rides on through, blinking), a small one loses a life. */
+    /**
+     * A crash on the sled: a big cat shrinks (and rides on through, blinking), a small one loses a life. Into a pit's far
+     * side (a wall with no ground under the sled: it can only fall on down the pit) even a big cat is down, as in a pit
+     * (2026-12-22 playtest: it shrank and stuck in the pit's wall).
+     */
     private crashSled (kind: string): void
     {
         if (this.player.invulnerable || this.player.dying) return;
+        const sled = this.player.sled!;
+        const intoPit = kind === 'wall' && !sled.onGround && surfaceAt(this.slopeGrid!, sled.x, sled.y) === null;
         events.emit(EV.SLED_CRASH, { x: this.player.x, y: this.player.y, kind });
-        this.killPlayer('crash');
+        this.killPlayer('crash', intoPit);
     }
 
-    private killPlayer (cause: DeathCause): void
+    /** `fatal`: down even if big (a fall into a pit, before the cat is off the map's bottom). */
+    private killPlayer (cause: DeathCause, fatal = false): void
     {
         // Already down (several hazards in one step count once), or just respawned (a pit still counts). Home: safe.
         if (this.completed || this.cutscene || this.player.dying || (this.player.invulnerable && cause !== 'pit')) return;
         // Big (yarn): a hit only shrinks the cat. A pit is always the end.
-        if (this.player.big && cause !== 'pit') {
+        if (this.player.big && cause !== 'pit' && !fatal) {
             this.player.shrink();
             events.emit(EV.PLAYER_SHRINK, { x: this.player.x, y: this.player.y, cause });
             return;

@@ -162,6 +162,10 @@ const sk = {
     pause: {
         TITLE: 'Pauza',
         RESUME_BUTTON: 'Pokračovať',
+        // The level again (2026-12-22), after a question: lives and points as the level began (as R on the results).
+        RESTART_BUTTON: 'Level odznova',
+        RESTART_ASK: 'Začať level odznova?',
+        RESTART_DETAIL: 'životy aj pierka ako na začiatku levelu',
         QUIT_BUTTON: 'Úvodná obrazovka',
         KEYS: 'Esc alebo P = pokračovať, Q = úvod, M = hudba',
         // Its Controls screen on the boat and in the bear's run (a platform level shows the title's rows, the boat's
@@ -268,15 +272,14 @@ const sk = {
         // scrolls. 16px: no capitals with carons, a capital C reads as "0" (so "cc0").
         ABOUT: {
             PAGES: { author: 'autor', contact: 'kontakt', making: 'ako hra vznikla', changes: 'zmeny' },
-            // PLACEHOLDER (2026-12-18): a sample of how the author's page could look; the author's own words come here.
+            // The author's own words (2026-12-22).
             AUTHOR: [
                 '## Ing. Matej Boháč',
-                'prezývka Sonmess, webový vývojár v Ringier Media Slovakia s.r.o.',
-                'Ahoj! Toto je moja hra o mačke, ktorá sa stratila a hľadá cestu domov.',
-                'Doma so mnou býva mačka Luna – tu na fotke.',
-                'Ďakujem, že hráš!'
+                'Ahoj! Toto je moja hra, kde pomáhate zatúlanej mačičke nájsť cestu domov. Jednoduchá skákačka, ktorá vám nezaberie viac ako 20 minút.',
+                'Ako inšpiráciu som použil moju mačku Lunu, ktorú vidíte na fotke, všetkých vás zdraví čauky mňauky.',
+                'Vďaka za hranie.'
             ] as readonly string[],
-            PHOTO_LABEL: 'Luna',            // in the empty photo frame, until the photo is there
+            PHOTO_LABEL: 'Luna',            // the photo's name; in its frame until it is loaded
             CONTACT_INTRO: 'Kde ma nájdeš:',
             // The links' names (their addresses are in TITLE.ABOUT.LINKS).
             LINKS: { facebook: 'Facebook', instagram: 'Instagram', github: 'GitHub', repo: 'zdrojový kód hry' } as Record<'facebook' | 'instagram' | 'github' | 'repo', string>,
@@ -293,7 +296,7 @@ const sk = {
                 'vrstvy lesa a bodáky: Luis Zuno (ansimuz), cc0',
                 'herná knižnica Phaser: Phaser Studio, licencia MIT',
                 '## O štatistikách',
-                'Aby som vedel, kde je hra priťažká, posiela anonymné štatistiky o hraní: levely, smrti, čas v hre, jazyk hry a či hráš na počítači alebo mobile. Idú do služby PostHog v EÚ.',
+                'Aby som vedel, kde je hra priťažká, posiela anonymné štatistiky o hraní: levely, smrti, čas v hre, jazyk hry a či hráš na počítači alebo mobile.',
                 'Hra neposiela nič o tebe ani o tvojom zariadení, nemá tvoje ID a na štatistiky si do prehliadača nič neukladá: každé spustenie hry sa ráta zvlášť.',
                 'Ak nechceš, vypni si ich v Nastaveniach. Otázky pošli autorovi hry (stránka Kontakt).'
             ] as readonly string[],
@@ -497,6 +500,9 @@ const en: Texts = {
     pause: {
         TITLE: 'Paused',
         RESUME_BUTTON: 'Resume',
+        RESTART_BUTTON: 'Restart level',
+        RESTART_ASK: 'Restart the level?',
+        RESTART_DETAIL: 'lives and feathers as the level began',
         QUIT_BUTTON: 'Title screen',
         KEYS: 'Esc or P = resume, Q = title, M = music',
         CONTROLS_BOAT: [
@@ -597,10 +603,9 @@ const en: Texts = {
             PAGES: { author: 'author', contact: 'contact', making: 'how it was made', changes: 'changes' },
             AUTHOR: [
                 '## Ing. Matej Boháč',
-                'nickname Sonmess, web developer at Ringier Media Slovakia s.r.o.',
-                'Hi! This is my game about a cat who got lost and is looking for her way home.',
-                'My cat Luna lives with me – that is her in the photo.',
-                'Thanks for playing!'
+                'Hi! This is my game where you help a lost little cat find her way home. A simple platformer that will not take you more than 20 minutes.',
+                'It was inspired by my cat Luna, the one in the photo. She says hello and meow to you all.',
+                'Thanks for playing.'
             ],
             PHOTO_LABEL: 'Luna',
             CONTACT_INTRO: 'Where to find me:',
@@ -618,7 +623,7 @@ const en: Texts = {
                 'forest layers and spikes: Luis Zuno (ansimuz), cc0',
                 'Phaser game framework: Phaser Studio, MIT license',
                 '## Statistics',
-                'To see where the game is too hard, it sends anonymous play statistics: levels, deaths, time in the game, the game\'s language and whether you play on a computer or a phone. They go to PostHog in the EU.',
+                'To see where the game is too hard, it sends anonymous play statistics: levels, deaths, time in the game, the game\'s language and whether you play on a computer or a phone.',
                 'The game sends nothing about you or your device, has no ID of yours and stores nothing in your browser for them: each time you start the game counts on its own.',
                 'If you\'d rather not, turn them off in Settings. Questions go to the game\'s author (the Contact page).'
             ],

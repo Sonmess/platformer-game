@@ -2269,10 +2269,13 @@ export const PAUSE = {
     TITLE_SIZE: '32px',
     LINE_SIZE: '16px',
     ITEM_SIZE: '24px',
-    // With keys: the name, the items (the chosen one with the blinking cat head), the hints under them.
-    MENU: { TITLE_Y: 52, ITEM_Y: 100, ITEM_GAP: 28, HINT_Y: 226, KEYS_Y: 248, TAP_W: 240, TAP_H: 26 },
-    // On a touch screen: the name, then one button per item.
-    BUTTONS: { TITLE_Y: 40, FIRST_Y: 90, STEP: 48 },
+    // With keys: the name, the items (the chosen one with the blinking cat head), the hints under them. Five items since
+    // 2026-12-22 (the level again): from 100, 28 apart (four) to 92, 27 apart.
+    MENU: { TITLE_Y: 52, ITEM_Y: 92, ITEM_GAP: 27, HINT_Y: 226, KEYS_Y: 248, TAP_W: 240, TAP_H: 26 },
+    // On a touch screen: the name, then one button per item (five: from 40 / 90 / 48 apart, the last one under the screen).
+    BUTTONS: { TITLE_Y: 30, FIRST_Y: 72, STEP: 43 },
+    // "Start the level again?" (2026-12-22): the question, a line on what it means, Yes left and No right of the centre.
+    ASK: { Y: 96, DETAIL_Y: 124, ANSWERS_Y: 164, ANSWER_DX: 64 },
     // Controls and Settings: the title's panel, its "back" moved left of the touch pause button (top right, still shown).
     SCREEN: { TOP: 4, BOTTOM: 268, WIDTH: 456, HEADING_Y: 8, BACK_INSET: 40, BACK_Y: 14 },
     // The pause's Settings rows (`PAUSE_SETTINGS_ROWS`), at the title's x positions (`TITLE.SETTINGS`), as a list as the
@@ -2368,13 +2371,14 @@ export const TITLE = {
     ABOUT: {
         TABS_Y: 48, TAB_GAP: 16,
         BODY: { LEFT: 28, RIGHT: 444, TOP: 62, BOTTOM: 240 },
-        LINE_H: 18, PARA_GAP: 6, HEAD_GAP: 10, BULLET: '•', BULLET_INDENT: 12,
+        LINE_H: 18, PARA_GAP: 5, HEAD_GAP: 10, BULLET: '•', BULLET_INDENT: 12,
         SCROLL_STEP: 72,
         ARROW: { DX: 12, INSET: 4, SIZE: 5, COLOR: 0xffe27a, TAP_PAD: 10 },
-        // The author's photo (Luna): a frame left of the text. Drawn only once URL names a file in public/ (e.g.
-        // 'assets/about/luna.png', loaded in Preload); until then the frame holds the cat head and her name.
+        // The author's photo (Luna): a frame left of the text. Shown as an HTML image over the canvas
+        // (src/systems/SharpImage.ts), so it is sharp; the square file (736 px) covers the frame's inside even on a 4K
+        // screen. Until it is loaded the frame holds the cat head and her name.
         PHOTO: {
-            KEY: 'about-photo', URL: null as string | null,
+            ELEMENT_ID: 'about-photo', URL: 'assets/about/luna.jpg',
             X: 28, Y: 66, W: 96, H: 96, GAP: 14, FILL: 0x000000, FILL_ALPHA: 0.35, EDGE: 0xffe27a, EDGE_WIDTH: 2,
             HEAD_SCALE: 2, LABEL_DY: 14
         },
@@ -2619,7 +2623,7 @@ export const HOME_HINT = {
 export const SETTINGS = {
     STORAGE_KEY: 'lost-cat:settings',
     STEPS: 10,
-    DEFAULTS: { music: 10, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true, vibrate: true, touchLook: 'glass', dpad: 'fixed' } as Settings     // language: when the browser says nothing; stats off when it asks not to be tracked (M17)
+    DEFAULTS: { music: 10, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true, vibrate: true, touchLook: 'glass', dpad: 'float' } as Settings     // language: when the browser says nothing; stats off when it asks not to be tracked (M17); the floating cross since 2026-12-22
 } as const;
 
 // Anonymous play statistics (M17, ADR 0023): src/core/analytics.ts (pure: records, queue, batches) and

@@ -72,8 +72,8 @@ export type MenuAction =
     // The Badges screen (M18): put on the cat of that row of the Rewards page (the scene checks it is unlocked).
     | { kind: 'wear'; index: number };
 
-/** What the pause menu's keys did: the same as the title's, plus going on and leaving to the title. */
-export type PauseAction = MenuAction | { kind: 'resume' } | { kind: 'quit' };
+/** What the pause menu's keys did: the same as the title's, plus going on, starting the level again and leaving to the title. */
+export type PauseAction = MenuAction | { kind: 'resume' } | { kind: 'restart' } | { kind: 'quit' };
 
 /**
  * The Settings screen: up/down choose a row (Music, Sounds, Touch controls, Language, Difficulty, Statistics, Clear
@@ -471,10 +471,11 @@ export class TitleMenu
     }
 }
 
-/** The pause menu's items (2026-12-12), top to bottom, and its screens. */
-export const PAUSE_ITEMS = ['resume', 'controls', 'settings', 'quit'] as const;
+/** The pause menu's items (2026-12-12; the level again since 2026-12-22), top to bottom, and its screens ('restart' =
+ *  the question whether to start the level again). */
+export const PAUSE_ITEMS = ['resume', 'controls', 'settings', 'restart', 'quit'] as const;
 export type PauseItem = typeof PAUSE_ITEMS[number];
-export type PauseScreen = 'menu' | 'controls' | 'settings';
+export type PauseScreen = 'menu' | 'controls' | 'settings' | 'restart';
 
 /** One frame's keys in the pause: the menu keys plus pause (Esc / P) and quit (Q). */
 export interface PauseKeys extends MenuKeys
@@ -487,15 +488,19 @@ export interface PauseKeys extends MenuKeys
 export const NO_PAUSE_KEYS: Readonly<PauseKeys> = { ...NO_KEYS, pausePressed: false, quitPressed: false };
 
 /**
- * The pause menu (pure): Resume, Controls, Settings, Title screen. Up/down move (wrapping around), confirm acts on the
- * chosen item; Esc or P resumes from the menu itself and goes back to it from Controls or Settings; Q leaves to the
- * title from any screen. The Settings screen is the title's `SettingsMenu` with the pause's rows (`PAUSE_SETTINGS_ROWS`).
+ * The pause menu (pure): Resume, Controls, Settings, Level again, Title screen. Up/down move (wrapping around), confirm
+ * acts on the chosen item; Esc or P resumes from the menu itself and goes back to it from Controls or Settings; Q leaves
+ * to the title from any screen. The Settings screen is the title's `SettingsMenu` with the pause's rows
+ * (`PAUSE_SETTINGS_ROWS`). Level again (2026-12-22, the playtest: stuck in a wall, the only way out lost the run) asks
+ * first, as clearing the progress does: Yes on the left, No on the right (chosen at first), confirm answers, Esc = No.
  */
 export class PauseMenu
 {
     screen: PauseScreen = 'menu';
     /** Index into PAUSE_ITEMS. */
     selected = 0;
+    /** On the 'restart' question: Yes is chosen (No at first). */
+    yes = false;
     readonly settings: SettingsMenu;
 
     /** `device`: what the device has, for Settings' buttons' look and vibration rows (M19). */
@@ -514,6 +519,7 @@ export class PauseMenu
     {
         this.screen = 'menu';
         this.selected = 0;
+        this.yes = false;
         this.settings.reset();
     }
 
@@ -541,6 +547,19 @@ export class PauseMenu
             this.screen = 'menu';
             return [{ kind: 'close' }];
         }
+        if (this.screen === 'restart') {
+            if (back) { this.screen = 'menu'; return [{ kind: 'cancel' }]; }
+            const actions: PauseAction[] = [];
+            if (keys.leftPressed !== keys.rightPressed) {
+                const yes = keys.leftPressed;           // Yes on the left, No on the right
+                if (yes !== this.yes) { this.yes = yes; actions.push({ kind: 'move' }); }
+            }
+            if (keys.confirmPressed) {
+                this.screen = 'menu';
+                actions.push(this.yes ? { kind: 'restart' } : { kind: 'cancel' });
+            }
+            return actions;
+        }
         if (back) return [{ kind: 'resume' }];
         const actions: PauseAction[] = [];
         const step = (keys.downPressed ? 1 : 0) - (keys.upPressed ? 1 : 0);
@@ -552,7 +571,11 @@ export class PauseMenu
             const item = this.item;
             if (item === 'resume') actions.push({ kind: 'resume' });
             else if (item === 'quit') actions.push({ kind: 'quit' });
-            else {
+            else if (item === 'restart') {
+                this.screen = 'restart';
+                this.yes = false;
+                actions.push({ kind: 'ask' });
+            } else {
                 this.screen = item;
                 if (item === 'settings') this.settings.reset();
                 actions.push({ kind: 'open', screen: item });

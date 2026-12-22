@@ -107,6 +107,11 @@ Každý externý asset (grafika, zvuk, fonty) sa eviduje tu: zdroj, autor, licen
   `tools/music.mjs`; súbory .ogg + .mp3 generuje `node tools/music.mjs` (cez `tools/encode.mjs`, kódovač `wasm-media-encoders`, MIT,
   len ako nástroj pri vývoji). Bez cudzej licencie, patrí projektu.
 
+### Fotka Luny (obrazovka O hre) — `about/luna.jpg`
+
+- **Autor:** Matej Boháč (vlastná fotka jeho mačky, 2026-12-22), orezaná a zmenšená na 736 × 736 px, bez údajov z fotoaparátu.
+  Bez cudzej licencie, patrí autorovi hry.
+
 ### Ikony stránky a propagačné obrázky
 
 - **Ikony** (`public/favicon.png`, `public/apple-touch-icon.png`) — hlávka mačky z HUD na dlaždici, generuje

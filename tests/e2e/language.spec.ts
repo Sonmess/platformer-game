@@ -142,6 +142,11 @@ for (const [language, locale] of [['sk', 'sk-SK'], ['en', 'en-US']] as const) fo
                 out.push(...await sticking(page, 'pause settings statistics', true));
                 await key(page, 'ArrowRight');
             }
+            await key(page, 'Escape');                                      // the level again: its question (2026-12-22)
+            await key(page, 'ArrowDown');
+            await key(page, 'Enter');
+            expect((await page.evaluate(() => window.__game!.getState().pause))?.screen).toBe('restart');
+            out.push(...await sticking(page, 'pause restart?'));
             for (const level of [levelOf('river'), levelOf('bear'), levelOf('sled')]) {
                 await page.goto(`/?play=${level}`);
                 await page.waitForFunction(() => window.__game?.getState().hud != null);
