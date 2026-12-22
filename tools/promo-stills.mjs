@@ -6,6 +6,7 @@
 //   node tools/promo-stills.mjs capture forest-2     → capture these again (all whose name starts so), then render them
 //   node tools/promo-stills.mjs render               → only render: each still's `pick` frame ×4 → tools/out/promo/stills/
 //   node tools/promo-stills.mjs keep                 → the chosen variants → promo/shots/level-<n>-<level>.png
+//   node tools/promo-stills.mjs crop                 → 4:5 cuts of those (1080 × 1350) → promo/shots/instagram/
 //   node tools/promo-stills.mjs survey forest cave   → a run through each section of these levels, as contact sheets
 // Capturing goes as in the trailer (tools/promo-video.mjs `capture`): the level started at a section, the moment
 // prepared, then the game stepped by hand at 60 Hz, a PNG per step; `secs` of them are kept, every sheet labels them, and
@@ -75,6 +76,9 @@ const STILLS = [
 /** The variants chosen (2026-12-21), in level order → promo/shots/level-<n>-<level>.png (`keep`). */
 const CHOSEN = ['forest-2', 'cave-2', 'bear-3', 'dusk-1', 'night-1', 'river-2', 'hill-2', 'sled-2', 'dawn-1'];
 
+/** The 4:5 crops for Instagram (`crop`): the left edge of each picture's 216 × 270 cut, game px (0–264), in level order. */
+const CROP = { W: 216, H: 270, SCALE: 5, X: { forest: 108, cave: 108, bear: 128, dusk: 76, night: 40, river: 66, hill: 128, sled: 74, dawn: 90 } };
+
 const dirOf = s => `${OUT}/frames/${s.name}`;
 const framesOf = s => Math.round(s.secs * FPS);
 const levelOf = s => s.name.split('-')[0];
@@ -133,6 +137,16 @@ else if (command === 'keep') {
         console.log(file);
     });
 }
+else if (command === 'crop') {
+    // From the kept pictures (×4) back to game pixels, cut, then ×5: 1080 × 1350, every pixel still a clean square.
+    mkdirSync('promo/shots/instagram', { recursive: true });
+    CHOSEN.forEach((name, i) => {
+        const level = name.split('-')[0], file = `level-${i + 1}-${level}.png`;
+        ffmpeg(['-i', `promo/shots/${file}`, '-vf', `scale=480:270:flags=neighbor,crop=${CROP.W}:${CROP.H}:${CROP.X[level]}:0,scale=${CROP.W * CROP.SCALE}:${CROP.H * CROP.SCALE}:flags=neighbor`,
+            '-frames:v', '1', '-update', '1', `promo/shots/instagram/${file}`]);
+        console.log(`promo/shots/instagram/${file}`);
+    });
+}
 else if (command === 'survey') {
     // A run right from each section's checkpoint (the guard on), 3 s; a section the level lacks starts at its start.
     const shots = names.flatMap(level => [...'ABCDEFGH'].slice(0, SECTIONS[level]).map(at => ({ name: `survey-${level}-${at}`, skin: SKIN[level], url: `/?play=${level}&at=${at}`,
@@ -140,4 +154,4 @@ else if (command === 'survey') {
     await capture(shots, dirOf, framesOf);
     for (const s of shots) sheet(s, 30);
 }
-else throw new Error(`unknown command "${command}" (all, capture, render, sheet, keep, survey)`);
+else throw new Error(`unknown command "${command}" (all, capture, render, sheet, keep, crop, survey)`);

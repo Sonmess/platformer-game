@@ -131,13 +131,15 @@ node tools/promo-video.mjs sheet sled         # kontaktný list záberu (každá
 v každom leveli iná farba mačky, na úsvite dúhová so svojou stopou). Snímky hry (480 × 270) zväčší ×4 na 1920 × 1080
 bez rozmazania, bez HUD. Zábery sú v poli `STILLS` (miesto, klávesy, `pick` = vybraná snímka); výstup je v
 `tools/out/promo/stills/` (`<level>-<1..3>.png`, prehľad `prehlad.png`). Vybrané varianty (pole `CHOSEN`) sú v
-`promo/shots/level-<n>-<level>.png` (v gite):
+`promo/shots/level-<n>-<level>.png` (v gite), ich výrezy 4:5 pre Instagram (1080 × 1350, miesto výrezu v `CROP`) v
+`promo/shots/instagram/`:
 
 ```bash
 node tools/promo-stills.mjs                   # nasníma a vyrenderuje všetky obrázky
 node tools/promo-stills.mjs capture dawn-2    # nasníma znova tieto (podľa začiatku mena)
 node tools/promo-stills.mjs render            # znova vyrenderuje vybrané snímky (po zmene `pick`)
 node tools/promo-stills.mjs keep              # vybrané varianty → promo/shots/
+node tools/promo-stills.mjs crop              # ich výrezy 4:5 → promo/shots/instagram/ (netreba dev server)
 node tools/promo-stills.mjs survey night      # prieskum: krátky beh z každej sekcie levelu ako kontaktné listy
 ```
 
