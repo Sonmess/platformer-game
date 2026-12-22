@@ -30,7 +30,7 @@
   88–116 (rows 18–53: on to the wall and up it), 124–155 (rows 6–30, the scree: since the 2026-12-18 playtest, the owl
   never came between C and D), 159–209 (the meadow and the steps), 211–221 the ridge.
   `route.spec` "level 7 (the hill)" (A–E, a test per section; C jumps the pit from col 131.4; the winds waited out too; bot `guard(on)` meows at every owl warning, the crows
-  waited out: `crowUp` / `crowLeftOf` / `crowRightOf`); `levels.spec` restarts it 10× from the results.
+  waited out: `crowUp` / `crowLeftOf` / `crowRightOf`); `levels.spec` restarts it from the results (`RESTARTS`, 3×).
   The owl waiting at the slope's foot (2026-12-18): Tiled `owl-perch` named 'owl-wake' with bool `perched`
   (`HILL.OWL.PERCHED_PROPERTY`) on the dry tree at col 50 (`HilltopOwl`, one per `owl-perch`, its cues
   `<name>-land|hoot|off`; `Game.hillOwls`, `hilltopOwl` = the one named 'owl', null since the hilltop's owl went on 2026-12-18); landing on the slope (Tiled `scene` cols

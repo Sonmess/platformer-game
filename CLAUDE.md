@@ -57,7 +57,10 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
 - `npm run typecheck` — `tsc --noEmit`
 - `npm test` — unit (Vitest) then e2e (Playwright)
 - `npm run test:unit` / `npm run test:watch` — Vitest, `tests/unit/**/*.test.ts`
-- `npm run test:e2e` — Playwright, `tests/e2e/` (starts/reuses the dev server)
+- `npm run test:e2e` — Playwright, `tests/e2e/` (starts/reuses the dev server): `tools/e2e.mjs` runs project `game`
+  (3 workers; `-- --workers 4` on a quiet machine), then project `performance` alone; extra arguments go to Playwright
+- `npm run test:quick` — the same without `route.spec`, `language.spec`, the FPS checks and tests tagged `@slow`
+  (day-to-day; the full suite at the end of a step or milestone)
 - `npx vitest run tests/unit/constants.test.ts -t "16:9"` — single unit test
 - `npx playwright test tests/e2e/boot.spec.ts -g "boots"` — single e2e test
 
@@ -99,9 +102,13 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
   (headless GPU noise).
 - On Windows, Playwright launches Chromium on the real GPU (`--use-angle=d3d11` in `playwright.config.ts`);
   software GL (SwiftShader) drops frames with 4 workers and the physics tests flake. Ad-hoc screenshot scripts
-  should pass the same args (plus `--mute-audio`: all browsers in tests are muted). E2e runs with `workers: 2`: input is sampled per frame, so heavy parallel load
-  stretches frames and the traversal/jump tests flake. `performance.spec.ts` (FPS > 55) has retries, because
-  FPS also depends on whatever else the machine is running.
+  should pass the same args (plus `--mute-audio`: all browsers in tests are muted). E2e runs `fullyParallel` with
+  `workers: 3` (4 only on a quiet machine): input is sampled per frame, so heavier parallel load stretches frames and the
+  traversal/jump tests flake. It needs Windows' power mode "Best performance": in "Best power efficiency" one browser
+  alone gets ~45 FPS (the runner warns). `performance.spec.ts` (FPS > 55) is its own project, run alone after the rest,
+  with retries; `route.spec.ts` (the bot) has one retry (a dodge lost by a frame under load). `E2E_PORT` moves the dev
+  server off 8080 (a worktree's own server). Restart loops use `RESTARTS` (3) from `tests/e2e/flow.ts`; a long test
+  (> ~40 s) gets `{ tag: '@slow' }` so `test:quick` leaves it out.
 - Phaser gotcha: `scene.start(key)` without data keeps the data of the scene's last start; a one-off flag in scene data
   (e.g. Title's `settingsRow`) must be cleared in `init()` (`this.sys.settings.data = {}`).
 - Phaser gotcha: inside `create()` of a freshly started scene `this.time.now` is stale; time UI delays
@@ -162,7 +169,7 @@ Phaser 4 (Arcade Physics only, no Matter) · TypeScript · Vite · Playwright
 - **Frame-rate independent:** movement via Arcade bodies; timers use `delta` or the scene clock,
   never frame counts.
 - **Restart-safe:** reset per-run state in `init()` (scene instances are reused) and remove
-  listeners on `shutdown`; restarting a level 10× must behave identically.
+  listeners on `shutdown`; restarting a level again and again must behave identically (the specs restart 3×).
 - Order of work: core loop (greybox OK) → jump feel → look (parallax, tiles) → juice → verify.
 - **Player = invisible hitbox + cat sprite.** `Player` is a 18×14 Arcade rectangle (all physics/tests use it);
   the cat `sprite` is repositioned on `POST_UPDATE` (after the physics step). Put animation and squash & stretch

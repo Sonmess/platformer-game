@@ -3,6 +3,7 @@ import { AUDIO, CHASE, GAME, POWER, PROGRESS, RESULTS, SETTINGS, STORY, TITLE, l
 import { stumbleLoss } from '../../src/core/bear';
 import { TEXTS } from '../../src/config/texts';
 import type { ChaseThing } from '../../src/core/chase';
+import { RESTARTS } from './flow';
 
 // The run from the bear (M13 steps 1–2): level 3 since M13, in its own scene, seen from in front of the cat (still a
 // greybox). The cat runs forward on its own, ← → move it across the tunnel (never through its walls), a jump key makes
@@ -96,7 +97,7 @@ test.describe('the run', () => {
         await page.waitForFunction(n => window.__game!.getState().scene === 'Game' && window.__game!.getState().levelNumber === n, levelOf('dusk'));
     });
 
-    test('restarting the run from its results 10× gives the same start', async ({ page }) => {
+    test(`restarting the run from its results ${RESTARTS}× gives the same start`, { tag: '@slow' }, async ({ page }) => {
         test.setTimeout(180_000);
         // M13 step 13: also the descent (speed, floor, view, the cave-in's rocks), the end, the bear, the cave's bats, the points.
         const snapshot = async () => {
@@ -109,7 +110,7 @@ test.describe('the run', () => {
         };
         await page.waitForFunction(() => !window.__game!.getState().music.waiting);      // the music loads in the background (M11)
         const first = await snapshot();
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < RESTARTS; i++) {
             await page.evaluate(() => window.__game!.press(['right'], 200));
             // Through the cave-in (rocks falling, the bear roaring, the view shaking), then to the end.
             await page.evaluate(() => window.__game!.teleport(0, window.__game!.getState().chase!.descent!.collapse - 30));

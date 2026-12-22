@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AUDIO, LEVELS, RESULTS, RIVER } from '../../src/config/constants';
+import { RESTARTS } from './flow';
 
 // The boat ride (M6 step 1): level 4 runs in its own scene, the boat drifts forward, ← → steer it across the river
 // (never off it), a jump key makes it hop, and the landing at the route's end finishes the level.
@@ -95,10 +96,10 @@ test('the pause freezes the ride; Q leaves to the title', async ({ page }) => {
     expect((await state(page)).river).toBeNull();
 });
 
-test('R on the results rides level 4 again from the start; restarting 10× leaks no listeners', async ({ page }) => {
+test(`R on the results rides level 4 again from the start; restarting ${RESTARTS}× leaks no listeners`, { tag: '@slow' }, async ({ page }) => {
     test.setTimeout(90_000);
     const first = (await state(page)).listeners;
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < RESTARTS; i++) {
         const { length } = (await state(page)).river!;
         await page.evaluate(z => window.__game!.teleport(0, z), length - 10);
         await page.waitForFunction(() => window.__game!.getState().scene === 'LevelComplete');

@@ -2,6 +2,13 @@ import type { Page } from '@playwright/test';
 import { STORY } from '../../src/config/constants';
 
 /**
+ * How many times the restart specs play a level again (restart-safe, references/architecture.md). Each restart is
+ * compared with the first start, so a leak or a field left unreset shows on the first one; 3 also catches one that
+ * shows only every other time (2026-12-21: was 10, the slowest specs of the suite, the dawn's alone 5½ min).
+ */
+export const RESTARTS = 3;
+
+/**
  * After a level was started from the title or the results: if a story scene came up before it (M12), Esc skips it, so
  * the level starts at once; then the level's opening scene (level 1 on a new game: the cat wakes up) is skipped too.
  * Specs that are not about the story call this; story.spec.ts and opening.spec.ts play the scenes.

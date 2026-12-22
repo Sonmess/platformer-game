@@ -202,7 +202,7 @@ test('cones: shadows grow under them, the cat keeps out from under them; one tha
     expect(s.hud!.bossShown).toBe(OWL_BOSS.HP - 1);
 });
 
-test('the whole fight: three lives of three claws; the bird pecks the beaten owl, it gives up and flies off, the way home is free', async ({ page }) => {
+test('the whole fight: three lives of three claws; the bird pecks the beaten owl, it gives up and flies off, the way home is free', { tag: '@slow' }, async ({ page }) => {
     test.setTimeout(180_000);
     await enterArena(page);
     await fightOwl(page);
