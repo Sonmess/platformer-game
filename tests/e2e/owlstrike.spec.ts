@@ -11,6 +11,10 @@ import { landmarks } from './landmarks';
 // Cover and fairness (step 5): under a tree crown or an overhang at the lock (its line of attack blocked) it gives up;
 // an arrow at the view's edge shows where it will come from; jumping off a climb gets out; a bot that turns back at every
 // lock, or meows at every warning, crosses the open without a hit.
+// 2026-12-22 (playtest: "it looks about to come, then vanishes"), as the dawn boss's swoop: it picks its side before it
+// sets off (a cat under cover from both sides is not attacked at all), flies up off the view to the swoop's start
+// (departing) and waits there aiming, the arrow on the owl itself; the side stays; a cat that runs under cover while it
+// aims makes it give up, and it pulls away with the arrow on it (fading), never vanishing on the spot.
 
 const HILL = levelOf('hill');
 const L = landmarks(HILL);
@@ -174,7 +178,7 @@ test('restarting the hill 10× from its results leaves no owl behind: away, the 
     }
 });
 
-test('under a tree crown or an overhang at the lock the owl gives up with a screech; the map has both in its open stretches', async ({ page }) => {
+test('under a tree crown or an overhang the owl never sets off; the map has both in its open stretches', async ({ page }) => {
     test.setTimeout(60_000);
     // Seven spruces (2026-12-18): two at the foot (no owl there), the clearing's, one over the checkpoint at col 85 (out of
     // the sky), one on the way to the wall, one on the meadow, one on the steps up to the ridge.
@@ -183,66 +187,108 @@ test('under a tree crown or an overhang at the lock the owl gives up with a scre
     expect(inSky.length).toBe(4);
     expect((await owl(page)).covers).toEqual(L.COVERS.map(({ x, y, width, height }) => ({ x, y, width, height })));
     const crown = inSky[0];
-    await standAt(page, crown.col + crown.width / TILE / 2, crown.row + crown.height / TILE);           // on the floor under it
+    /** Stands there long past a pause: the owl circles on, never sets off (no hoot, no mark, no arrow). */
+    const sheltered = async (col: number, row: number) => {
+        await standAt(page, col, row);
+        await phase(page, 'circling');
+        const seen = await page.evaluate(async ms => {
+            const g = window.__game!, phases = new Set<string>();
+            for (let t = 0; t < ms; t += 50) { await g.wait(50); phases.add(g.getState().owlStrike!.phase); }
+            return [...phases];
+        }, OWL_STRIKE.PAUSE_MS * 2 + 1000);
+        expect(seen).toEqual(['circling']);
+        expect((await state(page)).sfx).not.toContain(AUDIO.SFX.HOOT.key);
+    };
+    await sheltered(crown.col + crown.width / TILE / 2, crown.row + crown.height / TILE);              // on the floor under it
+    await sheltered(115.5, 33);                                       // under the overhang over the wall's second ledge
+    expect((await state(page)).deaths).toBe(0);
+});
+
+test('a cat that runs under a crown while it aims makes it give up: a screech, ruffled, pulling away with the arrow on it', async ({ page }) => {
+    const crown = L.COVERS.find(c => c.col === 57)!;                  // the clearing's spruce (cols 57–63)
+    await standAt(page, crown.col - 1.5, crown.row + crown.height / TILE);      // just left of it, in the open, facing right
     await phase(page, 'warning');
+    expect((await owl(page)).dir).toBe(1);                            // from behind (the left): that line is clear
+    await hold(page, ['right']);                                      // under the crown
+    await page.waitForFunction(x => window.__game!.getState().player!.x >= x, (crown.col + 3) * TILE);
+    await release(page, ['right']);
     await phase(page, 'leaving');
     let s = await state(page);
     expect(s.owlStrike).toMatchObject({ gaveUp: true, markVisible: false });
     expect(s.owlStrike!.art.frame).toBe(ASSETS.OWL.frames.scared);         // ruffled, pulling up
+    expect(s.owlStrike!.arrow).not.toBeNull();                        // off the view: the arrow still on it
     expect(s.sfx).toContain(AUDIO.SFX.SCREECH.key);
-    await standAt(page, 115.5, 33);                                   // under the overhang over the wall's second ledge
-    await phase(page, 'warning');
-    expect((await owl(page)).gaveUp).toBe(false);
-    await phase(page, 'leaving');
+    await phase(page, 'resting');
     s = await state(page);
-    expect(s.owlStrike!.gaveUp).toBe(true);
+    expect(s.owlStrike!.arrow).toBeNull();
     expect(s.deaths).toBe(0);
 });
 
-test('an arrow at the view\'s edge shows where it will come from, behind the cat; turned toward a wall, the wall shelters it', async ({ page }) => {
-    await standAt(page, 115.5, 39);                                   // facing right, on the wall's first ledge, the wall ahead
+test('it flies up off the view to where it will swoop from, behind the cat; the arrow at the view\'s edge points at it, the side stays', async ({ page }) => {
+    await standAt(page, 68, 50);                                      // the run on from the clearing, facing right
+    await phase(page, 'departing');
+    expect((await state(page)).sfx).toContain(AUDIO.SFX.HOOT.key);    // the hoot as it sets off
+    const o0 = await owl(page);
+    await wait(page, 300);
+    let o = await owl(page);
+    expect(o.y).toBeLessThan(o0.y - 30);                              // up, out of the view
     await phase(page, 'warning');
     await wait(page, 100);
-    let o = await owl(page);
+    o = await owl(page);
     expect(o.dir).toBe(1);
     expect(o.arrow).not.toBeNull();
     expect(o.arrow!.x).toBeLessThan(240);                             // up and to the left: behind the cat
     expect(['top', 'left']).toContain(o.arrow!.side);
     expect(o.art.eyes).toBe(true);                                    // owl eyes on it
-    await page.evaluate(() => window.__game!.press(['left'], 120));   // turns round: now it would come from the right…
+    const v = (await state(page)).camera!;
+    expect(Math.atan2(o.y - (v.scrollY + 135), o.x - (v.scrollX + 240))).toBeCloseTo(o.arrow!.angle, 1);    // toward the owl itself
+    await page.evaluate(() => window.__game!.press(['left'], 120));   // turns round: the side stays
     await wait(page, 100);
     o = await owl(page);
     expect(o.phase).toBe('warning');
-    expect(o.dir).toBe(-1);
-    expect(o.arrow!.x).toBeGreaterThan(240);
-    await phase(page, 'leaving');                                     // … through the wall: it gives up
+    expect(o.dir).toBe(1);
+    expect(o.arrow!.x).toBeLessThan(240);
+    await page.evaluate(() => window.__game!.press(['meow'], 60));    // sent off
     o = await owl(page);
-    expect(o.gaveUp).toBe(true);
-    expect(o.arrow).toBeNull();
+    expect(o.phase).toBe('leaving');
+    expect(o.arrow).not.toBeNull();                                   // pulling away, the arrow on it
+    await phase(page, 'resting');
     expect((await state(page)).deaths).toBe(0);
 });
 
 test('on the map the arrow stays under the HUD row and clear of the touch buttons (facing either way, climbing)', async ({ page }) => {
     // M15 step 11; since M19 the buttons sit by the screen's corners in CSS px, so their place in game px depends on the
-    // phone: checked against the layouts of the phones of the M19 screenshots. Each attack is meowed off at the lock.
+    // phone: checked against the layouts of the phones of the M19 screenshots. Each attack is meowed off at the lock
+    // (a scared owl stays away SCARED_MS: each spot waits that out).
+    test.setTimeout(150_000);
     const circles = PHONES.flatMap(([w, h]) => {
         const L7 = touchLayout(TOUCH.SPEC, fitScreen(w, h, GAME.WIDTH, GAME.HEIGHT));
         return [L7.dpad, ...Object.values(L7.buttons)];
     });
-    const spots: [number, number, 'left' | 'right', boolean][] = [[62, 50, 'left', false], [58, 50, 'right', false], [116, 27, 'left', false], [L.VINES[0].col + 0.5, 45, 'right', true]];
+    // In the open (2026-12-22: under the clearing's spruce, cols 57–63, it no longer sets off at all).
+    const spots: [number, number, 'left' | 'right', boolean][] = [[70, 50, 'left', false], [66, 50, 'right', false], [116, 27, 'left', false], [L.VINES[0].col + 0.5, 45, 'right', true]];
     let seen = 0;
     for (const [col, row, face, climb] of spots) {
         await standAt(page, col, row);
         await page.evaluate(k => window.__game!.press([k], 60), face);
+        // Climbing: only once it is about to set off (after a scared rest the cat would be up the vine, under the overhang).
+        // Waits in game time (the scared rest is long).
+        await page.evaluate(async ms => {
+            const g = window.__game!;
+            for (let o = g.getState().owlStrike!; !(o.phase === 'circling' && o.elapsedMs > ms); o = g.getState().owlStrike!) await g.wait(30);
+        }, OWL_STRIKE.PAUSE_MS - 700);
         if (climb) await hold(page, ['up']);
-        await phase(page, 'warning');
+        await page.evaluate(async () => {
+            const g = window.__game!;
+            while (!['departing', 'warning'].includes(g.getState().owlStrike!.phase)) await g.wait(30);
+        });
         if (climb) await release(page, ['up']);
         const arrows = await page.evaluate(async () => {
             const g = window.__game!, out: { x: number; y: number; angle: number; side: string }[] = [];
             for (;;) {
                 const o = g.getState().owlStrike!;
                 if (o.arrow) out.push(o.arrow);
-                if (o.phase !== 'warning') break;
+                if (o.phase !== 'departing' && o.phase !== 'warning') break;
                 await g.wait(40);
             }
             return out;
@@ -275,23 +321,28 @@ test('jumping off the vine at the lock gets the cat out', async ({ page }) => {
     expect(s.deaths).toBe(0);
 });
 
-/** A bot running back and forth over the foot; `react` acts on each phase the owl enters. Returns once `attacks` attacks are over. */
-async function patrol (page: Page, attacks: number, react: (phase: string, dir: 1 | -1) => Promise<1 | -1>): Promise<void>
+/**
+ * A bot running back and forth over the foot; `react` acts on each phase the owl enters (0 = stop until the next phase).
+ * Returns once `attacks` attacks are over.
+ */
+async function patrol (page: Page, attacks: number, react: (phase: string, dir: 1 | -1, x: number, target: number) => Promise<1 | -1 | 0>): Promise<void>
 {
-    let dir: 1 | -1 = 1, last = '', done = 0;
+    let dir: 1 | -1 = 1, last = '', done = 0, stopped = false;
     await hold(page, ['right']);
     while (done < attacks) {
         const s = await state(page);
+        if (s.deaths > 0) break;                                          // hit: the test fails on its deaths
         const p = s.owlStrike!.phase, x = s.player!.x;
         if (p !== last) {
-            const want = await react(p, dir);
+            const want = await react(p, dir, x, s.owlStrike!.target.x);
             if (['leaving', 'resting'].includes(p) && ['warning', 'locked', 'swooping'].includes(last)) done++;
             last = p;
-            if (want !== dir) { dir = want; await release(page, ['left', 'right']); await hold(page, [dir > 0 ? 'right' : 'left']); }
+            if (want === 0) { stopped = true; await release(page, ['left', 'right']); }
+            else if (want !== dir || stopped) { dir = want; stopped = false; await release(page, ['left', 'right']); await hold(page, [dir > 0 ? 'right' : 'left']); }
         }
         // Turn at the ends of the foot, but not while it swoops at the spot ahead (that would run back into it).
         const busy = p === 'locked' || p === 'swooping';
-        if ((dir > 0 && x > (busy ? 29.4 : 27) * TILE) || (dir < 0 && x < (busy ? 8.6 : 10) * TILE)) {
+        if (!stopped && ((dir > 0 && x > (busy ? 29.4 : 27) * TILE) || (dir < 0 && x < (busy ? 8.6 : 10) * TILE))) {
             dir = dir > 0 ? -1 : 1;
             await release(page, ['left', 'right']);
             await hold(page, [dir > 0 ? 'right' : 'left']);
@@ -301,11 +352,19 @@ async function patrol (page: Page, attacks: number, react: (phase: string, dir: 
     await release(page, ['left', 'right']);
 }
 
-test('a bot that turns back at every lock runs about the open through three attacks without a hit', async ({ page }) => {
+test('a bot that runs away from the mark at every lock runs about the open through three attacks without a hit', async ({ page }) => {
+    // 2026-12-22: away from the mark, not just back (a lock just after it turned at the foot's end has the mark on the cat,
+    // and turning back then runs it into the end); with no room that way it stops (the mark is then ahead of it).
     test.setTimeout(120_000);
     await footSky(page);
     await standAt(page, 12, FOOT);
-    await patrol(page, 3, async (p, dir) => p === 'locked' ? (dir > 0 ? -1 : 1) : dir);
+    await patrol(page, 3, async (p, dir, x, target) => {
+        if (p !== 'locked') return dir;
+        const away: 1 | -1 = target > x ? -1 : 1;
+        const room = away > 0 ? 29 * TILE - x : x - 9 * TILE;              // the foot's flat ends
+        if (room > 3 * TILE) return away;
+        return Math.abs(target - x) > 3 * TILE ? 0 : (away > 0 ? -1 : 1);   // the mark ahead: stop; on it: off the other way
+    });
     expect((await state(page)).deaths).toBe(0);
 });
 
@@ -325,7 +384,7 @@ test('a bot that meows at every warning runs about the open through two attacks 
     expect(s.owlStrike!.scared).toBe(true);
 });
 
-test('its look follows the phase: a small silhouette behind the terrain, growing after the lock, talons out and tilted in the swoop; hoot and whoosh', async ({ page }) => {
+test('its look follows the phase: a small silhouette behind the terrain, growing as it flies up off the view, talons out and tilted in the swoop; hoot and whoosh', async ({ page }) => {
     const F = ASSETS.OWL.frames, LK = OWL_STRIKE.LOOK;
     await footSky(page);
     await standAt(page, 9.5, FOOT);
@@ -333,8 +392,12 @@ test('its look follows the phase: a small silhouette behind the terrain, growing
     await wait(page, 100);
     let o = await owl(page);
     expect(o.art).toMatchObject({ frame: F.far, scale: LK.FAR.SCALE, depth: LK.FAR.DEPTH, eyes: false });
+    await page.waitForFunction(ms => { const o = window.__game!.getState().owlStrike!; return o.phase === 'departing' && o.elapsedMs > ms; }, LK.GROW_MS / 3);
+    o = await owl(page);
+    expect(F.fly).toContain(o.art.frame);                             // flapping up
+    expect(o.art.scale).toBeGreaterThan(LK.FAR.SCALE);
+    expect(o.art.scale).toBeLessThan(LK.NEAR.SCALE);
     await phase(page, 'warning');
-    expect((await owl(page)).art.frame).toBe(F.far);
     await hold(page, ['right']);                                      // runs, then turns back at the lock (a miss: it leaves in full)
     await phase(page, 'locked');
     await release(page, ['right']);
@@ -343,8 +406,7 @@ test('its look follows the phase: a small silhouette behind the terrain, growing
     o = await owl(page);
     expect(F.fly).toContain(o.art.frame);
     expect(o.art.depth).toBe(DEPTH.EFFECTS);
-    expect(o.art.scale).toBeGreaterThan(LK.FAR.SCALE);
-    expect(o.art.scale).toBeLessThan(LK.NEAR.SCALE);
+    expect(o.art.scale).toBe(LK.NEAR.SCALE);
     await page.waitForFunction(() => { const o = window.__game!.getState().owlStrike!; return o.phase === 'swooping' && o.elapsedMs > 60 && o.elapsedMs < 250; });
     o = await owl(page);
     expect(o.art).toMatchObject({ frame: F.swoop, scale: LK.NEAR.SCALE, flipX: false });

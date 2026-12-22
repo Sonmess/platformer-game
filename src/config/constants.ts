@@ -665,7 +665,9 @@ export const OWL_BOSS = {
     SWOOP: {
         DX: 200, DY: 260, LOW_PX: 9,
         DEPART_SPEED: 320, DEPART_MAX_MS: 1600,
-        WARN_MS: 1000, LOCK_MS: 400, SWOOP_MS: 700,
+        // 2026-12-22 (user: too quick to react on a phone): the mark locks longer (LOCK_MS 400 → 650, × the pace's WARN) and
+        // it flies the same arc slower (SWOOP_MS 700 → 1100): from the lock to the owl at the mark 1.2 s (was 0.75 s).
+        WARN_MS: 1000, LOCK_MS: 650, SWOOP_MS: 1100,
         LEAD: [false, false, true] as readonly boolean[],   // by life: the 3rd aims where a running cat will be
         MAX_LEAD_PX: 100,
         MARK_UNTIL: 0.6
@@ -736,6 +738,11 @@ export const OWL_BOSS = {
  */
 export const OWL_STRIKE = {
     PAUSE_MS: 2600,
+    // 2026-12-22 (playtest: "it looks about to come, then vanishes"): the dawn boss's swoop (OWL_BOSS.SWOOP) — it flies up
+    // off the screen to the swoop's start (departing, at most DEPART_MAX_MS), waits there aiming WARN_MS (the edge arrow on
+    // the owl itself), locks LOCK_MS (the mark pulses), swoops. The hill's own values; the boss keeps its.
+    DEPART_SPEED: 300,
+    DEPART_MAX_MS: 1400,
     WARN_MS: 1000,
     LOCK_MS: 400,
     SWOOP_MS: 700,
@@ -755,13 +762,18 @@ export const OWL_STRIKE = {
     // The look (step 6): the boss's side owl (ASSETS.OWL) — far off its dark silhouette (frame `far`) small behind the
     // terrain, growing to the boss's size after the lock, `swoop` (talons out) tilted along its path, flapping off.
     LOOK: {
-        FAR: { SCALE: 1, ALPHA: 0.92, DEPTH: -2 },          // circling and warning: behind the terrain
+        FAR: { SCALE: 1, ALPHA: 0.92, DEPTH: -2 },          // circling: behind the terrain
         NEAR: { SCALE: 2 },                                 // the boss's size (OWL_BOSS.SCALE), in front of the cat (DEPTH.EFFECTS)
+        GROW_MS: 600,                                       // departing: from FAR to NEAR as it flies up off the screen
         FLAP_MS: 110,
         TILT_MAX: 0.6,                                      // rad: the swoop tilts along its path, at most this much
         MARK: { COLOR: 0xff6a2a, AIM_ALPHA: 0.35, ALPHA: 0.85, WIDTH: 36, HEIGHT: 7, PULSE_MS: 160 },       // as the boss's
         // The edge arrow: owl eyes (ASSETS.OWL_EYES) with a pointer POINTER_PX further toward the owl; the eyes pulse once locked.
-        ARROW: { COLOR: 0xff6a2a, ALPHA: 0.95, LENGTH: 7, WIDTH: 8, POINTER_PX: 10, DEPTH: 24, PULSE_MS: 160 }      // over the world, under the dark / dialogue
+        ARROW: { COLOR: 0xff6a2a, ALPHA: 0.95, LENGTH: 7, WIDTH: 8, POINTER_PX: 10, DEPTH: 24, PULSE_MS: 160 },     // over the world, under the dark / dialogue
+        // The hill's own (2026-12-22; the boss keeps ARROW as it is): the dark eyes against the night sky were hard to see on
+        // a phone, so they are bigger, on a warm halo; the pointer stands just outside the halo, and the side edges'
+        // inset grows to fit it (INSET_PX instead of ARROW_INSET_PX; the top keeps ARROW_INSET_TOP_PX, under the HUD).
+        TELL: { EYES_SCALE: 1.5, HALO: { RADIUS: 16, COLOR: 0xffc880, ALPHA: 0.85 }, INSET_PX: 26 }
     }
 } as const;
 

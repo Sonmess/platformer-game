@@ -18,6 +18,21 @@ export interface ChangelogEntry
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
     {
+        version: '2.3.0', date: '2026-12-22',
+        sk: [
+            'výstup do kopca: jama pri sutine má na dne bodce, mačka sa v nej už nezasekne',
+            'sova na kopci pred útokom vzlietne za okraj, šípka ukazuje na ňu',
+            'pod stromom alebo previsom sova vôbec nezaútočí, už nezmizne uprostred útoku',
+            'súboj so sovou: prelet je pomalší, viac času uhnúť aj na telefóne'
+        ],
+        en: [
+            'up the hill: the pit by the scree has spikes, the cat no longer gets stuck in it',
+            'the owl on the hill flies off past the edge before it strikes, the arrow points at it',
+            'under a tree or an overhang the owl does not strike at all, no more vanishing mid-attack',
+            'the owl fight: the swoop is slower, more time to dodge on a phone too'
+        ]
+    },
+    {
         version: '2.2.0', date: '2026-12-21',
         sk: [
             'dotykové tlačidlá sú väčšie a bližšie k okrajom, aj v čiernych pruhoch',

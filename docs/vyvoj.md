@@ -216,6 +216,22 @@ GROUP BY level, rybicka
 ORDER BY indexOf(['forest', 'cave', 'bear', 'dusk', 'night', 'river', 'hill', 'sled', 'dawn'], level), rybicka
 ```
 
+**9. Relácie podľa dní.** Koľkokrát sa hra v ktorý deň spustila (`relacie`), v koľkých reláciách sa aj začal level
+(`s_hranim`) a na čom sa hralo. Deň je podľa časového pásma projektu v PostHogu. Deň bez jedinej relácie
+v tabuľke chýba.
+
+```sql
+SELECT toDate(timestamp) AS den,
+       uniqIf(properties.sid, event = 'game_start') AS relacie,
+       uniqIf(properties.sid, event = 'level_start') AS s_hranim,
+       uniqIf(properties.sid, event = 'game_start' AND properties.device = 'desktop') AS pocitac,
+       uniqIf(properties.sid, event = 'game_start' AND properties.device = 'mobile') AS mobil
+FROM events
+WHERE event IN ('game_start', 'level_start') AND {filters}
+GROUP BY den
+ORDER BY den
+```
+
 ## Štruktúra repozitára
 
 | Cesta | Obsah |

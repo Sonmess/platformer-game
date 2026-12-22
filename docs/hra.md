@@ -156,10 +156,10 @@ svetlušky. Plavba končí pri móle.
 
 Pri móle sa svetluška s mačkou rozlúči a mačka **vystupuje do kopca** — vysokého levelu, kde sa ide najmä hore:
 po schodoch pod smrekmi, lesom na svahu (kmeň, liany, ježko), skalnou stenou (liany, rímsy, výťah), suťou
-s prepadávacími skalami a hadíkom a nakoniec po hrebeni. Nebo sa s výškou rozjasňuje. Na otvorených miestach útočí
-**sova z diaľky**: krúži v pozadí, zahúka (pri okraji obrazovky sa ukážu jej oči so šípkou, odkiaľ príde), zamieri
-tam, kde mačka o chvíľu bude, a strmhlav preletí. Treba zastať alebo sa otočiť, skryť sa pod smrek alebo previs,
-alebo ju mňauknutím vyplašiť, kým mieri. Útočí aj na mačku, ktorá šplhá. Na hrebeni fúka **vietor** v nárazoch —
+s jamou s bodcami a hadíkom a nakoniec po hrebeni. Nebo sa s výškou rozjasňuje. Na otvorených miestach útočí
+**sova z diaľky**: krúži v pozadí, zahúka a vzlietne za okraj obrazovky (tam sa ukážu jej oči so šípkou, odkiaľ
+príde), na zemi ukáže značku tam, kde mačka o chvíľu bude, a preletí cez ňu. Treba zo značky utiecť alebo ju
+preskočiť, skryť sa pod smrek alebo previs (pod nimi vôbec nezaútočí), alebo ju mňauknutím vyplašiť, kým sa nespustí. Útočí aj na mačku, ktorá šplhá. Na hrebeni fúka **vietor** v nárazoch —
 tráva a lístie ho ohlásia, skok cez medzeru treba stihnúť v bezvetrí. V pukline skalnej steny je zlatá rybička.
 Cestou hore čaká vtáčik; na vrchu si sova sadne na suchý strom, sľúbi, že sa ešte stretnú, a v doline sa ukáže dym
 z komína.
@@ -178,7 +178,17 @@ ktorej zastanú, a mačka ďalej ide pešo.
 
 Za svitania mačka zíde z kopca a lesom, ktorý sa s každým krokom rozjasňuje, ide domov. Cestou je balvan s puklinou —
 tri údery pazúrikmi ho rozbijú a za ním je zlatá rybička. Pred chalúpkou čaká **sova**: keď mačka vojde na jej
-čistinku, obrazovka sa zastaví a začne súboj. Sova krúži vysoko, zahúka a na zemi sa ukáže oranžová značka — o chvíľu
-tam strmhlav zletí, treba uskočiť. Keď mačku minie, zasekne pazúry do zeme a vtedy ju pazúriky zrania. Po troch zásahoch
-odletí (s každým zásahom je rýchlejšia, s posledným životom zlieta dvakrát po sebe) a cesta k chalúpke je voľná. Mačka
-dôjde k dverám, vojde dnu — a je doma.
+čistinku, obrazovka sa zastaví, sova zletí z konára starého stromu a začne súboj. Sova má tri životy (ikony v HUD) a
+striedá tri útoky, každý vopred ohlásený:
+- **prelet** — vzlietne za okraj obrazovky, tam sa ukážu jej oči so šípkou, na zemi oranžová značka; potom preletí
+  nízko cez značku. Treba z nej utiecť alebo ju preskočiť;
+- **šišky** — letí vysoko so šiškou v pazúroch a púšťa ich na mačku, pod padajúcou šiškou rastie na zemi tieň. Treba sa
+  hýbať a nestáť v tieni;
+- **úder do zeme** — sleduje mačku, vyvalí oči a strmhlav udrie do značky. Kým je omráčená (hviezdičky nad hlavou), dá
+  sa zraniť pazúrikom: na jeden jej život treba tri zásahy.
+
+S každým životom má sova zložitejšiu zostavu a kratšie pauzy (na 1. dva prelety a úder do zeme, na 2. pribudnú šišky,
+na 3. aj prelet hneď späť z druhej strany a mieri pred bežiacu mačku). Ak mačka zahynie, sova si stratené životy
+nechá a súboj pokračuje, keď sa mačka vráti. Na ľahkej obťažnosti leží pred arénou klbko. Keď sova príde o posledný
+život, priletí modrý vtáčik a ďobne ju do hlavy; sova to vzdá, odletí a cesta k chalúpke je voľná. Mačka dôjde k
+dverám, vojde dnu — a je doma.

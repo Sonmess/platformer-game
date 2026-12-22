@@ -1306,7 +1306,8 @@ test.describe('level 7 (the hill)', () => {
     test('the level: four checkpoints, a lift, a trunk and two vines, one golden fish, one yarn ball, five crows, four winds, the owl waiting on its tree', async () => {
         expect(L7.CHECKPOINTS.map(c => c.col)).toEqual([85, 122, 157, 210]);
         expect(L7.WINDS).toHaveLength(4);
-        expect(L7.SPIKES.map(s => s.col)).toEqual([215, 222]);                  // the ridge's gaps: a fall is the end
+        expect(L7.SPIKES.map(s => s.col)).toEqual([132, 215, 222]);             // the scree's pit, the ridge's gaps: a fall is the end
+        expect(L7.CRUMBLES).toHaveLength(0);                                    // 2026-12-22: the pit's crumbles went
         expect(L7.PLATFORMS.map(p => p.vertical)).toEqual([true]);
         expect(L7.TRUNKS).toHaveLength(1);
         expect(L7.VINES.map(v => v.col)).toEqual([111, 235]);              // the rock wall's, the ravine's (in the wind)
@@ -1370,11 +1371,11 @@ test.describe('level 7 (the hill)', () => {
         expect((await state(page)).treasures.found).toBe(1);
     });
 
-    test('C: over the crumbling rocks, the yarn, the zigzag up (the gold off to the left), claw the snake; the owl over it all', async ({ page }) => {
+    test('C: over the pit (spikes at its bottom), the yarn, the zigzag up (the gold off to the left), claw the snake; the owl over it all', async ({ page }) => {
         test.setTimeout(120_000);
         await startAt(page, 122, 27);
         await guard(page, true);
-        await runRight(page, at(143), { jumps: [133.2 * TILE] });                // over the crumbles, up onto the scree floor, to the yarn
+        await runRight(page, at(143), { jumps: [131.4 * TILE] });                // over the pit, up onto the scree floor, to the yarn
         await until(page, 's.player.big');
         await walkLeft(page, at(135) - 2);                                       // back, up left onto the first ledge
         await hold(page, ['left']);

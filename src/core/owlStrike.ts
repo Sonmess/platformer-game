@@ -8,8 +8,15 @@
  * Cover (step 5): at the lock it checks its line of attack, straight from where the swoop starts to the target; terrain
  * (a ledge, an overhang, a wall behind the cat) or a tree crown (Tiled `cover`) across it, and it gives up (pulls up,
  * screeches). While it warns and aims, an arrow at the view's edge shows where it will come from (`edgeArrow()`).
+ * Reworked 2026-12-22 (playtest: it looked about to come, then vanished) on the model of the dawn boss's swoop
+ * (src/core/owlBoss.ts): after the pause it picks its side (behind the cat, else the other side, else it keeps circling:
+ * a cat under cover is not attacked at all), hoots and flies up off the screen to where its swoop starts (departing),
+ * and waits there aiming, the arrow pointing at the owl itself (warning); then the spot locks and it swoops through it.
+ * The side never changes during an attack. At the lock the line is checked again (the cat ran under cover in time: it
+ * gives up, pulling away with the arrow on it, never vanishing on the spot); once locked it comes even if the cat runs out
+ * of the open stretch.
  */
-export type OwlStrikePhase = 'away' | 'circling' | 'warning' | 'locked' | 'swooping' | 'leaving' | 'resting';
+export type OwlStrikePhase = 'away' | 'circling' | 'departing' | 'warning' | 'locked' | 'swooping' | 'leaving' | 'resting';
 
 export interface Point
 {
@@ -20,7 +27,9 @@ export interface Point
 export interface OwlStrikeTuning
 {
     PAUSE_MS: number;           // circling before each attack (while the cat stays in the open)
-    WARN_MS: number;            // the hoot: aiming, following the cat
+    DEPART_SPEED: number;       // px/s: up and off the screen to where its swoop starts (and after it while it aims)
+    DEPART_MAX_MS: number;      // never longer (then it warns from where it got to)
+    WARN_MS: number;            // off the screen at the swoop's start, aiming, following the cat (the edge arrow)
     LOCK_MS: number;            // the spot is fixed: the time to get out of the way
     SWOOP_MS: number;           // down through the spot and out again
     LEAVE_MS: number;           // flying off after a swoop (or giving up)
@@ -70,8 +79,10 @@ export interface StrikeInput
     facing: 1 | -1;
     /** The camera's view in world px (it circles in it). */
     view: Box;
-    /** Is the straight line from `from` to `to` free of terrain and cover (`lineClear()`)? Checked at the lock; none = free. */
+    /** Is the straight line from `from` to `to` free of terrain and cover (`lineClear()`)? Checked before it sets off and at the lock; none = free. */
     clear?: (from: Point, to: Point) => boolean;
+    /** The cat cannot be attacked at all now (down, in a scene, the level over): even a locked swoop is called off. */
+    busy?: boolean;
 }
 
 /** Where the arrow at the view's edge stands (in view px, from its top-left) and which edge; null while the point is in view. */
@@ -155,29 +166,34 @@ export interface StrikeLookTuning
 {
     FAR: { SCALE: number; ALPHA: number };
     NEAR: { SCALE: number };
+    /** Departing: it grows from FAR to NEAR over this long, flapping up out of the view. */
+    GROW_MS: number;
 }
 
 /**
- * Far off while it circles and warns (the silhouette, small, behind the terrain); it grows to its full size as it
- * closes in after the lock, swoops with its talons out, and flies off flapping (ruffled after giving up), fading.
+ * Far off while it circles (the silhouette, small, behind the terrain); it grows to its full size as it flies up off the
+ * screen (departing), waits there flapping (warning, locked: seen only if the view reaches that high; the edge arrow
+ * shows it), swoops with its talons out, and flies off flapping (ruffled after giving up or a scare), fading.
  */
-export function strikeLook (o: { phase: OwlStrikePhase; elapsedMs: number; gaveUp: boolean }, t: { LOCK_MS: number; LEAVE_MS: number }, L: StrikeLookTuning): StrikeLook
+export function strikeLook (o: { phase: OwlStrikePhase; elapsedMs: number; gaveUp: boolean; scared?: boolean }, t: { LEAVE_MS: number }, L: StrikeLookTuning): StrikeLook
 {
     switch (o.phase) {
         case 'away':
         case 'resting':
             return { frame: null, scale: L.FAR.SCALE, front: false, alpha: 0 };
         case 'circling':
-        case 'warning':
             return { frame: 'far', scale: L.FAR.SCALE, front: false, alpha: L.FAR.ALPHA };
-        case 'locked': {
-            const k = Math.min(1, o.elapsedMs / t.LOCK_MS);
-            return { frame: 'fly', scale: L.FAR.SCALE + (L.NEAR.SCALE - L.FAR.SCALE) * k, front: true, alpha: 1 };
+        case 'departing': {
+            const k = Math.min(1, o.elapsedMs / L.GROW_MS);
+            return { frame: 'fly', scale: L.FAR.SCALE + (L.NEAR.SCALE - L.FAR.SCALE) * k, front: false, alpha: L.FAR.ALPHA + (1 - L.FAR.ALPHA) * k };
         }
+        case 'warning':
+        case 'locked':
+            return { frame: 'fly', scale: L.NEAR.SCALE, front: true, alpha: 1 };
         case 'swooping':
             return { frame: 'swoop', scale: L.NEAR.SCALE, front: true, alpha: 1 };
         case 'leaving':
-            return { frame: o.gaveUp ? 'scared' : 'fly', scale: L.NEAR.SCALE, front: true, alpha: Math.min(1, 2 * (1 - Math.min(1, o.elapsedMs / t.LEAVE_MS))) };
+            return { frame: o.gaveUp || o.scared ? 'scared' : 'fly', scale: L.NEAR.SCALE, front: true, alpha: Math.min(1, 2 * (1 - Math.min(1, o.elapsedMs / t.LEAVE_MS))) };
     }
 }
 
@@ -206,6 +222,8 @@ export class OwlStrike
     gaveUp = false;
     /** Where it was at the start of the step (the hit test sweeps from there). */
     prev: Point = { x: 0, y: 0 };
+    /** This attack got as far as the swoop (its leaving is then not shown by the edge arrow). */
+    swooped = false;
     private from: Point = { x: 0, y: 0 };
     private restMs = 0;
     private circleMs = 0;
@@ -236,18 +254,28 @@ export class OwlStrike
         return this.phase === 'warning' || this.phase === 'locked' || this.phase === 'swooping';
     }
 
-    /** Where it will come from (warning, locked: the swoop's start) or is (swooping); null otherwise. For the edge arrow. */
+    /** An attack is under way (it set off; not yet swooping): a meow still scares it. */
+    get attacking (): boolean
+    {
+        return this.phase === 'departing' || this.phase === 'warning' || this.phase === 'locked';
+    }
+
+    /**
+     * Where the owl itself is while an attack is on (departing, warning, locked, the swoop's way in) and while it pulls away
+     * from one it called off (given up, scared, the cat gone): the edge arrow points at it whenever it is off the view. Null
+     * otherwise (circling: in view; the swoop's way out; leaving after a swoop).
+     */
     get comingFrom (): Point | null
     {
-        if (this.phase === 'warning' || this.phase === 'locked') return swoopAt(this.target, this.dir, 0, this.t.SWOOP);
-        if (this.phase === 'swooping') return { x: this.x, y: this.y };
+        const comingIn = this.phase === 'swooping' && this.elapsedMs < this.t.SWOOP_MS / 2;
+        if (this.attacking || comingIn || (this.phase === 'leaving' && !this.swooped)) return { x: this.x, y: this.y };
         return null;
     }
 
-    /** A meow: while it warns or aims, it gives up and stays away SCARED_MS. Too late once it swoops. */
+    /** A meow: from the moment it sets off until the lock is over, it gives up and stays away SCARED_MS. Too late once it swoops. */
     scare (): boolean
     {
-        if (this.phase !== 'warning' && this.phase !== 'locked') return false;
+        if (!this.attacking) return false;
         this.scared = true;
         this.enter('leaving');
         return true;
@@ -280,18 +308,30 @@ export class OwlStrike
                 if (!input.active) return this.enter('away');
                 this.circle(deltaMs, input.view);
                 if (this.elapsedMs >= T.PAUSE_MS) {
-                    this.aim(input);
+                    // Its side: from behind the cat if that line of attack is free, else from the front; under cover from
+                    // both, it keeps circling (and looks again next step) instead of setting off and giving up.
+                    const dir = this.side(input);
+                    if (dir === null) return null;
+                    this.target = { ...input.aim };
+                    this.dir = dir;
                     this.gaveUp = false;
-                    return this.enter('warning');
+                    this.swooped = false;
+                    return this.enter('departing');
                 }
                 return null;
-            case 'warning':
+            case 'departing':
+            case 'warning': {
                 if (!input.active) return this.enter('leaving');
-                this.circle(deltaMs, input.view);
-                this.aim(input);
+                this.target = { ...input.aim };
+                // Toward the swoop's start (it moves with the target), at most DEPART_SPEED.
+                const start = swoopAt(this.target, this.dir, 0, T.SWOOP);
+                const d = Math.hypot(start.x - this.x, start.y - this.y), k = d > 0 ? Math.min(1, T.DEPART_SPEED * deltaMs / 1000 / d) : 1;
+                this.x += (start.x - this.x) * k;
+                this.y += (start.y - this.y) * k;
+                if (this.phase === 'departing') return k >= 1 || this.elapsedMs >= T.DEPART_MAX_MS ? this.enter('warning') : null;
                 if (this.elapsedMs >= T.WARN_MS) {
-                    // Under cover (terrain or a crown across its line of attack): it pulls up and gives up.
-                    if (input.clear && !input.clear(swoopAt(this.target, this.dir, 0, T.SWOOP), this.target)) {
+                    // The cat got under cover in time (terrain or a crown across its line of attack): it gives up.
+                    if (input.clear && !input.clear(start, this.target)) {
                         this.gaveUp = true;
                         return this.enter('leaving');
                     }
@@ -299,13 +339,15 @@ export class OwlStrike
                     return this.enter('locked');
                 }
                 return null;
+            }
             case 'locked': {
-                if (!input.active) return this.enter('leaving');
+                if (input.busy) return this.enter('leaving');
                 const start = swoopAt(this.target, this.dir, 0, T.SWOOP), k = ease(Math.min(1, this.elapsedMs / T.LOCK_MS));
                 this.x = this.from.x + (start.x - this.from.x) * k;
                 this.y = this.from.y + (start.y - this.from.y) * k;
                 if (this.elapsedMs >= T.LOCK_MS) {
                     this.struck = false;
+                    this.swooped = true;
                     this.x = start.x;
                     this.y = start.y;
                     this.prev = { ...start };
@@ -349,10 +391,13 @@ export class OwlStrike
         return false;
     }
 
-    private aim (input: StrikeInput): void
+    /** The side it attacks from: behind the cat (`facing`) if that line is free, else the other; null = neither. */
+    private side (input: StrikeInput): 1 | -1 | null
     {
-        this.target = { ...input.aim };
-        this.dir = input.facing;
+        for (const dir of [input.facing, (input.facing > 0 ? -1 : 1) as 1 | -1]) {
+            if (!input.clear || input.clear(swoopAt(input.aim, dir, 0, this.t.SWOOP), input.aim)) return dir;
+        }
+        return null;
     }
 
     private circle (deltaMs: number, view: Box): void

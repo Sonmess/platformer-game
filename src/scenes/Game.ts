@@ -673,13 +673,14 @@ export class Game extends Scene
         if (!owl) return;
         const p = this.player, body = p.body;
         const cat = { x: body.center.x, y: body.center.y, bottom: body.bottom, vx: body.velocity.x, vy: body.velocity.y, climbing: !!p.climbingOn };
-        const active = !p.dying && !this.cutscene && !this.completed && this.owlSky.some(z => z.contains(cat.x, cat.y));
+        const busy = p.dying || !!this.cutscene || this.completed;
+        const active = !busy && this.owlSky.some(z => z.contains(cat.x, cat.y));
         const aim = aimPoint(cat, owl.logic.leadS, OWL_STRIKE.MAX_LEAD_PX, (x, fromY) => this.surfaceBelow(x, fromY));
         const v = this.cameras.main.worldView;
         const ground = this.map.getLayer(LEVEL.GROUND_LAYER)!.tilemapLayer;
         const solidAt = (x: number, y: number) => ground.getTileAtWorldXY(x, y)?.collides === true;
         const clear = (from: { x: number; y: number }, to: { x: number; y: number }) => lineClear(from, to, solidAt, this.covers, OWL_STRIKE.COVER_STEP_PX);
-        owl.update(delta, { active, aim, facing: p.facing, view: { x: v.x, y: v.y, width: v.width, height: v.height }, clear });
+        owl.update(delta, { active, busy, aim, facing: p.facing, view: { x: v.x, y: v.y, width: v.width, height: v.height }, clear });
         if (!p.dying && !p.invulnerable && !this.cutscene && owl.sweptHits(p.getBounds())) {
             owl.logic.hitCat();
             this.killPlayer('owl');

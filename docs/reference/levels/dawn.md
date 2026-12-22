@@ -50,7 +50,8 @@
   (`HP`), three claw hits a life (`HITS`), each life loops its `PATTERNS` row: life 1 swoop, swoop, slam; life 2 throw,
   swoop, throw, slam; life 3 swoop, throw, swoop, swoop-back, slam. Attacks: **swoop** (departing → warning (edge arrow +
   hoot) → swoopLocked (mark) → swooping: a low parabola across the arena, `SWOOP.DX/DY/LOW_PX`; life 3 leads the cat,
-  `LEAD`, `MAX_LEAD_PX`; swoop-back = straight back the other way) — only to dodge (jump it or run); **throw**
+  `LEAD`, `MAX_LEAD_PX`; swoop-back = straight back the other way; slowed 2026-12-22 for phones: `LOCK_MS` 650, `SWOOP_MS`
+  1100, lock → owl over the mark 1.2 s) — only to dodge (jump it or run); **throw**
   (throwing: flies over the cat dropping a random `THROW.COUNT.MIN..MAX` (5–8; easy at most `PACE.easy.CONES_MAX` 6) pine cones every `EVERY_MS` × the pace's WARN — the logic takes a `random` for tests — `src/core/cone.ts` `FallingCone`: gravity fall,
   shadow growing on the ground; the cat steps out from under it); **slam** (circling → aiming (fast
   approach, hover `AIM_MS`) → locked (mark) → diving → stuck `STUCK_MS`): only stuck is `vulnerable`; `onClaw` →

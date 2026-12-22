@@ -2237,6 +2237,12 @@ Dohodnuté 2026-12-06:
     `struck`, `zones`) a `setOwlSky(zones)` (vlastné zóny špecifikácie, napr. nad rovným úpätím); landmarks `OWL_SKY`.
   - Greybox mapa kopca má tri zóny `owl-sky` (`tools/hill-map.mjs`): schody svahu (stĺpce 30–49), schody pod stenou
     s kmeňom (81–96) a schody na hrebeň (114–135); úpätie, kontrolné body, liana a vrch sú pokojné.
+  - **Zmena 2026-12-22 (playtest: sova „ide prísť“ a zrazu zmizne):** príčina bolo vzdanie pri uzamknutí. Pod smrekom
+    alebo rímsou sova celú sekundu varovala, potom to vzdala a zmizla, pri skúške na mape 3× z 3. Útok je teraz ako
+    prelet sovy na L9: stranu si vyberie pred štartom (zozadu, inak spredu, v úkryte z oboch strán nezačne), fáza
+    `departing` (vyletí za okraj obrazovky, `DEPART_SPEED`, `DEPART_MAX_MS`, zahúka), čaká pri začiatku preletu a mieri
+    (šípka na sove samotnej), strana sa nemení, po uzamknutí príde, aj keď mačka vybehne zo zóny. Šípka kopca má väčšie
+    oči na teplom kruhu (`OWL_STRIKE.LOOK.TELL`). Podrobnosti v `docs/backlog.md` (Hotové po M15) a `docs/reference/levels/hill.md`.
   Testy: `tests/unit/owlStrike.test.ts` (fázy, mierenie, parabola, beh/zastavenie/otočka pri 30/60/144 FPS, šplhanie,
   mňau, vzdanie, reset), `tests/e2e/owlstrike.spec.ts` (mimo zón nič, v zóne krúži; stojaca mačka: zahúkanie, cieľ na
   nej, zásah, po návrate pokoj; beh = zásah, zastavenie aj otočka = minie; šplhajúcu cieli vyššie na kmeni, zastavená
@@ -3312,6 +3318,9 @@ Zvuky (`tools/sfx.mjs`, OGG + MP3):
   `swoopAt()` / `aimPoint()` z `owlStrike.ts`, šípka na okraji (`edgeArrow()` a oči sovy z kopca), znak na zemi;
   zostava 1. života celá. Test: unit (dráha preletu, cieľ s predstihom len na 3. živote), `boss.spec` (mačka ujde zo
   znaku → bez smrti; ostane stáť → smrť), `fightOwl()` uhýba preletom.
+  **Zmena 2026-12-22 (používateľ: na mobile sa nedá zareagovať):** prelet pomalší — zamknutý znak drží dlhšie
+  (`SWOOP.LOCK_MS` 400 → 650 ms, × `WARN` obťažnosti) a ten istý oblúk letí pomalšie (`SWOOP_MS` 700 → 1100 ms): od
+  zamknutia po sovu nad znakom 1,2 s (predtým 0,75 s).
 - [x] **3. Hádzanie šišiek (greybox)** — `src/core/owlBoss.ts` dávka (sledovanie vo výške, pustenie nad mačkou), čistá
   `cone.ts` (pád, rast tieňa, dopad na prvú zem alebo rímsu), entita šišky (obdĺžnik + elipsa tieňa); zostavy 2. a 3.
   života. Test: unit (pád a tieň v čase, dopad na rímsu), `boss.spec` (šiška trafí stojacu mačku, pod rímsou nie;

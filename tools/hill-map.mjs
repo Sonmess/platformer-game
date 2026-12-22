@@ -13,7 +13,8 @@
 //   B  85–122  on up to the rock wall's foot: a gap with a crow rising and falling in it, a spruce, steps up; the rock wall,
 //              climbed straight up: a vine past a ledge (gold) to the second ledge (a crack in the wall to the golden
 //              fish), a lift up to the overhang at the top; the owl at the climbing cat, the ledges as cover
-//   C  122–157 the scree: crumbling rocks over a hollow, a zigzag of ledges up (the yarn, the gold off to the left), a snake
+//   C  122–157 the scree: a jump over a pit with spikes at its bottom (crumbling rocks over a hollow until 2026-12-22),
+//              a zigzag of ledges up (the yarn, the gold off to the left), a snake
 //   D  157–210 the high meadow: a long run under a crow, a gap with a crow in it, a spruce, a gap in the wind (the second),
 //              a crow over the last run; then the steps up to the ridge under the last spruce; the owl all the way
 //   E  210–249 the ridge and the top: the owl and the wind (the third) over two gaps with spikes at their bottom; down
@@ -66,12 +67,16 @@ ledge(113, 116, 39);
 ledge(113, 116, 33);
 ledge(112, 116, 27); ledge(112, 116, 28);
 ledge(113, 116, 29); ledge(113, 116, 30);     // thick over the second ledge: a cat under it is hidden from the owl (not at col 112: the vine's top hop)
-ground(117, 130, 27);
-// C: the hollow under the crumbling rocks (cols 131–134, row 30), the scree floor (row 25), the zigzag: up left onto a
-// ledge over the wall's top (row 23), up right onto one over the floor (row 21), up onto the next floor (row 19).
-ground(131, 134, 30);
+ground(117, 131, 27);
+// C: the pit (cols 132–134, floor row 30, spikes on it: a fall is the end), jumped from the wall's top (row 27) up onto
+// the scree floor (row 25); the zigzag: up left onto a ledge over the wall's top (row 22), up right onto one over the
+// floor (row 21), up onto the next floor (row 19). 2026-12-22 (playtest): the crumbling rocks over a 4-wide hollow went
+// (a cat that fell in could not get out: its far side 5 rows up, and the rocks came back over it); the pit is 3 wide
+// like the other gaps, and the ledge over the take-off went a row up (row 23 → 22), so a full jump from the wall's edge
+// no longer bumps its head (50 of the jump's 56 px free under it, and the cat is out from under it before the top).
+ground(132, 134, 30);
 ground(135, 146, 25);
-ledge(126, 132, 23);
+ledge(126, 132, 22);
 ledge(136, 146, 21);
 ground(147, 170, 19);
 // D: the high meadow: a gap (floor row 21), a platform a row up (row 18), a gap (floor row 20), a row up again (row 17)
@@ -181,19 +186,18 @@ feather(109.9, 30, 5);
 feather(114, 25.5); feather(116, 25.5);
 prop('rock-small', 113.5, 45);
 
-// C — the scree: over the crumbling rocks (the hollow under them), the zigzag of ledges, past the snake; the owl over it
+// C — the scree: over the pit (spikes at its bottom), the zigzag of ledges, past the snake; the owl over it
 // all (2026-12-18: it left the cat alone from the wall's top to the meadow), the ledges overhead the cover.
 checkpoint(122, 27);
 owlSky(124, 155, 6, 30);
 prop('rock', 124, 27); prop('bush', 129, 27, true);
 point('bird', px(124), floorY(27) - 20 + 1, 'wait-2', { waits: true, next: 'wait-3' });                // on the boulder
 feather(127, 25.5);
-rect('crumble', px(131), floorY(27), 2 * T, T, 'crumble');
-rect('crumble', px(133), floorY(27), 2 * T, T, 'crumble');
-feather(132, 25.5); feather(134, 25.5);
+spikes(132, 134, 30);                                                // the pit's floor: a fall is the end
+feather(132.5, 24.5); feather(134, 24);                              // on the jump's arc over the pit
 feather(142, 23.5, 5);
 point('yarn', px(143) + T / 2, floorY(25) - 8, 'yarn');
-feather(126.5, 21.5, 10);                                            // the zigzag's first ledge, off to the left
+feather(126.5, 20.5, 10);                                           // the zigzag's first ledge, off to the left
 feather(139, 19.5); feather(142, 19.5);
 snake(149, 153, 19);
 prop('grass', 140, 25);

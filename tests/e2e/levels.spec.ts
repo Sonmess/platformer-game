@@ -185,10 +185,10 @@ test('restarting the hill from its results 10× yields an identical initial stat
     const first = await snapshot();
     expect(first.firefly).toBe('gone');
     expect(first.owl.phase).toBe('away');
-    const fish = L.TREASURES[0], yarn = L.YARNS[0], feather = L.FEATHERS[0], crumble = L.CRUMBLES[0];
+    const fish = L.TREASURES[0], yarn = L.YARNS[0], feather = L.FEATHERS[0];
     const summit = L.SCENES.find(c => c.script === 'hill-top')!, wait1 = L.BIRDS.find(b => b.id === 'wait-1')!;
     for (let i = 0; i < 10; i++) {
-        // Dirty the run: a feather, the bird sent on, the fish in the crack, the yarn ball, a crumble shaken, the owl's
+        // Dirty the run: a feather, the bird sent on, the fish in the crack, the yarn ball, the owl's
         // strike in the clearing (the big cat shrinks), then the hilltop scene (skipped: the owl gone, the smoke risen) ends the level.
         await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [feather.x, feather.y]);
         await page.waitForFunction(() => window.__game!.getState().coins === 1);
@@ -198,8 +198,6 @@ test('restarting the hill from its results 10× yields an identical initial stat
         await page.waitForFunction(() => window.__game!.getState().treasures.found === 1);
         await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [yarn.x, yarn.y]);
         await page.waitForFunction(() => window.__game!.getState().player!.big);
-        await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [crumble.x + crumble.width / 2, crumble.y - PLAYER.HEIGHT]);
-        await page.waitForFunction(() => window.__game!.getState().crumbles[0].phase !== 'solid');
         await page.evaluate(() => window.__game!.release(['left', 'right', 'up', 'jump', 'meow']));
         await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [55.6 * TILE, feet(50)]);         // the clearing, not under its spruce (cols 57–63)
         await page.waitForFunction(() => window.__game!.getState().owlStrike!.struck, null, { timeout: 30_000 });

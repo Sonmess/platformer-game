@@ -77,6 +77,19 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   smrteľný.
 - [x] L7 posledná replika úvodu (2026-12-18): namiesto „Taký vysoký kopec… a niekde tam húka sova.“ mačka povie dve
   repliky „Taký vysoký kopec… to neveští nič dobré.“ a „Musím sa mať na pozore.“ (v jednej by sa do okna nezmestili).
+- [x] L7 jama v úseku C a útok sovy (2026-12-22, playtest; verzia 2.3.0): dve červené padajúce plošiny nad jamou (st. 131–134) zmizli.
+  Kto cez ne prepadol, z jamy sa nedostal (druhá strana o 5 riadkov vyššie, plošiny sa vrátili nad ním). Jama je teraz
+  široká 3 stĺpce (st. 132–134) ako ostatné, na dne má bodce (pád = smrť), skáče sa z vrchu steny (riadok 27) na sutinu
+  (riadok 25); rímsa nad miestom odrazu je o riadok vyššie (riadok 22, predtým mačka narazila hlavou). Dve pierka sú nad
+  jamou v oblúku skoku, súčet bodov ostal 102. Sova už nezmizne: útočí ako sova v súboji na L9. Najprv si vyberie
+  stranu (zozadu, inak spredu; mačku v úkryte z oboch strán vôbec nenapadne, len krúži), zahúka a vyletí hore za okraj
+  obrazovky. Tam čaká nad miestom, odkiaľ priletí: šípka s očami sovy (väčšie, na svetlom kruhu, aby boli vidieť aj na
+  mobile) ukazuje priamo na ňu a na zemi je značka. Potom sa značka rozbliká a sova preletí cez ňu. Strana sa počas útoku
+  nemení. Ak mačka medzitým vbehne pod smrek alebo rímsu, sova to vzdá a odletí (šípka ju sleduje, kým nezmizne). Mňau ju
+  odplaší ako predtým (od chvíle, keď vzlietne, až kým sa nespustí).
+- [x] L9 pomalší prelet sovy v súboji (2026-12-22, playtest; verzia 2.3.0): na mobile sa nedalo zareagovať. Zamknutá
+  značka svieti dlhšie (`OWL_BOSS.SWOOP.LOCK_MS` 400 → 650 ms) a sova letí ten istý oblúk pomalšie (`SWOOP_MS` 700 →
+  1100 ms): od zamknutia po sovu nad značkou 1,2 s (predtým 0,75 s).
 - [x] L6 príbeh pred plavbou (2026-12-18): veta „Pri jazere čakala lodička. Vtáčik si na ňu sadol, akoby ju volal.“
   (to už ukáže koniec levelu 5) nahradená vetou „Aj keď sa mačka vody bála, vydala sa na cestu po rieke.“
 - [x] L5 nový portrét svetlušky (2026-12-18): tvár s veľkými očami, líčkami a ústami pôsobila príliš detsky. Z troch
@@ -277,7 +290,8 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   (`docs/gameplan.md` „Súboj so sovou — prestavba“): prelety, šišky (5–8 naraz, borovicová B), údery do zeme, 3 zásahy
   na život, sova na strome v otvorenej aréne, scénky na začiatku a s vtáčikom na konci, na ľahkej obťažnosti klbko pred
   arénou. Nápady na neskôr: rázová vlna po údere do zeme (mačka by musela byť vo vzduchu), sova chytí mačku do pazúrov,
-  druhá fáza súboja mimo arény, nová hudba súboja, kreslené bodíky zásahov v HUD.
+  druhá fáza súboja mimo arény, nová hudba súboja, kreslené bodíky zásahov v HUD. Po playteste (2026-12-22, verzia
+  2.3.0): prelet pomalší, aby sa dal stihnúť aj na mobile (pozri „L9 pomalší prelet sovy“ vyššie).
 - [x] **Doladenie detailov úrovní** *(hotové 2026-12-20: všetkých 9 levelov)* po dokončení celej hry: prejsť všetkých 8 levelov (aj súboj so sovou) jeden po druhom
   a vyladiť obtiažnosť, rozmiestnenie prekážok, plošín, nepriateľov a pierok (playtest 2026-11-25) (2026-11-25; playtest
   celej hry po M15 vykonaný, ďalej sa ide level po leveli, 2026-12-09)
@@ -325,7 +339,8 @@ Nápady a úlohy mimo aktuálneho míľnika. Formát: `- [ ] názov — krátky 
   - [x] L7 doladený (2026-12-18): nový koniec úvodného dialógu; sova čaká na strome (st. 50) a od tých miest mačku
     prenasleduje (aj v úseku C); level je dvakrát dlhší (250 stĺpcov, checkpointy 85, 122, 157, 210); vrany, vietor na
     štyroch miestach, bodce na hrebeni, roklina s lianou vo vetre; na vrchole namiesto sovy vtáčik na tabuli
-    „Tadiaľto domov.“ (prepojenie s L8). Podrobnosti v časti „Hotové po M15“.
+    „Tadiaľto domov.“ (prepojenie s L8). Podrobnosti v časti „Hotové po M15“. Po playteste (2026-12-22): jama v úseku C
+    bez padajúcich plošín, s bodcami; útok sovy ako na L9 (vzlietne za okraj, šípka na ňu, značka, prelet).
   - [x] L6 doladený (plavba po rieke; potvrdené 2026-12-19).
   - [x] L8 doladený (zjazd na saniach; potvrdené 2026-12-19). Prvé úpravy (2026-12-19): vyrovnaný svah pri st. 80–86
     (zasekávali sa tam), zvieratá (dnes 5 zajacov, 3 srnky) behajú po dráhe a treba ich preskočiť, tri rozdvojenia s hornou
