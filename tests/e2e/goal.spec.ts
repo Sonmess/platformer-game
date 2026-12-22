@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { LIVES, RESULTS, TILE } from '../../src/config/constants';
 import { CRUMBLES, GOAL, TRUNKS, landmarks } from './landmarks';
+import { RESTARTS } from './flow';
 
 // Landmarks in src/levels/level1.json (tile coordinates).
 const PLATEAU_COIN = { x: 38 * TILE + TILE / 2, y: 11 * TILE + TILE / 2 };
@@ -95,13 +96,14 @@ test('confirm held from the moment the results appear does not skip them', async
     expect((await state(page)).levelNumber).toBe(2);
 });
 
-test('restarting 10× yields an identical initial state', async ({ page }) => {
+test(`restarting ${RESTARTS}× yields an identical initial state`, { tag: '@slow' }, async ({ page }) => {
     test.setTimeout(180_000);
+    await page.waitForFunction(() => !window.__game!.getState().music.waiting);      // the song loads in the background (M11): the first start with it, as after a restart
     const first = await initialSnapshot(page);
     expect(first.coins).toBe(0);
     expect(first.deaths).toBe(0);
 
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < RESTARTS; i++) {
         // Dirty the run: scare and claw away the first hedgehog, climb a trunk, take a yarn ball (big cat), pause and
         // resume, collect a coin, die, set a crumbling platform shaking, then finish.
         await page.evaluate(async ([y]) => {

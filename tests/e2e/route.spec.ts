@@ -10,6 +10,11 @@ import { fightOwl, installOwlBot } from './owlBot';
 // feathers, wait for platforms and crows. Each test starts at the section's checkpoint (the first at the start) and
 // must reach the next one without dying.
 
+// The bot reacts once per frame it is given: under the full suite's load (3 workers and whatever else the computer does)
+// a long section now and then loses a dodge by a frame (2026-12-22: about one of 63 per run, a different one each time).
+// One retry: a section the level really broke fails twice; one passing on the retry is reported as flaky.
+test.describe.configure({ retries: 1 });
+
 const feet = (row: number) => row * TILE - PLAYER.HEIGHT / 2;     // centre y of the cat standing on `row`
 const at = (col: number) => col * TILE + TILE / 2;
 const H1 = PLATFORMS.findIndex(p => !p.vertical);                   // sideways over the wide pit
@@ -1429,6 +1434,7 @@ test.describe('level 7 (the hill)', () => {
 });
 
 test.describe('level 8 (the sled)', () => {
+    test.describe.configure({ timeout: 60_000 });       // D rides ~22 s on an idle machine; under the full suite's load more
     const SLEDN = levelOf('sled');
     const LS = landmarks(SLEDN);
     const cps = LS.CHECKPOINTS.map(c => c.x + c.width / 2);

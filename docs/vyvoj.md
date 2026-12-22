@@ -13,9 +13,39 @@ npm run build      # typecheck + produkčný build
 npx playwright install chromium   # raz, pred prvými testami
 npm test                          # unit (Vitest) + e2e (Playwright)
 npm run test:unit                 # len unit testy
-npm run test:e2e                  # len Playwright scenáre
+npm run test:e2e                  # len Playwright scenáre (celá sada)
+npm run test:quick                # rýchla sada na bežnú prácu
 npm run test:prod                 # produkčný build na emulovanom telefóne (z podpriečinka, ako na GitHub Pages)
 ```
+
+### E2e testy: rýchla a celá sada
+
+- **`npm run test:quick`** — na bežnú prácu: všetko okrem `route.spec` (hra celých levelov botom), `language.spec`
+  (všetky obrazovky v oboch jazykoch), meraní FPS a testov označených `@slow` (opakované reštarty levelu, celá jazda na
+  saniach, celý súboj so sovou). Pri jednom kroku stačí aj len dotknutý spec: `npx playwright test tests/e2e/jump.spec.ts`.
+- **`npm run test:e2e`** — celá sada na konci kroku a míľnika. `tools/e2e.mjs` spustí najprv projekt `game` (3 workery,
+  testy jedného súboru sa delia medzi workery), potom projekt `performance` (merania FPS) **sám**, aby mu nič nebralo
+  výkon. Ďalšie argumenty idú Playwrightu: `npm run test:e2e -- -g "sova"` alebo `npm run test:e2e -- --workers 4`
+  (rýchlejšie, ale len keď počítač nerobí nič iné; pri inej práci popri testoch fyzikálne testy so 4 workermi občas
+  padnú).
+- **Režim napájania Windows = „Najlepší výkon“** (Nastavenia → Systém → Napájanie a batéria → Režim napájania). V režime
+  „Najlepšia energetická efektívnosť“ má hra v testoch aj sama len ~45 FPS: merania FPS padnú a fyzikálne testy občas
+  tiež (skript na to upozorní). Notebook má byť na nabíjačke.
+- **Vlastný port:** `E2E_PORT=8091` spustí vývojový server na inom porte (napr. vo worktree vedľa bežiaceho `npm run dev`;
+  inak by testy použili server z iného priečinka).
+- Reštarty levelu testy opakujú `RESTARTS`-krát (3, `tests/e2e/flow.ts`): každý reštart sa porovnáva s prvým štartom, takže
+  únik (poslucháč, druhá hudba, neobnovený nepriateľ) sa ukáže hneď. Dlhý test (nad ~40 s) dostane `{ tag: '@slow' }`.
+- `route.spec` (bot hrá levely po úsekoch) má jedno opakovanie: pri záťaži bot občas zmešká úhyb o snímku. Úsek, ktorý
+  sa naozaj pokazil, padne dvakrát; ten, čo prejde na druhý pokus, Playwright vypíše ako „flaky“.
+
+Časy na notebooku (Intel Core Ultra 7, 8 jadier, „Najlepší výkon“), 2026-12-22:
+
+| | predtým (2 workery) | teraz: 3 workery | 4 workery (tichý počítač) |
+|---|---|---|---|
+| celá sada | 51,6 min | 28–31 min (game 26–28,5 + FPS 2,2) | 23,5 min (game 21,2 + FPS 2,2) |
+| `test:quick` | — | ~15 min (odhad, 510 testov) | ~12 min (odhad) |
+| `route.spec` sám | 20,6 min (všetko na jednom workeri) | — | 5,5 min |
+| najdlhší test (reštart svitania) | 5,5 min (10×) | 1,2 min (3×) | 1,2 min (3×) |
 
 ### Ladenie levelov (len vo vývojovom serveri)
 

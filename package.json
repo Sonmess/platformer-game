@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "vitest run",
-    "test:e2e": "playwright test",
+    "test:e2e": "node tools/e2e.mjs",
+    "test:quick": "node tools/e2e.mjs --quick",
     "test:prod": "playwright test --config playwright.prod.config.ts",
     "test:watch": "vitest"
   },

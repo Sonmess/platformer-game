@@ -71,8 +71,8 @@ const DEVICES = {
 for (const [language, locale] of [['sk', 'sk-SK'], ['en', 'en-US']] as const) for (const [device, opts] of Object.entries(DEVICES)) {
     test.describe(`${language}, ${device}`, () => {
         test.use({ ...opts, locale });
-        // A walk through every screen plus the credits' rise in game time: under the full suite's load it outlasts 30 s.
-        test.setTimeout(90_000);
+        // A walk through every screen plus the credits' rise in game time: ~70 s with 4 workers, so 90 s was close.
+        test.setTimeout(150_000);
 
         test('every text fits: title, Controls, Settings and its question, the level, pause, results, game over, the ending and its credits', async ({ page }) => {
             const out: string[] = [];

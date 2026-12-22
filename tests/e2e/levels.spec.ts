@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { ENDING, GAME_OVER, LEVELS, LIVES, PLATFORM_LEVELS, PLAYER, RESULTS, TILE, type PlatformLevelDef, levelOf, levelDef } from '../../src/config/constants';
 import { landmarks } from './landmarks';
-import { skipEpilogue, skipStory } from './flow';
+import { RESTARTS, skipEpilogue, skipStory } from './flow';
 import { installOwlBot } from './owlBot';
 
 // Every level in LEVELS (constants.ts) loads from its own Tiled map; "?play=N" (dev only) starts level N.
@@ -34,7 +34,7 @@ for (const def of PLATFORM_LEVELS) {
     });
 }
 
-test('restarting level 2 from its results 10× yields an identical initial state, still in level 2', async ({ page }) => {
+test(`restarting level 2 from its results ${RESTARTS}× yields an identical initial state, still in level 2`, { tag: '@slow' }, async ({ page }) => {
     test.setTimeout(240_000);
     const L = landmarks(2);
     const snapshot = async () => {
@@ -47,10 +47,11 @@ test('restarting level 2 from its results 10× yields an identical initial state
     };
     await page.goto('/?play=2');
     await playing(page);
+    await page.waitForFunction(() => !window.__game!.getState().music.waiting);      // the song loads in the background (M11): then the start settles as after a restart
     await page.evaluate(() => window.__game!.wait(300));
     const first = await snapshot();
     const S0 = L.STALACTITES[0], yarn = { x: 112.5 * TILE, y: 12.5 * TILE }, feather = L.FEATHERS[0];
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < RESTARTS; i++) {
         // Dirty the run: stand under the first stalactite until it hits, take the yarn ball and a feather, then finish.
         await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [S0.x, 15 * TILE - PLAYER.HEIGHT / 2]);
         await page.waitForFunction(() => window.__game!.getState().deaths === 1 && !window.__game!.getState().player!.dying);
@@ -68,7 +69,7 @@ test('restarting level 2 from its results 10× yields an identical initial state
     }
 });
 
-test('restarting the dusk forest from its results 10× yields an identical initial state, still in that level', async ({ page }) => {
+test(`restarting the dusk forest from its results ${RESTARTS}× yields an identical initial state, still in that level`, { tag: '@slow' }, async ({ page }) => {
     test.setTimeout(240_000);
     const L = landmarks(levelOf('dusk'));
     const snapshot = async () => {
@@ -82,10 +83,11 @@ test('restarting the dusk forest from its results 10× yields an identical initi
     };
     await page.goto('/?play=dusk');
     await playing(page);
+    await page.waitForFunction(() => !window.__game!.getState().music.waiting);      // the song loads in the background (M11): then the start settles as after a restart
     await page.evaluate(() => window.__game!.wait(300));
     const first = await snapshot();
     const bat = L.BATS[0], yarn = { x: 74.5 * TILE, y: 6.5 * TILE }, feather = L.FEATHERS[0];   // the ledge's yarn (col 224.5's is on easy only)
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < RESTARTS; i++) {
         // Dirty the run: wake the first bat and die in the first pit, take the yarn ball and a feather, then finish.
         await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [bat.x - 2 * TILE, 15 * TILE - PLAYER.HEIGHT / 2]);
         await page.evaluate(() => window.__game!.wait(200));
@@ -105,7 +107,7 @@ test('restarting the dusk forest from its results 10× yields an identical initi
     }
 });
 
-test('restarting the night from its results 10× yields an identical initial state: dark, the mushrooms out, the fish hidden, the firefly free', async ({ page }) => {
+test(`restarting the night from its results ${RESTARTS}× yields an identical initial state: dark, the mushrooms out, the fish hidden, the firefly free`, { tag: '@slow' }, async ({ page }) => {
     test.setTimeout(300_000);
     const L = landmarks(levelOf('night'));
     const feet = (row: number) => row * TILE - PLAYER.HEIGHT / 2;
@@ -123,11 +125,12 @@ test('restarting the night from its results 10× yields an identical initial sta
     };
     await page.goto('/?play=night');
     await playing(page);
+    await page.waitForFunction(() => !window.__game!.getState().music.waiting);      // the song loads in the background (M11): then the start settles as after a restart
     await page.evaluate(() => window.__game!.wait(1200));                     // the firefly by the cat
     const first = await snapshot();
     const hollow = L.HOLLOWS[0], yarn = L.YARNS[0], feather = L.FEATHERS[0];
     const lick = L.CUES.find(c => c.cue === 'toad-lick')!, hill = L.SCENES.find(c => c.script === 'swarm-lake')!;
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < RESTARTS; i++) {
         // Dirty the run: the fish shown by a flash (mushrooms kindled on the way), the yarn ball and a feather, the toad's
         // stun, a death in the dark, the swarm come and the night lifted (its scene skipped), then finish.
         await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [hollow.x - 8, feet(15)]);
@@ -160,7 +163,7 @@ test('restarting the night from its results 10× yields an identical initial sta
     }
 });
 
-test('restarting the hill from its results 10× yields an identical initial state: the fish hidden, the bird waiting, the owl away, the summit empty', async ({ page }) => {
+test(`restarting the hill from its results ${RESTARTS}× yields an identical initial state: the fish hidden, the bird waiting, the owl away, the summit empty`, { tag: '@slow' }, async ({ page }) => {
     test.setTimeout(420_000);
     const L = landmarks(levelOf('hill'));
     const feet = (row: number) => row * TILE - PLAYER.HEIGHT / 2;
@@ -171,7 +174,9 @@ test('restarting the hill from its results 10× yields an identical initial stat
             points: s.points, totalPoints: s.totalPoints, coinsLeft: s.coinsLeft, yarnsLeft: s.yarnsLeft, hud: s.hud,
             checkpoint: s.checkpoint, crumbles: s.crumbles, platforms: s.platforms.length,
             enemies: s.enemies.map(e => ({ kind: e.kind, scared: e.scared, harmful: e.harmful, gone: e.gone })),
-            treasures: { found: s.treasures.found, left: s.treasures.left }, secrets: s.secrets,
+            treasures: { found: s.treasures.found, left: s.treasures.left },
+            // The crack puffs 3 dust bits every 700 ms: how many are alive depends on the moment, so only whether it puffs.
+            secrets: s.secrets.map(r => ({ inside: r.inside, alpha: r.alpha, puffing: r.dust > 0 })),
             owl: { phase: o.phase, shown: o.shown, struck: o.struck, gaveUp: o.gaveUp, arrow: o.arrow },
             winds: s.winds.map(w => ({ phase: w.phase, x: w.x, width: w.width })), playerWind: s.player!.wind,
             birds: s.birds.map(b => ({ id: b.id, phase: b.phase, visible: b.visible, wait: b.wait, x: b.x, y: b.y })),
@@ -181,13 +186,14 @@ test('restarting the hill from its results 10× yields an identical initial stat
     };
     await page.goto('/?play=hill');
     await playing(page);
+    await page.waitForFunction(() => !window.__game!.getState().music.waiting);      // the song loads in the background (M11): then the start settles as after a restart
     await page.evaluate(() => window.__game!.wait(1200));
     const first = await snapshot();
     expect(first.firefly).toBe('gone');
     expect(first.owl.phase).toBe('away');
     const fish = L.TREASURES[0], yarn = L.YARNS[0], feather = L.FEATHERS[0];
     const summit = L.SCENES.find(c => c.script === 'hill-top')!, wait1 = L.BIRDS.find(b => b.id === 'wait-1')!;
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < RESTARTS; i++) {
         // Dirty the run: a feather, the bird sent on, the fish in the crack, the yarn ball, the owl's
         // strike in the clearing (the big cat shrinks), then the hilltop scene (skipped: the owl gone, the smoke risen) ends the level.
         await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [feather.x, feather.y]);
@@ -215,7 +221,7 @@ test('restarting the hill from its results 10× yields an identical initial stat
     }
 });
 
-test('restarting the boat ride from its results 10× yields an identical start: moored, everything back in place', async ({ page }) => {
+test(`restarting the boat ride from its results ${RESTARTS}× yields an identical start: moored, everything back in place`, { tag: '@slow' }, async ({ page }) => {
     test.setTimeout(300_000);
     const snapshot = async () => {
         const s = await state(page);
@@ -231,7 +237,7 @@ test('restarting the boat ride from its results 10× yields an identical start: 
     await page.waitForFunction(() => !window.__game!.getState().music.waiting);      // the boat song loads in the background (M11)
     const first = await snapshot();
     expect(first.river).toMatchObject({ moored: true, z: 0 });
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < RESTARTS; i++) {
         // Dirty the ride: a feather, the yarn ball, a meow at a beaver, a crash, a hedgehog and an owl woken, over the
         // waterfall, then to the landing and R.
         await page.evaluate(async () => {
@@ -527,7 +533,7 @@ test('M16: Enter on the hill\'s results starts the sled ride (level 8) with the 
     await page.waitForFunction(n => window.__game!.getState().scene === 'Game' && window.__game!.getState().levelNumber === n, DAWN);
 });
 
-test('restarting the last level (the dawn) 10× (game over, then Enter) yields an identical start: the boulder whole, the fish back, the owl waiting', async ({ page }) => {
+test(`restarting the last level (the dawn) ${RESTARTS}× (game over, then Enter) yields an identical start: the boulder whole, the fish back, the owl waiting`, { tag: '@slow' }, async ({ page }) => {
     test.setTimeout(480_000);
     const n = LEVELS.length;
     const L = landmarks(n);
@@ -544,13 +550,14 @@ test('restarting the last level (the dawn) 10× (game over, then Enter) yields a
     await page.addInitScript(installOwlBot);
     await page.goto(`/?play=${n}`);
     await playing(page);
+    await page.waitForFunction(() => !window.__game!.getState().music.waiting);      // the song loads in the background (M11): then the start settles as after a restart
     await page.evaluate(() => window.__game!.wait(300));
     const first = await snapshot();
     expect(first.boss).toMatchObject({ phase: 'waiting', closed: false, cameraLocked: false });
     const ground = 15 * TILE - PLAYER.HEIGHT / 2;
     const boulder = L.BOULDERS[0], arena = L.ARENA!, feather = L.FEATHERS[0], yarn = L.YARNS[0];
     const pit = [52.5 * TILE, 14 * TILE];                                         // cols 51-53
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < RESTARTS; i++) {
         // Dirty the run: break the boulder for the fish, take a feather and the yarn ball, start the owl fight and claw
         // it once, then fall into the first pit until the game is over; Enter plays the level again.
         await page.evaluate(async ([bx, gy]) => {

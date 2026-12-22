@@ -397,7 +397,9 @@ export const AUDIO = {
     COIN_COMBO: { windowMs: 700, stepCents: 100, maxSteps: 5 },
     // Precious feathers ring higher (cents added to the pickup sound).
     FEATHER_PITCH: { normal: 0, silver: 400, gold: 700 },
-    LOG_SIZE: 20            // recently played keys kept for the test API
+    // Recently played keys kept for the test API. 60 (was 20, 2026-12-22): a route.spec section plays ~20 sounds, and
+    // under load one more meow pushed its first bat out of the log ("every bat woke" counted 3 of 4).
+    LOG_SIZE: 60
 } as const;
 
 /** The files to load for an audio `url` (a path without extension), one per format, in `formats` order. */

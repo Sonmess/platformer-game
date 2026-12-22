@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import { AUDIO, CROSSER, LEVEL, SLED, SLOPE, TILE, levelOf } from '../../src/config/constants';
 import { landmarks, SLED_ANIMAL_LEAD } from './landmarks';
+import { RESTARTS } from './flow';
 
 // M16 step 3 (ADR 0022): the sled ride. The cat sits on a sled from the start (src/core/sled.ts); ← brakes, → pushes,
 // the slopes pull it, it flies off edges and kickers and lands; the camera leads by its speed.
@@ -192,7 +193,7 @@ test('into the gap: a life, and the cat is back on the sled at rest at the check
     expect(s.lives).toBe(2);
 });
 
-test('the whole ride: pushed off the summit, jumping (the animals too), ducking, braking for snow, it reaches the goal (a bump trips it on the way)', async ({ page }) => {
+test('the whole ride: pushed off the summit, jumping (the animals too), ducking, braking for snow, it reaches the goal (a bump trips it on the way)', { tag: '@slow' }, async ({ page }) => {
     test.setTimeout(180_000);
     await riding(page);
     expect((await sled(page)).things.map(t => t.kind).sort()).toEqual(L.SLED_THINGS.map(t => t.kind).sort());
@@ -311,11 +312,11 @@ test('a bump trips the sled: slower, the cat wobbles, no life lost; it trips aga
     expect((await sled(page)).stumbleMs).toBe(0);
 });
 
-test('restarting the sled ride 10× gives the same start: on the sled at rest on the summit', async ({ page }) => {
+test(`restarting the sled ride ${RESTARTS}× gives the same start: on the sled at rest on the summit`, { tag: '@slow' }, async ({ page }) => {
     test.setTimeout(120_000);
     await riding(page);
     const first = await state(page);
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < RESTARTS; i++) {
         await page.evaluate(() => window.__game!.press(['right', 'down'], 300));
         await page.evaluate(() => { const g = window.__game!.game.scene.getScene('Game'); g.scene.restart(); });
         await page.waitForFunction(() => window.__game?.getState().sled?.onGround === true && window.__game.getState().sled!.speed === 0);

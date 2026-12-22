@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { ASSETS, AUDIO, DEPTH, GAME, OWL_STRIKE, PLAYER, TILE, TOUCH, levelOf } from '../../src/config/constants';
 import { fitScreen, touchLayout } from '../../src/core/touchLayout';
 import { landmarks } from './landmarks';
+import { RESTARTS } from './flow';
 
 // The owl attacking from afar on the hill (M15 step 4): in an open stretch (Tiled `owl-sky`) it circles, hoots and aims
 // at where the cat will be, locks that spot and swoops through it. Running on gets the cat hit, stopping or turning back
@@ -156,7 +157,7 @@ test('no attack during a scene: one starting while it aims makes it give up', as
     expect(s.deaths).toBe(0);
 });
 
-test('restarting the hill 10× from its results leaves no owl behind: away, the map\'s stretches, the same listeners', async ({ page }) => {
+test(`restarting the hill ${RESTARTS}× from its results leaves no owl behind: away, the map's stretches, the same listeners`, { tag: '@slow' }, async ({ page }) => {
     test.setTimeout(240_000);
     const snapshot = async () => {
         const s = await state(page);
@@ -165,7 +166,7 @@ test('restarting the hill 10× from its results leaves no owl behind: away, the 
     };
     await wait(page, 300);
     const first = await snapshot();
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < RESTARTS; i++) {
         await standAt(page, 56, 50);                                    // dirty: the owl comes and aims (the clearing)
         await phase(page, 'warning');
         await page.evaluate(([x, y]) => window.__game!.teleport(x, y), [L.GOAL.x, L.GOAL.y]);
@@ -257,6 +258,7 @@ test('it flies up off the view to where it will swoop from, behind the cat; the 
 });
 
 test('on the map the arrow stays under the HUD row and clear of the touch buttons (facing either way, climbing)', async ({ page }) => {
+    test.setTimeout(60_000);                                        // ~30 s on an idle machine: the default 30 s was too close
     // M15 step 11; since M19 the buttons sit by the screen's corners in CSS px, so their place in game px depends on the
     // phone: checked against the layouts of the phones of the M19 screenshots. Each attack is meowed off at the lock
     // (a scared owl stays away SCARED_MS: each spot waits that out).
