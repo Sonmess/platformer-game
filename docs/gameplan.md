@@ -2914,8 +2914,9 @@ udalosť stránky (DOM), ktorú počúva samotný `Analytics`.
 
 Spoločné vlastnosti každého záznamu (pridá ich `core/analytics.ts`): `sid` (náhodné ID relácie, len v pamäti, pri
 ďalšom načítaní stránky nové), `v` (verzia hry = `GAME_VERSION` z `src/config/changelog.ts`), `t` (ms od začiatku
-relácie; čas z hodín hráča sa neposiela, čas záznamu dá server), `lang` (jazyk hry sk | en), `diff` (easy | normal |
-hard), `device` (desktop | mobile: `matchMedia('(pointer: coarse)')`, tablet = mobile).
+relácie; čas z hodín hráča sa neposiela, čas záznamu dá server), `lang` (jazyk hry sk | en), `diff` (story | easy |
+normal | hard; `story` = obťažnosť príbeh s nekonečnými životmi od 2026-12-23, prehľady „kde je hra ťažká“ ju
+vynechávajú, `docs/vyvoj.md`), `device` (desktop | mobile: `matchMedia('(pointer: coarse)')`, tablet = mobile).
 
 | Udalosť | Kedy | Vlastnosti navyše | Zdroj | Pr. |
 |---|---|---|---|---|
@@ -2929,7 +2930,7 @@ hard), `device` (desktop | mobile: `matchMedia('(pointer: coarse)')`, tablet = m
 | `checkpoint` | mačka dosiahla kontrolný bod (bójka, kontrolný bod v úteku) | `level`, `section` (nový úsek), `levelMs`, `deaths` (doteraz) | `checkpoint:reach`, `buoy:pass`, `chase:checkpoint` | N |
 | `level_quit` | „ukončiť“ v pauze (späť na úvod) | `level`, `section`, `levelMs`, `deaths` | **nová** `level:quit` (Pause) | N |
 | `level_restart` | „Level odznova“ v pauze, potvrdené (2026-12-22: kde hráči uviaznu alebo to vzdajú) | `level`, `section`, `levelMs`, `deaths` | **nová** `level:restart` (Pause) | N |
-| `ending` | mačka je doma (záverečná scéna) | `runTimeMs`, `runDiff` (najľahšia obťažnosť behu, `state.difficulty`), `runPoints`, `lives` | `home:door-shut` + `state` | N |
+| `ending` | mačka je doma (záverečná scéna) | `runTimeMs`, `runDiff` (najľahšia obťažnosť behu, `state.difficulty`; aj `story`), `runPoints`, `lives` | `home:door-shut` + `state` | N |
 | `pause_open` | pauza otvorená | `level`, `section` | **nová** `pause:open` | D |
 | `story_skip` | scéna príbehu preskočená (Esc / „Preskočiť“) | `story` (id), `line` / `lines` (pri ktorej vete) | **nová** `story:skip` (Story) | D |
 | `cutscene_skip` | scénka v leveli preskočená | `id`, `level` | `cutscene:skip` | D |
@@ -3826,6 +3827,67 @@ Hráč uviazol v textúre a jediná cesta von bola úvodná obrazovka, čo zahod
 - [x] Sane: náraz do protiľahlej steny jamy (pod saňami nie je zem) zabije aj veľkú mačku; sane už nepristanú na dlaždici
   vo vnútri steny (`Sled.airStep`), padajú ďalej do jamy.
 - [x] Testy: unit (menu, sled, analytics), e2e `restart.spec.ts` (3× reštart = rovnaký začiatok), `sled.spec` (jama).
+- [ ] Overené playtestom (aj na telefóne).
+
+## Obťažnosť „Príbeh“ — nekonečné životy (2026-12-23)
+
+> Stav: **ROZHODNUTÉ** 2026-12-23, robí sa po krokoch.
+
+Prvá spätná väzba od hráčov: väčšinou deti kamarátov, nevydržia a niektoré levely neprejdú. Namiesto prerábania
+prekážok pribudne obťažnosť s nekonečnými životmi. Zvažované možnosti: A len parameter v adrese (ikona na ploche ho
+stratí, iPhone má pre ikonu vlastné úložisko oddelené od Safari), B nová obťažnosť v Nastaveniach, C obe.
+
+### Rozhodnutia (používateľ, 2026-12-23)
+
+- **Možnosť C:** nová obťažnosť **„príbeh“ / „story“** (nie „pre deti“, aby to neevokovalo, že je len pre deti) a
+  parameter v adrese **`?story`** (jediný názov), aj v produkcii: nastaví obťažnosť a uloží ju, ako keby ju hráč
+  vybral v Nastaveniach. Poradie: príbeh · ľahká · normálna · ťažká (príbeh je najľahšia, `easierOf`).
+- **Od novej hry** ako ostatné obťažnosti (zmena v pauze platí od novej hry alebo opakovania po prehre).
+- **Nekonečné životy:** smrť sa počíta, život neubudne, game over nenastane (Game, lodička, útek pred medveďom, sane,
+  súboj so sovou). HUD: jedna hlava mačky a „∞“; výsledky levelu „Životy ∞“. Návrat po smrti pri ohnisku ako doteraz.
+- **Pomôcky ako na ľahkej:** klbká len na ľahkej (`difficulty: easy` v Tiled) sú aj na príbehu, sova v L9 má tempo
+  ľahkej, medveď potrebuje toľko zakopnutí ako na ľahkej.
+- **Odznaky:** na príbehu sa nedajú získať odznaky za zručnosť (`bear-clean`, `sled-clean`, `nine-lives`, `home-*`,
+  `feathers-1001`); zbieracie ostávajú (`first-fish`, `all-fish`, `river-splash`, `feathers-100`).
+- **Štatistiky:** `diff` / `runDiff` dostanú hodnotu `story` (najprv do katalógu M17); prehľady „kde je hra ťažká“
+  na nástenke ju vynechajú (`diff != 'story'`). Žiadna nová udalosť.
+- **Záver hry** po hre na príbehu: veta „Nabudúce to skús na ľahkej obtiažnosti.“ / „Next time, try it on easy mode!“
+  (slovenské znenie upravil používateľ 2026-12-23).
+- **Bez preskakovania levelov** („nech si pekne zahrajú“).
+
+### Postup
+
+- [x] **1. Obťažnosť a nekonečné životy** — `Difficulty` + `story` (settings, `DIFFICULTIES`, `onDifficulty` — objekty
+  `easy` aj na príbehu), konštanty (`LIVES.BY_DIFFICULTY`, `OWL_BOSS.PACE`, `CHASE.BEAR.STUMBLES_TO_CATCH`), texty sk +
+  en; `state.endless` v `enter('new' | 'retry')`, `loseLife()` bez úbytku; HUD „∞“, výsledky „Životy ∞“; riadok
+  obťažnosti v Nastaveniach (úvod, pauza, ťuk). Test: unit (state, settings), e2e — životy neubudnú v plošinovom
+  leveli, na rieke a pri medveďovi, game over sa neukáže, 3× reštart = rovnaký stav.
+  **Stav (2026-12-23):** hotové. `tuningOf()` (príbeh → ľahká) v `src/core/settings.ts` číta životy, tempo sovy,
+  medveďa aj objekty mapy; `state.endless` (nastaví nová hra / opakovanie), `loseLife()` len zráta smrť. HUD: hlava
+  mačky a ∞, výsledky aj záver hry „Životy: ∞“. Odznaky za dokončenie hry (`home-*`) na príbehu už teraz nie sú
+  (typ to vynútil), zvyšok odznakov v kroku 3. Testy: unit (state, settings, badges), e2e nový `storymode.spec.ts`,
+  upravené `title.spec`, `pausemenu.spec`, `language.spec` (štyri obťažnosti); prešli aj `lives`, `restart`,
+  `analytics`, `boot`, `yarn`, `badges`, `chase`, `boss` (stlmené).
+- [x] **2. Parameter `?story` a záver hry** — Preload (aj produkcia) nastaví a uloží obťažnosť, vyčistí adresu
+  (`history.replaceState`); veta na záver hry. Test: e2e `?story` (aj s `?play`), záver hry na príbehu.
+  **Stav (2026-12-23):** hotové. `storyLink()` (settings.ts, unit test) nájde parameter s hocijakou hodnotou aj bez nej
+  a ostatné parametre nechá, ako boli; Preload hneď po načítaní nastavení vyberie príbeh, uloží ho a parameter z adresy
+  odstráni. Na záver hry pod súhrn veta „Nabudúce to skús na ľahkej obtiažnosti.“ / „Next time, try it on easy mode!“
+  (menším písmom, zmizne so súhrnom; slovenská má dva riadky, preto sa súhrn pri nej posunie o 10 px vyššie). Testy: `storymode.spec` (odkaz na úvode, s `?play`, bez odkazu, záver hry sk + en: veta
+  na jeden riadok medzi súhrnom a pokynom), `tests/prod/build.spec.ts` (odkaz v produkčnom builde); prešli aj `home`,
+  `boot`, `title`, `analytics`, `devtools` a všetky produkčné (stlmené). `docs/hra.md` spomína príbeh aj odkaz.
+- [x] **3. Odznaky a štatistiky** — `badgesFor` vynechá odznaky za zručnosť na príbehu; katalóg M17, SQL filter
+  v `docs/vyvoj.md`; `docs/reference/` (levels-and-runs, menus, badges, analytics). Test: unit badges, e2e odznaky
+  na príbehu.
+  **Stav (2026-12-23):** hotové. `BADGES.RULES.notOnStory` (bear-clean, sled-clean, home-*, nine-lives, feathers-1001)
+  `badgesFor` na príbehu vynechá (rozhoduje najľahšia obťažnosť behu); zbieracie ostávajú. Katalóg M17: `diff` /
+  `runDiff` aj `story`. `docs/vyvoj.md`: grafy 2a, 2b, 3, 6, 7 s `properties.diff != 'story'`, 4 a 5 ho ukážu ako
+  riadok; **dotazy v PostHogu treba prepísať ručne.** Referencie: levels-and-runs, menus, badges, analytics; `docs/hra.md`.
+  Testy: unit `badges`, e2e `storymode` (medveď bez smrti bez odznaku, smrť na rieke s odznakom).
+- [x] **Pierka sa zbierajú ľahšie** (2026-12-23, používateľ, na všetkých obťažnostiach): hitbox pierka 10 → 14 px
+  (`COIN.HITBOX`, široký ako obrázok pierka), na rieke 18 → 22 px a pri medveďovi 16 → 20 px (naprieč aj pozdĺž; výška
+  ostala, vysoké pierka len skokom). Celá sada `game` (stlmené): 622 / 623, bot uhýbajúci sove v `owlstrike.spec`
+  raz spadol pod záťažou (sada bežala 25 min) a samostatne prešiel 3× z 3; FPS testy (`performance`) nebežali.
 - [ ] Overené playtestom (aj na telefóne).
 
 ## Rozhodnutia

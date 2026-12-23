@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearProgress, easierOf, trackingRefused, languageFor, onDifficulty, loadSettings, saveSettings, stepDifficulty, stepLanguage, stepTouchLook, stepTouchMode, stepVolume, touchControlsOn, volumeFactor } from '../../src/core/settings';
+import { clearProgress, easierOf, endlessLives, storyLink, trackingRefused, languageFor, onDifficulty, tuningOf, loadSettings, saveSettings, stepDifficulty, stepLanguage, stepTouchLook, stepTouchMode, stepVolume, touchControlsOn, volumeFactor } from '../../src/core/settings';
 import { TEXTS } from '../../src/config/texts';
 import type { KeyValueStore } from '../../src/core/progress';
 import { SETTINGS } from '../../src/config/constants';
@@ -123,10 +123,13 @@ describe('settings', () => {
         expect(loadSettings(fakeStore({ [KEY]: '{"language":"fr"}' }), KEY, 10, DEFAULTS, ['cs-CZ']).language).toBe('sk');
     });
 
-    it('the difficulty steps round easy → normal → hard; easierOf picks the easier one', () => {
+    it('the difficulty steps round story → easy → normal → hard; easierOf picks the easier one', () => {
         expect(stepDifficulty('easy', 1)).toBe('normal');
-        expect(stepDifficulty('hard', 1)).toBe('easy');
-        expect(stepDifficulty('easy', -1)).toBe('hard');
+        expect(stepDifficulty('hard', 1)).toBe('story');
+        expect(stepDifficulty('story', 1)).toBe('easy');
+        expect(stepDifficulty('easy', -1)).toBe('story');
+        expect(stepDifficulty('story', -1)).toBe('hard');
+        expect(easierOf('story', 'easy')).toBe('story');
         expect(easierOf('hard', 'normal')).toBe('normal');
         expect(easierOf('easy', 'hard')).toBe('easy');
         expect(easierOf('hard', 'hard')).toBe('hard');
@@ -168,5 +171,32 @@ describe('map objects by difficulty (2026-12-20)', () => {
         expect(onDifficulty('easy, normal', 'normal')).toBe(true);
         expect(onDifficulty('easy,normal', 'hard')).toBe(false);
         expect(onDifficulty('hard', 'easy')).toBe(false);
+    });
+
+    it('story (2026-12-23) has what easy has, and what is listed for story itself', () => {
+        expect(onDifficulty(undefined, 'story')).toBe(true);
+        expect(onDifficulty('easy', 'story')).toBe(true);
+        expect(onDifficulty('story', 'story')).toBe(true);
+        expect(onDifficulty('normal,hard', 'story')).toBe(false);
+        expect(onDifficulty('story', 'easy')).toBe(false);
+    });
+
+    it('story is tuned as easy and has endless lives; the others keep their own tuning', () => {
+        expect(tuningOf('story')).toBe('easy');
+        for (const d of ['easy', 'normal', 'hard'] as const) {
+            expect(tuningOf(d)).toBe(d);
+            expect(endlessLives(d)).toBe(false);
+        }
+        expect(endlessLives('story')).toBe(true);
+    });
+
+    it('the ?story link: found with any value or none, taken out, the other parameters kept as they were', () => {
+        expect(storyLink('?story', 'story')).toEqual({ story: true, search: '' });
+        expect(storyLink('?story=1', 'story')).toEqual({ story: true, search: '' });
+        expect(storyLink('?play&story', 'story')).toEqual({ story: true, search: '?play' });
+        expect(storyLink('?play=dusk&story&at=C', 'story')).toEqual({ story: true, search: '?play=dusk&at=C' });
+        expect(storyLink('?play', 'story')).toEqual({ story: false, search: '?play' });
+        expect(storyLink('', 'story')).toEqual({ story: false, search: '' });
+        expect(storyLink('?stories&history=story', 'story')).toEqual({ story: false, search: '?stories&history=story' });
     });
 });

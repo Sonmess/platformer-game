@@ -6,7 +6,9 @@
 - Feathers are the collectible ("coin" in code: `Coin`, `state.coins`, `coin:collect`). Tiled points of type
   `feather` with an int property `value` (1 blue, 5 silver, 10 gold; `FEATHERS` in constants). `state.collect(value)`
   adds `points`; every `COIN.LIFE_EVERY` (50) points give a lost life back (`life:gain`). The HUD shows points,
-  the results "Pierka: points/pointsTotal".
+  the results "Pierka: points/pointsTotal". Pickup box: `COIN.HITBOX` 14 px square on the point (2026-12-23, was 10:
+  as wide as the art, after children's playtests); the river's `RIVER.FEATHER` 22 × 22 and the bear's run's
+  `CHASE.FEATHER` 20 × 20 (across × along) grew 2 px a side with it.
 
 - Yarn ball (Tiled point `yarn`, `src/entities/Yarn.ts`): `Player.grow()` makes the cat `big` (sprite × `POWER.BIG_SCALE`,
   hitbox unchanged). `Game.killPlayer()` turns a non-pit hit on a big cat into `Player.shrink()` (no life lost,

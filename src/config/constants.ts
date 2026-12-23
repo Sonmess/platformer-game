@@ -1,6 +1,6 @@
 // All tunable values live here (see CLAUDE.md). Logical resolution per docs/decisions/0002.
 // Texts the player sees are in src/config/texts.ts (Slovak and English, M10); the `TEXT` getters here pick the language.
-import type { Difficulty, Settings, TouchLook } from '../core/settings';
+import type { Settings, TouchLook, Tuning } from '../core/settings';
 import type { BossPace, OwlAttack } from '../core/owlBoss';
 import type { BeatDef } from '../core/story';
 import type { ScriptStep } from '../core/cutscene';
@@ -686,7 +686,7 @@ export const OWL_BOSS = {
         easy: { PAUSE: 1.4, WARN: 1.25, STUCK_MS: 3000, CONES_MAX: 6 },
         normal: { PAUSE: 1, WARN: 1, STUCK_MS: 2500, CONES_MAX: 8 },
         hard: { PAUSE: 0.75, WARN: 0.85, STUCK_MS: 2000, CONES_MAX: 8 }
-    } as Record<Difficulty, BossPace>,
+    } as Record<Tuning, BossPace>,       // story: as easy (tuningOf)
     // A pine cone (src/core/cone.ts): from the circling height to the floor in ~0.8 s; its shadow on the ground it will hit.
     CONE: {
         GRAVITY: 540, WIDTH: 8, HEIGHT: 10,
@@ -885,6 +885,10 @@ export const ENDING = {
     LINE_SIZE: '24px',          // capitals with carons (Č, Ž) need 24px
     SMALL_SIZE: '16px',
     HINT_Y: 250,
+    // The story difficulty's note (2026-12-23), SMALL_SIZE, STORY_NOTE_GAP px under the last summary line; the Slovak one
+    // (~305 px) takes two lines of the column, so with it the summary starts STORY_LIFT px higher (clear of the hint).
+    STORY_NOTE_GAP: 4,
+    STORY_LIFT: 10,
     SUMMARY_MS: 7000,           // the summary stays this long, then the credits rise into its place
     SWAP_MS: 500,               // the summary fades out
     CREDITS_RISE_MS: 3500,
@@ -1202,7 +1206,8 @@ export const LIVES = {
     START: 3,           // the normal difficulty's (BY_DIFFICULTY.normal)
     MAX: 9,
     // Lives of a new game and of a retry after the game was over, by the difficulty in Settings (2026-12-18). Extra
-    // lives (every COIN.LIFE_EVERY points, up to MAX) come the same way on every difficulty.
+    // lives (every COIN.LIFE_EVERY points, up to MAX) come the same way on every difficulty. Story (2026-12-23) starts
+    // with easy's (tuningOf) and never loses or gains one: the HUD shows ∞ (endlessLives).
     BY_DIFFICULTY: { easy: 5, normal: 3, hard: 1 }
 } as const;
 
@@ -1793,7 +1798,7 @@ export const CHASE = {
     // the cat wins back one stumble's ground in FORGIVE_S.
     BEAR: {
         GAP_PX: 100, CATCH_PX: 10, CLOSE_PX: 60, FORGIVE_S: 20, CLOSE_IN_PX_S: 25, STUMBLE_MS: 500, STUMBLE_KEEP: 0.45,
-        STUMBLES_TO_CATCH: { easy: 3, normal: 2, hard: 1 },
+        STUMBLES_TO_CATCH: { easy: 3, normal: 2, hard: 1 },     // story: as easy (tuningOf)
         LUNGE: { EVERY_MS: 4500, JITTER: 0.3, MS: 600, PX: 30 },    // the roar and reach now and then (looks only)
         RESPAWN_GAP_PX: 170,    // back at a checkpoint the bear is farther back and closes in to GAP_PX
         FOLLOW: 3,              // how fast it swings across after the cat (share of the distance a second)
@@ -1823,7 +1828,8 @@ export const CHASE = {
     YARN_REACH_PX: 16,          // a yarn ball this close across and along is picked up
     // Feathers (step 11, route thing `feather`): picked up within WIDTH across, DEPTH along, HEIGHT up from where it
     // floats (FLOAT_PX unless the route gives `h`; HIGH_PX = only in a jump); they bob and, once taken, rise and fade.
-    FEATHER: { WIDTH: 16, DEPTH: 16, HEIGHT: 14, FLOAT_PX: 3, HIGH_PX: 20, BOB_PX: 2, BOB_MS: 900, POP_MS: 380, POP_RISE_PX: 20 },
+    // 2026-12-23: 2 px more on each side across and along (was 16 × 16), as every feather got; HEIGHT kept (high = jump).
+    FEATHER: { WIDTH: 20, DEPTH: 20, HEIGHT: 14, FLOAT_PX: 3, HIGH_PX: 20, BOB_PX: 2, BOB_MS: 900, POP_MS: 380, POP_RISE_PX: 20 },
     // Obstacles (step 4), px at scale 1: DEPTH along the tunnel, HEIGHT up. A boulder is taller than a jump (go round it,
     // a crash costs a life); pebbles and a root are lower (jump them or stumble).
     OBSTACLE: { BOULDER: { WIDTH: 44, DEPTH: 30, HEIGHT: 40 }, PEBBLES: { DEPTH: 14, HEIGHT: 6 }, ROOT: { DEPTH: 8, HEIGHT: 10 } },
@@ -2010,8 +2016,8 @@ export const RIVER = {
     LOG: { DEPTH: 10, HEIGHT: 8 },
     BUOY: { WIDTH: 6 },
     // Feathers floating on the water: the pickup box (across, along), how high they float, their bob, and the pop when
-    // picked up (rising and fading).
-    FEATHER: { WIDTH: 18, DEPTH: 18, FLOAT_PX: 4, BOB_PX: 2, BOB_MS: 900, POP_MS: 380, POP_RISE_PX: 20 },
+    // picked up (rising and fading). 2026-12-23: 2 px more on each side (was 18 × 18), as every feather got.
+    FEATHER: { WIDTH: 22, DEPTH: 22, FLOAT_PX: 4, BOB_PX: 2, BOB_MS: 900, POP_MS: 380, POP_RISE_PX: 20 },
     // The beaver (route thing `beaver`: x = the middle of its swim, z, optional span): swims back and forth across at
     // SPEED; its box like a log's (a hop clears it). A meow (X) reaches MEOW_RANGE px ahead: it dives for DIVE_MS
     // (bubbles for the last WARN_MS) and comes up where it went down. FRAME_MS: its paddling.
@@ -2159,7 +2165,7 @@ export const HAZARD = {
 // Collectible ("coin" in code, a feather on screen). A Tiled point of type "feather"; its int property "value" is
 // 1 (blue), 5 (silver) or 10 (gold). Every LIFE_EVERY points give an extra life (up to LIVES.MAX), also on top of the start.
 export const COIN = {
-    HITBOX: 10,             // px, square, centred on the Tiled point
+    HITBOX: 14,             // px, square, centred on the Tiled point (2026-12-23: was 10; now as wide as the feather's art)
     VALUE_PROPERTY: 'value',
     LIFE_EVERY: 50,         // level 1 holds 126 points, so a careful run earns two extra lives
     BOB_PX: 2,              // the feather floats up and down a little (look only; the body stays put)
@@ -2194,7 +2200,10 @@ export const HUD = {
     MEOW_BAR: { WIDTH: 40, HEIGHT: 2, GAP: 2, COLOR: 0xffffff, COOLING_ALPHA: 0.4 },
     // Lives in the top-right corner: one cat head per life. A lost head pops and fades out, a gained one pops in.
     LIVES_GAP: 2,
-    LIVES_POP: { SCALE: 1.6, MS: 260 }
+    LIVES_POP: { SCALE: 1.6, MS: 260 },
+    // Story's endless lives (2026-12-23): one cat head and this sign left of it (Pixelify has ∞; the results show it too).
+    LIVES_ENDLESS: '∞',
+    LIVES_ENDLESS_GAP: 3
 } as const;
 
 /**
@@ -2443,7 +2452,12 @@ export const PROGRESS = {
 export const BADGES = {
     STORAGE_KEY: 'lost-cat:badges',
     VERSION: 1,
-    RULES: { cleanLevels: { bear: 'bear-clean', sled: 'sled-clean' }, splashLevel: 'river', maxLives: LIVES.MAX, featherPoints: 100, allFeatherPoints: 1001 } as BadgeRules,
+    RULES: {
+        cleanLevels: { bear: 'bear-clean', sled: 'sled-clean' }, splashLevel: 'river', maxLives: LIVES.MAX, featherPoints: 100, allFeatherPoints: 1001,
+        // On the story difficulty (endless lives, 2026-12-23, the user): no skill badges; the fish, the river splash and
+        // 100 points stay (rewards children enjoy).
+        notOnStory: ['bear-clean', 'sled-clean', 'home-easy', 'home-normal', 'home-hard', 'nine-lives', 'feathers-1001']
+    } as BadgeRules,
     REWARD: { 'bear-clean': 'ginger', 'home-easy': 'brown', 'home-normal': 'siamese', 'home-hard': 'tuxedo', 'all-fish': 'rainbow' } as Partial<Record<BadgeId, SkinId>>,
     /** Their titles and descriptions (texts.ts `badges`). */
     get TEXT () { return texts().badges; }
@@ -2622,6 +2636,10 @@ export const HOME_HINT = {
 // full = the game's own mix). The Settings screen changes them; a change is heard at once (sound: a sample plays).
 export const SETTINGS = {
     STORAGE_KEY: 'lost-cat:settings',
+    // `?story` in the address (2026-12-23, also in production): the story difficulty is chosen and saved, as in Settings,
+    // and the parameter is taken out of the address (a reload changes nothing). A link to send; on an iPhone the
+    // home-screen icon keeps storage of its own, so there it is chosen in Settings.
+    STORY_PARAM: 'story',
     STEPS: 10,
     DEFAULTS: { music: 10, sfx: 10, touch: 'auto', language: 'sk', difficulty: 'normal', skin: 'grey', stats: true, vibrate: true, touchLook: 'glass', dpad: 'float' } as Settings     // language: when the browser says nothing; stats off when it asks not to be tracked (M17); the floating cross since 2026-12-22
 } as const;

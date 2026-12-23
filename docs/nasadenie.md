@@ -143,6 +143,14 @@ node tools/promo-stills.mjs crop              # ich výrezy 4:5 → promo/shots/
 node tools/promo-stills.mjs survey night      # prieskum: krátky beh z každej sekcie levelu ako kontaktné listy
 ```
 
+**Výzva na inštaláciu** (2026-12-23): `tools/promo-install.mjs` odfotí kartu z úvodnej obrazovky na Androide aj na iPhone →
+`promo/install/`: `android.png` a `iphone.png` (1920 × 1080, Facebook), `instagram.png` (1080 × 1350) a `story.png`
+(1080 × 1920) s oboma kartami, nadpisom a adresou. Potrebuje dev server, ffmpeg nie:
+
+```bash
+node tools/promo-install.mjs
+```
+
 ## Na telefóne
 
 Na dotykovom zariadení sa samé zobrazia dotykové tlačidlá (v Nastaveniach sa dá zvoliť *vždy / nikdy*). Hra sa hrá na

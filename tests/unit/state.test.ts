@@ -187,3 +187,34 @@ describe('difficulty (2026-12-18)', () => {
         expect(state.difficulty).toBe('normal');
     });
 });
+
+describe('story difficulty (2026-12-23)', () => {
+    it('endless lives: a death is counted but takes no life, the game is never over, feathers give no life', () => {
+        state.enter('new', 'story');
+        state.reset(1);
+        expect(state.endless).toBe(true);
+        expect(state.lives).toBe(LIVES.BY_DIFFICULTY.easy);            // tuned as easy
+        for (let i = 0; i < 20; i++) expect(state.loseLife()).toBe(LIVES.BY_DIFFICULTY.easy);
+        expect(state.deaths).toBe(20);
+        expect(state.gameOver).toBe(false);
+        expect(state.collect(COIN.LIFE_EVERY * 5)).toBe(false);
+        expect(state.lives).toBe(LIVES.BY_DIFFICULTY.easy);
+    });
+
+    it('carries on through next and replay; a new run or a retry on another difficulty ends it', () => {
+        state.enter('new', 'story');
+        state.reset(1);
+        state.enter('next', 'hard');                                     // a change in the pause: from the next new run
+        state.reset(2);
+        state.loseLife();
+        state.enter('replay', 'hard');
+        state.reset(2);
+        expect(state).toMatchObject({ endless: true, lives: LIVES.BY_DIFFICULTY.easy, difficulty: 'story' });
+        state.enter('new', 'normal');
+        expect(state).toMatchObject({ endless: false, lives: LIVES.BY_DIFFICULTY.normal, difficulty: 'normal' });
+        while (!state.gameOver) state.loseLife();
+        state.enter('retry', 'story');                                   // story chosen in the pause: the retry is endless
+        expect(state).toMatchObject({ endless: true, difficulty: 'story' });
+        state.enter('new', 'normal');
+    });
+});

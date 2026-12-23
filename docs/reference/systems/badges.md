@@ -17,6 +17,11 @@ Naming: **Odznaky / Badges**; a skin tied to a badge is its **Odmena / Reward**;
 | `river-splash` | `player:die` while `state.level` is `BADGES.RULES.splashLevel` ('river') | |
 | `feathers-100` / `feathers-1001` | `coin:collect` with `state.totalPoints` (this run) ≥ `featherPoints` 100 / `allFeatherPoints` 1001 (the whole game has 1037 on every difficulty, measured 2026-12-20: re-measure when feathers move, the badge must stay reachable) | |
 
+Story difficulty (2026-12-23): when the snapshot's `difficulty` (`state.difficulty`, the run's easiest) is story,
+`badgesFor` drops `BADGES.RULES.notOnStory` (bear-clean, sled-clean, home-*, nine-lives, feathers-1001: the skill ones);
+first-fish, all-fish, river-splash and feathers-100 stay. `HOME` has no story entry either. Unit test in `badges.test.ts`,
+e2e in `storymode.spec.ts`.
+
 Titles and descriptions: `texts.ts` `badges.LIST` (sk + en). **They are placeholders**: the user writes the real (funny)
 ones. A popup title wraps when wider than ~104 px of 16px text.
 

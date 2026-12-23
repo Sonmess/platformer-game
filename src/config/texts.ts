@@ -121,6 +121,8 @@ const sk = {
         LIVES: 'Životy',
         TIME: 'Čas cesty',
         DIFFICULTY: 'Obtiažnosť',       // + the title's difficulty name (the easiest the run was played on)
+        // Under the summary after a run on the story difficulty (2026-12-23, the user's words).
+        STORY_NOTE: 'Nabudúce to skús na ľahkej obtiažnosti.',
         BACK: 'Enter = úvodná obrazovka',
         BACK_TOUCH: 'ťukni = úvodná obrazovka',
         // Matches public/assets/CREDITS.md. Under the logo (the game's name, since 2026-12-18); 16px, so no capitals with
@@ -349,9 +351,10 @@ const sk = {
         LOOKS: { glass: 'sklo', panel: 'herný panel', outline: 'obrys' } as Record<'glass' | 'panel' | 'outline', string>,
         LANGUAGE_ROW: 'jazyk / language',     // both words: a foreign player finds it too
         touchMode: (mode: 'auto' | 'always' | 'never') => `<  ${({ auto: 'automaticky', always: 'vždy', never: 'nikdy' })[mode]}  >`,
-        // The difficulty (2026-12-18): the lives of a new game and of a retry after the game was over (5 / 3 / 1).
+        // The difficulty (2026-12-18): the lives of a new game and of a retry after the game was over (5 / 3 / 1); story
+        // (2026-12-23, the user's name, not "for children"): endless lives.
         DIFFICULTY_ROW: 'obtiažnosť',
-        DIFFICULTIES: { easy: 'ľahká', normal: 'normálna', hard: 'ťažká' } as Record<'easy' | 'normal' | 'hard', string>,
+        DIFFICULTIES: { story: 'príbeh', easy: 'ľahká', normal: 'normálna', hard: 'ťažká' } as Record<'story' | 'easy' | 'normal' | 'hard', string>,
         // Under the pause's rows while the difficulty is chosen: this run's lives stay.
         DIFFICULTY_NOTE: 'platí od novej hry alebo opakovania po prehre',
         // Anonymous play statistics (M17): sent or not (the About screen's "how it was made" page says what they are).
@@ -462,6 +465,7 @@ const en: Texts = {
         LIVES: 'Lives',
         TIME: 'Journey time',
         DIFFICULTY: 'Difficulty',
+        STORY_NOTE: 'Next time, try it on easy mode!',
         BACK: 'Enter = title screen',
         BACK_TOUCH: 'tap = title screen',
         CREDITS: [
@@ -670,7 +674,7 @@ const en: Texts = {
         LANGUAGE_ROW: 'language / jazyk',
         touchMode: mode => `<  ${({ auto: 'automatic', always: 'always', never: 'never' })[mode]}  >`,
         DIFFICULTY_ROW: 'difficulty',
-        DIFFICULTIES: { easy: 'easy', normal: 'normal', hard: 'hard' },
+        DIFFICULTIES: { story: 'story', easy: 'easy', normal: 'normal', hard: 'hard' },
         DIFFICULTY_NOTE: 'counts from a new game or a retry after game over',
         STATS_ROW: 'statistics',
         STATS: { on: 'send', off: "don't send" },

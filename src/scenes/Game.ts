@@ -6,7 +6,7 @@ import { sectionStart } from '../core/sections';
 import { clawHits, clawOutcome, type ClawSwipe } from '../core/claw';
 import { inMeowCircle, inMeowRange, type MeowWave } from '../core/meow';
 import { state, type LevelEntry } from '../core/state';
-import { onDifficulty, playerSettings } from '../core/settings';
+import { onDifficulty, playerSettings, tuningOf } from '../core/settings';
 import { browserStore, loadFound, saveFound, unlockLevel } from '../core/progress';
 import { tileHash, tileVariant } from '../core/tiles';
 import { Homecoming } from '../core/homecoming';
@@ -849,7 +849,7 @@ export class Game extends Scene
                 this.bossIntroDone = true;
                 this.startCutscene(OWL_BOSS.SCENE.INTRO);
             } else if (!this.cutscene) {
-                boss.start(OWL_BOSS.PACE[playerSettings.difficulty]);      // the difficulty in Settings, read now
+                boss.start(OWL_BOSS.PACE[tuningOf(playerSettings.difficulty)]);      // the difficulty in Settings, read now (story: easy's)
             }
         }
         const v = this.cameras.main.worldView;

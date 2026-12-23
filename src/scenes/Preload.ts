@@ -4,7 +4,7 @@ import { parseSection } from '../core/sections';
 import { propKey } from '../entities/Props';
 import { audioFormats, chooseFormat, trimMp3Buffers } from '../systems/audioTrim';
 import { browserStore, migrateUnlocked } from '../core/progress';
-import { loadSettings, playerSettings, trackingRefused } from '../core/settings';
+import { loadSettings, playerSettings, saveSettings, storyLink, trackingRefused } from '../core/settings';
 import { badges } from '../systems/Badges';
 import { analytics } from '../systems/Analytics';
 import { EV, events } from '../core/events';
@@ -146,6 +146,14 @@ export class Preload extends Scene
         });
         const defaults = { ...SETTINGS.DEFAULTS, stats: SETTINGS.DEFAULTS.stats && !refused };
         Object.assign(playerSettings, loadSettings(browserStore(), SETTINGS.STORAGE_KEY, SETTINGS.STEPS, defaults, navigator.languages ?? [navigator.language]));
+        // "?story" (2026-12-23, also in production): the story difficulty, chosen and saved as in Settings; the parameter
+        // leaves the address so a reload or a bookmark made later does not choose it again.
+        const link = storyLink(location.search, SETTINGS.STORY_PARAM);
+        if (link.story) {
+            playerSettings.difficulty = 'story';
+            saveSettings(browserStore(), SETTINGS.STORAGE_KEY, playerSettings);
+            history.replaceState(history.state, '', `${location.pathname}${link.search}${location.hash}`);
+        }
         // A level put in between since the last visit (M13): the saved unlocked level moves on with the ones after it.
         migrateUnlocked(browserStore(), PROGRESS.STORAGE_KEY, PROGRESS.ORDER_KEY, PROGRESS.INSERTED);
         badges.start();         // the badges earned so far (M18); from now on it listens to the bus

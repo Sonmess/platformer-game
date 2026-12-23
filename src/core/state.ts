@@ -1,11 +1,11 @@
 import { COIN, LIVES } from '../config/constants';
-import { easierOf, playerSettings, type Difficulty } from './settings';
+import { easierOf, endlessLives, playerSettings, tuningOf, type Difficulty } from './settings';
 
 /**
  * How a level is entered: a new run (title, final screen), the next level after a finished one (lives and points carry
  * over), the same level again from its results (as it was when the level started), or again after the game was over
  * (the points of the earlier levels kept). A new run and a retry get the lives of the difficulty in Settings
- * (`LIVES.BY_DIFFICULTY`: 5 / 3 / 1).
+ * (`LIVES.BY_DIFFICULTY`: 5 / 3 / 1; story, 2026-12-23, easy's and endless).
  */
 export type LevelEntry = 'new' | 'next' | 'replay' | 'retry';
 
@@ -29,6 +29,8 @@ export const state = {
     deaths: 0,
     /** Every death takes one; at none left the game is over. Carried from level to level. */
     lives: LIVES.START as number,
+    /** Story (2026-12-23): a death takes no life and feathers give none, so the game is never over. Set by a new run or a retry. */
+    endless: false,
     /** Game time spent in the level, ms. */
     timeMs: 0,
     /** A little scene is playing in the level (M12): the HUD stays hidden meanwhile. */
@@ -62,7 +64,8 @@ export const state = {
     {
         switch (how) {
         case 'new':
-            this.lives = LIVES.BY_DIFFICULTY[difficulty];
+            this.lives = LIVES.BY_DIFFICULTY[tuningOf(difficulty)];
+            this.endless = endlessLives(difficulty);
             this.difficulty = difficulty;
             this.runPoints = 0;
             this.runTimeMs = 0;
@@ -77,7 +80,8 @@ export const state = {
             this.runTimeMs = this.levelStart.runTimeMs;
             break;
         case 'retry':
-            this.lives = LIVES.BY_DIFFICULTY[difficulty];
+            this.lives = LIVES.BY_DIFFICULTY[tuningOf(difficulty)];
+            this.endless = endlessLives(difficulty);
             this.difficulty = easierOf(this.difficulty, difficulty);
             this.runPoints = this.levelStart.runPoints;
             this.runTimeMs = this.levelStart.runTimeMs;
@@ -118,17 +122,19 @@ export const state = {
         return gained;
     },
 
-    /** Counts a death and takes a life; returns the lives left (never below zero). */
+    /** Counts a death and takes a life (none when endless); returns the lives left (never below zero). */
     loseLife (): number
     {
         this.deaths++;
+        if (this.endless) return this.lives;
         this.lives = Math.max(0, this.lives - 1);
         return this.lives;
     },
 
-    /** Adds a life, up to the maximum; returns whether one was added. */
+    /** Adds a life, up to the maximum (never when endless); returns whether one was added. */
     gainLife (): boolean
     {
+        if (this.endless) return false;
         if (this.lives >= LIVES.MAX) return false;
         this.lives++;
         return true;

@@ -40,6 +40,19 @@ describe('badges: what earns them', () => {
         expect(badgesFor('home:door-shut', {}, snap({ difficulty: 'easy' }), RULES)).toEqual(['home-easy']);
         expect(badgesFor('home:door-shut', {}, snap({ difficulty: 'normal' }), RULES)).toEqual(['home-easy', 'home-normal']);
         expect(badgesFor('home:door-shut', {}, snap({ difficulty: 'hard' }), RULES)).toEqual(['home-easy', 'home-normal', 'home-hard']);
+        expect(badgesFor('home:door-shut', {}, snap({ difficulty: 'story' }), RULES)).toEqual([]);     // 2026-12-23
+    });
+
+    it('story (2026-12-23): no skill badges; the fish, the river splash and 100 points stay', () => {
+        const story = (over: Partial<BadgeSnapshot> = {}) => snap({ difficulty: 'story', ...over });
+        expect(badgesFor('level:complete', { deaths: 0 }, story({ level: 'bear' }), RULES)).toEqual([]);
+        expect(badgesFor('level:complete', { deaths: 0 }, story({ level: 'sled' }), RULES)).toEqual([]);
+        expect(badgesFor('lives:change', { lives: 9 }, story(), RULES)).toEqual([]);
+        expect(badgesFor('coin:collect', {}, story({ runPoints: 1037 }), RULES)).toEqual(['feathers-100']);
+        expect(badgesFor('treasure:collect', {}, story({ fishFound: 8 }), RULES)).toEqual(['first-fish', 'all-fish']);
+        expect(badgesFor('player:die', {}, story({ level: 'river' }), RULES)).toEqual(['river-splash']);
+        // The list holds every skill badge and nothing else: each other badge has its reward to collect.
+        expect([...RULES.notOnStory].sort()).toEqual(['bear-clean', 'feathers-1001', 'home-easy', 'home-hard', 'home-normal', 'nine-lives', 'sled-clean']);
     });
 
     it('E, F: the first golden fish, and all of them once the last is found', () => {

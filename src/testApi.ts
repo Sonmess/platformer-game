@@ -91,8 +91,10 @@ export interface GameState {
             /** Step 7: animals that ran out onto the track, and that left it (scared by a meow / bumped). */
             crosserEnters: number; crosserScared: number; crosserBumped: number } } | null;
     deaths: number;
-    /** Lives left (9 at the start of a run, game over at 0). */
+    /** Lives left (by the difficulty at the start of a run, game over at 0). */
     lives: number;
+    /** Story (2026-12-23): no death takes a life, the game is never over. */
+    endless: boolean;
     coins: number;
     coinsTotal: number;
     /** Feather points (1 / 5 / 10 each) in this level and the level's total; `runPoints` = earlier levels of the run,
@@ -105,10 +107,10 @@ export interface GameState {
     coinsLeft: number;
     /** Yarn balls still in the level. */
     yarnsLeft: number;
-    /** `livesShown`: cat heads in the top-right corner (one per life). */
+    /** `livesShown`: cat heads in the top-right corner (one per life); `livesEndless`: one head and ∞ (story). */
     /** `shown`: not faded out (it steps aside during a little scene in the level). */
     /** `meowLabel`: the meow's label as shown (re-texted by a language switch in the pause, 2026-12-18). */
-    hud: { coinsText: string; meowReady: boolean; meowShown: boolean; meowLabel: string; livesShown: number; bossShown: number; bossHits: number; shown: boolean } | null;
+    hud: { coinsText: string; meowReady: boolean; meowShown: boolean; meowLabel: string; livesShown: number; livesEndless: boolean; bossShown: number; bossHits: number; shown: boolean } | null;
     /** Meow: cooldown left (ms), how many meows this page has seen, and the last one's reach. */
     meow: { cooldownMs: number; count: number; last: MeowWave | null };
     /** Claw (C): cooldown left (ms), how many swipes this page has seen, and the last one's reach. */
@@ -536,6 +538,7 @@ export function installTestApi (game: Phaser.Game): void
                 } : null,
                 deaths: state.deaths,
                 lives: state.lives,
+                endless: state.endless,
                 coins: state.coins,
                 coinsTotal: state.coinsTotal,
                 points: state.points,
@@ -544,7 +547,7 @@ export function installTestApi (game: Phaser.Game): void
                 totalPoints: state.totalPoints,
                 coinsLeft: g?.coins.countActive() ?? (r ? r.route.things.filter((t, i) => t.type === 'feather' && !r.collected.has(i)).length : 0),
                 yarnsLeft: g?.yarns.countActive() ?? (r ? r.route.things.filter((t, i) => t.type === 'yarn' && !r.collected.has(i)).length : 0),
-                hud: hud?.sys.isActive() || hud?.sys.isPaused() ? { coinsText: hud.coinsLabel, meowReady: hud.meowReady, meowShown: hud.meowShown, meowLabel: hud.meowLabelText, livesShown: hud.livesShown, bossShown: hud.bossShown, bossHits: hud.bossHits, shown: hud.shownNow } : null,
+                hud: hud?.sys.isActive() || hud?.sys.isPaused() ? { coinsText: hud.coinsLabel, meowReady: hud.meowReady, meowShown: hud.meowShown, meowLabel: hud.meowLabelText, livesShown: hud.livesShown, livesEndless: hud.livesEndless, bossShown: hud.bossShown, bossHits: hud.bossHits, shown: hud.shownNow } : null,
                 meow: { cooldownMs: p?.meowCooldown.remainingMs ?? r?.meowCooldown.remainingMs ?? c?.meowCooldown.remainingMs ?? 0, count: meowLog.count, last: meowLog.last },
                 claw: { cooldownMs: p?.clawCooldown.remainingMs ?? 0, count: clawLog.count, last: clawLog.last },
                 checkpoint: { ...state.checkpoint },

@@ -40,19 +40,31 @@ export interface BadgeRules
     featherPoints: number;
     /** J: and this many (the whole game has 1037 on every difficulty, 2026-12-20). */
     allFeatherPoints: number;
+    /** The skill badges, not earned on a run played on the story difficulty (endless lives, 2026-12-23). */
+    notOnStory: readonly BadgeId[];
 }
 
-/** The finished game on `difficulty` gives its badge and those of the easier ones (hard: B, C and D). */
-const HOME: Record<Difficulty, BadgeId> = { easy: 'home-easy', normal: 'home-normal', hard: 'home-hard' };
+/** The finished game on `difficulty` gives its badge and those of the easier ones (hard: B, C and D); story has none of its own. */
+const HOME: Partial<Record<Difficulty, BadgeId>> = { easy: 'home-easy', normal: 'home-normal', hard: 'home-hard' };
 
-/** The badges an event earns (earned before or not: the book sorts out the new ones). */
+/**
+ * The badges an event earns (earned before or not: the book sorts out the new ones). A run played on story (2026-12-23)
+ * earns none of `rules.notOnStory` (the skill ones); the collecting ones (fish, the river splash, 100 points) it does.
+ */
 export function badgesFor (event: BadgeEvent, payload: Record<string, unknown>, snap: BadgeSnapshot, rules: BadgeRules): BadgeId[]
+{
+    const earned = earnedBy(event, payload, snap, rules);
+    return snap.difficulty === 'story' ? earned.filter(id => !rules.notOnStory.includes(id)) : earned;
+}
+
+/** The badges an event earns, whatever the difficulty. */
+function earnedBy (event: BadgeEvent, payload: Record<string, unknown>, snap: BadgeSnapshot, rules: BadgeRules): BadgeId[]
 {
     switch (event) {
     case 'level:complete':
         return payload.deaths === 0 && rules.cleanLevels[snap.level] ? [rules.cleanLevels[snap.level]] : [];
     case 'home:door-shut':
-        return DIFFICULTIES.slice(0, DIFFICULTIES.indexOf(snap.difficulty) + 1).map(d => HOME[d]);
+        return DIFFICULTIES.slice(0, DIFFICULTIES.indexOf(snap.difficulty) + 1).flatMap(d => HOME[d] ?? []);
     case 'treasure:collect':
         return snap.fishTotal > 0 && snap.fishFound >= snap.fishTotal ? ['first-fish', 'all-fish'] : ['first-fish'];
     case 'lives:change':

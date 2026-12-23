@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { test, expect, type CDPSession, type Page } from '@playwright/test';
-import { GAME, TAP, TITLE, TOUCH } from '../../src/config/constants';
+import { GAME, SETTINGS, TAP, TITLE, TOUCH } from '../../src/config/constants';
 import { TEXTS } from '../../src/config/texts';
 import { fitScreen, touchLayout } from '../../src/core/touchLayout';
 import { PROD_BASE } from '../../playwright.prod.config';
@@ -152,3 +152,12 @@ test('the production build starts from a sub-folder and plays the start of level
     expect(total).toBeLessThan(DOWNLOAD_LIMIT_BYTES);
 });
 
+
+test('the link ?story chooses the story difficulty in production too, saves it and leaves the address (2026-12-23)', async ({ page }) => {
+    await page.route('**/ingest/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{"status":1}' }));
+    await page.goto(`${PROD_BASE}?story`);
+    await page.waitForFunction(k => JSON.parse(localStorage.getItem(k) ?? '{}').difficulty === 'story', SETTINGS.STORAGE_KEY);
+    const url = new URL(page.url());
+    expect(url.search).toBe('');
+    expect(url.pathname).toBe(PROD_BASE);
+});

@@ -73,12 +73,21 @@ export class Ending extends Scene
         this.lines = [
             `${t.COINS}: ${state.totalPoints}/${totals.points}`,
             `${t.TREASURES}: ${found}/${totals.treasures}`,
-            `${t.LIVES}: ${state.lives}`,
+            `${t.LIVES}: ${state.endless ? HUD.LIVES_ENDLESS : state.lives}`,       // story: endless (2026-12-23)
             `${t.TIME}: ${formatTime(state.totalTimeMs)}`,
             `${t.DIFFICULTY}: ${TITLE.TEXT.DIFFICULTIES[state.difficulty]}`       // the easiest the run was played on (2026-12-18)
         ];
+        // A run on the story difficulty (2026-12-23): a gentle word under the summary, smaller, fading with it; the summary
+        // moves up to make room.
+        const story = state.difficulty === 'story';
+        const top = ENDING.LINES_Y - (story ? ENDING.STORY_LIFT : 0);
         this.summary = this.lines.map((line, i) =>
-            this.add.text(x, ENDING.LINES_Y + i * ENDING.LINE_SPACING, line, style(ENDING.LINE_SIZE)).setOrigin(0.5, 0).setDepth(DEPTH.EFFECTS));
+            this.add.text(x, top + i * ENDING.LINE_SPACING, line, style(ENDING.LINE_SIZE)).setOrigin(0.5, 0).setDepth(DEPTH.EFFECTS));
+        if (story) {
+            const y = top + this.lines.length * ENDING.LINE_SPACING + ENDING.STORY_NOTE_GAP;
+            this.summary.push(this.add.text(x, y, t.STORY_NOTE, style(ENDING.SMALL_SIZE)).setOrigin(0.5, 0).setDepth(DEPTH.EFFECTS));
+            this.lines.push(t.STORY_NOTE);
+        }
 
         // The credits wait below the screen until the summary has been read.
         this.credits = this.add.container(0, GAME.HEIGHT).setDepth(DEPTH.EFFECTS);

@@ -35,7 +35,7 @@
   starts the `GameOver` scene (Enter/R = level from scratch with the difficulty's lives, Esc = title); it stops the music
   (`music.stop()`) so the jingle plays alone, and the next `music.start()` brings the loop back. The results show
   "Životy n" instead of deaths.
-  Difficulty (2026-12-18): `playerSettings.difficulty` 'easy' | 'normal' | 'hard' (default normal, saved with the settings;
+  Difficulty (2026-12-18): `playerSettings.difficulty` 'story' | 'easy' | 'normal' | 'hard' (story since 2026-12-23, see below; default normal, saved with the settings;
   `stepDifficulty()`, `easierOf()` in settings.ts), Settings row `difficulty` on the title and in the pause (taps
   `settings-difficulty`, `difficulty-value`; `stepDifficultySetting()` in MenuScreens). `state.enter('new' | 'retry')`
   reads it then: `LIVES.BY_DIFFICULTY` 5 / 3 / 1 (`LIVES.START` = normal's 3); a change in the pause keeps this run's
@@ -43,6 +43,21 @@
   chosen, `PAUSE.SETTINGS.NOTE_Y`). Extra lives and the max of 9 are the same on every difficulty. Not chosen at the start
   of a game; `state.difficulty` = the easiest of the run (a retry on an easier one counts), the Ending's last line. Test API
   `settings.difficulty`; specs in `lives.spec` (5 / 3 / 1, retry, pause), `title.spec`, `pausemenu.spec`.
+  Story (2026-12-23, `docs/gameplan.md` "Obťažnosť „Príbeh“"): `DIFFICULTIES` = story · easy · normal · hard (easiest
+  first, so `easierOf` and the Settings arrows wrap through it). `tuningOf()` (settings.ts) = story → easy
+  (`STORY_TUNED_AS`): `LIVES.BY_DIFFICULTY`, `OWL_BOSS.PACE` and `CHASE.BEAR.STUMBLES_TO_CATCH` are keyed by `Tuning`
+  (no story entry) and read through it; `onDifficulty()` lets story have what easy has. `endlessLives()` → `state.endless`,
+  set by `enter('new' | 'retry')` only (kept by next / replay): `loseLife()` counts the death and takes nothing,
+  `gainLife()` gives nothing, so `gameOver` never comes, on every kind of level. The HUD shows the rightmost head and
+  `HUD.LIVES_ENDLESS` (∞) left of it (`onLives` ignored); results and the Ending show "Životy: ∞". Test API `endless`,
+  `hud.livesEndless`; `tests/e2e/storymode.spec.ts` (deaths in a pit, on the river, in the bear's crack, results, 3× restart).
+  The link `?story` (step 2; not dev-only): Preload, right after loading the settings, finds it with `storyLink()`
+  (settings.ts, pure: any value, the other parameters kept as written), sets and saves story and takes the parameter out
+  with `history.replaceState` (`SETTINGS.STORY_PARAM`); `?play&story` works in dev. An iPhone home-screen icon has
+  storage of its own, so a link opened in Safari does not reach it. The Ending adds `ENDING.TEXT.STORY_NOTE` (16px, under
+  the summary, fades with it; also in `ending.lines`) when `state.difficulty` is story; the Slovak one wraps to two
+  lines, so the summary then starts `ENDING.STORY_LIFT` px higher. Production check in
+  `tests/prod/build.spec.ts`.
   Map objects by difficulty (2026-12-20): any Tiled object with the string property `difficulty`
   (`LEVEL.DIFFICULTY_PROPERTY`, comma-separated, e.g. 'easy,normal') is in the level only on those (`onDifficulty()` in
   settings.ts, applied in `Game.objectsOfType()` when the level starts; a change in the pause counts from the next start).

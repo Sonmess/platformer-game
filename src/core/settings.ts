@@ -20,18 +20,48 @@ export const DPAD_MODES: readonly DpadMode[] = ['fixed', 'float'];
 export type Language = 'sk' | 'en';
 export const LANGUAGES: readonly Language[] = ['sk', 'en'];
 
-/** How hard the game is (2026-12-18): it decides the lives of a new game and of a retry after the game was over. */
-export type Difficulty = 'easy' | 'normal' | 'hard';
-export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard'];
+/**
+ * How hard the game is (2026-12-18): it decides the lives of a new game and of a retry after the game was over. Story
+ * (2026-12-23, after the first players, mostly children, could not get through some levels): endless lives (a death is
+ * counted, no life is taken, the game is never over), otherwise tuned as easy. Easiest first (`easierOf`).
+ */
+export type Difficulty = 'story' | 'easy' | 'normal' | 'hard';
+export const DIFFICULTIES: readonly Difficulty[] = ['story', 'easy', 'normal', 'hard'];
+
+/** The difficulties with tuning of their own (lives, the owl's pace, the bear, map objects); story borrows one. */
+export type Tuning = Exclude<Difficulty, 'story'>;
+
+/** The tuning story is played with (the user, 2026-12-23: the easy difficulty's aids). */
+export const STORY_TUNED_AS: Tuning = 'easy';
+
+/** The tuning a difficulty is played with: its own, story's is `STORY_TUNED_AS`. */
+export const tuningOf = (difficulty: Difficulty): Tuning => difficulty === 'story' ? STORY_TUNED_AS : difficulty;
+
+/** Does a run on this difficulty have endless lives (story)? */
+export const endlessLives = (difficulty: Difficulty): boolean => difficulty === 'story';
+
+/**
+ * The `?story` link (2026-12-23): whether the address's query (`location.search`) asks for the story difficulty (the
+ * parameter `param` there, with any value or none), and the query without it, the other parameters as they were.
+ */
+export function storyLink (search: string, param: string): { story: boolean; search: string }
+{
+    const parts = search.replace(/^\?/, '').split('&').filter(p => p !== '');
+    const isParam = (part: string) => decodeURIComponent(part.split('=')[0]) === param;
+    const rest = parts.filter(p => !isParam(p));
+    return { story: rest.length < parts.length, search: rest.length > 0 ? `?${rest.join('&')}` : '' };
+}
 
 /**
  * Is a map object in the level on this difficulty (2026-12-20)? Its Tiled string property `difficulty` lists the ones it
  * is there on, comma-separated ('easy,normal'); without the property (or an empty one) it is there on every difficulty.
+ * Story also has what is there on its tuning (`tuningOf`: easy).
  */
 export function onDifficulty (list: unknown, difficulty: Difficulty): boolean
 {
     if (typeof list !== 'string' || list.trim() === '') return true;
-    return list.split(',').map(d => d.trim()).includes(difficulty);
+    const on = list.split(',').map(d => d.trim());
+    return on.includes(difficulty) || on.includes(tuningOf(difficulty));       // story: also what is there on easy
 }
 
 /** Volumes in steps (0 = silent … `steps` = full, the game's own mix), the touch controls, the language, the difficulty,

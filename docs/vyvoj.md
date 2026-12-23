@@ -98,6 +98,10 @@ dá meniť obdobie a pridať filter.
   do všetkých dotazov).
 - Hra rozdelená na viac dní sa ráta ako viac relácií (hra nemá ID). Preto sú pri grafe 1 obidva pohľady: relácie
   aj celkové počty.
+- Obťažnosť **príbeh** (`diff` = `story`, od 2026-12-23) má nekonečné životy, hrajú ju najmä deti. Grafy „kde je hra
+  ťažká“ (2a, 2b, 3, 6, 7) ju vynechávajú (`properties.diff != 'story'`), grafy 4 a 5 ju ukážu ako vlastný riadok.
+  `diff` je obťažnosť v Nastaveniach v čase záznamu (hráč, ktorý ju prepne v pauze, má až do novej hry ešte životy
+  pôvodnej). **V PostHogu treba dotazy týchto grafov prepísať** (insight → upraviť SQL), dashboard sa sám nezmení.
 
 **1a. Kam sa hráči dostanú (počty).** Štarty a dokončenia levelov, aj koľko relácií level dokončilo.
 
@@ -143,7 +147,7 @@ FROM (
            argMax(properties.section, toFloat(properties.t)) AS usek,
            argMax(if(event = 'level_quit', 'ukoncil v pauze', properties.scene), toFloat(properties.t)) AS obrazovka
     FROM events
-    WHERE event IN ('game_leave', 'level_quit') AND {filters}
+    WHERE event IN ('game_leave', 'level_quit') AND properties.diff != 'story' AND {filters}
     GROUP BY sid
 )
 GROUP BY level, usek, obrazovka
@@ -163,7 +167,7 @@ SELECT properties.level AS level,
        countIf(event = 'level_complete') AS dokoncenia,
        round(100 * countIf(event = 'level_complete') / nullIf(countIf(event = 'level_start'), 0)) AS uspesnost_pct
 FROM events
-WHERE event IN ('level_start', 'level_complete') AND {filters}
+WHERE event IN ('level_start', 'level_complete') AND properties.diff != 'story' AND {filters}
 GROUP BY level
 ORDER BY indexOf(['forest', 'cave', 'bear', 'dusk', 'night', 'river', 'hill', 'sled', 'dawn'], level)
 ```
@@ -174,7 +178,7 @@ ORDER BY indexOf(['forest', 'cave', 'bear', 'dusk', 'night', 'river', 'hill', 's
 ```sql
 SELECT properties.level AS level, properties.section AS usek, properties.cause AS pricina, count() AS smrti
 FROM events
-WHERE event = 'death' AND {filters}
+WHERE event = 'death' AND properties.diff != 'story' AND {filters}
 GROUP BY level, usek, pricina
 ORDER BY indexOf(['forest', 'cave', 'bear', 'dusk', 'night', 'river', 'hill', 'sled', 'dawn'], level), usek, smrti DESC
 ```
@@ -215,7 +219,7 @@ SELECT properties.device AS zariadenie, properties.lang AS jazyk,
        countIf(event = 'death') AS smrti,
        round(countIf(event = 'death') / nullIf(countIf(event = 'level_complete'), 0), 1) AS smrti_na_dokoncenie
 FROM events
-WHERE event IN ('game_start', 'level_complete', 'death') AND {filters}
+WHERE event IN ('game_start', 'level_complete', 'death') AND properties.diff != 'story' AND {filters}
 GROUP BY zariadenie, jazyk
 ORDER BY relacie DESC
 ```
@@ -227,7 +231,7 @@ SELECT properties.v AS verzia, properties.level AS level,
        countIf(event = 'level_complete') AS dokoncenia,
        round(countIf(event = 'death') / nullIf(countIf(event = 'level_complete'), 0), 1) AS smrti_na_dokoncenie
 FROM events
-WHERE event IN ('level_complete', 'death') AND {filters}
+WHERE event IN ('level_complete', 'death') AND properties.diff != 'story' AND {filters}
 GROUP BY verzia, level
 ORDER BY indexOf(['forest', 'cave', 'bear', 'dusk', 'night', 'river', 'hill', 'sled', 'dawn'], level), verzia
 ```

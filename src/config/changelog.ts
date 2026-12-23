@@ -18,6 +18,21 @@ export interface ChangelogEntry
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
     {
+        version: '2.4.0', date: '2026-12-23',
+        sk: [
+            'nová obtiažnosť príbeh: nekonečné životy, inak ako ľahká',
+            'odkaz s ?story na konci adresy ju rovno vyberie',
+            'na príbehu sa dajú získať len odznaky za zbieranie',
+            'pierka sa zbierajú ľahšie'
+        ],
+        en: [
+            'new difficulty, story: endless lives, otherwise like easy',
+            'a link ending in ?story picks it straight away',
+            'on story only the collecting badges can be earned',
+            'feathers are easier to pick up'
+        ]
+    },
+    {
         version: '2.3.1', date: '2026-12-22',
         sk: [
             'pauza: level odznova, so životmi a pierkami ako na začiatku levelu',

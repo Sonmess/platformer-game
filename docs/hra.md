@@ -43,12 +43,16 @@ repozitár hry, ako hra vznikla a zoznam zmien; v päte obrazovky je verzia hry)
 útek, sane) a nastavenia bez vymazania postupu (hlasitosť, dotykové ovládanie, jazyk a štatistiky platia hneď, obtiažnosť od novej hry
 alebo opakovania po prehre). Hra si pamätá odomknuté levely a nastavenia. Mačka začína podľa obtiažnosti s 5 (ľahká),
 3 (normálna) alebo 1 (ťažká) životmi (pierkami si môže nazbierať až 9), má mňaukanie, pazúriky a klbko vlny ako power-up; životy a body sa
-prenášajú do ďalšieho levelu. Postup a rozhodnutia: [`gameplan.md`](gameplan.md).
+prenášajú do ďalšieho levelu. Obtiažnosť **príbeh** (2026-12-23) má nekonečné životy (∞, hra sa nikdy neskončí prehrou),
+inak je ako ľahká; na záver hry pribudne „Nabudúce to skús na ľahkej obtiažnosti.“. Odkaz s `?story` na konci adresy
+(`https://lost-cat-game.vercel.app/?story`) ju vyberie a uloží; na iPhone má ikona na ploche vlastné nastavenia, tam
+sa vyberie v Nastaveniach. Postup a rozhodnutia: [`gameplan.md`](gameplan.md).
 
 **Odznaky** (M18): za míľniky hry dostane hráč odznak — utiecť medveďovi a zísť na saniach bez straty života, dohrať hru na ľahkej,
 normálnej a ťažkej obtiažnosti (ťažšia dá aj ľahšie), nájsť prvú a všetkých osem zlatých rybičiek, mať naraz deväť
 životov, prvý raz prísť o život na rieke a nazbierať v jednej hre pierka za 100 a za viac ako 1000 bodov (celá hra
-ich má za 1037). Získaný odznak sa ukáže v okienku vľavo hore s krátkym trilkom (počká, kým je
+ich má za 1037). Na obtiažnosti príbeh sa dajú získať len odznaky za zbieranie (zlaté rybičky, prvá smrť na rieke,
+pierka za 100 bodov), nie za zručnosť. Získaný odznak sa ukáže v okienku vľavo hore s krátkym trilkom (počká, kým je
 otvorená pauza alebo beží scénka). Päť odznakov odomkne mačku inej farby — ryšavú, hnedú, siamskú, mačku vo fraku a za všetky zlaté rybičky dúhovú, za ktorou
 v bežných leveloch pri behu a skoku ostáva dúha; vyberá sa na
 stránke **Odmeny** a platí všade (v leveloch, na lodičke, pri úteku, v HUD aj v rozhovoroch), logo ostáva sivé. Vymazanie

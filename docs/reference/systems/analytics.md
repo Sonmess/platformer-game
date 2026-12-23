@@ -61,3 +61,7 @@
   ("Štatistiky") with `{filters}` (dashboard period / property filters). Order within a session by `t` (a batch has one
   server timestamp). Every `indexOf([...])` level list there must equal `LEVEL_ORDER` (unit test in `posthog.test.ts`):
   a new level means updating them. The death map (step 8) is deferred to `docs/backlog.md`.
+- Story difficulty (2026-12-23): `diff` / `runDiff` can be `story` (no new event; the catalogue in the gameplan says so).
+  The "where is it hard" insights (2a, 2b, 3, 6, 7) filter `properties.diff != 'story'`; 4 and 5 group by `diff`. The
+  insights in PostHog itself must be edited by hand to match `docs/vyvoj.md`. `?story` makes `game_start` carry
+  `diff: story` (Preload sets it before `analytics.start`).

@@ -9,7 +9,8 @@
   `LevelDef.name`) that read `playerSettings.language`; never hard-code a player-facing string elsewhere, and add every new
   text in both languages. First visit: `languageFor(navigator.languages)` (sk/cs → sk, else en). Playwright runs with
   `locale: 'sk-SK'`, so specs compare with the Slovak texts; English specs use `test.use({ locale: 'en-US' })` + `TEXTS.en`.
-  Switching (step 2): Settings row `language` (SETTINGS_ROWS: music · sfx · touch · language · difficulty · stats · clear · back) and the title's
+  Difficulty values (`TITLE.TEXT.DIFFICULTIES`): príbeh / story (2026-12-23) · ľahká · normálna · ťažká, the arrows wrap
+  (`levels-and-runs.md`). Switching (step 2): Settings row `language` (SETTINGS_ROWS: music · sfx · touch · language · difficulty · stats · clear · back) and the title's
   "SK | EN" (`TITLE.LANGUAGE`, taps `language-sk` / `language-en`) call `setLanguage()` (src/systems/language.ts: saves,
   `syncPage()` = `<html lang>`, tab title `pageTitle`, the phone overlay text, then emits `language:change`) and restart the Title.
   In the pause too (2026-12-18, row `language` of `PAUSE_SETTINGS_ROWS`): the Pause restarts on that row, and the scenes

@@ -246,7 +246,7 @@ test('Settings rows: music, sounds, touch controls, language, difficulty, statis
     expect([...order].sort((a, b) => a - b)).toEqual(order);                  // drawn top to bottom in that order
 });
 
-test('Settings: the difficulty steps normal → hard → easy (saved), and Play starts with its lives', async ({ page }) => {
+test('Settings: the difficulty steps normal → hard → story → easy (saved), and Play starts with its lives', async ({ page }) => {
     await openSettings(page);
     for (let i = 0; i < 4; i++) await key(page, 'ArrowDown');
     let s = await state(page);
@@ -257,9 +257,14 @@ test('Settings: the difficulty steps normal → hard → easy (saved), and Play 
     s = await state(page);
     expect(s.settings.difficulty).toBe('hard');
     expect(s.title!.screenLines).toContain(`<  ${TITLE.TEXT.DIFFICULTIES.hard}  >`);
-    await key(page, 'Enter');                                                  // Enter steps on too
+    await key(page, 'Enter');                                                  // Enter steps on too, round to story (2026-12-23)
+    s = await state(page);
+    expect(s.settings.difficulty).toBe('story');
+    expect(s.title!.screenLines).toContain(`<  ${TITLE.TEXT.DIFFICULTIES.story}  >`);
+    await key(page, 'Enter');
     expect((await state(page)).settings.difficulty).toBe('easy');
-    await key(page, 'ArrowLeft');                                              // easy ← back to hard
+    await key(page, 'ArrowLeft');                                              // easy ← story ← back to hard
+    await key(page, 'ArrowLeft');
     expect((await state(page)).settings.difficulty).toBe('hard');
     expect(await page.evaluate(k => JSON.parse(localStorage.getItem(k)!).difficulty, SETTINGS.STORAGE_KEY)).toBe('hard');
 

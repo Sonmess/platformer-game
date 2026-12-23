@@ -47,7 +47,7 @@ export class LevelComplete extends Scene
             `${t.COINS}: ${state.points}/${state.pointsTotal}`,     // feather points out of the level's total
             ...(state.treasuresTotal > 0 ? [`${t.TREASURE}: ${state.treasures}/${state.treasuresTotal}`] : []),
             `${t.TOTAL}: ${state.totalPoints}`,                     // the whole run so far
-            `${t.LIVES}: ${state.lives}`,
+            `${t.LIVES}: ${state.endless ? HUD.LIVES_ENDLESS : state.lives}`,       // story: endless (2026-12-23)
             `${t.TIME}: ${formatTime(state.timeMs)}`
         ];
 

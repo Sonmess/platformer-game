@@ -103,7 +103,7 @@ for (const [language, locale] of [['sk', 'sk-SK'], ['en', 'en-US']] as const) fo
                 }
             }
             expect(await titleRow()).toBe('difficulty');
-            for (let i = 0; i < 3; i++) {                                   // every difficulty's name (2026-12-18)
+            for (let i = 0; i < 4; i++) {                                   // every difficulty's name (2026-12-18; story 2026-12-23)
                 out.push(...await sticking(page, 'settings difficulty', true));
                 await key(page, 'ArrowRight');
             }

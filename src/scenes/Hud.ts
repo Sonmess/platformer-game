@@ -13,6 +13,8 @@ export class Hud extends Scene
     private meowBar: Phaser.GameObjects.Rectangle;
     private lifeIcons: Phaser.GameObjects.Image[] = [];
     private shown = 0;
+    /** Story's endless lives (2026-12-23): ∞ left of the one head shown. */
+    private endlessText?: Phaser.GameObjects.Text;
     /** The owl boss's lives, top centre during the fight. */
     private bossIcons: Phaser.GameObjects.Image[] = [];
     private bossLives = 0;
@@ -60,8 +62,13 @@ export class Hud extends Scene
         const w = this.lifeIcons[0].width;
         this.lifeIcons.forEach((head, i) => {
             head.setX(GAME.WIDTH - HUD.MARGIN - w / 2 - (LIVES.MAX - 1 - i) * (w + HUD.LIVES_GAP));
-            head.setVisible(i < state.lives);
+            head.setVisible(state.endless ? i === LIVES.MAX - 1 : i < state.lives);
         });
+        // Story: one head and ∞ (the lives never change, so onLives has nothing to show).
+        const last = this.lifeIcons[LIVES.MAX - 1];
+        this.endlessText = state.endless
+            ? this.add.text(last.x - w / 2 - HUD.LIVES_ENDLESS_GAP, icon.y, HUD.LIVES_ENDLESS, style).setOrigin(1, 0.5)
+            : undefined;
 
         // The owl boss's lives: one owl per life, top centre, shown only during the fight.
         this.bossLives = 0;
@@ -154,10 +161,16 @@ export class Hud extends Scene
         return this.coinsText?.text ?? '';
     }
 
-    /** Cat heads shown (lives); exposed to the test API. */
+    /** Cat heads shown (lives; story: the run's lives behind the one head and ∞); exposed to the test API. */
     get livesShown (): number
     {
         return this.shown;
+    }
+
+    /** Whether ∞ stands for the lives (story); exposed to the test API. */
+    get livesEndless (): boolean
+    {
+        return this.endlessText?.visible ?? false;
     }
 
     /** Owl icons shown (the boss's lives; 0 outside the fight); exposed to the test API. */
@@ -219,6 +232,7 @@ export class Hud extends Scene
     /** A lost head pops and fades out (the rightmost one), a gained head pops in. */
     private onLives ({ lives }: { lives: number }): void
     {
+        if (state.endless) return;         // one head and ∞ all along
         const pop = HUD.LIVES_POP;
         for (let i = 0; i < this.lifeIcons.length; i++) {
             const head = this.lifeIcons[i];

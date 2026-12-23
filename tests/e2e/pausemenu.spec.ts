@@ -331,7 +331,8 @@ test.describe('on a phone', () => {
         expect(s.pause!.settingsRow).toBe('difficulty');
         expect(s.lives).toBe(3);                                            // this run's lives stay
         await tap(page, 'difficulty-value');
-        expect((await state(page)).settings.difficulty).toBe('easy');
+        expect((await state(page)).settings.difficulty).toBe('story');      // 2026-12-23: round to the easiest
+        expect((await state(page)).endless).toBe(false);                    // from the next new game
 
         await tap(page, 'settings-language');
         await page.waitForFunction(() => window.__game!.getState().settings.language === 'en' && window.__game!.getState().pause?.settingsRow === 'language');
