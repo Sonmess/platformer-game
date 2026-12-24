@@ -367,6 +367,7 @@ checkpoint(marks.cp4.col + 11);
 // E
 surface('grass', marks.e1.col, marks.e1.col + 12);
 thing('bump', marks.e1.col + 4, 10, 4); thing('bump', marks.e1.col + 9, 10, 4);
+feather(marks.e1.col + 7.5, 1.5, 10);                                 // gold between the roots (2026-12-24, col 555 row 145)
 arc(marks.creek.col + 3, marks.creek.col + 8, 1.4, 5, 2);
 surface('needles', marks.e2.col, marks.e3.col + 12);
 thing('log', marks.e2.col + E2_LOG, 28, 8);

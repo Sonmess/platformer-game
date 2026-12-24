@@ -80,8 +80,8 @@
   2026-12-18, singles then pairs leaving one lane), then everything; the last 700 px clear). Unit tests check what lies
   across is at least a hop's air time + 0.05 s apart (in time, `travelS()`) and the section lengths.
   Route thing `feather` (`value`, optional `h`: `CHASE.FEATHER.HIGH_PX` = only reached in a jump), `featherReach()`,
-  `Chase.collected` (kept through catches), `countFeathers()` sets the totals (also after `setChaseThings`); 65 feathers
-  = 78 points. `route.spec.ts` "level 3" runs it section by section with `__bot.run(toZ)` (lane choice like `sail()`, no
+  `Chase.collected` (kept through catches), `countFeathers()` sets the totals (also after `setChaseThings`); 62 feathers
+  = 88 points (78 until 2026-12-24). `route.spec.ts` "level 3" runs it section by section with `__bot.run(toZ)` (lane choice like `sail()`, no
   lane through a boulder close ahead, stops where it would stop given its speed, jumps ~50 px before what lies across its
   lane); keep every section runnable by it.
   Deeper and faster (step 12): `ChaseRoute.descent` { slide, collapse } (in bear.json) + `CHASE.DESCENT`; pure
@@ -101,3 +101,12 @@
   `tests/e2e/descent.spec.ts`.
   `tests/unit/chase.test.ts`, `tests/unit/bear.test.ts`, `tests/unit/cave.test.ts`, `tests/e2e/chase.spec.ts`, `tests/e2e/den.spec.ts`,
   `tests/e2e/cave.spec.ts`.
+
+## Added feathers (2026-12-24, for the 1001-point badge)
+
+Spots picked by the user from the dev overlay (`?play=bear&at=<section>`: z along the tunnel, x across, negative = left
+on screen), added in `tools/bear-route.mjs` (in u; `zOf()` turns them into px) and the route regenerated.
+`route.spec`'s check of the level's points allows 70–95 (70–85 until then).
+
+- C: gold at z 16915 (u 14495), x −70: in the left lane on the ground, 45 px before the crack at z 16960 (the crack run;
+  every crack spans the tunnel, so the lane is free to pick). Taken whether the cat takes off 34 or 58 px before the crack.

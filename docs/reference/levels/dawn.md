@@ -33,8 +33,8 @@
   6–12), the gold over the handover (col 266 row 7); snake 276–280.
   E 283–335: a yarn ball at col 284.5 right before the arena on easy only (Tiled `difficulty` 'easy',
   `respawn`: back after a death, 2026-12-20; a swoop or a cone then only shrinks the cat); 286–315 the owl boss's arena (open since 2026-12-20: its three ledges and the feather over the high one
-  removed, the owl's tree at col 312); a step 316–318 and the hill (row 11) with the cottage (goal 327–329). 125 feather
-  points (130 until the arena's feather went, 2026-12-20) (the gold over the crow at col 143 removed 2026-12-19: out
+  removed, the owl's tree at col 312); a step 316–318 and the hill (row 11) with the cottage (goal 327–329). 145 feather
+  points (130 until the arena's feather went, 2026-12-20; 125 until the added feathers below, 2026-12-24) (the gold over the crow at col 143 removed 2026-12-19: out
   of reach). Both insertions were one-off scripts; the JSON stays the source of truth.
   `route.spec.ts` "level 9 (the dawn)" (five tests, one per section; the last fights the owl with `fightOwl()` and walks home). The dawn: layers with
   `tintTo` / `fadeIn` and the level's `sun` follow the camera's progress through the level
@@ -77,3 +77,11 @@
   events `home:door-open` / `home:door-shut`, then the `Ending` scene ("Mačka je doma!": run totals via
   `src/core/journey.ts` + `state.totalTimeMs`, credits after `ENDING.SUMMARY_MS`, Enter/Esc = title). No results screen
   after the last level any more. Test API `home`, `ending`; `tests/e2e/home.spec.ts`.
+
+## Added feathers (2026-12-24, for the 1001-point badge)
+
+The user picks the spots on the dev grid (`?play=dawn&at=<section>`, G); each feather is a Tiled point at the cell's
+centre (`(col + 0.5) * 16`, `(row + 0.5) * 16`), inserted in level order. Gold = `value` 10, normal = 1.
+
+- E: gold col 317 row 12 (over the step right of the arena, taken walking over it; outside the right arena wall, so only
+  after the fight), gold col 321 row 8 (over the hill, a short hop; 6 cols before the goal).

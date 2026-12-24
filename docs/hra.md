@@ -51,7 +51,7 @@ sa vyberie v Nastaveniach. Postup a rozhodnutia: [`gameplan.md`](gameplan.md).
 **Odznaky** (M18): za míľniky hry dostane hráč odznak — utiecť medveďovi a zísť na saniach bez straty života, dohrať hru na ľahkej,
 normálnej a ťažkej obtiažnosti (ťažšia dá aj ľahšie), nájsť prvú a všetkých osem zlatých rybičiek, mať naraz deväť
 životov, prvý raz prísť o život na rieke a nazbierať v jednej hre pierka za 100 a za viac ako 1000 bodov (celá hra
-ich má za 1037). Na obtiažnosti príbeh sa dajú získať len odznaky za zbieranie (zlaté rybičky, prvá smrť na rieke,
+ich má za 1111). Na obtiažnosti príbeh sa dajú získať len odznaky za zbieranie (zlaté rybičky, prvá smrť na rieke,
 pierka za 100 bodov), nie za zručnosť. Získaný odznak sa ukáže v okienku vľavo hore s krátkym trilkom (počká, kým je
 otvorená pauza alebo beží scénka). Päť odznakov odomkne mačku inej farby — ryšavú, hnedú, siamskú, mačku vo fraku a za všetky zlaté rybičky dúhovú, za ktorou
 v bežných leveloch pri behu a skoku ostáva dúha; vyberá sa na

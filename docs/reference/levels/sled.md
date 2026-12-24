@@ -30,7 +30,7 @@ down a 1:4 slope (`H1`: a branch, a stump, a deer, a log), a steeper slope, a pi
 a jump the sled hits its far side, a jump up to 3 columns before the edge clears it), gauntlet 3 (`H2`: a rock, a branch,
 a hare, a log; spaced for the ~11-column flight over the rock and the ~16 over the pit), then a steep drop onto a 3-column flat whose edge is the last pit (5 columns, the foot 4 rows lower;
 no kicker: it threw the sled far past the leaves): the sled lands 1–11 tiles past the pit and the leaf pile stands 13 past
-it, so the end comes quickly however the player rode. 68 feathers = 185 points. `route.spec` "level 8 (the sled)" plays
+it, so the end comes quickly however the player rode. 69 feathers = 195 points (185 until 2026-12-24). `route.spec` "level 8 (the sled)" plays
 A–G and the three upper paths with `__bot.ride(toX, { fork, meow, lead })`; landmarks `SLED_FORKS` (all three) and
 `SLED_ANIMAL_LEAD`; sled.spec reads its spots from the tiles (`FOOT` = 7 columns into the last checkpoint's flat; the foot
 by the leaves is too short for the specs that coast and stop); `PROGRESS.INSERTED` version 5 at 8;
@@ -82,3 +82,12 @@ the cat is on foot and `Game.parkedSled` stands at the Tiled `place` `sled-parke
 `Game.onSledCue()`; spawn col 5), scene `sled-end` in the leaf pile (cue stop: `sled:stop`, the sled stays, the cat jumps
 out to `sled-out`; leaf pile col 1078.5, goal col 1081), Tiled `cue` `owl-far`; props `signpost` / `leaves` (`SLED_ART.PROPS`); test API
 `parkedSled`; tests in `levelscenes.spec` "the sled ride".
+
+## Added feathers (2026-12-24, for the 1001-point badge)
+
+Spots picked by the user on the dev grid (`?play=sled&at=<section>`, G), added in `tools/sled-map.mjs` (`feather(col, up,
+value)`: `up` tiles over the track, chosen so the point lands on the cell's centre) and the map regenerated.
+
+- E: gold col 555 row 145 (`feather(marks.e1.col + 7.5, 1.5, 10)`), between the two roots (bumps 552, 557) on the wet
+  grass flat, 1.5 tiles over the track: riding past misses it, a jump anywhere from col 549 to 554.5 takes it (one from
+  549–550.5 also clears both roots). Nothing there can kill.

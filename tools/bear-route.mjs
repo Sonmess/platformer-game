@@ -120,7 +120,7 @@ crack(14030);
 crack(14150);
 root(14275);                  high(14275, 0, 1);
 crack(14395);
-crack(14525);
+crack(14525);                 add({ type: 'feather', x: -70, z: 14495, value: 10 });     // gold in the left lane just before it (2026-12-24, z 16915)
 crack(14640);
 pebbles(14760, 0, 240);       high(14760, 0, 1);
 crack(14885);

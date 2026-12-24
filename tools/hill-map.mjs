@@ -240,6 +240,7 @@ prop('grass', 201, 17); prop('grass', 211.5, 13); prop('bush', 219.5, 13);
 wind(227, 235, 8, 22, { dir: 'left', power: 50, offset: 2000 });
 rect('vine', px(235), floorY(13), T, 9 * T, 'vine');                  // from the summit's edge down to the ravine's floor
 feather(229.5, 20.5); feather(231.5, 20.5);
+feather(230.5, 12.5, 10);                                            // gold over the ravine at the ridge's height: a jump off its end (2026-12-24)
 feather(235.5, 19); feather(235.5, 16.5); feather(235.5, 14);
 prop('rock-small', 228.5, 22); prop('grass', 232.5, 22);
 

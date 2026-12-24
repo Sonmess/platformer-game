@@ -3440,7 +3440,7 @@ popisky dodá používateľ, keď budú odznaky v hre; dovtedy sú v `texts.ts` 
 | G | `nine-lives` | Mačky majú 9 životov / Cats have 9 lives | maj naraz 9 životov | | `lives:change` |
 | H | `river-splash` | Žbluňk / Splash | prvá smrť na rieke | | `player:die` v leveli rieka |
 | I | `feathers-100` | Pierok nie je nikdy dosť / Never enough feathers | v jednej hre pierka za 100 bodov (pridaný 2026-12-20) | | `coin:collect` + `state.totalPoints` |
-| J | `feathers-1001` | Tisíc a jedno pierko / A thousand and one feathers | v jednej hre pierka za 1001 a viac bodov; celá hra má 1037 na každej obťažnosti (les 126, jaskyňa 106, medveď 78, súmrak 119, noc 99, rieka 97, kopec 102, sane 185, úsvit 125), smie sa vynechať najviac 36 (pridaný 2026-12-20) | | `coin:collect` + `state.totalPoints` |
+| J | `feathers-1001` | Tisíc a jedno pierko / A thousand and one feathers | v jednej hre pierka za 1001 a viac bodov; celá hra má 1111 na každej obťažnosti (les 136, jaskyňa 110, medveď 88, súmrak 129, noc 99, rieka 97, kopec 112, sane 195, úsvit 145), smie sa vynechať najviac 110 (pridaný 2026-12-20; 1037 do 2026-12-24, keď pribúdajú pierka) | | `coin:collect` + `state.totalPoints` |
 
 Pravidlá:
 - **Obťažnosť** (❓ 7 = áno): ráta sa celý beh (`state.difficulty` = najľahšia obťažnosť behu; nový pokus po konci hry

@@ -26,7 +26,7 @@
   trunk is the grove's (section D), the vines come only in section F (climb.spec tests vines in the dusk forest, col 168).
   The plateau (cols 36–44) has a silver feather at col 36 (the yarn ball there until 2026-12-11; the first yarn is at col
   136, where the checkpoint was) and a gold one over its spikes at col 42. The silver feather on the cliff at col 228 was
-  a yarn ball until 2026-12-11 (level 1 has one yarn ball on every difficulty, col 136; a second on easy only, col 290.5). 126 feather points in all.
+  a yarn ball until 2026-12-11 (level 1 has one yarn ball on every difficulty, col 136; a second on easy only, col 290.5). 136 feather points in all (126 until 2026-12-24).
   Section B (cols 56–112) runs from the wide pit past the snake to the last pit since the checkpoint at col 73 went
   (2026-12-11); a hedgehog patrols cols 96–102 under the platforms (the second in `HEDGEHOGS`, `enemies[1]`); the highest of
   them (cols 103–106, row 6, a silver feather on it) crumbles since 2026-12-11, the first crumble the player meets, with
@@ -37,3 +37,12 @@
   rows 13–14, entrance right, a golden fish, `level1:0`; secret.spec "level 1"), a floor under the first moving platform
   (cols 138–146: a fall there is a step down; the vertical one at col 150 is still over a pit), the first crumble in
   section B over flat ground (cols 103–106, `crumbles[0]`, see above) and the grove's snake on open ground.
+
+## Added feathers (2026-12-24, for the 1001-point badge)
+
+Spots picked by the user on the dev grid (`?play=forest&at=<section>`, G); `level1.json` has no generator: a Tiled point
+at the cell's centre (`(col + 0.5) * 16`, `(row + 0.5) * 16`), put in the objects right after the feather before it.
+
+- E: gold col 250 row 10, in the up-and-down crow's column (col 250, its centre y 133–235, ~5.8 s a round trip) between
+  the hedgehogs (240–246, 254–260): only a full jump reaches it (the cat's top at the apex ~4 px into its box), and only
+  while the crow is near its top (y < ~150, about a second a round); mistimed, the crow gets the cat.

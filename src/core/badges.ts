@@ -38,7 +38,7 @@ export interface BadgeRules
     maxLives: number;
     /** I: feathers worth this many points in one run. */
     featherPoints: number;
-    /** J: and this many (the whole game has 1037 on every difficulty, 2026-12-20). */
+    /** J: and this many (the whole game has 1111 on every difficulty, 2026-12-24). */
     allFeatherPoints: number;
     /** The skill badges, not earned on a run played on the story difficulty (endless lives, 2026-12-23). */
     notOnStory: readonly BadgeId[];

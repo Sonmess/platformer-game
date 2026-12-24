@@ -15,7 +15,7 @@ Naming: **Odznaky / Badges**; a skin tied to a badge is its **Odmena / Reward**;
 | `all-fish` | `treasure:collect` when every fish of the game is saved (`fishIds()` reads the platform maps: 8) | |
 | `nine-lives` | `lives:change` with `lives >= LIVES.MAX` | |
 | `river-splash` | `player:die` while `state.level` is `BADGES.RULES.splashLevel` ('river') | |
-| `feathers-100` / `feathers-1001` | `coin:collect` with `state.totalPoints` (this run) ≥ `featherPoints` 100 / `allFeatherPoints` 1001 (the whole game has 1037 on every difficulty, measured 2026-12-20: re-measure when feathers move, the badge must stay reachable) | |
+| `feathers-100` / `feathers-1001` | `coin:collect` with `state.totalPoints` (this run) ≥ `featherPoints` 100 / `allFeatherPoints` 1001 (the whole game has 1111 on every difficulty, measured 2026-12-24 (1037 on 2026-12-20; feathers being added, see the levels' "Added feathers" lists): re-measure when feathers move, the badge must stay reachable) | |
 
 Story difficulty (2026-12-23): when the snapshot's `difficulty` (`state.difficulty`, the run's easiest) is story,
 `badgesFor` drops `BADGES.RULES.notOnStory` (bear-clean, sled-clean, home-*, nine-lives, feathers-1001: the skill ones);

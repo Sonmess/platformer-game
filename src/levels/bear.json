@@ -92,6 +92,7 @@
 {"type":"root","x":0,"z":16585,"width":240,"look":"moss"},
 {"type":"feather","x":0,"z":16585,"value":1,"h":20},
 {"type":"crack","z":16765},
+{"type":"feather","x":-70,"z":16915,"value":10},
 {"type":"crack","z":16960},
 {"type":"crack","z":17132},
 {"type":"pebbles","x":0,"z":17312,"width":240},

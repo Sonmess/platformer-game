@@ -762,7 +762,7 @@ test.describe('level 3 (the bear\'s run)', () => {
         expect(s.checkpoint.y).toBe(to);
     };
 
-    test('the level: about two minutes, three checkpoints, ~75 feather points, one yarn ball', async ({ page }) => {
+    test('the level: about two minutes, three checkpoints, ~80 feather points, one yarn ball', async ({ page }) => {
         const c = (await state(page)).chase!;
         const seconds = travelS(0, c.length, CHASE.SPEED, c.descent!, CHASE.DESCENT);     // faster after the chute (M13 step 12)
         expect(seconds).toBeGreaterThan(100);
@@ -770,7 +770,7 @@ test.describe('level 3 (the bear\'s run)', () => {
         expect(await checkpoints(page)).toHaveLength(3);
         const points = c.things.reduce((sum, t) => sum + (t.type === 'feather' ? t.value : 0), 0);
         expect(points).toBeGreaterThanOrEqual(70);
-        expect(points).toBeLessThanOrEqual(85);
+        expect(points).toBeLessThanOrEqual(95);                                  // 88 since the gold in the crack run (2026-12-24)
         expect(c.things.filter(t => t.type === 'yarn')).toHaveLength(1);
         // The kinds come one at a time: each section brings a new one.
         const cps = await checkpoints(page), kinds = (from: number, to: number) => new Set(c.things.filter(t => t.z >= from && t.z < to && !['feather', 'checkpoint', 'yarn'].includes(t.type)).map(t => t.type));

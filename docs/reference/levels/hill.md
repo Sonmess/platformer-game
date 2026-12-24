@@ -123,3 +123,11 @@
   to row 16 at cols 248–249. Test API `hilltopOwl`, `smoke`, `birds[].wait`; landmarks `BIRDS`, `OWL_PERCH`, `SMOKE`;
   `tests/e2e/hilltop.spec.ts`. Hill specs that walk near a waiting bird see it fly off. Hill specs that teleport up and read
   the owl's circling height wait for the camera first (the owl circles near the view's top).
+
+## Added feathers (2026-12-24, for the 1001-point badge)
+
+Spots picked by the user on the dev grid (`?play=hill&at=<section>`, G), added in `tools/hill-map.mjs` at the cell's
+centre (`feather(col + 0.5, row + 0.5, value)`) and the map regenerated. The hill now holds 112 feather points (102 before).
+
+- E: gold col 230 row 12, over the ravine at the ridge's height: a full jump off the ridge's end (col 226) in calm air
+  takes it; in a gust or with a short hop the cat falls short into the ravine (its floor, no death: the way on anyway).

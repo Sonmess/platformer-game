@@ -35,3 +35,11 @@
   192 went 2026-12-12). `route.spec.ts` has a "level 4 (the dusk forest)" describe (four tests, one per section; inline bots for the lift —
   waits for its next arrival, turns to the crow and meows — and for the high road — waits at the trunk until the crow is at
   cols 227.5–231.5).
+
+## Added feathers (2026-12-24, for the 1001-point badge)
+
+Spots picked by the user on the dev grid (`?play=dusk&at=<section>`, G); `level3.json` has no generator: a Tiled point at
+the cell's centre, put in the objects after the canopy's feathers. The dusk forest now holds 129 feather points (119 before).
+
+- C: gold col 226 row 3, high over the floor left of the tall trunk (col 229, top row 5): up the trunk between the crow's
+  passes, then a jump to the left off its top takes it and lands on the floor at ~col 224.6 (the pit starts at 231).

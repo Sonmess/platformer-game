@@ -18,6 +18,19 @@ export interface ChangelogEntry
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
     {
+        version: '2.4.1', date: '2026-12-24',
+        sk: [
+            'pribudlo sedem zlatých pierok v šiestich leveloch',
+            'v jaskyni je jedno modré pierko teraz strieborné',
+            'odznak za 1001 bodov sa dá získať ľahšie: celá hra má 1111 bodov'
+        ],
+        en: [
+            'seven new gold feathers in six levels',
+            'in the cave one blue feather is now silver',
+            'the 1001-point badge is easier: the whole game has 1111 points'
+        ]
+    },
+    {
         version: '2.4.0', date: '2026-12-23',
         sk: [
             'nová obtiažnosť príbeh: nekonečné životy, inak ako ľahká',

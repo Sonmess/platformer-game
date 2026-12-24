@@ -35,3 +35,9 @@
   (`bearLoudness()`). Test API `caveSnore`; `levelscenes.spec`.
   Checkpoints at 61, 98, 138, 174, 221, 259 (none in the entrance; yarn balls at col 112.5, every difficulty, and 233.5, easy only). In cave maps, floors use the block's top + middle rows and ceilings/overhangs the middle + bottom rows:
   the bottom row hangs stalactites (transparent below), so never put it at the bottom of a floor.
+
+## Added feathers (2026-12-24, for the 1001-point badge)
+
+`level2.json` has no generator: the Tiled JSON is edited. The cave now holds 110 feather points (106 before).
+
+- F: the blue feather over the hedgehogs (id 59, x col 266.0, row 11.5; on the grid cols 265/266) made silver (`value` 5).
